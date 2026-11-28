@@ -24,7 +24,7 @@ local function fixture(context)
 	end }
 	return h
 end
-local function boot(h, context, build, failure)
+local function loader(sandbox, build, failure)
 	local body = source
 	if build then body = body:gsub('local __UAI_BUILD = "[^"]+"', 'local __UAI_BUILD = "' .. build .. '"', 1) end
 	if failure then
@@ -35,8 +35,10 @@ local function boot(h, context, build, failure)
 	end
 	local chunk, problems = luau.load(body, "embedding-boot", { entry = true })
 	assert(chunk, problems and problems[1] and problems[1].msg)
-	setfenv(chunk, h.sandbox)
-	local handle = chunk(context)
+	return setfenv(chunk, sandbox)
+end
+local function boot(h, context, build, failure)
+	local handle = loader(h.sandbox, build, failure)(context)
 	h.settle(1)
 	return handle
 end
@@ -51,6 +53,66 @@ local function clean(h, client)
 	check("cleanup does not fail", not client.cleanupFailed)
 	check("callbacks have no asynchronous errors", #h.errors() == 0)
 end
+
+case("concurrent launches share a single Roblox client without getgenv", function()
+	local h = fixture()
+	h.sandbox.getgenv = nil
+	local isolated = setmetatable({}, { __index = h.sandbox })
+	isolated._G = isolated
+	local first
+	h.sched.spawn(function() first = loader(h.sandbox)() end)
+	check("first startup is suspended after mounting only its startup card", first == nil and h.screensCreated == 1)
+	local hidden = { ui = false, reuse = true }
+	check("same-build overlap does not start a hidden client", loader(h.sandbox)(hidden) == nil)
+	check("changed-build overlap cannot take over startup", loader(h.sandbox, "overlap")(hidden) == nil)
+	check("isolated globals see the startup reservation", loader(isolated)(hidden) == nil and h.screensCreated == 1)
+	h.settle(2)
+	check("the original client alone completes startup", first and first.alive and liveScreens(h) == 1 and h.screensCreated == 2)
+	check("same-build rerun reuses the original without getgenv", loader(h.sandbox)(hidden) == first)
+	check("isolated globals cannot launch a second live client", loader(isolated)(hidden) == nil and h.screensCreated == 2)
+	clean(h, first)
+	local nextClient = assert(loader(isolated)(hidden))
+	check("isolated globals can start after clean unload", nextClient.alive and liveScreens(h) == 1)
+	clean(h, nextClient)
+end)
+
+case("replacement owns the launch slot throughout save and startup", function()
+	local h = fixture()
+	local first = assert(boot(h))
+	assert(first.config.continueWithoutEncryption())
+	h.settle(0.6)
+	local hidden = { ui = false, reuse = true }
+	h.sandbox.UAI = nil
+	check("the public handle can disappear without releasing ownership", loader(h.sandbox)(hidden) == first)
+	local save, saving = first.config.saveNow, false
+	first.config.saveNow = function()
+		if not saving then saving = true; h.sched.wait(0.2) end
+		return save()
+	end
+	local replacement
+	h.sched.spawn(function() replacement = loader(h.sandbox, "replacement-owner")() end)
+	check("a competing update sees the old owner during the replacement save", saving and first.alive
+		and loader(h.sandbox, "replacement-rival")(hidden) == first)
+	h.sched.advance(0.2)
+	check("a competing update cannot start between old teardown and new startup", not first.alive and replacement == nil
+		and loader(h.sandbox, "replacement-rival")(hidden) == nil and h.screensCreated == 3)
+	h.settle(2)
+	check("only the designated replacement completes", replacement and replacement.alive and h.sandbox.UAI == replacement
+		and h.screensCreated == 4 and liveScreens(h) == 1)
+	clean(h, replacement)
+end)
+
+case("explicit unload failure keeps the client reserved", function()
+	local h = fixture()
+	local hidden = { ui = false, reuse = true }
+	local client = assert(boot(h, hidden))
+	client.env.require("runtime/dispose").add(function() error("fixture cleanup failure") end, "fixture")
+	client.destroy()
+	h.sandbox.UAI = nil
+	check("failed explicit unload retains the original handle even after its screen disappears", client.cleanupFailed
+		and client.reloadBlocked and not client.alive and liveScreens(h) == 0 and loader(h.sandbox)(hidden) == client)
+	check("changed-build retry also stays blocked", loader(h.sandbox, "failed-unload")(hidden) == client and h.screensCreated == 1)
+end)
 
 case("hidden embedding requires a password before a real turn and host services", function()
 	local context = { ui = false, reuse = true, prompt = "Host-owned assistant" }
@@ -179,7 +241,18 @@ case("startup failures drain runtime cleanup with and without a mounted app", fu
 		check("failed startup releases screen trees", liveScreens(h) == 0)
 		check("failed startup callbacks settle cleanly", #h.errors() == 0)
 		if not ui then check("hidden failure creates only the password app screen", h.screensCreated == 1) end
+		local retry = assert(boot(h, { ui = false }))
+		check("successful startup cleanup allows a retry", retry.alive and liveScreens(h) == 1)
+		clean(h, retry)
 	end
+end)
+
+case("failure during startup cleanup blocks future launches", function()
+	local h = fixture()
+	local context = { ui = false, onDispose = function() error("fixture cleanup failure") end }
+	check("failed startup publishes no live handle", boot(h, context, nil, true) == nil and h.sandbox.UAI == nil)
+	check("failed startup cleanup retains exclusive ownership", boot(h, { ui = false }, "failed-startup") == nil
+		and liveScreens(h) == 0 and h.screensCreated == 1)
 end)
 
 print(string.format("Embedding boot: %d checks, %d failed cases", passed, failed))

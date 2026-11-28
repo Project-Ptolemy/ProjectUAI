@@ -24,12 +24,38 @@ local VERSION = "4.1.1"
 local FOLDER = "UAI"
 local BUILD = type(__UAI_BUILD) == "string" and __UAI_BUILD or VERSION
 
+local slotName = "__ProjectUAIClient"
+local registry = _G
+local slot, globalTable
+if type(getgenv) == "function" then
+	local ok, globals = pcall(getgenv)
+	if ok and type(globals) == "table" then globalTable = globals end
+end
+
+local function detachScreen(app)
+	local screen = app and app.screen
+	if screen then
+		screen:Destroy()
+		assert(screen.Parent == nil, "client screen is still attached")
+	end
+end
+
+local function releaseSlot()
+	local wasBusy = slot.busy
+	slot.busy = true
+	local released = pcall(function()
+		slot.marker:Destroy()
+		assert(slot.marker.Parent == nil, "client reservation is still attached")
+	end)
+	if released then rawset(registry, slotName, nil) else slot.blocked = true end
+	slot.busy = wasBusy
+end
+
 -- Re-running the same build reopens it; a changed build replaces an idle client.
 -- Never tear down active work or mount over a cleanup that did not finish.
-local globalTable = (type(getgenv) == "function") and getgenv() or nil
-if globalTable and type(globalTable.UAI) == "table" then
-	local existing = globalTable.UAI
-	if existing.alive or existing.reloadBlocked or existing.unloading then
+local function reuse()
+	local existing = slot.client
+	if existing then
 		local function notice(message)
 			local shown, toast = pcall(function()
 				local overlay = existing.env.loadedModules and existing.env.loadedModules["ui/overlay"]
@@ -53,7 +79,7 @@ if globalTable and type(globalTable.UAI) == "table" then
 		end
 		if existing.build == BUILD then
 			local options = type(hostContext) == "table" and hostContext
-				or (type(globalTable.UAI_CONTEXT) == "table" and globalTable.UAI_CONTEXT) or {}
+				or (globalTable and type(globalTable.UAI_CONTEXT) == "table" and globalTable.UAI_CONTEXT) or {}
 			if options.safeMode == true and type(existing.recoverUi) == "function" then
 				local called, recovered, why = pcall(existing.recoverUi)
 				if not called or not recovered then notice(why or "UI mod recovery could not finish; stop outstanding mod work and retry.") end
@@ -154,16 +180,17 @@ if globalTable and type(globalTable.UAI) == "table" then
 		if hostContext == nil and existing.env and type(existing.env.context) == "table" then
 			hostContext = existing.env.context
 		end
+		if existing.unloading then return existing end
 		local unloaded, result = pcall(function() return existing.destroy() end)
 		local checked, detached = pcall(function()
 			return not existing.app or not existing.app.screen or existing.app.screen.Parent == nil
 		end)
 		if not unloaded or result == false or existing.alive or existing.cleanupFailed or not checked or not detached then
 			existing.reloadBlocked = true
-			globalTable.UAI = existing
 			notice("The previous client did not finish unloading. Rejoin before loading the update.")
 			return existing
 		end
+		slot.client = nil
 	end
 end
 
@@ -182,9 +209,6 @@ local services = setmetatable({}, {
 local env = {
 	info = { name = "UAI", version = VERSION, build = BUILD, folder = FOLDER },
 	services = services,
-	context = (type(hostContext) == "table" and hostContext)
-		or (globalTable and type(globalTable.UAI_CONTEXT) == "table" and globalTable.UAI_CONTEXT)
-		or {},
 }
 
 env.hs = services.HttpService
@@ -194,6 +218,24 @@ env.run = services.RunService
 env.guisvc = services.GuiService
 env.players = services.Players
 env.plr = env.players and env.players.LocalPlayer or nil
+
+local function acquireSlot()
+	local held = rawget(registry, slotName)
+	if held then return held end
+	-- The marker is shared by loader environments in this Roblox client. The
+	-- check and parent assignment run without yielding in serial Luau.
+	if not env.plr then return nil, "The local player is unavailable. Run the loader after joining." end
+	if env.plr:FindFirstChild(slotName) then return nil, "Another loader owns UAI in this Roblox client." end
+	local existing = globalTable and rawget(globalTable, "UAI")
+	if type(existing) ~= "table" or not (existing.alive or existing.reloadBlocked or existing.unloading) then existing = nil end
+	local marker = Instance.new("Folder")
+	marker.Name, marker.Archivable = slotName, false
+	marker.Parent = env.plr
+	assert(marker.Parent == env.plr, "client reservation could not be attached")
+	held = { marker = marker, client = existing }
+	rawset(registry, slotName, held)
+	return held
+end
 
 -- The loader. Cycles are an error rather than a hang: a module that is already
 -- loading has been reached again, and returning a half-built table would fail
@@ -246,7 +288,11 @@ end
 
 env.loadedModules = loaded
 
+local startingHandle
 local function start()
+	env.context = (type(hostContext) == "table" and hostContext)
+		or (globalTable and type(globalTable.UAI_CONTEXT) == "table" and globalTable.UAI_CONTEXT)
+		or {}
 	local mountAtBoot = env.context.ui ~= false
 	-- The boot indicator first, before a single other module loads.
 	--
@@ -474,6 +520,7 @@ local function start()
 		destroy = function()
 			if handle.unloading then return false, "The client is still finishing cleanup." end
 			if not handle.alive then return 0 end
+			if slot.client ~= handle then return false, "The client is still starting." end
 			if config.vaultStatus().busy then
 				return false, "Finish or cancel credential storage before unloading UAI."
 			end
@@ -493,21 +540,27 @@ local function start()
 			-- refresh the sidebar, then repeat the same work during disposal.
 			sessions.beginShutdown()
 			local ran, failed = env.require("runtime/dispose").drain()
-			local screenOk = pcall(function() if app and app.screen then app.screen:Destroy() end end)
+			local screenOk = pcall(detachScreen, app)
 			handle.uiMounted = false
 			handle.cleanupFailed = not screenOk or #(failed or {}) > 0
+			if handle.cleanupFailed then handle.reloadBlocked = true end
 			pcall(function() config.saveNow() end)
 			env.require("runtime/util").clearTextCache()
-			handle.unloading = false
-			if globalTable and globalTable.UAI == handle then globalTable.UAI = nil end
 			log.info("boot", string.format("unloaded -- %d cleanups run", ran or 0))
 			for _, problem in ipairs(failed or {}) do
 				log.warn("boot", "cleanup failed", problem)
+			end
+			handle.unloading = false
+			if not handle.cleanupFailed then
+				if globalTable and rawget(globalTable, "UAI") == handle then pcall(rawset, globalTable, "UAI", nil) end
+				slot.client = nil
+				if not slot.busy then releaseSlot() end
 			end
 			return ran
 		end,
 		unload = function() return handle.destroy() end,
 	}
+	startingHandle = handle
 	env.exitClient = function() return handle.destroy() end
 	env.getClient = function() return handle end
 	env.prepareUiMod = function()
@@ -550,7 +603,6 @@ local function start()
 	app.syncCredentialAccess()
 	startLinks()
 
-	if globalTable then globalTable.UAI = handle end
 	env.onModuleLoaded = nil
 	if boot then
 		pcall(boot.done, "Your workspace is ready.")
@@ -558,27 +610,55 @@ local function start()
 	end
 	log.info("boot", "ready")
 	app.finishStartup()
+	slot.client = handle
+	if globalTable then pcall(rawset, globalTable, "UAI", handle) end
 	return handle
 end
 
-local ok, result = pcall(start)
-if not ok then
-	warn("[uai] failed to start: " .. tostring(result))
-	-- A visible failure beats a silent one: the log module may not even have
-	-- loaded, so this goes to the console directly.
-	--
-	-- And on screen too, where the indicator already is: a boot that dies at module
-	-- forty leaves a bar stopped at forty and no explanation, which is worse than
-	-- never having drawn one. Both the flag and the notice are cleared here, so a
-	-- half-loaded client leaves nothing of itself behind.
+local function cleanupStartup(why)
 	env.onModuleLoaded = nil
 	env.onMountPhase = nil
+	if startingHandle then startingHandle.alive = false end
 	local disposer = loaded["runtime/dispose"]
-	if disposer then pcall(disposer.drain) end
-	local app = loaded["ui/app"]
-	pcall(function() if app and app.screen then app.screen:Destroy() end end)
+	local drained, failures = true, nil
+	if disposer then
+		local ok, _, failed = pcall(disposer.drain)
+		drained, failures = ok, failed
+	end
+	local detached = pcall(detachScreen, loaded["ui/app"])
+	slot.blocked = not drained or #(failures or {}) > 0 or not detached
 	local boot = loaded["ui/boot"]
-	if boot then pcall(boot.fail, result) end
+	if boot then pcall(boot.fail, why) end
+end
+
+local claimed, reservation, reason = pcall(acquireSlot)
+if not claimed or not reservation then
+	warn("[uai] " .. (claimed and reason or "Could not establish exclusive client ownership."))
 	return nil
 end
-return result
+slot = reservation
+if slot.busy then
+	warn("[uai] Another UAI launch is in progress.")
+	return slot.client
+end
+if slot.blocked then
+	warn("[uai] The previous client did not finish cleanup. Rejoin before loading UAI again.")
+	return nil
+end
+
+slot.busy = true
+local starting = false
+local ok, result = pcall(function()
+	local existing = reuse()
+	if existing then return existing end
+	starting = true
+	return start()
+end)
+if not ok then
+	warn("[uai] failed to start: " .. tostring(result))
+	if starting then cleanupStartup(result) end
+end
+if not slot.client and not slot.blocked then releaseSlot() end
+slot.busy = false
+if ok then return result end
+return nil

@@ -175,12 +175,18 @@ sending requests; rejected requests return an admission reason and are not autom
 
 | Situation | Loader behavior |
 | --- | --- |
+| First startup or replacement is still in progress | Starts no second client. Returns the existing handle when one is available, or nil while there is no ready handle |
 | Same live build | Returns the existing handle and follows the saved protection choice; requires an enabled vault's password again; requests showing the app afterward unless `reuse = true`; does not adopt a new context table |
 | Different build, safe replacement | Preserves state, unloads the old client and boots the new one; encrypted vaults require the password again |
 | Different build, active or unsaved work | Keeps the old handle and reports what blocks replacement |
 | Cleanup is still running | Returns the unloading owner until cleanup finishes; another loader cannot mount a replacement during that work |
-| Previous cleanup did not finish | Keeps the blocked handle and reports that a rejoin is needed |
-| Bootstrap failure | Reports the startup error and returns nil |
+| Previous cleanup did not finish | Keeps the reservation and reports that a rejoin is needed. Returns the previous handle if one was published |
+| Bootstrap failure | Reports the startup error and returns nil. A clean teardown allows a retry |
+
+Ownership is per Roblox client and works without `getgenv`. A loader in an
+isolated global environment in the same Roblox client returns nil while another
+environment owns the client. The loader also returns nil if the local player is
+unavailable or it cannot reserve ownership.
 
 Replacement checks include active sessions/workspace work, Vault writes,
 mod reviews/startup/callbacks, unfinished editor forms, drafts and attachments,

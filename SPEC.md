@@ -122,6 +122,13 @@ reduced-motion setting.
 
 ### Embedding SDK
 
+The client reserves startup ownership per Roblox client before loading runtime
+modules or mounting UI. Concurrent loaders cannot start a second client during
+startup, replacement, or unload. The reservation works without `getgenv` and
+spans isolated global environments in the same Roblox client. An environment
+that cannot reach the existing handle declines to launch. Ownership releases
+after clean teardown and stays reserved if cleanup fails.
+
 The full client initially requires password setup or the explicit red
 Continue without encryption choice. An enabled vault requires unlock on every
 execution, including `context.ui = false`, same-build reuse and changed-build
