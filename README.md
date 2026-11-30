@@ -1,4 +1,5 @@
 # Project UAI
+[![Reviewed on ScriptBlox](https://scriptblox.com/badge/Universal-Script-Project-UAI-2.0-230405)](https://scriptblox.com/script/Universal-Script-Project-UAI-2.0-230405)
 
 **4.1.1 — provider retirement, Zen fixes and request limits** · [Release notes](docs/RELEASE_4_1_1.md)
 
