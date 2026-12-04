@@ -52,6 +52,8 @@ return function(env)
 		local nativeOwner = {}
 		local ended, counted, prepareSubmission, admissionProblem
 		local function short(method, path, body, exchangeDeadline)
+			local requestHeaders = { Authorization = "Bearer " .. token }
+			if method == "GET" then requestHeaders["Cache-Control"] = "no-cache, no-store" end
 			while true do
 				local firstSubmission = method == "POST" and path == "/api/inference" and not counted
 				local permit
@@ -77,7 +79,7 @@ return function(env)
 							counted = true
 							if spec.onDispatch then pcall(spec.onDispatch) end
 						end or nil,
-						headers = { Authorization = "Bearer " .. token }, identity = "none", silent = true,
+						headers = requestHeaders, identity = "none", silent = true,
 						waitForSlot = true, timeout = math.min(5, (stop - clock.ms()) / 1000), deadlineMs = stop,
 						aborted = ended, executorProfile = executorProfile, nativeOwner = nativeOwner })
 				end)
@@ -99,14 +101,21 @@ return function(env)
 			end)
 		end
 		pending[id] = cancel
+		local discoveredInstance, info = endpoint.instance or "", nil
 		ended = function()
 			-- Health determines the next request's route. An accepted request keeps
 			-- its original endpoint while recovering the same job; only changed
 			-- credentials/settings, unload or caller cancellation invalidate it.
 			local current = transport.endpoint(target)
-			return not alive or not current or current.target ~= target or current.token ~= token
-				or current.base ~= base or (current.instance or "") ~= (endpoint.instance or "")
-				or (spec.aborted and spec.aborted())
+			if not alive or not current or current.target ~= target or current.token ~= token
+				or current.base ~= base or (spec.aborted and spec.aborted()) then return true end
+			local instance = current.instance or ""
+			if instance ~= discoveredInstance then
+				-- Discovery can catch up to the instance confirmed by this request's hello.
+				if not info or instance ~= info.instance then return true end
+				discoveredInstance = instance
+			end
+			return false
 		end
 		local function failure(message)
 			pending[id] = nil
@@ -119,7 +128,14 @@ return function(env)
 			end
 			return failure("Desktop credentials are unavailable. Open UAI Bridge, click Start Cowork, then reconnect from Cowork settings.")
 		end
-		local info, helloProblem
+		local function readHello(response)
+			if not response or not response.ok then return nil end
+			local decoded = util.decode(response.body)
+			if type(decoded) == "table" and decoded.protocol == 2 and type(decoded.instance) == "string"
+				and #decoded.instance > 0 and #decoded.instance <= 128
+				and (target ~= "companion" or decoded.server == "uai-relay") then return decoded end
+		end
+		local helloProblem
 		local helloDeadline = target == "companion" and math.min(deadline, clock.ms() + 15000) or deadline
 		for attempt = 1, target == "companion" and 3 or 1 do
 			local hello, problem, _, failureKind = short("GET", "/api/hello", nil, helloDeadline)
@@ -127,11 +143,8 @@ return function(env)
 			local access = config.accessProblem()
 			if access then pending[id] = nil; return nil, "vault_required: " .. access end
 			if hello and hello.ok then
-				local decoded = util.decode(hello.body)
-				if type(decoded) == "table" and decoded.protocol == 2 and type(decoded.instance) == "string"
-					and #decoded.instance > 0 and #decoded.instance <= 128
-					and (target ~= "companion" or decoded.server == "uai-relay") then info = decoded; break end
-				helloProblem = "The local relay returned an invalid or incompatible hello."
+				info = readHello(hello)
+				if not info then helloProblem = "The local relay returned an invalid or incompatible hello." end
 				break
 			end
 			local unusable = not hello and unusableResponse(problem)
@@ -214,15 +227,39 @@ return function(env)
 			return payload
 		end
 		prepareSubmission()
+		local checkedMissing = false
+		local missingResult = "The local relay could not recover the result for this request. Inference was not resubmitted."
+		local function poll(path)
+			local response, problem = short("GET", path)
+			if not response or response.status ~= 404 or ended() then return response, problem end
+			if checkedMissing then return nil, nil, missingResult end
+			checkedMissing = true
+			-- A replacement relay may still accept the same token but has no
+			-- record of this job. Only retry the read, within one short budget.
+			local recoveryDeadline = math.min(deadline, clock.ms() + 5000)
+			local latest = readHello(short("GET", "/api/hello", nil, recoveryDeadline))
+			if ended() then return nil end
+			if latest and latest.instance ~= info.instance then
+				return nil, nil, "The local relay restarted before returning this request's result. Inference was not resubmitted."
+			end
+			response, problem = short("GET", path, nil, recoveryDeadline)
+			if (response and response.status ~= 404 and response.status < 500)
+				or (not response and unusableResponse(problem)) then return response, problem end
+			if not response or response.status ~= 404 then cancel() end
+			return nil, nil, missingResult
+		end
 		local submitted, attempts = false, 0
 		while clock.ms() < deadline do
 			if ended() then cancel(); pending[id] = nil; return nil, "aborted" end
-			local response, problem
+			local response, problem, receiptProblem
 			if not submitted then
 				attempts = attempts + 1
 				response, problem = short("POST", "/api/inference", payload)
-			else response, problem = short("GET", "/api/inference/" .. id .. (previews and not frozen and ("?after=" .. cursor) or "")) end
+			else
+				response, problem, receiptProblem = poll("/api/inference/" .. id .. (previews and not frozen and ("?after=" .. cursor) or ""))
+			end
 			if ended() then cancel(); pending[id] = nil; return nil, "aborted" end
+			if receiptProblem then return failure(receiptProblem) end
 			if admissionProblem then pending[id] = nil; return nil, admissionProblem end
 			if not counted and tostring(problem or ""):find("capacity: request rate", 1, true) then pending[id] = nil; return nil, problem end
 			local access = not counted and config.accessProblem()

@@ -2184,6 +2184,12 @@ Individual executor polling calls remain bounded to five seconds; lost receipts
 reuse the original job ID. Stop, unload, changed credentials and actual provider
 failures remain terminal. Providers may impose their own upstream limits.
 
+After a result poll returns HTTP 404, the client checks the relay instance and
+can recheck the same job ID and preview cursor once. Both reads share up to
+five seconds of the remaining budget. A confirmed restart or an unrecoverable
+result ends the request without another inference submission. Discovery may
+catch up to the instance confirmed by the request's pre-submission hello.
+
 Updated bridges advertise `capabilities.inferencePreview = {schema:1}`. Native
 Cowork requests with a preview callback poll `/api/inference/<id>?after=<cursor>`
 at the existing roughly one-second cadence. Running receipts return bounded,

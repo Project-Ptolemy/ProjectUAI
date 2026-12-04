@@ -36,13 +36,18 @@ local function companion()
 	f.token, f.instance = string.rep("a", 64), "poll-owner-fixture"
 	f.submissions, f.polls, f.deletes = 0, 0, 0
 	local http = f.env.require("net/http")
+	f.link = f.env.require("net/relay_link")
 	local function reply(value, status)
 		return { StatusCode = status or 200, Body = f.h.json.encode(value) }
 	end
 	f.h.http.relay = function(request)
 		if request.url:find("/api/hello", 1, true) then
-			return reply({ ok = true, server = "uai-relay", protocol = 2, instance = f.instance,
+			local response = reply({ ok = true, server = "uai-relay", protocol = 2, instance = f.instance,
 				capabilities = { inference = { schema = 1, unlimited = true } } })
+			response.delay = f.helloDelay
+			return response
+		elseif request.url:find("/api/status", 1, true) then
+			return reply({ ok = true, server = "uai-relay", protocol = 2, instance = f.instance })
 		elseif request.url:find("/api/pair", 1, true) then
 			return reply({ ok = true, protocol = 2, instance = f.instance, token = f.token })
 		elseif request.method == "DELETE" then
@@ -53,6 +58,7 @@ local function companion()
 			f.submissions = f.submissions + 1
 			local input = f.h.json.decode(request.body)
 			f.id = input.id
+			f.submittedInstance = input.instance
 			if f.onSubmit then return f.onSubmit(request) end
 			return reply({ id = input.id, state = "running" }, 202)
 		end
@@ -64,7 +70,7 @@ local function companion()
 	f.onPoll = function()
 		return reply({ id = f.id, state = "completed", status = 200, body = "finished" })
 	end
-	check("companion is authenticated", f.run(f.env.require("net/relay_link").scan, 1))
+	check("companion is authenticated", f.run(f.link.scan, 1))
 	function f.send(stopped)
 		return http.send({ url = "https://provider.fixture/v1/chat/completions", method = "POST", body = "{}", relay = true,
 			aborted = stopped, attempts = 3 })
@@ -145,6 +151,49 @@ case("a recovered poll keeps its original job and normal polling cadence", funct
 	check("poll recovery returns the authoritative result", response and response.ok and response.body == "recovered answer")
 	check("recovery sends one fresh poll and no inference replay", f.polls == 2 and f.submissions == 1 and f.deletes == 0)
 	check("recovery releases all request ownership", f.http.workers() == 0 and f.http.relayWorkers() == 0)
+	f.healthy(); f.close()
+end)
+
+case("a replacement relay cannot receive a replay and discovery can catch up on the next request", function()
+	local f, reply = companion()
+	f.onPoll = function()
+		f.instance = "replacement-relay"
+		return reply({ error = "Unknown inference ID; do not resubmit" }, 404)
+	end
+	local response = f.run(function() return f.send() end, 3)
+	check("the terminal error identifies the restart", response and response.terminal and response.status == 599
+		and response.body:find("local relay restarted", 1, true))
+	check("only the original instance received an inference and no cancellation is sent to its replacement",
+		f.submissions == 1 and f.submittedInstance == "poll-owner-fixture" and f.polls == 1 and f.deletes == 0)
+	check("the background probe has yet to see the replacement", f.link.status().instance == "poll-owner-fixture")
+
+	f.onPoll = function()
+		return reply({ id = f.id, state = "completed", status = 200, body = "new turn answer" })
+	end
+	f.h.sched.spawn(function() response = f.send() end)
+	f.h.sched.advance(0.5)
+	check("the new request submits to its fresh hello instance", f.submissions == 2 and f.submittedInstance == f.instance)
+	check("discovery now verifies the same instance", f.run(f.link.scan, 0.5) and f.link.status().instance == f.instance)
+	f.h.sched.advance(2)
+	check("the accepted request survives discovery catching up", response and response.ok and response.body == "new turn answer"
+		and f.submissions == 2 and f.polls == 2 and f.deletes == 0)
+	f.healthy(); f.close()
+end)
+
+case("a missing receipt cannot leave unlimited inference waiting for the recovery hello", function()
+	local f, reply = companion()
+	f.onPoll = function()
+		f.helloDelay = 12
+		return reply({ error = "Unknown inference ID; do not resubmit" }, 404)
+	end
+	local response = f.run(function() return f.send() end, 7)
+	check("the five-second recovery budget ends with a terminal result", response and response.terminal and response.status == 599
+		and response.body:find("could not recover the result", 1, true))
+	check("no poll overlaps the unfinished recovery hello", f.polls == 1 and f.submissions == 1 and f.http.relayWorkers() == 0
+		and f.http.workers() == 1)
+	check("an unconfirmed result releases the original job if it still exists", f.deletes == 1 and f.deletedId == f.id)
+	f.h.sched.advance(8)
+	check("a late hello releases its slot without restarting inference", f.http.workers() == 0 and f.polls == 1 and f.submissions == 1)
 	f.healthy(); f.close()
 end)
 

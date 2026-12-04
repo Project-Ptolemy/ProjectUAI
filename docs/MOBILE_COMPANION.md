@@ -386,10 +386,11 @@ Job view:
 | Failed | 200 | `{id,state:"failed",error}` | Terminal failure, no resubmit |
 | Cancelled | 200 | `{id,state:"cancelled"}` | Terminal failure |
 | Expired/evicted | 200 | `{id,state:"expired",error}` | Terminal failure |
-| Unknown id | 404 | `{error:"Unknown inference ID; do not resubmit"}` | Terminal failure (client: `relay.lua:60-64`) |
+| Unknown id | 404 | `{error:"Unknown inference ID; do not resubmit"}` | Check the relay instance and recheck the same job once within five seconds |
 
-The 404 case is important: it is the client's signal to stop and *not* pay for the
-request twice.
+A confirmed restart or unavailable result after the recheck ends the request.
+The recovery exchanges read the relay and the original job without submitting
+another inference.
 
 ### 4.7 `DELETE /api/inference/:id`
 
@@ -857,7 +858,7 @@ anything that is not the routes in 4.2, and must never serve files.
 | Companion absent | Probe fails in ~1 s | Direct executor transport; discreet hint; images explain a relay is required |
 | Port occupied by another service | `hello` missing or marker absent | Not treated as a companion; never paired |
 | Loopback unreachable for the executor | Spike gate (9.4) | Companion cannot help that executor; documented, not shipped as a promise |
-| Companion killed mid-job | Poll transport error, then 404 after restart | Client keeps polling to its deadline; a reset instance produces a terminal "restarted" result rather than a resubmit |
+| Companion killed mid-job | Poll transport error, then 404 after restart | A changed instance confirmed after the 404 produces a terminal restart message |
 | Companion restarted while idle | Next hello has a new instance | Prober refreshes; next turn works without re-pairing |
 | Token rotated | Inference answers 401 | Terminal error; offer "Pair again" (probe re-pairs) |
 | Provider slower than timeout | Companion cancels at timeout | `failed`; client reports the deadline, does not resubmit |

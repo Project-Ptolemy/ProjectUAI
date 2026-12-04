@@ -122,13 +122,13 @@ do
 end
 
 do
-	-- A vanished job answers 404: terminal, one submission, never resubmitted.
-	local submissions, polls = 0, 0
+	-- A persistently missing job answers 404 after the one read-only recheck.
+	local submissions, polls, deletes = 0, 0, 0
 	local function relay(req)
 		if req.url:find("/api/hello", 1, true) then return hello("inst-two") end
 		if req.url:find("/api/pair", 1, true) then return paired(("b"):rep(64), "inst-two") end
 		if req.url:find("/api/inference/", 1, true) then
-			if req.method == "DELETE" then return { StatusCode = 200, Body = '{"cancelled":true}' } end
+			if req.method == "DELETE" then deletes = deletes + 1; return { StatusCode = 200, Body = '{"cancelled":true}' } end
 			polls = polls + 1
 			return { StatusCode = 404, Body = '{"error":"Unknown inference ID; do not resubmit"}' }
 		end
@@ -146,8 +146,9 @@ do
 	session.send("hello")
 	h.settle(8)
 	check("the unknown id was submitted once", submissions, 1)
-	check("and polled", polls > 0)
-	check("the failure was terminal", reported ~= nil and not session.busy)
+	check("the missing receipt gets one read-only recheck", polls == 2 and deletes == 0)
+	check("the missing result is reported as terminal", reported and reported:find("could not recover the result", 1, true)
+		and reported:find("Inference was not resubmitted.", 1, true) and not session.busy)
 	check("the executor never called the provider", count(h.http.log, "relay.test") == 0)
 	app.destroy()
 end

@@ -90,6 +90,29 @@ case("lost polls and overlapping pages keep one cursor and never repeat received
 	f.done()
 end)
 
+case("one missing receipt is rechecked with the same ID and preview cursor", function()
+	local f = fixture(); local received = {}
+	f.onPoll = function()
+		if f.polls == 1 then return f.running(page(0, 1, { frame(1, "A") })) end
+		if f.polls == 2 then return { StatusCode = 404, Body = '{"error":"Unknown inference ID; do not resubmit"}' } end
+		if f.polls == 3 then return f.running(page(1, 2, { frame(2, "B") })) end
+		return f.complete()
+	end
+	f.start(nil, function(value) received[#received + 1] = value.choices[1].delta.content end)
+	f.h.sched.advance(6)
+	check("the original job can finish and its preview is delivered once", f.result and f.result.content == "Final answer"
+		and table.concat(received) == "AB")
+	check("the recheck uses the original URL and never resubmits",
+		f.paths[2] and f.paths[2]:find("after=1", 1, true) and f.paths[2] == f.paths[3] and f.posts == 1 and f.deletes == 0
+		and f.polls == 4)
+	local freshReads = 0
+	for _, entry in ipairs(f.h.http.log) do
+		if entry.url == f.paths[2] and entry.headers["Cache-Control"] == "no-cache, no-store" then freshReads = freshReads + 1 end
+	end
+	check("both reads request a fresh response", freshReads == 2)
+	f.done()
+end)
+
 case("missing or malformed preview pages freeze an honest prefix without losing the final", function()
 	for _, broken in ipairs({ page(1, 8, {}, { gap = true }), page(1, 2, { frame("invalid", "suffix") }), page(1, 2, { frame(2, "suffix") }, { limited = true }) }) do
 		local f = fixture(); local session = f.env.require("agent/session").newThread()
