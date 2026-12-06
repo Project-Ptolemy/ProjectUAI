@@ -1313,7 +1313,7 @@ return function(env)
 
 		local hasText = util.trim(parsed.content) ~= ""
 		local hasCalls = #(parsed.toolCalls or {}) > 0
-		if not hasText and not hasCalls and util.trim(parsed.reasoning) == "" then
+		if not hasText and not hasCalls and util.trim(parsed.reasoning) == "" and parsed.finish ~= "length" then
 			-- An empty completion is not an error the model can act on, so it is
 			-- reported as a failure and the chain may try elsewhere.
 			local message = "the provider returned an empty completion"

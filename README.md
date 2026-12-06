@@ -1,7 +1,7 @@
 # Project UAI
 [![Reviewed on ScriptBlox](https://scriptblox.com/badge/Universal-Script-Project-UAI-2.0-230405)](https://scriptblox.com/script/Universal-Script-Project-UAI-2.0-230405)
 
-**4.1.1 — provider retirement, Zen fixes and request limits** · [Release notes](docs/RELEASE_4_1_1.md)
+**4.2.0 — chat activity and response reliability** · [Release notes](docs/RELEASE_4_2_0.md)
 
 An open-source AI workspace inside Roblox: chat with your chosen model, inspect
 the game, build scripts, and run tools. Use it on its own or embed it in a host script.
@@ -48,8 +48,9 @@ calls before they run. Stop cancels further work, but does not undo applied chan
   version history, portable exports and safe-mode recovery.
 - **Delegate work:** choose **Read only** or **Full access** for subagents.
   Each worker retains the parent conversation's tool scope and explicit denials.
-- **Chat and organize:** conversation folders, retained-history search, Markdown
-  exports, command search, and background agent progress.
+- **Chat and organize:** activity disclosures for progress, reasoning and
+  tool calls, plus conversation folders, retained-history search, Markdown
+  exports, command search and background agent progress.
 - **Build scripts:** a shared Code workspace with files, syntax checks, source
   history, saved step-by-step goals, project starters and managed execution.
 - **Connect your tools:** the optional local bridge provides Cowork in a browser,

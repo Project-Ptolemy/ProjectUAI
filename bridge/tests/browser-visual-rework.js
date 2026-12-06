@@ -315,7 +315,7 @@ const { startBridge } = require('./helpers/bridge');
     await screenshot('rework-greeting-race-dark');
     liveResponse.end('data: [DONE]\n\n'); await responseState('saving');
     const reasoningOne = event('assistant:reasoning', { requestId: 'late-greeting', text: greetingReason });
-    const answerOne = event('assistant:text', { requestId: 'late-greeting', text: greetingText });
+    const answerOne = event('assistant:text', { requestId: 'late-greeting', text: greetingText, intermediate: true });
     const toolCall = event('tool:call', { id: 'garden-inspection', name: 'inspect_workspace', arguments: '{}' });
     const toolResult = event('tool:result', { id: 'garden-inspection', name: 'inspect_workspace', ok: true, text: 'Found a garden, a stone path, and a small planting bed.' });
     await push({ events: [reasoningOne, answerOne, toolCall, toolResult] });
@@ -364,7 +364,7 @@ const { startBridge } = require('./helpers/bridge');
     }));
     const liveOrder = await raceView();
     assert.deepEqual(liveOrder.map(item => item.kind === 'assistant' ? item.id : item.kind),
-      ['user', 'late-greeting', 'late-tool-followup', 'tool', 'user', 'late-next-turn']);
+      ['user', 'late-greeting', 'tool', 'late-tool-followup', 'user', 'late-next-turn']);
     await page.reload(); await page.locator('#app').waitFor({ state: 'visible' });
     await page.waitForFunction(() => document.querySelectorAll('[data-request-id^="late-"]').length === 3);
     assert.deepEqual(await raceView(), liveOrder, 'reload preserves the live conversation order, prose and integrated thought disclosures');

@@ -13,7 +13,8 @@ if(fromHash||requestedSettings)history.replaceState(null,'',location.pathname);
 let state={},bridgeUpdate={},kiloStatus={},clineStatus={},openCodeStatus={},page='chat',stream,busy=false,connected=false,sending=false,stopping=false,sessionId=null,events=[],uploads=[],instance=stored('sessionStorage','uai.instance');
 let drafts={};try{const value=JSON.parse(stored('sessionStorage','uai.drafts')||'{}');if(value&&typeof value==='object'&&!Array.isArray(value))drafts=value;}catch{}
 const tools=new Map(),dirtyDrafts=new Set();
-let currentResponse=null,responseUser=null,transcriptOrder=0;
+let currentResponse=null,responseUser=null,responseStartedAt=null,transcriptOrder=0;
+const responseClock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'});
 let snapshotReplay=null,snapshotGeneration=0;
 let transcriptResyncNeeded=false,recoveringTranscript=false;
 const snapshotResponses=new Set();
@@ -167,7 +168,7 @@ function saveDraft(){
 }
 function changeSession(id){
   if(!id||id===sessionId)return;
-  currentResponse=null;responseUser=null;
+  resetResponses();
   saveDraft();persistDrafts();if(sessionId)renderer.dropSession(sessionId);sessionId=id;
   $('input').value=typeof drafts[id]?.text==='string'?drafts[id].text:'';
   uploads=Array.isArray(drafts[id]?.uploads)?drafts[id].uploads.filter(f=>f&&typeof f.name==='string'&&typeof f.text==='string').map(f=>({...f,id:f.id||uuid()})):[];
@@ -299,7 +300,7 @@ function trimTranscript(slice){
   if(slice)slice.retained=null;return true;
 }
 function append(node,parent=$('transcript')){const pinned=!renderingSnapshot&&stick();const root=$('transcript');chatLayout(false);root.querySelector('.welcome')?.remove();if(renderingSnapshot)node.classList.add('restored');node._uaiTranscriptOrder=++transcriptOrder;parent.append(node);if(!renderingSnapshot)trimTranscript();if(pinned)scrollToEnd();}
-function resetResponses(){currentResponse=null;responseUser=null;}
+function resetResponses(){currentResponse=null;responseUser=null;responseStartedAt=null;}
 function responseFor(node){return node.closest('.response-turn')?._response;}
 function updateResponse(response){
   if(!response?.node.isConnected)return;
@@ -307,7 +308,7 @@ function updateResponse(response){
   const calls=[...response.activity.querySelectorAll('.tool-call>.tool')],running=calls.filter(node=>node.dataset.status==='running');
   const failed=calls.filter(node=>['failed','timeout'].includes(node.dataset.status));
   const declined=calls.filter(node=>node.dataset.status==='declined'),unknown=calls.filter(node=>node.dataset.status==='unknown');
-  const thoughts=response.activity.querySelectorAll('.thinking').length,notes=response.activity.querySelectorAll('.activity-note,.subagent-report').length;
+  const thoughts=response.list.querySelector('.thinking'),notes=response.list.querySelector('.work-update,.activity-note,.subagent-report');
   const messages=[...response.content.querySelectorAll('.message.agent')],live=messages.findLast(node=>['waiting','thinking','writing','saving'].includes(node.dataset.responseState));
   const latest=running.at(-1),progress=latest?.querySelector('.tool-progress');
   const working=!response.ended&&(running.length||live);
@@ -317,11 +318,13 @@ function updateResponse(response){
   response.node.dataset.state=response.stopped?'stopped':working?'working':'complete';
   response.activity.hidden=!calls.length&&!thoughts&&!notes;
   response.activity.dataset.state=failed.length?'issue':working?'working':'complete';
-  response.activityTitle.textContent=working?'Working through your request':'Activity';
+  const elapsed=response.finishedAt-response.startedAt;
+  response.activityTitle.textContent=response.ended
+    ? (response.stopped?'Stopped after ':'Worked for ')+(elapsed<1000?'<1s':agentElapsed(elapsed))
+    : working?label:'Activity';
+  response.activityTime.hidden=!response.ended;
   const counts=[];
-  if(calls.length)counts.push(calls.length+' '+(calls.length===1?'step':'steps'));
-  if(thoughts)counts.push('Reasoning');
-  if(notes)counts.push('Updates');
+  if(calls.length)counts.push(calls.length+' '+(calls.length===1?'tool call':'tool calls'));
   if(failed.length)counts.push(failed.length+' failed');
   if(declined.length)counts.push(declined.length+' declined');
   if(unknown.length)counts.push(unknown.length+' without a saved result');
@@ -330,7 +333,6 @@ function updateResponse(response){
   const issue=failed.at(-1)?.querySelector('.tool-outcome')?.textContent;
   response.activityDetail.textContent=toolExcerpt(current||issue||'',180);
   response.activityDetail.hidden=!response.activityDetail.textContent;
-  response.activityAction.textContent=response.activity.open?'Hide details':'View details';
 }
 function ensureResponse(model){
   if(currentResponse?.node.isConnected&&!currentResponse.ended){if(model)currentResponse.model.textContent=model;return currentResponse;}
@@ -340,19 +342,23 @@ function ensureResponse(model){
   status.hidden=true;status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   heading.append(mark,el('span','response-author','Cowork'),modelName,status);
   const content=el('div','response-content'),activity=el('details','response-activity'),summary=el('summary','activity-summary'),activityTitle=el('span','activity-title','Activity');
-  const activityMeta=el('span','activity-meta'),activityDetail=el('span','activity-current'),activityAction=el('span','activity-action','View details'),list=el('div','activity-list');
-  summary.append(el('span','activity-dot'),activityTitle,activityMeta,activityAction,activityDetail);activity.append(summary,list);activity.hidden=true;
-  summary.querySelector('.activity-dot').setAttribute('aria-hidden','true');
+  const activityTime=el('time','activity-time'),activityMeta=el('span','activity-meta'),activityDetail=el('span','activity-current'),list=el('div','activity-list');
+  const activityLabel=el('span','activity-label');activityLabel.append(activityTitle,activityTime);activityTime.hidden=true;
+  summary.append(activityLabel,activityMeta,activityDetail);activity.append(summary,list);activity.hidden=true;
   const footer=el('footer','response-footer'),copy=button('Copy response',()=>copyText([...content.querySelectorAll('.message.agent')].map(message=>message._uaiText||'').filter(Boolean).join('\n\n')),'response-copy');
-  footer.hidden=true;footer.append(copy);node.append(heading,content,activity,footer);
-  const response={node,model:modelName,status,content,activity,list,activityTitle,activityMeta,activityDetail,activityAction,footer,user:responseUser,ended:false};
+  footer.hidden=true;footer.append(copy);node.append(heading,activity,content,footer);
+  const response={node,model:modelName,status,content,activity,list,activityTitle,activityTime,activityMeta,activityDetail,footer,
+    user:responseUser,startedAt:responseStartedAt??Date.now(),ended:false};
   node._response=response;currentResponse=response;
-  activity.addEventListener('toggle',()=>updateResponse(response));append(node);return response;
+  append(node);return response;
 }
 function appendActivity(node,response=ensureResponse()){append(node,response.list);updateResponse(response);return response;}
-function finishResponse(stopped=false){
-  if(!currentResponse)return;
-  currentResponse.ended=true;currentResponse.stopped=stopped;responseUser=null;
+function responseTime(at){return Number.isFinite(at)&&at>=0&&at<8640000000000000?at:Date.now();}
+function finishResponse(stopped=false,at){
+  if(!currentResponse||currentResponse.ended)return;
+  currentResponse.ended=true;currentResponse.finishedAt=responseTime(at);currentResponse.stopped=stopped;responseUser=null;
+  currentResponse.activityTime.textContent=responseClock.format(currentResponse.finishedAt);
+  currentResponse.activityTime.dateTime=new Date(currentResponse.finishedAt).toISOString();
   for(const row of tools.values())if(responseFor(row.node)===currentResponse&&row.node.dataset.status==='running'){
     row.node.dataset.status=stopped?'stopped':'unknown';row.verdict.textContent=stopped?'Stopped':'No saved result';row.progress.hidden=true;
   }
@@ -368,13 +374,19 @@ function message(who,text,model){
 function decorateMessage(message,text,model,event){
   message.node._uaiText=text;
   if(model)message.node.querySelector('.message-model').textContent=model;
+  const response=responseFor(message.node);
+  if(response&&event?.intermediate===true){
+    message.node.classList.add('work-update');
+    response.list.append(message.node);
+    updateResponse(response);
+    return;
+  }
   if(message.node.classList.contains('agent')){
     const label=window.UAIStreamRenderer.rateText(event?.outputTokens,event?.requestMs);
     let rate=message.node.querySelector('.message-token-rate');
     if(label){if(!rate){rate=el('small','message-token-rate');message.node.append(rate);}rate.textContent=label;rate.title='Provider output tokens divided by the full request time, including waiting and transport. This is not native decoding speed.';}
     else rate?.remove();
   }
-  const response=responseFor(message.node);
   if(response){if(model)response.model.textContent=model;response.footer.hidden=![...response.content.querySelectorAll('.message.agent')].some(node=>node._uaiText);updateResponse(response);return;}
   if(message.node.querySelector('.message-actions'))return;
   const actions=el('span','message-actions'),copy=button('',()=>copyText(message.node._uaiText),'icon-button');copy.append(icon('copy'));copy.title='Copy message';copy.setAttribute('aria-label','Copy message');actions.append(copy);
@@ -457,6 +469,8 @@ function failureInfo(event,raw,tool=false){
   if(stopped)return {title:tool?'Step stopped':'Request stopped',message:tool?'This step was stopped before it finished.':event.hasPreview?'The partial response is kept above. You can continue when you are ready.':'You can continue the conversation when you are ready.',tone:'neutral'};
   if(declined)return {title:'Permission declined',message:'This step was skipped because permission was not granted.',tone:'neutral'};
   if(tool)return {title:/timeout|timed out/i.test(text)||event.error==='timeout'?'This step took too long':'This step could not finish',message:toolErrorText(event,text),tone:'error'};
+  if(event.code==='output_limit')return {title:'Output limit reached',message:text,tone:'warning'};
+  if(event.code==='no_answer')return {title:'The provider returned no answer',message:text,tone:'warning'};
   if(/invalid\s*executor.?request|companion could not read the executor|request encoding|invalid gzip request/i.test(text))return {title:'Update UAI Relay to continue',message:'Update the UAI Relay app and reload the UAI script. Keep your current pairing.',action:'connection',tone:'warning'};
   if(/(?:bridge|relay)[\s\S]{0,120}(?:token|unauthorized|authentication|authorization)|(?:token|unauthorized|authentication|authorization)[\s\S]{0,80}(?:bridge|relay)|token no longer works/i.test(text))return {title:'Check your bridge connection',message:'The bridge did not accept this connection. Open Connection to check the current pairing details.',action:'connection',tone:'warning'};
   if(/FreeUsageLimitError|free usage limit reached\. free models work in opencode|OpenCode refused free API usage/i.test(text))return {title:'OpenCode free API access refused',message:'OpenCode refused this direct free-model request. Use the current UAI client and a supported free Chat model. Direct free Chat API access depends on the host transport; Project UAI Desktop Bridge supplies compatible API-key transport. The installed OpenCode tunnel is optional. Changing keys may not restore access.',action:'providers',tone:'warning'};
@@ -503,22 +517,29 @@ function toolOutput(text){
   copy.setAttribute('aria-label','Copy Result');head.append(el('span',null,'Result'),copy);
   const body=el('div','body tool-result-content');body.innerHTML=md(text);output.append(head,body);return output;
 }
+function mountToolDetails(row){
+  if(!row.node.open)return;
+  if(row.input){row.body.append(row.input());row.input=null;}
+  if(row.result){row.body.append(row.result());row.result=null;}
+}
 function openTool(e){
   const wrapper=el('section','tool-call'),node=el('details','tool'),head=el('summary','tool-head');
   node.dataset.status='running';
   const raw=typeof e.arguments==='string'?e.arguments:JSON.stringify(e.arguments||{});
   let args;try{args=JSON.parse(raw);}catch{}
-  const preview=el('span','arguments',args?toolTarget(args):'Input available');
+  const target=args?toolTarget(args):'Input available',preview=el('span','arguments',target);
   const verdict=el('small','tool-status','Running');verdict.setAttribute('role','status');
-  preview.title=args?toolTarget(args):'';
+  preview.title=target;
   const duration=el('small','tool-duration'),outcome=el('span','tool-outcome');outcome.hidden=true;
   const progress=el('span','tool-progress');progress.hidden=true;progress.setAttribute('role','status');
   const name=el('strong',null,toolLabel(e.name));name.title=e.name||'Tool';
   head.append(name,verdict,duration,preview,progress,outcome);node.append(head);
   const body=el('div','tool-body'),identity=el('div','tool-identity');
   identity.append(el('code',null,e.name||'Tool'),el('span',null,e.kind==='subagent:tool'?'Subagent tool call':'Tool call'));
-  body.append(identity,toolDetail('Input',toolInput(args,raw)));node.append(body);wrapper.append(node);
-  appendActivity(wrapper);tools.set(toolKey(e),{node,body,preview,progress,verdict,duration,outcome,restored:renderingSnapshot});
+  body.append(identity);node.append(body);wrapper.append(node);
+  const row={node,body,progress,verdict,duration,outcome,restored:renderingSnapshot,input:()=>toolDetail('Input',toolInput(args,raw))};
+  node.addEventListener('toggle',()=>mountToolDetails(row));
+  appendActivity(wrapper);tools.set(toolKey(e),row);
 }
 function finishTool(e){
   const key=toolKey(e),row=tools.get(key);
@@ -531,13 +552,16 @@ function finishTool(e){
   if(Number.isFinite(e.ms))row.duration.textContent=e.ms<1000?Math.round(e.ms)+' ms':(e.ms/1000).toFixed(1)+' s';
   const text=typeof e.text==='string'?e.text:String(e.summary||e.error||(e.data?JSON.stringify(e.data,null,2):'(No output)'));
   row.outcome.textContent=failed?toolErrorText(e,text):toolResultSummary(e,text);row.outcome.hidden=!row.outcome.textContent;
-  const output=el('div');
-  if(failed){const error=el('div');renderFailure(error,e,{tool:true,raw:text});output.append(error);}
-  else output.append(toolOutput(text));
-  if(e.data&&typeof e.data==='object')output.append(toolDetail('Result data',codeListing(JSON.stringify(e.data,null,2),'Result data',{wrap:true})));
-  if(e.truncated)output.append(el('p','tool-retention-note','This is the retained excerpt. Ask the agent for a narrower result if you need more.'));
-  if(timeout)deadlineHelp(output,e.error||e.text,e.status);
-  row.body.append(toolDetail(stopped||e.denied?'Details':failed?'Error details':'Result',output,true));
+  row.result=()=>{
+    const output=el('div');
+    if(failed){const error=el('div');renderFailure(error,e,{tool:true,raw:text});output.append(error);}
+    else output.append(toolOutput(text));
+    if(e.data&&typeof e.data==='object')output.append(toolDetail('Result data',codeListing(JSON.stringify(e.data,null,2),'Result data',{wrap:true})));
+    if(e.truncated)output.append(el('p','tool-retention-note','This is the retained excerpt. Ask the agent for a narrower result if you need more.'));
+    if(timeout)deadlineHelp(output,e.error||e.text,e.status);
+    return toolDetail(stopped||e.denied?'Details':failed?'Error details':'Result',output,true);
+  };
+  mountToolDetails(row);
   updateResponse(responseFor(row.node));
   tools.delete(key);
 }
@@ -548,9 +572,10 @@ function renderEvent(e,controlsCurrent=true){
     case 'user':{
       const pending=currentResponse?.node.querySelector('.message:is([data-response-state=waiting],[data-response-state=thinking],[data-response-state=writing],[data-response-state=saving]),.tool[data-status=running]');
       const early=currentResponse?.node.isConnected&&!currentResponse.user&&!currentResponse.ended&&pending?currentResponse:null;
-      if(!early)currentResponse=null;
+      if(!early){finishResponse(false,e.at);currentResponse=null;}
       const m=message('user',e.text||'');responseUser=m.node;const anchored=renderer.anchorUser(e,m.node);
-      if(early&&anchored===early.node)early.user=m.node;
+      responseStartedAt=responseTime(e.at);
+      if(early&&anchored===early.node){early.user=m.node;early.startedAt=responseStartedAt;}
       else if(early)currentResponse=null;
       if(window.UAI&&UAI.pictures)UAI.pictures.correlateUser(m,e);break;
     }
@@ -561,10 +586,15 @@ function renderEvent(e,controlsCurrent=true){
     case 'tool:progress':{const row=tools.get(toolKey(e))||(!e.id&&tools.size===1?[...tools.values()][0]:null);if(row){row.progress.textContent=e.text||'';row.progress.hidden=!e.text;updateResponse(responseFor(row.node));}break;}
     case 'error':{const error=el('div','error');error.setAttribute('role','alert');const actions=renderFailure(error,e);actions.prepend(button('Review message',()=>resendLast(e.sessionId||sessionId),'retry'));append(error);break;}
     case 'status':announce(e.text||'Ready');break;
-    case 'turn:start':if(renderingSnapshot)break;if(sendOperation&&sendOperation.sessionId===sessionId)sendOperation.sawTurn=true;clearTimeout(awaitTurnTimer);if(sendPhase!=='uncertain')sendPhase='idle';if(controlsCurrent)setBusy(true);else refresh();break;
+    case 'turn:start':
+      responseStartedAt=responseTime(e.at);
+      if(currentResponse&&!currentResponse.ended)currentResponse.startedAt=responseStartedAt;
+      if(renderingSnapshot)break;
+      if(sendOperation&&sendOperation.sessionId===sessionId)sendOperation.sawTurn=true;
+      clearTimeout(awaitTurnTimer);if(sendPhase!=='uncertain')sendPhase='idle';if(controlsCurrent)setBusy(true);else refresh();break;
     case 'turn:end':case 'abort':{
       if(!renderingSnapshot){if(sendOperation&&sendOperation.sessionId===sessionId)sendOperation.sawTurn=true;clearTimeout(awaitTurnTimer);if(sendPhase!=='uncertain')sendPhase='idle';}
-      renderer.endTurn(sessionId,e.kind==='abort');finishResponse(e.kind==='abort');
+      renderer.endTurn(sessionId,e.kind==='abort',e.at);finishResponse(e.kind==='abort',e.at);
       if(!renderingSnapshot){if(controlsCurrent)setBusy(false);else refresh();}break;
     }
     case 'cleared':events=[];renderer.reset();tools.clear();resetResponses();if(window.UAI&&UAI.pictures)UAI.pictures.clearSession(sessionId);$('transcript').replaceChildren();welcome();break;
@@ -1314,7 +1344,7 @@ function renderCowork(root){
   function step(number,title,complete){const n=el('section','setup-step');n.dataset.complete=String(complete);n.append(el('span','step-number',String(number)),el('h3',null,title));steps.append(n);return n;}
   const one=step(1,'Start Project UAI Desktop',link==='online');
   one.append(el('p',null,'Open the Windows desktop app from the official release. Complete Node.js setup if prompted, then choose Start Cowork on Workspace.'));
-  const download=el('a','button outline','Get desktop app');download.href='https://github.com/Project-Ptolemy/ProjectUAI/releases/latest';download.target='_blank';download.rel='noopener noreferrer';one.append(download,el('small','setup-detail','The desktop app prepares its files and opens Cowork. Keep it running on the same computer as Roblox.'));
+  const download=el('a','button outline','Get desktop app');download.href='https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.1.1/UAI-Bridge-4.1.1-win-x64.exe';download.target='_blank';download.rel='noopener noreferrer';one.append(download,el('small','setup-detail','The desktop app prepares its files and opens Cowork. Keep it running on the same computer as Roblox.'));
   const two=step(2,'Connect Roblox',connected);
   two.append(el('p',null,'Load the updated UAI client in Roblox. In Cowork, keep Find desktop app automatically enabled. Discovery connects to the running desktop app.'),el('small','setup-detail','If you previously disconnected, choose Reconnect in UAI → Cowork. Old manual ports and tokens are discarded by client 4.0.0.'));
   const three=step(3,'Open your workspace',connected);

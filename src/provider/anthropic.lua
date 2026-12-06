@@ -723,7 +723,7 @@ return function(env)
 
 		local hasText = util.trim(parsed.content) ~= ""
 		local hasCalls = #(parsed.toolCalls or {}) > 0
-		if not hasText and not hasCalls and util.trim(parsed.reasoning) == "" then
+		if not hasText and not hasCalls and util.trim(parsed.reasoning) == "" and parsed.finish ~= "length" then
 			local message = "the provider returned an empty completion"
 			registry.markFail(record, message)
 			return nil, message, res

@@ -19,6 +19,31 @@ return function(env)
 	local CATEGORY_ORDER = { "added", "improved", "fixed" }
 	local ENTRIES = {
 		{
+			version = "4.2.0",
+			revision = "2026-12-06-chat-activity-and-response-reliability",
+			date = "December 6, 2026",
+			title = "Chat activity and response reliability",
+			highlights = "Native chat and Cowork show a compact work history above each answer. Partial replies stay visible with a clear reason when generation stops early.",
+			sections = {
+				{ category = "improved", label = "Chat and tool activity", items = {
+					"Expand Worked for to see progress updates, reasoning and tool calls in order. Each call opens separately to show its input and result.",
+					"Completed answers stay visible outside work details. Search opens the matching work row, and finishing a turn keeps the reader's disclosure choices.",
+				} },
+				{ category = "fixed", label = "Incomplete responses", items = {
+					"A response that contains reasoning alone now reports that the provider returned no answer. An output-limit stop keeps any partial reply and shows a separate notice.",
+					"Keep explicitly marked reasoning separate from answer text, including Responses reasoning delivered only in live deltas.",
+					"Cowork can finish a stream after its terminal event even when the provider leaves the HTTP connection open.",
+				} },
+				{ category = "fixed", label = "Startup and relay recovery", items = {
+					"Reserve one Project UAI instance per Roblox client across startup, replacement and unload. The guard also works across isolated globals and without getgenv.",
+					"If a Cowork or companion result poll returns 404, check the relay instance and recheck the original job once. Recovery keeps the same request and preview position.",
+				} },
+				{ category = "improved", label = "Project information", items = {
+					"The project README includes the ScriptBlox review badge.",
+				} },
+			},
+		},
+		{
 			version = "4.1.1",
 			revision = "2026-11-22-provider-retirement-zen-and-request-limits",
 			date = "November 22, 2026",

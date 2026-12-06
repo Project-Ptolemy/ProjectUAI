@@ -110,6 +110,19 @@ case("provider failure details take priority over completion diagnostics", funct
 	f.healthy(); f.close()
 end)
 
+case("explicit reasoning blocks stay separate in Chat whole and streamed responses", function()
+	local f = fixture()
+	local part = { content = { { type = "reasoning", text = "Think" }, { type = "text", text = "Answer" } } }
+	local chat = f.env.require("net/sse")
+	for _, result in ipairs({
+		chat.fromResponse({ choices = { { message = part, finish_reason = "stop" } } }),
+		chat.parse(f.event({ choices = { { delta = part, finish_reason = "stop" } } })),
+	}) do
+		check("thinking never becomes visible reply text", result.reasoning == "Think" and result.content == "Answer")
+	end
+	f.healthy(); f.close()
+end)
+
 case("buffered truncated replies settle once without a provider retry", function()
 	for _, protocol in ipairs({ "chat", "anthropic" }) do
 		local f = fixture(); local calls, retries = 0, 0

@@ -1,7 +1,9 @@
 # Project UAI — contract
 
-Release: **Project UAI client, bridge package and Windows desktop 4.1.1 —
-November 22, 2026**. Project UAI Free and HCNSEC presets are retired; community
+Release: **Project UAI client and Cowork bridge 4.2.0 — December 6, 2026**.
+Chat groups work above the answer and reports incomplete provider replies.
+The Windows launcher at 4.1.1 uses its existing independent bridge updater.
+Project UAI Free and HCNSEC presets are retired; community
 credentials and automatic free routing are removed. Personal HCNSEC connections
 migrate to custom endpoints with their settings preserved. OpenCode Zen receives
 scoped direct compatibility, dynamic public catalog eligibility and native
@@ -20,7 +22,7 @@ address after a failed connection without replaying a sent inference request.
 Its existing protocol and Kilo quota recovery remain compatible.
 
 Bridge/web 3.8.1 added the November 2 OpenCode API-key transport fix, retained in
-4.1.1. Bridge and Windows desktop 4.1.1 use verified automatic GitHub updates.
+4.2.0. The bridge and Windows launcher use verified automatic GitHub updates.
 Bridge worker replacement waits for idle work and retains its session token;
 desktop app updates stage for restart with a retained fallback. Desktop detects
 Node.js 18+ or downloads a verified LTS runtime per user instead of bundling Node.
@@ -826,6 +828,12 @@ scope is opaque and identifies the original protocol, endpoint and model. Replay
 is bounded to 256 items, 16,384 values, depth 16 and two MiB per retained response;
 malformed or oversized signed state fails before another dispatch.
 
+A reply that ends with reasoning alone settles as a failed turn and retains the
+reasoning in the transcript. An explicit output limit preserves any partial answer
+and reports the limit separately. A Responses `max_output_tokens` interruption
+keeps available prose and reasoning, and excludes unfinished calls and opaque
+replay state. Other provider errors and missing completion markers remain failures.
+
 Generation settings live in `runtime/config` and are persisted in `UAI/config.json`:
 
 | Setting | Default | Behavior |
@@ -921,6 +929,12 @@ formatting failures leave the original text readable.
 Live previews report independent `textLimited` and `reasoningLimited` flags,
 alongside the aggregate `limited` flag. Clipping one channel cannot label the
 other as an excerpt; legacy producers supplying only `limited` remain supported.
+
+Native chat and Cowork put a collapsed work disclosure before the final answer.
+It contains reasoning, tool activity and intermediate assistant updates in
+arrival order. Completed disclosures use retained turn timestamps for elapsed
+time. Each tool opens separately to show its inputs and result. Live updates and
+settlement respect the reader's disclosure choice.
 
 ## 5. Tool contract
 
@@ -1475,9 +1489,9 @@ stamped by `session.emit`.
 | `turn:start` / `turn:end` | `{ turns, unlimited }` / `{ text }` |
 | `request:start` | `{ provider, providerId, model, attempt, messages, stream }` |
 | `request:retry` | `{ provider, attempt, attempts, status, wait, reason }` |
-| `request:done` | `{ provider, model, ms, streamed, via }` or `{ provider, model, ms, error }` |
+| `request:done` | `{ provider, model, ms, streamed, via, finishReason? }` or `{ provider, model, ms, error }` |
 | `provider:switch` | `{ from, to, reason }` |
-| `assistant:text` | `{ text, final }` |
+| `assistant:text` | `{ text, final, intermediate? }` |
 | `assistant:reasoning` | `{ text }` |
 | `tool:call` | `{ id, name, group, risk, arguments }` (arguments is the raw JSON string) |
 | `tool:progress` | `{ id, name, text }` — scoped to its originating call |
@@ -1497,6 +1511,9 @@ Parallel tool results are emitted as each call finishes. The batch still returns
 results in the original call order for model context. A progress event without an
 ID is rendered only when one call is open, so legacy emitters cannot overwrite the
 status of unrelated parallel work. Failed and stopped turns restore Ready status.
+
+A queued follow-up can keep a turn open after the assistant has answered.
+`intermediate` identifies updates that accompany tools or ongoing subagent work.
 
 The task list does not travel on this stream: `agent/state` owns it and publishes
 `todosChanged(items, session)`, because the list outlives a turn and a panel opened
@@ -2183,6 +2200,9 @@ and unload do invalidate it. Provider settlement uses the same retained owner.
 Individual executor polling calls remain bounded to five seconds; lost receipts
 reuse the original job ID. Stop, unload, changed credentials and actual provider
 failures remain terminal. Providers may impose their own upstream limits.
+After a recognized terminal stream event, the bridge drains up to five seconds
+of trailing usage and errors, then settles a provider connection left open.
+This drain starts only after a terminal event or finish reason.
 
 After a result poll returns HTTP 404, the client checks the relay instance and
 can recheck the same job ID and preview cursor once. Both reads share up to

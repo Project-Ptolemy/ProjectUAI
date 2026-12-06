@@ -1,1 +1,1 @@
-{"format":"project-uai-bridge-release","schema":1,"version":"4.1.1","protocol":2,"updateProtocol":1,"minNode":18,"package":{"name":"uai-bridge-package.json","bytes":1468306,"sha256":"df30f89c9844f918bf56e489da45d68703f6ec029c3c49e340c5474e55dc18b9"}}
+{"format":"project-uai-bridge-release","schema":1,"version":"4.2.0","protocol":2,"updateProtocol":1,"minNode":18,"package":{"name":"uai-bridge-package.json","bytes":1472094,"sha256":"e053fb6778dde64d4d154f4eca26194f1b5b726dc06af29c9de9630116b18129"}}

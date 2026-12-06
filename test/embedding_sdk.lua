@@ -14,14 +14,14 @@ local unlocked
 h.sched.spawn(function() unlocked = uai.config.enableVault("sdk fixture master password") end)
 h.settle(1)
 assert(unlocked and uai.config.vaultStatus().ready, "SDK fixture must pass mandatory password setup")
-local delay, calls = 0, 0
+local delay, calls, responseChoice = 0, 0, nil
 h.http.handler = function(entry)
 	if not entry.url:find("/chat/completions", 1, true) then return nil end
 	calls = calls + 1
 	if delay > 0 then h.sched.wait(delay) end
 	return { StatusCode = 200, Body = h.json.encode({
 		id = "sdk-fixture", model = "fixture-model",
-		choices = { { index = 0, message = { role = "assistant", content = "Fixture answer" }, finish_reason = "stop" } },
+		choices = { responseChoice or { index = 0, message = { role = "assistant", content = "Fixture answer" }, finish_reason = "stop" } },
 		usage = { prompt_tokens = 10, completion_tokens = 4, total_tokens = 14 },
 	}) }
 end
@@ -138,6 +138,33 @@ end)
 check("a retiring request cannot cancel the next legacy turn", retiring.await(5).ok and cancelledLater == false and ownUsers == 1)
 h.settle(1); releaseLegacy()
 check("the successor legacy turn completes normally", legacyReply == "Fixture answer")
+
+delay = 0
+for _, finish in ipairs({ "stop", "length" }) do
+	local limited = finish == "length"
+	responseChoice = { finish_reason = finish, message = {
+		role = "assistant", reasoning_content = "Think through the fixture.",
+		content = limited and "Partial answer" or nil,
+	} }
+	local interrupted = assert(sessions.newThread({ ephemeral = true, activate = false }))
+	local events, before = {}, calls
+	local outcome = assert(assert(sdk.request(interrupted, "Finish this turn", { onEvent = function(event)
+		events[event.kind] = event
+	end })).await(5))
+	check("incomplete turns release their worker and settle as failed", outcome.status == "failed" and not interrupted.busy and calls == before + 1)
+	check("reasoning is retained independently", events["assistant:reasoning"].text == "Think through the fixture."
+		and events["request:done"].finishReason == finish)
+	if limited then
+		check("the partial reply and limit notice remain separate", outcome.text == "Partial answer"
+			and events["assistant:text"].text == outcome.text and events.error.code == "output_limit"
+			and outcome.error:find("output limit", 1, true))
+	else
+		check("a reasoning-only stop has a visible error and no empty assistant history", events.error.code == "no_answer"
+			and not events["assistant:text"] and interrupted.ctx.messages[#interrupted.ctx.messages].role == "user")
+	end
+	sessions.remove(interrupted.id)
+end
+responseChoice = nil
 
 delay = 1
 local removedCount = 0

@@ -218,6 +218,7 @@ return function(env)
 						ms = requestMs,
 						streamed = result.streamed,
 						via = result.via,
+						finishReason = result.stopReason or result.finish,
 					})
 					local after = { result = result, record = record, session = session }
 					hooks.run("postResponse", after)
@@ -449,14 +450,21 @@ return function(env)
 			end
 			local displayed = result.content or ""
 			local coordination = #result.toolCalls == 0 and delegationReminder(session) or nil
-			if #result.toolCalls == 0 and result.finish == "length" then
-				displayed = displayed .. "\n\n[The provider reached its output limit before finishing this reply.]"
-			elseif #result.toolCalls == 0 and result.finish == "content_filter" then
-				displayed = displayed .. "\n\n[The provider filtered part of this reply.]"
+			local problem, code
+			if #result.toolCalls == 0 then
+				if result.finish == "length" then
+					problem, code = "The provider reached its output limit before finishing this reply.", "output_limit"
+				elseif result.finish == "content_filter" then
+					displayed = displayed .. "\n\n[The provider filtered part of this reply.]"
+				elseif util.trim(displayed) == "" then
+					problem, code = "The provider finished without returning an answer or tool call.", "no_answer"
+				end
 			end
 			if util.trim(displayed) ~= "" then
-				session.emit("assistant:text", { text = displayed, final = #result.toolCalls == 0 and coordination == nil
-					and not (session.hasQueued and session.hasQueued()), requestId = result.requestId, streamId = result.streamId,
+				local intermediate = not problem and (#result.toolCalls > 0 or coordination ~= nil)
+				session.emit("assistant:text", { text = displayed, intermediate = intermediate,
+					final = problem ~= nil or (not intermediate and not (session.hasQueued and session.hasQueued())),
+					requestId = result.requestId, streamId = result.streamId,
 					model = result.model, outputTokens = result.outputTokens, requestMs = result.requestMs })
 			end
 			session.emit("assistant:complete", { streamId = result.streamId })
@@ -466,7 +474,11 @@ return function(env)
 			-- includes the system prompt and tool schemas the message estimate omits,
 			-- so the next compaction check measures true window pressure.
 			if spent and not spent.estimated then ctx.calibrate(spent.prompt, accounting) end
-			ctx.pushAssistant(result)
+			if not problem or util.trim(result.content) ~= "" then ctx.pushAssistant(result) end
+			if problem then
+				session.emit("error", { message = problem, code = code, fatal = false })
+				return failed(session, util.trim(displayed) ~= "" and displayed or problem)
+			end
 
 			if #result.toolCalls == 0 then
 				if not unlimited and turn >= maxTurns and session.hasQueued and session.hasQueued() then break end

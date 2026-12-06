@@ -1,7 +1,7 @@
 UAI BRIDGE 4.1.1 - WINDOWS 10/11 (64-BIT)
 
-1. Open UAI-Bridge-4.1.1-win-x64.exe directly. Official published downloads:
-   https://github.com/Project-Ptolemy/ProjectUAI/releases/latest
+1. Open UAI-Bridge-4.1.1-win-x64.exe directly. Download it at
+   https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.1.1/UAI-Bridge-4.1.1-win-x64.exe
 2. On Workspace, if Node.js is missing, choose Get Node.js or Manual setup,
    then Check again. Click Start Cowork.
 3. Load the updated Project UAI script in Roblox. It connects automatically.

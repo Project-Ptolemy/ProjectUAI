@@ -32,7 +32,7 @@ return function(env)
 
 		-- Header labels reserve a fixed status column; long paths can only truncate
 		-- their own line, never push the completion state beyond the reading column.
-		local function header(parent, name, badgeName, icon, order)
+		local function header(parent, name, badgeName, icon, order, withPreview)
 			local button = Instance.new("TextButton", parent)
 			button.Name, button.Text = name, ""
 			button.AutoButtonColor = false
@@ -46,13 +46,23 @@ return function(env)
 				padding = { x = theme.space.sm } })
 			local caret = P.frame(row, { name = "Caret", size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 })
 			icons.chevron(caret, theme.size.icon, theme.color.textTertiary, "right")
-			local badge = P.frame(row, { name = badgeName, size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 2 })
-			icons.draw(icon, badge, theme.size.icon, theme.color.accent)
-			local label = P.text(row, { name = "Title", text = "", role = "small", color = theme.color.text,
-				truncate = true, size = UDim2.new(0, 0, 1, 0), flex = "Fill", layoutOrder = 3 })
+			if badgeName then
+				local badge = P.frame(row, { name = badgeName, size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 2 })
+				icons.draw(icon, badge, theme.size.icon, theme.color.accent)
+			end
+			local titleHost, preview = row, nil
+			if withPreview then
+				titleHost = P.column(row, { flex = "Fill", size = UDim2.fromOffset(0, theme.text.small.height + theme.text.caption.height),
+					layoutOrder = 3, gap = 0 })
+				preview = P.text(titleHost, { name = "ToolSummary", role = "caption", color = theme.color.textTertiary,
+					truncate = true, size = UDim2.new(1, 0, 0, theme.text.caption.height), layoutOrder = 2 })
+			end
+			local label = P.text(titleHost, { name = "Title", text = "", role = "small", color = theme.color.text,
+				truncate = true, size = withPreview and UDim2.new(1, 0, 0, theme.text.small.height) or UDim2.new(0, 0, 1, 0),
+				flex = not withPreview and "Fill" or nil, layoutOrder = withPreview and 1 or 3 })
 			local state = P.text(row, { name = "State", text = "", role = "caption", color = theme.color.textTertiary,
 				align = "Right", size = UDim2.new(0, stateWidth, 1, 0), truncate = true, layoutOrder = 4 })
-			return { root = button, caret = caret, label = label, state = state,
+			return { root = button, caret = caret, label = label, state = state, preview = preview,
 				tone = render.disclosure(button, stroke) }
 		end
 		local function bindToggle(head, body, opts, changed)
@@ -76,10 +86,12 @@ return function(env)
 		function A.toolRun(parent, order, startedAt, opts)
 			local holder = render.wrapper(parent, { name = "ToolRun", layoutOrder = order })
 			local card = column(holder, "ActivitySurface")
-			local head = header(card, "RunHeader", "RunIconBadge", "terminal")
+			local head = header(card, "RunHeader")
 			head.label.Name, head.state.Name = "RunSummary", "RunState"
+			head.label.TextColor3 = theme.color.textSecondary
 			local rows = column(card, "Calls", 2)
-			local handle = { root = holder, rows = rows, calls = 0, settled = 0, names = {}, failures = 0 }
+			P.pad(rows, { left = theme.space.md })
+			local handle = { root = holder, rows = rows, calls = 0, settled = 0, failures = 0 }
 			local failedCalls = {}
 			local showFailures = P.button(card, { name = "ShowFailures", text = "Show failures", variant = "ghost", size = "sm", layoutOrder = 3,
 				onClick = function(button)
@@ -90,38 +102,49 @@ return function(env)
 			showFailures.instance.Visible = false
 			local started = tonumber(startedAt) or clock.ms()
 			local slot, stop = 0, nil
+			local finished, finishedClock, status, stopped
 			handle.setOpen, handle.isOpen = bindToggle(head, rows, opts)
 			function handle.slot() slot = slot + 1; return slot end
 			local function paint()
 				local pending = math.max(0, handle.calls - handle.settled)
-				local names = {}
-				for index = 1, math.min(2, #handle.names) do names[#names + 1] = handle.names[index] end
-				if #handle.names > 2 or handle.moreNames then names[#names + 1] = "more" end
-				local state = pending > 0 and string.format("%d running", pending) or "Complete"
+				local elapsed = math.max(0, (finished or clock.ms()) - started)
+				local caption = duration(elapsed)
+				local state = handle.calls > 0 and util.pluralise(handle.calls, "tool call") or ""
+				if status and pending > 0 then state = string.format("%d running", pending) end
 				if handle.failures > 0 then state = string.format("%d failed", handle.failures) end
-				if handle.calls == 0 then state = "Details" end
-				head.label.Text = handle.calls == 0 and "Reasoning" or string.format("Activity  ·  %s  ·  %d done  ·  %s%s", util.pluralise(handle.calls, "tool"), math.max(0, handle.settled - handle.failures), duration(handle.ms or clock.since(started)),
-					#names > 0 and ("  ·  " .. table.concat(names, ", ")) or "")
-				head.state.Text = state
-				head.state.TextColor3 = handle.failed and theme.color.danger or (pending > 0 and theme.color.accent or theme.color.textTertiary)
-			end
-			function handle.opened()
-				handle.ms = nil
-				handle.calls = handle.calls + 1
-				if handle.pendingName then
-					local seen = false
-					for _, name in ipairs(handle.names) do if name == handle.pendingName then seen = true; break end end
-					if not seen then
-						if #handle.names < 16 then handle.names[#handle.names + 1] = handle.pendingName else handle.moreNames = true end
-					end
-					handle.pendingName = nil
+				if status then
+					head.label.Text = status .. (elapsed >= 1000 and ("  ·  " .. caption) or "")
+				else
+					head.label.Text = (stopped and "Stopped after " or "Worked for ") .. caption
+						.. (finishedClock and ("  ·  " .. finishedClock) or "")
 				end
-				if not stop then stop = clock.interval(1, function() if handle.settled < handle.calls then paint() end end) end
+				head.state.Text = state
+				head.state.TextColor3 = handle.failures > 0 and theme.color.danger or (status and theme.color.accent or theme.color.textTertiary)
+			end
+			function handle.pause()
+				if stop then stop(); stop = nil end
+			end
+			function handle.set(value)
+				status = tostring(value or "Working")
+				if not stop then stop = clock.interval(1, paint) end
 				paint()
 			end
-			function handle.closed(ok, finishedAt, call)
+			function handle.complete(at, wasStopped)
+				finished, stopped, status = tonumber(at) or clock.ms(), wasStopped, nil
+				if finished > 0 then
+					local ok, formatted = pcall(os.date, "%I:%M %p", math.floor(finished / 1000))
+					if ok and type(formatted) == "string" then finishedClock = formatted:gsub("^0", "") end
+				end
+				handle.pause()
+				paint()
+			end
+			function handle.opened()
+				handle.calls = handle.calls + 1
+				paint()
+			end
+			function handle.closed(ok, call)
 				if ok == false then
-					handle.failed = true; handle.failures = handle.failures + 1
+					handle.failures = handle.failures + 1
 					if call then
 						failedCalls[call] = true
 						call.root.Destroying:Connect(function() failedCalls[call] = nil; showFailures.instance.Visible = next(failedCalls) ~= nil end)
@@ -129,13 +152,9 @@ return function(env)
 					end
 				end
 				handle.settled = handle.settled + 1
-				if handle.settled >= handle.calls then
-					handle.ms = math.max(0, (tonumber(finishedAt) or clock.ms()) - started)
-					if stop then stop(); stop = nil end
-				end
 				paint()
 			end
-			holder.Destroying:Connect(function() if stop then stop(); stop = nil end end)
+			holder.Destroying:Connect(handle.pause)
 			paint()
 			return handle
 		end
@@ -144,16 +163,14 @@ return function(env)
 			opts = opts or {}
 			local holder = render.wrapper(parent, { name = "Tool", layoutOrder = order })
 			local card = column(holder, "ToolSurface")
-			local head = header(card, "ToolHeader", "ToolIconBadge", "sliders")
+			local head = header(card, "ToolHeader", nil, nil, nil, true)
 			head.label.Name, head.state.Name = "ToolName", "ToolState"
 			head.label.Text = tostring(info.name or "tool")
 			head.state.Text = "Running"
 			local raw = tostring(info.arguments or "")
 			local decoded = util.decode(raw)
-			local preview = text(card, "ToolSummary", render.summarise(decoded, raw), 2, "caption", theme.color.textTertiary)
-			preview.TextWrapped = false
-			preview.TextTruncate = Enum.TextTruncate.AtEnd
-			preview.Size, preview.AutomaticSize = UDim2.new(1, -theme.space.md, 0, theme.text.caption.height), Enum.AutomaticSize.None
+			local preview = head.preview
+			preview.Text = render.summarise(decoded, raw)
 			local detail = column(card, "Detail", 4, theme.space.md)
 			P.pad(detail, theme.space.sm)
 			local handle = { root = holder, card = card }

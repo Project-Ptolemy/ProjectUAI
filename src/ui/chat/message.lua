@@ -827,6 +827,17 @@ return function(env)
 		return handle
 	end
 
+	function M.workUpdate(parent, value, order, viewport)
+		return viewport.add(parent, { name = "WorkUpdate", order = order, fallback = value,
+			estimate = function(width) return env.require("ui/chat/viewport").estimate(value, width, 0) end,
+			build = function(into)
+				local body = P.column(into, { name = "WorkUpdateBody", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+					gap = theme.space.xs })
+				M.renderBlocks(body, value, viewport)
+				return { root = body }
+			end })
+	end
+
 	-- Reasoning is a quieter register of the same page, not an object on it: a header
 	-- row and muted body text, no card and no outline. It used to be a bordered panel,
 	-- which gave a paragraph of thinking the same visual weight as a settings group.

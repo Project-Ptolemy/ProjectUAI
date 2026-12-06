@@ -246,7 +246,7 @@ return function(env)
 				-- Multi-part content: text segments go to content, thinking blocks to reasoning.
 				for _, piece in ipairs(part.content) do
 					if type(piece) == "table" then
-						if piece.type == "thinking" then
+						if piece.type == "thinking" or piece.type == "reasoning" then
 							local think = piece.thinking or piece.text
 							if type(think) == "string" and think ~= "" then
 								self.reasoning[#self.reasoning + 1] = think

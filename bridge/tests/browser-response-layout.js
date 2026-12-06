@@ -43,8 +43,9 @@ const { startBridge } = require('./helpers/bridge');
     const reasoning = '### Understand the space\n\nStart with the existing **paths, scale, and lighting**. Keep the walking route accessible and use the planting bed as the boundary for seating.\n\n### Keep the changes practical\n\n- Check the space beside the path before placing a bench.\n- Use one warm light instead of several competing lights.\n- Preserve the fountain and the main walking route.\n\nThe recommendation should be small enough to try without rebuilding the garden.';
     const answer = '## A quieter corner\n\nThe garden already has a lovely foundation. Keep the **stone path open** and use the planting bed to frame a small place to sit.\n\n### Three changes that work together\n\n1. **Add a low bench** beside the path, facing the garden.\n2. **Soften the edges** with a little planting around the seating.\n3. **Use one warm light** near the bench to make the space inviting.\n\nThe fountain and the main walking route can stay where they are.';
     state.agent.busy = true;
-    await push({ events: [event('user', { text: 'Help me make a quieter corner in this garden.' }), event('turn:start'),
-      event('assistant:text', { requestId: 'intro', text: introduction }),
+    const startedAt = Date.now() - 145000;
+    await push({ events: [event('user', { text: 'Help me make a quieter corner in this garden.', at: startedAt }), event('turn:start', { at: startedAt }),
+      event('assistant:text', { requestId: 'intro', text: introduction, final: false, intermediate: true }),
       event('assistant:reasoning', { requestId: 'plan', text: reasoning }),
       event('tool:call', { id: 'inspect', name: 'inspect_workspace', arguments: '{"path":"workspace.Garden"}' }),
     ] });
@@ -68,17 +69,21 @@ const { startBridge } = require('./helpers/bridge');
     const steps = [];
     for (let i = 0; i < 11; i++) steps.push(event('tool:call', { id: 'light-' + i, name: 'get_properties', arguments: JSON.stringify({ path: 'workspace.Garden.Light' + i }) }),
       event('tool:result', { id: 'light-' + i, name: 'get_properties', ok: true, text: 'Light inspected.', ms: 80 + i }));
-    await push({ events: [...steps, event('assistant:text', { requestId: 'plan', text: answer }), event('turn:end')] });
+    await push({ events: [...steps, event('assistant:text', { requestId: 'plan', text: answer, final: false, intermediate: false }),
+      event('turn:end', { at: startedAt + 145000 })] });
     state.agent.busy = false; await push();
-    await page.waitForFunction(() => document.querySelector('.activity-meta').textContent.includes('12 steps'));
+    await page.waitForFunction(() => document.querySelector('.activity-meta').textContent.includes('12 tool calls'));
     assert.equal(await page.locator('.response-turn').count(), 1, 'twelve tool steps still belong to one response');
-    assert.equal(await response.locator('.response-content>.message.agent').count(), 2);
+    assert.equal(await response.locator('.response-content>.message.agent').count(), 1);
+    assert.equal(await drawer.locator('.work-update>.body').textContent(), introduction);
+    assert.equal(await drawer.locator('.activity-title').textContent(), 'Worked for 2m 25s');
+    assert.equal(await drawer.locator('.tool-detail').count(), 0, 'folded calls defer their detailed rendering');
     assert.equal(await drawer.getAttribute('open'), null, 'completion keeps work details collapsed');
     assert.equal(await response.locator('.tool-call:visible').count(), 0);
-    const bounds = await response.evaluate(node => ({ answer: node.querySelector('.response-content').getBoundingClientRect().bottom, activity: node.querySelector('.response-activity').getBoundingClientRect().top }));
-    assert.ok(bounds.answer <= bounds.activity, 'the complete answer precedes activity');
+    const bounds = await response.evaluate(node => ({ answer: node.querySelector('.response-content').getBoundingClientRect().top, activity: node.querySelector('.response-activity').getBoundingClientRect().bottom }));
+    assert.ok(bounds.activity <= bounds.answer, 'the compact work disclosure precedes the final answer');
     await response.getByRole('button', { name: 'Copy response', exact: true }).click();
-    assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'), introduction + '\n\n' + answer, 'Copy response includes all answer prose and excludes internal work');
+    assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'), answer, 'Copy response includes the final answer');
     for (const theme of ['light', 'dark']) {
       await page.evaluate(value => UAI.theme.set(value), theme);
       await page.locator('#transcript').evaluate(node => { node.scrollTop = 0; });

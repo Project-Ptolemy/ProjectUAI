@@ -104,6 +104,28 @@ case("opening an activity keeps its header anchored as results finish", function
 	f.healthy(); view.destroy(); f.close()
 end)
 
+case("search can reveal progress inside work that is still being restored", function()
+	local f = F.ui(900, 650)
+	local session = f.env.require("agent/session").newThread()
+	for index = 1, 24 do session.emit("user", { text = "Older prompt " .. index }) end
+	session.emit("user", { text = "Review the fixture" })
+	session.emit("turn:start")
+	session.emit("assistant:text", { text = "Checking the garden path.", final = false, intermediate = true })
+	local id = session.log[#session.log].transcriptId
+	session.emit("assistant:text", { text = "The path is clear.", final = false, intermediate = false })
+	local replyId = session.log[#session.log].transcriptId
+	session.emit("turn:end")
+	local view = f.env.require("ui/chat/view").new(f.host)
+	view.attach(session)
+	check("search starts before the work update is restored", view.replaying and not view.rows[id])
+	check("the retained progress match can be selected", view.jumpTo(id))
+	Layout.settle(f.h, view, 0.7)
+	local update = view.rows[id]
+	check("the matching work opens on replay without resuming follow", update and update.run.isOpen() and not view.pinned)
+	check("a complete answer before a queued follow-up stays in the transcript", view.rows[replyId].root.Parent == view.scroll.instance)
+	f.healthy(); view.destroy(); f.close()
+end)
+
 case("completed call and child activity replay retains their original rows", function()
 	local f, session, view = setup()
 	session.busy = true

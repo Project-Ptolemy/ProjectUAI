@@ -253,11 +253,16 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
     const rows = page.locator('.tool-call');
     assert.equal(await rows.count(), 2);
     assert.equal(await rows.first().locator('.tool-status').textContent(), 'Running');
+    const activity = page.locator('.response-activity').filter({ has: page.locator('.tool-call') });
+    const tool = rows.first().locator(':scope > .tool');
+    await activity.locator(':scope > summary').click();
+    await tool.locator(':scope > summary').click();
     assert.equal(await rows.first().locator('.tool-code-input pre code').textContent(), code);
+    await tool.locator(':scope > summary').click();
     assert.match(await rows.last().locator('.tool-status').textContent(), /Done/);
     await post({ events: [{ kind: 'tool:error', id: 'shared', name: 'run_luau', ok: false, data: { status: 'aborted' }, text: 'Stopped.', sessionId: 's1' }] });
     await page.waitForFunction(() => document.querySelector('.tool-status').textContent === 'Stopped');
-    assert.equal(await rows.first().locator(':scope > .tool').getAttribute('open'), null);
+    assert.equal(await tool.getAttribute('open'), null);
     assert.equal(await rows.first().locator('.tool-outcome').textContent(), 'Stopped.');
 
     await post({ snapshot: [{ kind: 'tool:call', id: 'old', name: 'file_read', arguments: '{}' }], sessionId: 's1', state });

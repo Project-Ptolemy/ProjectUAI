@@ -111,9 +111,7 @@
     function ensureReasoning(entry) {
       if (entry.reasonBody) return;
       const details = node('details', 'thinking'), summary = node('summary', 'thinking-summary');
-      const heading = node('span', 'thinking-heading');
-      heading.append(node('span', 'thinking-title', 'Reasoning'), node('span', 'thinking-caption', 'How this response was approached'));
-      summary.append(heading, node('span', 'thinking-state', 'In progress'));
+      summary.append(node('span', 'thinking-title', 'Reasoning'), node('span', 'thinking-state', 'In progress'));
       entry.reasonBody = node('div', 'body reasoning-body rendered'); details.append(summary, entry.reasonBody);
       if (deps.onCopyReasoning) {
         const footer = node('div', 'thinking-footer'), copy = node('button', 'thinking-copy', 'Copy reasoning');

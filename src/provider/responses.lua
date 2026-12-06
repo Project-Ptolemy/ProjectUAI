@@ -386,7 +386,12 @@ return function(env)
 
 	-- One Responses object (streamed or whole) into the assembler shape the
 	-- chat adapter returns, so the loop cannot tell which lane answered.
-	local function assembleOutput(output)
+	local function outputLimited(response)
+		local details = response and response.incomplete_details
+		return type(details) == "table" and details.reason == "max_output_tokens" and not response.error
+	end
+
+	local function assembleOutput(output, limited)
 		local content, reasoning, calls = {}, {}, {}
 		for _, item in ipairs(type(output) == "table" and output or {}) do
 			if type(item) == "table" then
@@ -396,7 +401,7 @@ return function(env)
 							content[#content + 1] = part.text
 						end
 					end
-				elseif item.type == "function_call" then
+				elseif item.type == "function_call" and not limited then
 					if #calls >= sse.limits.calls then return "", "", {}, "tool call limit exceeded" end
 					local arguments = item.arguments == nil and "{}" or item.arguments
 					if type(arguments) ~= "string" then return "", "", {}, "tool arguments must be a string" end
@@ -423,9 +428,9 @@ return function(env)
 
 	function M.parse(body)
 		local completion = sse.completionDiagnostic("responses")
-		local content, reasoning, slots, order = {}, {}, {}, {}
+		local content, reasoning, reasoningDeltas, slots, order = {}, {}, {}, {}, {}
 		local usage, model, id, streamError, frames, responsesOutput = nil, nil, nil, nil, 0, nil
-		local completed = false
+		local completed, limited = false, false
 		local function slotFor(itemId, callId, outputIndex)
 			local keys = {}
 			if type(itemId) == "string" and itemId ~= "" then keys[#keys + 1] = "id:" .. itemId end
@@ -481,14 +486,20 @@ return function(env)
 			local kind = tostring(decoded.type or frame.event or "")
 			local response = type(decoded.response) == "table" and decoded.response or nil
 			local status = response and response.status
-			if kind == "response.failed" or kind == "response.incomplete" or kind == "response.cancelled"
-				or status == "failed" or status == "incomplete" or status == "cancelled" then
+			local capped = (kind == "response.incomplete" or (kind == "response.completed" and status == "incomplete"))
+				and (status == nil or status == "incomplete") and outputLimited(response)
+			if not capped and (kind == "response.failed" or kind == "response.incomplete" or kind == "response.cancelled"
+				or status == "failed" or status == "incomplete" or status == "cancelled") then
 				local detail = response and (response.error or response.incomplete_details)
 				streamError = streamError or sse.providerError({ error = detail or { message = "Responses request " .. tostring(status or kind) } }, "error")
 				return true
 			end
+			if limited then return true end
 			if kind == "response.output_text.delta" and type(decoded.delta) == "string" then
 				content[#content + 1] = decoded.delta
+			elseif (kind == "response.reasoning_summary_text.delta" or kind == "response.reasoning_text.delta")
+				and type(decoded.delta) == "string" then
+				reasoningDeltas[#reasoningDeltas + 1] = decoded.delta
 			elseif kind == "response.function_call_arguments.delta" then
 				local slot = slotFor(decoded.item_id, decoded.call_id, decoded.output_index)
 				argumentsFor(slot, decoded.delta, false)
@@ -513,9 +524,9 @@ return function(env)
 						end
 					end
 				end
-			elseif kind == "response.completed" and type(decoded.response) == "table" then
-				completed = true
-				local response = decoded.response
+			elseif (kind == "response.completed" or capped) and response then
+				completed, limited = not capped, capped
+				if limited then slots, order, responsesOutput = {}, {}, nil end
 				model = model or response.model
 				id = id or response.id
 				if type(response.usage) == "table" then usage = response.usage end
@@ -523,8 +534,8 @@ return function(env)
 				-- text already streamed as deltas, so a non-empty final output
 				-- replaces the accumulated partials rather than doubling them.
 				if type(response.output) == "table" then
-					responsesOutput = response.output
-					local finalContent, finalReasoning, finalCalls, finalError = assembleOutput(response.output)
+					if not limited then responsesOutput = response.output end
+					local finalContent, finalReasoning, finalCalls, finalError = assembleOutput(response.output, limited)
 					if finalError then error(finalError, 0) end
 					if finalContent ~= "" then content = { finalContent } end
 					if finalReasoning ~= "" then reasoning = { finalReasoning } end
@@ -556,15 +567,16 @@ return function(env)
 		return {
 			role = "assistant",
 			content = table.concat(content),
-			reasoning = table.concat(reasoning, "\n"),
+			reasoning = #reasoning > 0 and table.concat(reasoning, "\n") or table.concat(reasoningDeltas),
 			toolCalls = calls,
-			finish = completed and "stop" or nil,
+			finish = limited and "length" or completed and "stop" or nil,
+			stopReason = limited and "max_output_tokens" or nil,
 			model = model,
 			id = id,
 			usage = usage,
 			responsesOutput = responsesOutput,
 			frames = frames,
-			streamError = streamError or (not completed and completion.error() or nil),
+			streamError = streamError or (not completed and not limited and completion.error() or nil),
 		}
 	end
 
@@ -572,10 +584,11 @@ return function(env)
 		if type(decoded) ~= "table" then return nil end
 		local output = decoded.output
 		if type(decoded) == "table" and decoded.object == "response" and output == nil then output = {} end
-		local content, reasoning, calls, outputError = assembleOutput(output)
+		local limited = decoded.status == "incomplete" and outputLimited(decoded)
+		local content, reasoning, calls, outputError = assembleOutput(output, limited)
 		local usage = type(decoded.usage) == "table" and decoded.usage or nil
 		local responseError
-		if decoded.status and decoded.status ~= "completed" then
+		if decoded.status and decoded.status ~= "completed" and not limited then
 			responseError = sse.providerError({ error = decoded.error or decoded.incomplete_details
 				or { message = "Responses request " .. tostring(decoded.status) } }, "error")
 		end
@@ -584,11 +597,12 @@ return function(env)
 			content = content,
 			reasoning = reasoning,
 			toolCalls = calls,
-			finish = tostring(decoded.status or "completed") == "completed" and "stop" or nil,
+			finish = limited and "length" or (tostring(decoded.status or "completed") == "completed" and "stop" or nil),
+			stopReason = limited and "max_output_tokens" or nil,
 			model = decoded.model,
 			id = decoded.id,
 			usage = usage,
-			responsesOutput = decoded.output,
+			responsesOutput = not limited and decoded.output or nil,
 			frames = 0,
 			streamError = responseError or (outputError and ("malformed_stream: " .. outputError) or nil),
 		}
@@ -715,7 +729,7 @@ return function(env)
 			end
 			parsed = M.fromResponse(decoded)
 		end
-		if directOpenai(record) and not parsed.streamError then
+		if directOpenai(record) and not parsed.streamError and parsed.finish ~= "length" then
 			local items, why = M.itemsCopy(parsed.responsesOutput)
 			if not items then parsed.streamError = "malformed_stream: " .. tostring(why)
 			else parsed.responsesItems, parsed.responsesScope = items, historyScope(record) end
@@ -728,7 +742,7 @@ return function(env)
 		end
 		local hasText = util.trim(parsed.content) ~= ""
 		local hasCalls = #(parsed.toolCalls or {}) > 0
-		if not hasText and not hasCalls and util.trim(parsed.reasoning) == "" then
+		if not hasText and not hasCalls and util.trim(parsed.reasoning) == "" and parsed.finish ~= "length" then
 			local message = "the provider returned an empty completion"
 			registry.markFail(record, message)
 			return nil, message, res

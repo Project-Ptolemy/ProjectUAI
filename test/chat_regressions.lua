@@ -472,12 +472,14 @@ scenario("conversation icons stay transparent across message types", function()
 	message.toolRun(holder, 3)
 	message.toolCall(holder, { id = "audit-tool", name = "instance_find", group = "instance", risk = "read", arguments = "{}" }, 4)
 	message.subagent(holder, { id = "audit-agent", label = "Audit", task = "Inspect", preset = "read" }, 5)
-	for _, name in ipairs({ "BylineIcon", "SparkBadge", "RunIconBadge", "ToolIconBadge", "SubagentIconBadge" }) do
+	for _, name in ipairs({ "BylineIcon", "SparkBadge", "SubagentIconBadge" }) do
 		local icon = harness.byName(name, holder)
 		check(name .. " is present", icon ~= nil)
 		check(name .. " has no filled background", icon.BackgroundTransparency == 1)
 		check(name .. " has no badge corner", icon:FindFirstChildOfClass("UICorner") == nil)
 	end
+	check("work and tool rows use one disclosure glyph each", harness.byName("RunIconBadge", holder) == nil
+		and harness.byName("ToolIconBadge", holder) == nil)
 	check("assistant identity stays distinct from model attribution", harness.byName("Speaker", agent.root).Text == "Assistant")
 	check("assistant keeps request model attribution", harness.byName("ModelAttribution", agent.root).Text == "audit-model")
 	holder:Destroy()

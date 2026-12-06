@@ -3,10 +3,10 @@
 Use UAI in your browser while Roblox runs your tools and keeps the conversation.
 Run both on the same computer. The [Windows desktop app](../desktop/README.md)
 detects installed Node.js and offers a verified download if needed. Open the
-single Windows executable from the [latest release](https://github.com/Project-Ptolemy/ProjectUAI/releases/latest),
-complete Node setup, click **Start
-Cowork**, and load the updated UAI script. The browser opens and Roblox connects
-automatically on dedicated port **28791**. No terminal or token copying is needed.
+Windows executable, complete Node setup, click **Start Cowork**, and load the
+updated UAI script. The browser opens and Roblox connects automatically on
+dedicated port **28791**. No terminal or token copying is needed.
+[Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.1.1/UAI-Bridge-4.1.1-win-x64.exe)
 
 The bridge needs **Node.js 18 or newer** and has no production npm dependencies.
 
@@ -123,9 +123,9 @@ and reasoning counts remain available separately for UAI's usage accounting.
 
 ## Start in three steps
 
-1. **Start the desktop app.** Download the Windows executable from the
-   [official release](https://github.com/Project-Ptolemy/ProjectUAI/releases/latest).
-   Open **Workspace**, finish Node.js setup if requested, then click **Start Cowork**.
+1. **Start the desktop app.** Open the Windows executable. In **Workspace**,
+   finish Node.js setup if requested, then click **Start Cowork**.
+   [Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.1.1/UAI-Bridge-4.1.1-win-x64.exe)
 2. **Connect Roblox.** Load the updated UAI script on this computer. In
    **UAI → Cowork**, keep **Find desktop app automatically** enabled. Use
    **Reconnect** if discovery was disconnected. Credentials refresh automatically
@@ -152,21 +152,22 @@ update state before any restart it causes. The cache keeps the active version
 and recent entries, and prunes stale predecessors and quarantine folders.
 
 Publish `dist/bridge-release.json` and `dist/uai-bridge-package.json` on the same
-official `v4.1.1` GitHub release. Bridge-only releases may use a matching
-`bridge-v<version>` tag. Release 4.1.1 supplies the client, bridge,
-web UI and Windows app together; the Android companion retains its separate
-release. Generate the bundles with
+official `v4.2.0` GitHub release. Bridge-only releases may use a matching
+`bridge-v<version>` tag. The 4.1.1 Windows launcher installs the updated bridge
+independently. Generate the bundles with
 `node tools/build_bridge.js` after reviewing final bridge/web inputs, inspect
 the outputs, then run `node tools/build_bridge.js --check` and focused tests.
 Later releases must bump `bridge/release.js` and use the matching release tag.
 The release builder embeds OpenCode, MCP and support helpers into the original
-permitted root filenames so compatible installed updaters can verify and activate 4.1.1. Checkout,
-executor downloads and desktop payloads retain the separate source modules.
+permitted root filenames so compatible installed updaters can verify and activate
+the bridge package. Checkout, executor downloads and desktop payloads retain
+the separate source modules.
 
 Existing compatible installs receive bridge and web updates while idle.
 Refresh an open browser page to load changed web assets. The desktop's **Copy
-client script** uses its embedded client; update the desktop app to refresh that
-copy. See the [4.1.1 release guide](../docs/RELEASE_4_1_1.md),
+client script** uses the client bundled inside the installed executable. Use
+the published script for the current client. See the
+[4.2.0 release guide](../docs/RELEASE_4_2_0.md),
 [3.8.0 verification record](../docs/POLISH_2026_10.md),
 [3.6.5 verification](../docs/TESTING_3.6.5.md) and the earlier
 [bridge 3.6.2 record](../docs/TESTING_3.6.2.md).
@@ -202,8 +203,9 @@ and applies it on restart. An old 1.0 desktop ZIP needs one manual upgrade first
   conversations and tools in both modes; reconnecting never resends a message.
 - **Bridged requests have no overall time limit.** Cowork waits for completion,
   Stop, or a real provider/connection failure. This is permanent, with no timeout
-  setting. Individual status polls stay short and reuse the original request ID;
-  a stalled poll does not submit the provider request again.
+  setting. Once a final stream event arrives, Cowork reads trailing usage and
+  errors for up to five seconds. Individual status polls stay short and reuse
+  the original request ID. A stalled poll does not submit the provider request again.
   A missed or unusable desktop-discovery check pauses admission through that
   connection while accepted requests keep polling their verified endpoint.
   Recovery reuses the same job; Stop, turning off discovery, changed desktop

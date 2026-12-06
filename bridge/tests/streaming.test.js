@@ -213,7 +213,7 @@ test('provider stream errors remain terminal after partial output and later comp
     'event: error\ndata: overloaded',
     'data: {"error":{"message":"overloaded"}}',
     'data: {"type":"response.failed","response":{"status":"failed","error":{"message":"overloaded"}}}',
-    'data: {"type":"response.incomplete","response":{"incomplete_details":{"reason":"max_output_tokens"}}}',
+    'data: {"type":"response.incomplete","response":{"incomplete_details":{"reason":"content_filter"}}}',
     'data: {"type":"response.completed","response":{"status":"failed","error":{"message":"overloaded"}}}',
   ]) {
     const { events, view } = await run(t, (req, res) => {
@@ -223,6 +223,22 @@ test('provider stream errors remain terminal after partial output and later comp
     assert.equal(view.state, 'failed', frame);
     assert.match(view.error, /Provider stream failed/); assert.equal(view.body, undefined);
     assert.equal(done(events).state, 'failed'); assert.equal(done(events).sawText, true);
+  }
+});
+
+test('typed reasoning and output-limit prose retain their original channels', async t => {
+  const reasoning = { choices: [{ delta: { content: [{ type: 'reasoning', text: 'Think' }, { type: 'text', text: 'Answer' }] } }] };
+  const limited = { type: 'response.incomplete', response: { status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' },
+    output: [{ type: 'message', content: [{ type: 'output_text', text: 'Partial' }] }] } };
+  for (const [frames, text] of [[[reasoning, '[DONE]'], 'Answer'], [[limited], 'Partial']]) {
+    const { events, view } = await run(t, (req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.end(frames.map(frame => 'data: ' + (typeof frame === 'string' ? frame : JSON.stringify(frame)) + '\n\n').join(''));
+    });
+    assert.equal(view.state, 'completed');
+    assert.deepEqual(deltas(events).filter(event => event.channel === 'text').map(event => event.text), [text]);
+    assert.deepEqual(deltas(events).filter(event => event.channel === 'reasoning').map(event => event.text), text === 'Answer' ? ['Think'] : []);
+    assert.match(view.body, text === 'Partial' ? /max_output_tokens/ : /"type":"reasoning"/);
   }
 });
 
@@ -256,6 +272,24 @@ test('Cowork ignores caller timeouts and completes the original provider request
   assert.equal(relay.get(input.id).state, 'completed');
   assert.match(relay.get(input.id).body, /Finished thinking/);
   assert.equal(calls, 1);
+});
+
+test('terminal frames bound the connection drain and retain trailing usage or errors', async t => {
+  for (const lateError of [false, true]) {
+    let closed;
+    const providerClosed = new Promise(resolve => { closed = resolve; });
+    const { view } = await run(t, (req, res) => {
+      res.on('close', closed);
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write('data: {"choices":[{"delta":{"content":"Partial"},"finish_reason":"stop"}]}\n\n');
+      res.write('data: {"usage":{"completion_tokens":9}}\n\n');
+      if (lateError) res.write('event: error\ndata: Upstream failed\n\n');
+    }, { completionDrainMs: 80 });
+    await providerClosed;
+    assert.equal(view.state, lateError ? 'failed' : 'completed');
+    if (lateError) assert.match(view.error, /Upstream failed/);
+    else assert.match(view.body, /completion_tokens":9/);
+  }
 });
 
 test('an unlimited quiet provider job remains stoppable and cannot be resubmitted', async t => {

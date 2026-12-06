@@ -368,7 +368,8 @@ return function(env)
 		end
 		accounting.attach(result)
 		if cancelled() then return nil, "aborted" end
-		if util.trim(result.content) == "" and #result.toolCalls == 0 then
+		if util.trim(result.content) == "" and #result.toolCalls == 0
+			and (result.finish == "content_filter" or (result.finish ~= "length" and util.trim(result.reasoning) == "")) then
 			local message = result.finish == "content_filter" and "Gemini filtered this response" or "Gemini returned no answer or function call"
 			registry.markFail(record, message); return nil, message, response
 		end

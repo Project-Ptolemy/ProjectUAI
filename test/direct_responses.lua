@@ -320,6 +320,38 @@ case("incomplete streams, partial tools and quota errors remain terminal", funct
 	end
 end)
 
+case("recognized output limits preserve prose and thinking without partial calls or replay state", function()
+	for _, streamed in ipairs({ true, false }) do
+		local f = fixture()
+		local terminal = f.response({ message("The partial answer"), { type = "function_call", call_id = "partial",
+			name = "read_fixture", arguments = '{"target":' } }, "incomplete")
+		terminal.incomplete_details = { reason = "max_output_tokens" }
+		if not streamed then
+			terminal.output[3] = { type = "reasoning", summary = { { type = "summary_text", text = "Checked the context." } } }
+		end
+		f.handler(function()
+			local body = f.h.json.encode(terminal)
+			if streamed then
+				local frames = {
+					{ type = "response.reasoning_summary_text.delta", delta = "Checked the context." },
+					{ type = "response.output_text.delta", delta = "The partial" },
+					{ type = "response.function_call_arguments.delta", item_id = "partial", delta = '{"target":' },
+					{ type = "response.incomplete", response = terminal },
+				}
+				local parts = {}
+				for _, frame in ipairs(frames) do parts[#parts + 1] = "data: " .. f.h.json.encode(frame) .. "\n\n" end
+				body = table.concat(parts)
+			end
+			return { StatusCode = 200, Body = body }
+		end)
+		local result = assert(f.complete({ stream = streamed }))
+		check("known limit exposes the terminal reason and available text", result.finish == "length"
+			and result.stopReason == "max_output_tokens" and result.content == "The partial answer" and result.reasoning == "Checked the context.")
+		check("truncated calls and opaque response history are never exposed", #result.toolCalls == 0 and result.responsesItems == nil and #f.sent == 1)
+		f.done()
+	end
+end)
+
 case("in-flight route changes and missing hashing prevent mis-scoped replay", function()
 	local f = fixture()
 	f.handler(function()

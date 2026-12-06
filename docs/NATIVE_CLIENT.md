@@ -1,6 +1,6 @@
 # Native client features and limits
 
-Current native feature reference for **4.1.1**.
+Current native feature reference for **4.2.0**.
 For a shorter introduction, start with [Getting started](GETTING_STARTED.md).
 Internal APIs are described in
 [SPEC.md](../SPEC.md); verification and native-device scenarios are in
@@ -23,6 +23,10 @@ It preserves Unicode excerpts and searches user/assistant text, excluding system
 and tool context. **Export conversation** freezes a Markdown snapshot, previews it,
 and offers clipboard or verified file output. See [Conversations](CONVERSATIONS.md)
 for retention limits and what an export includes.
+
+Expand **Worked for** above an answer to review progress, reasoning and tool
+activity. Each call opens to show its input and result. A search match inside
+the work history opens its row automatically.
 
 New, reset and empty imported configurations start without a provider. Choose
 a hosted, free or local service from the Providers library. Release 4.1.1 removes

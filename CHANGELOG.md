@@ -1,5 +1,28 @@
 # Changelog
 
+## 4.2.0 - Chat activity and response reliability
+
+December 6, 2026. Roblox client and Cowork bridge: **4.2.0**.
+The **4.1.1** Windows launcher can install the updated Cowork bridge.
+
+- Group reasoning, progress updates and tool calls under a compact **Worked for**
+  row above each answer in Roblox and Cowork. Open individual calls to inspect
+  input and results. Conversation search opens the work row for a matching update.
+- Report reasoning-only completions as incomplete across Chat Completions,
+  Messages, Responses and Gemini. Keep partial answers visible when an output
+  limit stops generation, with a separate notice explaining the limit.
+- Keep explicitly marked reasoning out of answer text and retain Responses
+  reasoning delivered only through stream deltas. Cowork settles a stream that
+  sent its final event and left the HTTP connection open.
+- Reserve one UAI instance per Roblox client during startup, replacement and
+  unload, including across isolated globals and without `getgenv`.
+- Recover a missing Cowork or Android relay result with a bounded check of the
+  same job and preview cursor. Report a confirmed relay restart without
+  submitting the inference again.
+- Add the ScriptBlox review badge to the README.
+
+See [release notes](docs/RELEASE_4_2_0.md).
+
 ## 4.1.1 - Provider retirement, Zen fixes and request limits
 
 November 22, 2026. Client, bridge package and Windows desktop: **4.1.1**.

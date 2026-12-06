@@ -24,11 +24,18 @@ const BROWSER_REPLAY_JOBS = 32;
 const BROWSER_REPLAY_FRAMES = 4096;
 const BROWSER_REPLAY_BYTES = 7 * 1024 * 1024;
 
+function responsesOutputLimit(frame, type) {
+  const response = frame?.response, status = response?.status;
+  return (type === 'response.incomplete' || type === 'response.completed' && status === 'incomplete')
+    && (status == null || status === 'incomplete') && !frame?.error && !response?.error
+    && response?.incomplete_details?.reason === 'max_output_tokens';
+}
+
 // Requests live independently of the short executor polls. IDs are never reused
 // during a server lifetime, even after response bodies expire.
 function createInference({ publish = () => {}, maxBytes = 16 * 1024 * 1024,
   deliverableMax = DELIVERABLE_MAX, retentionMs = 300000, maxJobs = 10000,
-  maxActive = 16, maxTotalBytes = 64 * 1024 * 1024, legacy = false,
+  maxActive = 16, maxTotalBytes = 64 * 1024 * 1024, legacy = false, completionDrainMs = 5000,
   prepareBody = body => body, maxRequestBytes = 32 * 1024 * 1024, maxActiveRequestBytes = 64 * 1024 * 1024, opencode, kilo, cline } = {}) {
   const jobs = new Map();
   // A previously seen ID must never become resubmittable, even after its job is
@@ -51,6 +58,8 @@ function createInference({ publish = () => {}, maxBytes = 16 * 1024 * 1024,
 
   function finish(job, state, error) {
     if (job.state !== 'running') return;
+    clearTimeout(job.completionTimer);
+    job.completionTimer = undefined;
     job.state = state;
     job.error = error && state !== 'cancelled' ? help(error) : error;
     job.finishedAt = Date.now();
@@ -161,7 +170,7 @@ function createInference({ publish = () => {}, maxBytes = 16 * 1024 * 1024,
       if (frame.delta) out.push({ channel: 'tool', text: { argsDelta: frame.delta.slice(0, 4096) } });
       return out;
     }
-    if (frame.type === 'response.completed' && frame.response && typeof frame.response === 'object') {
+    if ((frame.type === 'response.completed' || responsesOutputLimit(frame, frame.type)) && frame.response && typeof frame.response === 'object') {
       // Some gateways emit only the final output. Fill missing channels, but
       // never append the final copy to text already delivered as deltas.
       for (const item of Array.isArray(frame.response.output) ? frame.response.output : []) {
@@ -194,8 +203,14 @@ function createInference({ publish = () => {}, maxBytes = 16 * 1024 * 1024,
       const d = choice && choice.delta;
       if (!d || typeof d !== 'object') continue;
       if (typeof d.content === 'string' && d.content) out.push({ channel: 'text', text: d.content });
-      const reasoning = d.reasoning_content != null ? d.reasoning_content : d.reasoning;
-      if (typeof reasoning === 'string' && reasoning) out.push({ channel: 'reasoning', text: reasoning });
+      if (Array.isArray(d.content)) for (const piece of d.content) {
+        const thought = piece?.type === 'thinking' || piece?.type === 'reasoning';
+        const text = thought ? piece.thinking ?? piece.text : piece?.text;
+        if (typeof text === 'string' && text) out.push({ channel: thought ? 'reasoning' : 'text', text });
+      }
+      const reasoning = d.reasoning_content ?? d.reasoning ?? d.thinking ?? choice.reasoning_content ?? choice.reasoning;
+      const thought = typeof reasoning === 'string' ? reasoning : reasoning?.text ?? reasoning?.thinking;
+      if (typeof thought === 'string' && thought) out.push({ channel: 'reasoning', text: thought });
       for (const call of Array.isArray(d.tool_calls) ? d.tool_calls : []) {
         const fn = call && call.function;
         if (!fn) continue;
@@ -215,10 +230,8 @@ function createInference({ publish = () => {}, maxBytes = 16 * 1024 * 1024,
     if (parsed.type === 'message_start' && parsed.message && typeof parsed.message.model === 'string') job.model = parsed.message.model;
     if (parsed.response && typeof parsed.response.model === 'string') job.model = parsed.response.model;
     if (parsed.type === 'message_stop') job.sseDone = true;
-    if (parsed.type === 'response.completed' && parsed.response && typeof parsed.response === 'object') job.sseDone = true;
-    // Match the native adapters for compatible gateways that close after the
-    // final reason without sending a separate sentinel. Completion still waits
-    // for EOF, and a later streamed provider error remains terminal.
+    if ((parsed.type === 'response.completed' || responsesOutputLimit(parsed, parsed.type)) && parsed.response && typeof parsed.response === 'object') job.sseDone = true;
+    // Compatible gateways can finish with a final reason and no separate sentinel.
     if (Array.isArray(parsed.choices) && typeof parsed.choices[0]?.finish_reason === 'string' && parsed.choices[0].finish_reason) job.sseDone = true;
     if (parsed.type === 'message_delta' && typeof parsed.delta?.stop_reason === 'string' && parsed.delta.stop_reason) job.sseDone = true;
     // Google ends with finishReason rather than a [DONE] event. The adapter
@@ -320,6 +333,7 @@ function createInference({ publish = () => {}, maxBytes = 16 * 1024 * 1024,
     for (const [name, value] of url.searchParams) if (/key|token|secret|auth/i.test(name)) secrets.push(value);
     const streamFailure = (parsed, name) => {
       const type = typeof parsed?.type === 'string' ? parsed.type : name;
+      if (name !== 'error' && name !== 'response.failed' && name !== 'response.cancelled' && responsesOutputLimit(parsed, type)) return null;
       const failed = ['error', 'response.failed', 'response.incomplete', 'response.cancelled'].includes(type)
         || ['error', 'response.failed', 'response.incomplete', 'response.cancelled'].includes(name)
         || !!parsed?.error || ['failed', 'incomplete', 'cancelled'].includes(parsed?.response?.status);
@@ -405,8 +419,14 @@ function createInference({ publish = () => {}, maxBytes = 16 * 1024 * 1024,
           request.destroy(); return;
         }
         consume(decoder.write(chunk));
+        // Drain trailing usage and errors, then release connections left open after
+        // a terminal frame. A stream still producing its answer has no deadline.
+        if (job.state === 'running' && job.sseDone && !job.completionTimer) {
+          job.completionTimer = setTimeout(() => { settleResponse(); request.destroy(); }, completionDrainMs);
+          job.completionTimer.unref?.();
+        }
       });
-      response.on('end', () => {
+      function settleResponse() {
         if (job.state !== 'running') return;
         consume(decoder.end());
         if (job.state !== 'running') return;
@@ -422,7 +442,8 @@ function createInference({ publish = () => {}, maxBytes = 16 * 1024 * 1024,
         else if (Buffer.byteLength(JSON.stringify({ ...view(job), state: 'completed', body: job.body })) > deliverableMax) {
           finish(job, 'failed', 'Provider response exceeds the deliverable limit after JSON encoding; it will not be resubmitted');
         } else finish(job, 'completed');
-      });
+      }
+      response.on('end', settleResponse);
       response.on('error', () => finish(job, 'failed', 'Provider response connection closed'));
     });
     job.request = request;

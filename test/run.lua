@@ -4874,6 +4874,7 @@ scenario("a turn's tool calls arrive as one foldable block", function()
 			step = step + 1
 			if step <= #paths then
 				return { StatusCode = 200, Body = chatBody({
+					content = step == 1 and "I will check the tree." or nil,
 					reasoning = "Checking " .. paths[step] .. ".",
 					toolCalls = { toolCall("t" .. tostring(step), "instance_get",
 						{ path = paths[step] }) },
@@ -4905,7 +4906,12 @@ scenario("a turn's tool calls arrive as one foldable block", function()
 
 	local header = harness.byName("RunHeader", runs[1])
 	truthy("the block has a header", header ~= nil)
-	contains("counting the run", harness.textOf(header), "5 tools")
+	contains("counting the run", harness.textOf(header), "5 tool calls")
+	contains("completed turn reports elapsed time", harness.textOf(header), "Worked for")
+	check("intermediate prose is inside the disclosure", #harness.allByName("WorkUpdate", runs[1]), 1)
+	local transcript = harness.byName("Transcript")
+	local final = harness.byName("Agent", transcript)
+	truthy("answer remains outside the work disclosure and follows it", final and final.Parent == transcript and final.LayoutOrder > runs[1].LayoutOrder)
 
 	local calls = harness.byName("Calls", runs[1])
 	check("activity stays compact until explicitly opened", calls.Visible, false)
@@ -7459,7 +7465,7 @@ scenario("the what's new modal renders every release on wide and narrow viewport
 	contains("and the improved ones", text, "Improved")
 	contains("and the fixed ones", text, "Fixed")
 	local latest = changelog.latest()
-	check("the release candidate is the latest entry", latest.version, "4.1.1")
+	check("the release candidate is the latest entry", latest.version, "4.2.0")
 	local latestCard = harness.byName("Release_" .. latest.version, modal.content)
 	truthy("the latest release has its own card", latestCard ~= nil)
 	local latestText = harness.textOf(latestCard)
