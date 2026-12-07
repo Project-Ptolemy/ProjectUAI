@@ -24,7 +24,7 @@ or use a custom endpoint. Choosing a card prepares a draft; **Save** applies it.
 | Local server | A reachable server URL and model; authentication depends on that server. |
 
 New, reset and empty imported configurations start without a provider. Release
-4.1.1 removes retired community access and migrates personal HCNSEC connections
+4.1.1 removes retired community access and migrates legacy personal HCNSEC connections
 to custom endpoints. See [provider migration](providers/migration.md) for upgrades
 and [provider guides](providers/README.md) for service-specific steps.
 

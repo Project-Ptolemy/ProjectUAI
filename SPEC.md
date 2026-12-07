@@ -3,12 +3,12 @@
 Release: **Project UAI client and Cowork bridge 4.2.0 — December 6, 2026**.
 Chat groups work above the answer and reports incomplete provider replies.
 The Windows launcher at 4.1.1 uses its existing independent bridge updater.
-Project UAI Free and HCNSEC presets are retired; community
-credentials and automatic free routing are removed. Personal HCNSEC connections
-migrate to custom endpoints with their settings preserved. OpenCode Zen receives
-scoped direct compatibility, dynamic public catalog eligibility and native
-routing fixes. Global and per-provider request-per-minute limits share inference
-capacity across concurrent conversations.
+Project UAI Free is retired along with community credentials and automatic free
+routing. HCNSEC is available as a personal-key preset in the Free gallery.
+Legacy personal HCNSEC connections migrate to custom endpoints with their
+settings preserved. OpenCode Zen receives scoped direct compatibility, dynamic
+public catalog eligibility and native routing fixes. Global and per-provider
+request-per-minute limits share inference capacity across concurrent conversations.
 Accepted bridge requests survive transient discovery failures,
 long conversations avoid repeated context/rendering work, script mods declare native
 workspace panels, and handheld sizing stays compact across input/layout changes.
@@ -508,17 +508,18 @@ never submits a corrective native prompt or approves desktop execution. Mixed to
 batches retain provider order even when MCP calls arrive out of order.
 Capability and catalog data cannot survive a changed connection.
 
-Project UAI Free (`projectuai-free`) and HCNSEC (`hcnsec`) are retired presets in
-4.1.1. No bundled credential, community-key restoration, schedule gate, latency
-probe or automatic free-routing preference remains. Other free routes retain
-their normal provider contracts; free model choices keep their subdued green
-rounded outline in menus, distinct from selection.
+The highlighted HCNSEC card leads the Free tier. Its `hcnsec-personal` preset
+requires a personal Bearer API key and provides a signup link in the setup guide.
+Project UAI Free (`projectuai-free`) and the legacy HCNSEC preset (`hcnsec`) were
+retired in 4.1.1 along with bundled credentials, community-key restoration, the
+schedule gate, latency probes and automatic free routing. Free model choices use
+a subdued green rounded outline in menus, distinct from selection.
 
 `runtime/provider_retirement` recognizes retired distributed keys using one-way
 fingerprints only. Configuration load, replacement, save and import remove
 community-only records and saved community references, strip recognized retired
-keys, and migrate personal HCNSEC entries to custom providers. Surviving keys keep
-their aligned names, pauses, accounting IDs and selection policy; unrelated
+keys, and migrate legacy personal HCNSEC entries to custom providers. Surviving
+keys keep their aligned names, pauses, accounting IDs and selection policy; unrelated
 provider configuration is preserved. Removing a pinned community key requires
 an explicit reviewed connection Save before using surviving personal keys.
 Provider IDs, active selection, fallback

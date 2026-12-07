@@ -178,13 +178,13 @@ replacement by a script that remains active.
 
 ## Retired community access
 
-Release **4.1.1** removes Project UAI Free and the HCNSEC preset. The client no
+Release **4.1.1** retired Project UAI Free and the legacy HCNSEC preset. The client no
 longer contains or reconstructs their distributed credentials. One-way
 fingerprints recognize historical keys so migration can remove them from live
 pools and new saves or exports without retaining a reversible key copy.
 
-Community-only connections and saved community references are removed. Personal
-HCNSEC accounts become custom endpoints; surviving personal keys retain their
+Community-only connections and saved community references are removed. Legacy
+personal HCNSEC connections become custom endpoints; surviving personal keys retain their
 names, pause states, selection and accounting identities. Mixed pools lose only
 recognized community credentials; removal of a pinned community key requires a
 reviewed connection Save before personal keys can be used. Encrypted payloads are verified and unlocked

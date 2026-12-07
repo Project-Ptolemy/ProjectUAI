@@ -22,10 +22,9 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Project-Ptolemy/Proje
 3. Choose a tool permission mode under the composer and send your first message.
 
 **No provider is added automatically.** Choose a hosted service, an available free
-route, or a local server from Providers. Release 4.1.1 retires Project UAI Free
-and the HCNSEC preset: community connections are removed, while personal HCNSEC
-connections become custom endpoints with their settings preserved.
-See [provider migration](docs/providers/migration.md).
+route, or a local server from Providers. The highlighted HCNSEC preset leads the
+Free tier and uses your personal API key.
+[HCNSEC setup](docs/providers/hcnsec.md) · [Provider migration](docs/providers/migration.md)
 
 Set **Requests per minute** under **Settings → Behaviour → Model requests** to match your service's
 quota, such as 1, 2 or 10. Each provider can also have its own limit. `0` leaves

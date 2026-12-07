@@ -1,9 +1,8 @@
 # Provider upgrades and retired community access
 
-Release **4.1.1** removes Project UAI Free and the HCNSEC preset from the provider
-library. The client no longer contains a community credential, restores shared
-access, checks community hours, or performs automatic free-routing probes.
-Other hosted, free and local providers remain available.
+Release **4.1.1** retired Project UAI Free and the legacy HCNSEC preset along
+with shared credentials, community hours and automatic free-routing probes.
+The current HCNSEC preset uses a personal API key. [HCNSEC setup](hcnsec.md)
 
 Migration runs on configuration load, replacement and import. It performs no
 model discovery or inference. Empty setups stay empty; the client never adds a

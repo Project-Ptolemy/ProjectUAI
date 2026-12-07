@@ -30,7 +30,7 @@ the work history opens its row automatically.
 
 New, reset and empty imported configurations start without a provider. Choose
 a hosted, free or local service from the Providers library. Release 4.1.1 removes
-retired community access and converts personal HCNSEC records to custom endpoints;
+retired community access and converts legacy personal HCNSEC records to custom endpoints;
 see [provider migration](providers/migration.md).
 Chat and Quick Chat disable sending until an enabled provider can be used. The
 setup notice explains the steps and opens Providers directly. Blocked submissions

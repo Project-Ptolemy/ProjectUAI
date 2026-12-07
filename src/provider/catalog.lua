@@ -51,6 +51,25 @@ return function(env)
 	M.presets = {
 		-- Free to start -------------------------------------------------------
 		{
+			-- Legacy hcnsec records keep their existing retirement migration.
+			id = "hcnsec-personal",
+			label = "HCNSEC",
+			tier = "free",
+			order = 1,
+			description = "An OpenAI-compatible gateway with access tied to your HCNSEC account.",
+			cost = "Free to start \194\183 personal API key",
+			tags = { "hcnsec", "gateway", "chat", "account", "free" },
+			baseUrl = "https://api.hcnsec.cn/v1",
+			authStyle = "bearer",
+			claudeUa = false,
+			keyHint = "Your personal HCNSEC API key",
+			docs = "https://api.hcnsec.cn/sign-up?aff=jE3w",
+			note = "Sign up for HCNSEC using the link above, add your personal API key and fetch models or enter an exact model ID. Check your HCNSEC account for available models, quotas and prices.",
+			badge = "Free to start",
+			badgeTone = "good",
+			highlight = true,
+		},
+		{
 			id = "agentrouter",
 			label = "AgentRouter",
 			tier = "free",
@@ -72,7 +91,6 @@ return function(env)
 			noteHighlight = "a GitHub account at least 1 year old",
 			badge = "Free tier",
 			badgeTone = "good",
-			highlight = true,
 		},
 		{
 			id = "zen",
@@ -96,7 +114,6 @@ return function(env)
 			featuredOrder = 3,
 			badge = "Free models",
 			badgeTone = "good",
-			highlight = true,
 		},
 		{
 			id = "openrouter",
@@ -1182,9 +1199,7 @@ return function(env)
 		return "Paid", "neutral"
 	end
 
-	-- One tier, in display order. The gallery never sorts on its own: the order in
-	-- this file is the editorial order, and a caller that re-sorts by label would put
-	-- AgentRouter somewhere in the middle of the free list.
+	-- The gallery uses the display order defined here for each tier.
 	function M.byTier(tier)
 		local out = {}
 		for _, preset in ipairs(M.presets) do

@@ -30,9 +30,12 @@ For other connections, see [AgentRouter](../AGENTROUTER.md),
 [Kilo quota recovery](../KILO_TUNNEL.md), [Cline desktop setup](../CLINE_TUNNEL.md)
 and the [provider compatibility contract](../PROVIDER_COMPATIBILITY.md).
 
-Release 4.1.1 removes Project UAI Free and the HCNSEC preset. Existing community
-connections are removed; personal accounts become custom endpoints. See
-[provider migration](migration.md) for saved configurations and old exports.
+The highlighted HCNSEC preset leads the Free tier and uses a personal API key.
+[HCNSEC setup](hcnsec.md)
+
+Release 4.1.1 retired Project UAI Free and the legacy HCNSEC preset. Migration
+removes community connections and converts legacy personal HCNSEC connections
+to custom endpoints. [Provider migration](migration.md)
 
 The external documentation and unauthenticated model catalogs for the seven
 vendor guides above were checked on October 25, 2026. Paid inference was not exercised.

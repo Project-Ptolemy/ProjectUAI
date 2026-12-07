@@ -409,10 +409,10 @@ from the free CLI catalog.
 
 ### Retired community provider
 
-Release 4.1.1 removes Project UAI Free and the HCNSEC preset. The client contains
+Release 4.1.1 retired Project UAI Free and the legacy HCNSEC preset. The client contains
 no shared credential, schedule gate or automatic free-routing probes. Migration
 removes community-only records and references, strips recognized historical
-community keys using one-way fingerprints, and converts personal HCNSEC records
+community keys using one-way fingerprints, and converts legacy personal HCNSEC records
 to custom endpoints with their configuration retained.
 
 Load, save, replacement and import apply the same policy after credential decoding

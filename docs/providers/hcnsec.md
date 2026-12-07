@@ -1,8 +1,14 @@
-# The HCNSEC preset has been retired
+# HCNSEC
 
-Release 4.1.1 removes this preset and its former community-access route. Existing
-personal connections become custom endpoints with their keys and settings
-preserved; community-only connections are removed.
+Open **Providers > Add a provider** and select the highlighted **HCNSEC** card at
+the top of the Free tier.
 
-Read [provider migration](migration.md) for upgrades and old exports, or
-[custom endpoints](custom-endpoints.md) for personal connection setup.
+1. Create an account and obtain your personal API key.
+   [HCNSEC signup (referral)](https://api.hcnsec.cn/sign-up?aff=jE3w)
+2. Open **Manage API keys**, add your key and choose **Apply**.
+3. Fetch models or enter an exact model ID, then save the provider.
+
+The preset uses `https://api.hcnsec.cn/v1`, Chat Completions and Bearer
+authentication. Check your HCNSEC account for available models, quotas and prices.
+
+[Key management](key-management.md) · [Provider migration](migration.md)

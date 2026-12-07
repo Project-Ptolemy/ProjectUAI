@@ -522,7 +522,6 @@ return function(env)
 		})
 
 		local function buildCard(parent, preset, index)
-			local included = preset.free == true
 			local actionHeight = theme.text.label.height + theme.space.xs * 2
 			local card = P.rowButton(parent, {
 				name = "Choice_" .. tostring(preset.id),
@@ -534,7 +533,7 @@ return function(env)
 				bg = theme.color.surfaceRaised,
 				bgHover = theme.color.surfaceHover,
 				stroke = true,
-				strokeColor = included and P.freeModelOutline(theme.color.surfaceRaised) or theme.color.borderSubtle,
+				strokeColor = preset.highlight and P.freeModelOutline(theme.color.surfaceRaised) or theme.color.borderSubtle,
 				strokeWidth = theme.stroke.hair,
 				layoutOrder = index,
 				onClick = function() choose(preset) end,
@@ -570,7 +569,7 @@ return function(env)
 			local stop = summary:find(". ", 1, true)
 			if stop then summary = summary:sub(1, stop) end
 			local requirement = tostring(preset.noteHighlight or "")
-			if not included and requirement ~= "" and not summary:find(requirement, 1, true) then
+			if requirement ~= "" and not summary:find(requirement, 1, true) then
 				if tostring(preset.description):find(requirement, 1, true) then
 					summary = preset.description
 				else
