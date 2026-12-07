@@ -1,8 +1,9 @@
 # Project UAI — contract
 
-Release: **Project UAI Roblox client 4.2.1 — December 7, 2026**.
-Chat keeps question context visible, disclosure arrows rotate, and What's New
-loads older release cards on demand. The Cowork bridge is at 4.2.0.
+Release: **Project UAI Roblox client 4.2.2 — December 8, 2026**.
+Micro-goals, Master Vault, Tools and the UI Mods workspace and manager have
+updated native layouts. The standalone UI LIB integration is archived for
+new agent work. The Cowork bridge is at 4.2.0.
 The Windows launcher at 4.1.1 uses its existing independent bridge updater.
 Project UAI Free is retired along with community credentials and automatic free
 routing. HCNSEC is available as a personal-key preset in the Free gallery.
@@ -218,6 +219,8 @@ sidebar profile uses Roblox headshots with a readable initial, display name,
 username and game. Motion is owned, reversible,
 and reduced-motion aware; cleanup settles active transitions exactly.
 See `docs/UI_LIBRARY.md` for the public API.
+The library is archived for new agent work as of 4.2.2. Existing scripts
+continue loading its published bundle at the same URL.
 
 The library's `SeasonalTheme` preference defaults to true. Ordinary saved
 palettes temporarily resolve to Halloween October 30–November 2, Christmas
@@ -238,9 +241,9 @@ same window lifecycle as existing controls. Scripts declare domain values and
 callbacks instead of implementing these components locally.
 
 `node tools/build_ui_lib.js` deterministically generates the library, SHA-256
-manifest, and `runtime/ui_library_docs` from that guide. The read-only
-`ui_library_docs` tool supplies bounded UTF-8 pages, and main/subagent prompts
-require this library for new script UIs. No UI is mounted by reading the guide.
+manifest, and `archive/ui-library/ui_library_docs.lua` from that guide. The
+dedicated reference tool and the main/subagent authoring instructions are
+archived. The project scaffold offers the basic starter.
 Imports validate known fields before applying and are silent by default.
 Cleanup must release global input listeners, gestures, key holds, owned tasks,
 overlays and script resources, including replacement by the same window Id.

@@ -51,7 +51,7 @@ function run(label, command, args) {
 
 report(false);
 if (!verifyOnly) {
-  run('Standalone UI library build and agent reference', process.execPath, ['tools/build_ui_lib.js']);
+  run('Standalone UI library build and archived reference', process.execPath, ['tools/build_ui_lib.js']);
   run('Native bundle build', luajit, ['tools/bundle.lua', '--native']);
   run('Generated native tool catalog', process.execPath, ['tools/build_site.js']);
 }

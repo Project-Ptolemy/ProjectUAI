@@ -29,8 +29,8 @@ Helper/
 
 Read the proposed files with `project_patch_read`, then pass the ID as `patch_id`
 to `project_patch_apply`. Scaffolding and reading do not write or execute source.
-This template contains configuration and a passing behavioral test; it creates no
-interface. New script interfaces must use Project UAI UI LIB and its lifecycle.
+This basic template contains an entry module, configuration and a behavioral
+test. The [UI LIB interface starter](../archive/ui-library/README.md) is archived.
 
 The manifest format is:
 

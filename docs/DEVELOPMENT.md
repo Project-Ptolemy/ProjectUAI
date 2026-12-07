@@ -3,8 +3,8 @@
 Read [AGENTS.md](../AGENTS.md) and [SPEC.md](../SPEC.md) before changing the client.
 Source modules use a LuaJIT-compatible Luau dialect and one factory per module:
 `return function(env) ... end`. Runtime modules do not depend on UI or transport.
-The established client UI uses `src/ui`; new script interfaces use
-[Project UAI UI LIB](UI_LIBRARY.md).
+The client UI uses `src/ui`. The [UI LIB archive](../archive/ui-library/README.md)
+has maintenance resources for existing standalone interfaces.
 
 ## Repository map
 
@@ -17,7 +17,7 @@ The established client UI uses `src/ui`; new script interfaces use
 | `src/agent/` | Conversations, prompts, permissions, tool dispatch and accounting |
 | `src/tools/` | Model-facing tools |
 | `src/ui/` | Existing Roblox application |
-| `ui-lib/` | Standalone script UI library and examples |
+| `ui-lib/` | Archived standalone script UI library and examples |
 | `vault/` | Reviewed Markdown starters for the native Master Vault |
 | `mods/` | Portable visual and full-access script mod examples |
 | `bridge/`, `desktop/` | Browser/local bridge and Windows launcher |

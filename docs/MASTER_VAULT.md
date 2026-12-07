@@ -2,8 +2,8 @@
 
 Master Vault is Project UAI's native collection of reusable technical knowledge.
 Keep working recipes, bug fixes, observed remote contracts, instance
-configurations and project decisions as searchable Markdown notes. The 4.0.0
-starter library provides 13 sourced references and templates, including a small
+configurations and project decisions as searchable Markdown notes. The
+starter library provides 12 sourced references and templates, including a small
 trainable numeric neural network.
 
 User notes are ordinary UTF-8 `.md` files under `UAI/vault/notes/` in the executor

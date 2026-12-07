@@ -5,6 +5,12 @@ factory module convention, and separation between runtime logic and presentation
 
 ## Script interfaces
 
+Project UAI UI LIB is archived for new work as of 4.2.2. Preserve existing
+library integrations and their cleanup contracts. The published loader and
+maintenance guide remain available for those scripts. See the
+[archive](archive/ui-library/README.md) for restoration notes.
+
+<!-- Archived UI LIB authoring requirements
 Use our **Project UAI UI LIB** for new script-owned interfaces. Read
 [docs/UI_LIBRARY.md](docs/UI_LIBRARY.md), especially Quickstart, Controls, and
 Lifecycle. Load the published bundle from:
@@ -26,6 +32,7 @@ do not duplicate a component in individual scripts. Explicit requests to modify
 an existing custom UI can preserve that interface. The current agent client in
 `src/ui` is a separate, established application; this library is not a mandate to
 redesign or migrate it.
+-->
 
 ## Generated artifacts and verification
 
@@ -36,7 +43,7 @@ before retesting. This order is an explicit project requirement.
 
 Run `node tools/build_ui_lib.js` after library or guide changes, then
 `luajit test/ui_library.lua` and `node tools/build_ui_lib.js --check`.
-This generates the standalone bundle, SHA-256 manifest, and the embedded
+This generates the standalone bundle, SHA-256 manifest, and the archived
 `ui_library_docs` reference. Do not edit these outputs directly.
 
 After changing client source or its generated guide, rebuild with

@@ -7,6 +7,8 @@ return function(env)
 	local vault = env.require("runtime/master_vault")
 	local editor = env.require("ui/vault_editor")
 	local P = env.require("ui/primitives")
+	local C = env.require("ui/controls")
+	local icons = env.require("ui/icons")
 	local theme = env.require("ui/theme")
 	local overlay = env.require("ui/overlay")
 	local M = {}
@@ -31,6 +33,7 @@ return function(env)
 		{ value = "", label = "All statuses" }, { value = "draft", label = "Draft" },
 		{ value = "verified", label = "Verified" }, { value = "outdated", label = "Outdated" },
 	}
+	local STATUS_TONES = { verified = "good", outdated = "warn" }
 	local function labelOf(options, value)
 		for _, option in ipairs(options) do if option.value == value then return option.label end end
 		return tostring(value)
@@ -46,25 +49,31 @@ return function(env)
 		local destroyed, visible, dirty, loading = false, true, true, false
 		local generation, openGeneration = 0, 0
 		local nextOffset, pending, resetPending
+		local resultText = "Loading notes..."
 		local load, queueLoad, previous, more, refresh, create, import
 		local info = vault.stats()
 		local writable = info.writable == true
 		local scroll = P.scroll(parent, { name = "MasterVaultPanel", size = UDim2.fromScale(1, 1),
-			padding = { x = theme.space.lg, top = theme.space.lg, bottom = theme.space.lg }, gap = theme.space.sm })
-		P.text(scroll.instance, { name = "MasterVaultTitle", text = "Master Vault", role = "heading", layoutOrder = 1 })
-		P.text(scroll.instance, { text = "Keep working recipes, fixes, remote contracts and project knowledge in searchable Markdown notes.",
-			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
-		local controls = P.column(scroll.instance, { name = "VaultBrowseControls", auto = "Y", size = UDim2.new(1, 0, 0, 0),
-			gap = theme.space.xs, layoutOrder = 3 })
-		local status = P.text(scroll.instance, { name = "VaultBrowseStatus", text = "Loading notes...", role = "small",
-			color = theme.color.textSecondary, auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 4 })
+			padding = { x = theme.space.lg, top = theme.space.lg, bottom = theme.space.lg }, gap = theme.space.md })
+		local heading = P.column(scroll.instance, { name = "VaultHeading", auto = "Y", gap = theme.space.xxs,
+			size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
+		P.text(heading, { name = "MasterVaultTitle", text = "Master Vault", role = "display", auto = "Y", wrap = true, layoutOrder = 1 })
+		P.text(heading, { text = "Your Markdown notes and the bundled starter library.", role = "small",
+			color = theme.color.textSecondary, wrap = true, auto = "Y", layoutOrder = 2 })
+		local controls = P.card(scroll.instance, { name = "VaultBrowseControls", gap = theme.space.sm,
+			padding = theme.space.md, bg = theme.color.surface, radius = theme.radius.md, layoutOrder = 3 })
+		local pagination = P.row(scroll.instance, { name = "VaultPagination", auto = "Y", size = UDim2.new(1, 0, 0, 0),
+			gap = theme.space.xs, layoutOrder = 4 })
+		local status = P.text(pagination, { name = "VaultBrowseStatus", text = resultText, role = "small",
+			color = theme.color.textSecondary, auto = "Y", wrap = true, size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 1 })
 		local rows = P.column(scroll.instance, { name = "VaultNotes", auto = "Y", size = UDim2.new(1, 0, 0, 0),
 			gap = theme.space.sm, layoutOrder = 5 })
-		local query = P.field(controls, { name = "VaultSearch", placeholder = "Search titles, tags and note text", text = state.query, layoutOrder = 1,
+		P.field(controls, { name = "VaultSearch", placeholder = "Search titles, tags and note text", text = state.query, layoutOrder = 1,
 			onChange = function(text, field)
 				if #text > SEARCH_LIMIT or not util.validUtf8(text) or text:find("%z") then
 					field.set(state.query); status.Text = "Search text must be valid UTF-8 within 256 bytes."; return
 				end
+				if text == state.query then return end
 				state.query = text
 				state.offset, state.back, nextOffset = 1, {}, nil
 				if loading then pending, resetPending = true, true end
@@ -77,14 +86,16 @@ return function(env)
 				if #text > 160 or not util.validUtf8(text) or text:find("%z") then
 					field.set(state.project); status.Text = "Project names must be valid UTF-8 within 160 bytes."; return
 				end
+				if text == state.project then return end
 				state.project = text; state.offset, state.back, nextOffset = 1, {}, nil
 				if loading then pending, resetPending = true, true end
 				if queueLoad then queueLoad(true) end
 			end,
 			onSubmit = function() if load then load(true) end end })
 		project.shell.Visible = state.scope == "project"
-		local function filter(name, key, options)
-			return P.button(filters, { name = name, text = labelOf(options, state[key]), variant = "secondary", size = "sm",
+		local function filter(name, key, options, order)
+			P.button(filters, { name = name, text = labelOf(options, state[key]), variant = "secondary", size = "sm",
+				icon = "chevron", tight = true, layoutOrder = order,
 				onClick = function(button)
 					overlay.menu({ target = button.instance, options = options, onSelect = function(value)
 						if destroyed then return end
@@ -93,10 +104,10 @@ return function(env)
 					end })
 				end })
 		end
-		filter("VaultScopeFilter", "scope", SCOPES)
-		filter("VaultOriginFilter", "origin", ORIGINS)
-		filter("VaultKindFilter", "kind", KINDS)
-		filter("VaultStatusFilter", "status", STATUSES)
+		filter("VaultScopeFilter", "scope", SCOPES, 1)
+		filter("VaultOriginFilter", "origin", ORIGINS, 2)
+		filter("VaultKindFilter", "kind", KINDS, 3)
+		filter("VaultStatusFilter", "status", STATUSES, 4)
 		local function syncBusy()
 			if previous then previous.setEnabled(not loading and #state.back > 0) end
 			if more then more.setEnabled(not loading and nextOffset ~= nil) end
@@ -112,37 +123,50 @@ return function(env)
 				local document, why = vault.read(id)
 				if destroyed or not visible or mine ~= openGeneration then return end
 				if not document then status.Text = tostring(why); return end
+				if not loading then status.Text = resultText end
 				editor.open(document, function() if not destroyed then queueLoad(true) end end)
 			end)
 		end
 		local function paint(page)
 			for _, child in ipairs(rows:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
 			nextOffset = page.nextOffset
-			status.Text = tostring(page.total) .. " matching notes" .. (page.total > 0 and " / showing " .. tostring(state.offset)
-				.. "–" .. tostring(state.offset + #page.items - 1) or "")
-				.. (page.incomplete and ". Some notes could not be searched; narrow your filters." or ".")
-			if not info.filesystem then status.Text = status.Text .. " This host can browse starters but cannot read local notes." end
-			if not writable then status.Text = status.Text .. " Saving needs executor filesystem support." end
+			resultText = util.pluralise(page.total, "matching note")
+			if #page.items < page.total then
+				resultText = resultText .. (" · %d–%d shown"):format(state.offset, state.offset + #page.items - 1)
+			end
+			if page.incomplete then resultText = resultText .. " · Some notes could not be searched." end
+			if not info.filesystem then resultText = resultText .. " · Starter library only on this host."
+			elseif not writable then resultText = resultText .. " · Read-only on this host." end
+			status.Text = resultText
 			if #page.items == 0 then
-				P.text(rows, { name = "VaultEmpty", text = state.origin == "notes" and state.query == ""
-					and "My Vault is ready for your knowledge. Create a note, import Markdown, or copy a starter."
-					or "No notes match these filters. Try a broader scope or a different search.", role = "body",
-					wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0) })
+				local localNotes = state.origin == "notes" and state.query == "" and state.kind == "" and state.status == ""
+				local empty = C.emptyState(rows, { icon = localNotes and "book" or "search",
+					title = localNotes and "No saved notes in this scope" or "No matching notes",
+					description = localNotes and writable and "Create a note or import a Markdown file."
+						or "Try a broader scope or a different search." })
+				empty.Name = "VaultEmpty"
 			end
 			for index, document in ipairs(page.items) do
 				local id = document.id
 				local row = P.rowButton(rows, { name = "VaultNote_" .. tostring(index), vertical = true, auto = "Y",
 					size = UDim2.new(1, 0, 0, 0), padding = theme.space.md, gap = theme.space.xs,
-					bg = theme.color.surface, radius = theme.radius.md, layoutOrder = index, onClick = function() open(id) end })
-				P.text(row.row, { text = document.title, role = "label", auto = "Y", wrap = true,
-					size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
-				P.text(row.row, { text = (document.readOnly and "Starter library" or "My Vault") .. " / " .. scopeLabel(document)
-					.. " / " .. labelOf(KINDS, document.kind) .. " / " .. labelOf(STATUSES, document.status),
-					role = "small", color = theme.color.textSecondary, auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
+					bg = theme.color.surface, stroke = true, radius = theme.radius.md, layoutOrder = index, onClick = function() open(id) end })
+				local title = P.row(row.row, { auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 1 })
+				local icon = P.frame(title, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 })
+				icons.draw(document.readOnly and "book" or "document", icon, theme.size.icon, theme.color.textSecondary)
+				P.text(title, { text = document.title, role = "bodyStrong", auto = "Y", wrap = true,
+					size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 2 })
+				local chevron = P.frame(title, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 3 })
+				icons.chevron(chevron, theme.size.icon, theme.color.textSecondary, "right")
 				if document.description and document.description ~= "" then P.text(row.row, { text = document.description,
-					role = "caption", color = theme.color.textSecondary, auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 3 }) end
+					role = "small", color = theme.color.textSecondary, auto = "Y", wrap = true, layoutOrder = 2 }) end
+				local meta = P.row(row.row, { auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 3 })
+				P.badge(meta, { text = labelOf(STATUSES, document.status), tone = STATUS_TONES[document.status], layoutOrder = 1 })
+				P.text(meta, { text = (document.readOnly and "Starter library" or "My Vault") .. " · " .. scopeLabel(document)
+					.. " · " .. labelOf(KINDS, document.kind), role = "caption", color = theme.color.textTertiary,
+					auto = "Y", wrap = true, size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 2 })
 				if document.tags and #document.tags > 0 then P.text(row.row, { text = table.concat(document.tags, ", "),
-					role = "caption", color = theme.color.textTertiary, auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 4 }) end
+					role = "caption", color = theme.color.textTertiary, auto = "Y", wrap = true, layoutOrder = 4 }) end
 			end
 		end
 		load = function(reset)
@@ -178,30 +202,32 @@ return function(env)
 		local stopQueue
 		queueLoad, stopQueue = clock.debounce(load, 0.15)
 		local actions = P.row(scroll.instance, { name = "VaultBrowseActions", auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0),
-			gap = theme.space.xs, layoutOrder = 6 })
-		refresh = P.button(actions, { name = "VaultRefresh", text = "Refresh", variant = "secondary", size = "sm", onClick = function() load(true) end })
-		create = P.button(actions, { name = "VaultNewNote", text = "New note", variant = "primary", size = "sm", onClick = function()
+			gap = theme.space.xs, layoutOrder = 2 })
+		create = P.button(actions, { name = "VaultNewNote", text = "New note", variant = "primary", size = "sm", layoutOrder = 1, onClick = function()
 			if writable then editor.open({ scope = state.scope == "game" and "game" or state.scope == "project" and "project" or "global",
 				placeId = place.id, project = state.scope == "project" and state.project or nil }, function() if not destroyed then queueLoad(true) end end) end
 		end })
-		import = P.button(actions, { name = "VaultImport", text = "Import Markdown", variant = "secondary", size = "sm", onClick = function()
+		import = P.button(actions, { name = "VaultImport", text = "Import Markdown", variant = "secondary", size = "sm", layoutOrder = 2, onClick = function()
 			if writable then editor.import(function() if not destroyed then queueLoad(true) end end) end
 		end })
-		P.button(actions, { name = "VaultRecoverDrafts", text = "Recover drafts", variant = "ghost", size = "sm", onClick = function(button)
+		P.button(actions, { name = "VaultRecoverDrafts", text = "Recover drafts", variant = "ghost", size = "sm",
+			layoutOrder = 3, onClick = function(button)
 			local options = {}
 			for _, draft in ipairs(editor.listDrafts()) do options[#options + 1] = { label = draft.title,
 				value = draft.key, detail = draft.busy and "Operation in progress" or draft.blocked and "Review needed" or "Unsaved draft" } end
-			if #options == 0 then status.Text = "No unsaved vault drafts in this client run."; return end
+			if #options == 0 then overlay.toast("No unsaved vault drafts in this client run."); return end
 			overlay.menu({ target = button.instance, options = options, onSelect = function(key)
 				editor.reopen(key, function() if not destroyed then queueLoad(true) end end)
 			end })
 		end })
-		local pagination = P.row(scroll.instance, { name = "VaultPagination", auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0),
-			gap = theme.space.xs, layoutOrder = 7 })
-		previous = P.button(pagination, { name = "VaultPrevious", text = "Previous", variant = "secondary", size = "sm", onClick = function()
+		refresh = P.button(actions, { name = "VaultRefresh", text = "Refresh", variant = "ghost", size = "sm", layoutOrder = 4,
+			onClick = function() load(true) end })
+		previous = P.button(pagination, { name = "VaultPrevious", text = "Previous", variant = "secondary", size = "sm",
+			layoutOrder = 2, onClick = function()
 			if not loading and #state.back > 0 then state.offset = table.remove(state.back); load(); scroll.instance.CanvasPosition = Vector2.new(0, 0) end
 		end })
-		more = P.button(pagination, { name = "VaultNext", text = "Next", variant = "secondary", size = "sm", onClick = function()
+		more = P.button(pagination, { name = "VaultNext", text = "Next", variant = "secondary", size = "sm",
+			layoutOrder = 3, onClick = function()
 			if not loading and nextOffset then state.back[#state.back + 1] = state.offset; state.offset = nextOffset; load(); scroll.instance.CanvasPosition = Vector2.new(0, 0) end
 		end })
 		local unsubscribe = vault.changed:connect(function()

@@ -315,10 +315,13 @@ return function(env)
 		-- scroll viewport with history so the profile remains reachable below it.
 		actions.Parent = history.instance
 		actions.LayoutOrder = 1
+		P.divider(history.instance, { layoutOrder = 2 })
+		local browse = P.rowButton(history.instance, { name = "BrowseConversations", padding = { x = ROW_INSET },
+			layoutOrder = 3, onClick = function() env.require("ui/conversations").browse(host) end })
+		browse.icon("search", 1, theme.color.textSecondary, ROW_ICON)
+		browse.label("Browse conversations", 2, theme.color.textSecondary, ROW_ROLE)
 		local historyList = P.column(history.instance, { name = "HistoryList",
-			size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xs, layoutOrder = 3 })
-		P.button(history.instance, { name = "BrowseConversations", text = "Browse conversations", variant = "ghost", size = "sm", layoutOrder = 2,
-			onClick = function() env.require("ui/conversations").browse(host) end })
+			size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xs, layoutOrder = 4 })
 
 		-- Which place groups are folded, by placeId.
 		--

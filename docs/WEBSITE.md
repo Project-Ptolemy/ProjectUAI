@@ -39,7 +39,7 @@ Public onboarding should match the actual client: provider setup is opt-in,
 retired community providers are not advertised, and a hidden SDK window
 still requires the device's credential-storage setup or unlock.
 
-The website links to the 4.2.1 script release at `releases/tag/v4.2.1`. Its Windows download is
+The website links to the 4.2.2 script release at `releases/tag/v4.2.2`. Its Windows download is
 `releases/download/v4.1.1/UAI-Bridge-4.1.1-win-x64.exe`; Android retains the
 independently versioned 3.7.2 companion asset at
 `releases/download/relay-v3.7.2/UAI-Relay-3.7.2.apk`. Update the release link,

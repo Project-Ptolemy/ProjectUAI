@@ -5,7 +5,7 @@ local suite = F.suite("Release changelog")
 local case, check = suite.case, suite.check
 local MARKER = "ui.changelogAutoShownVersion"
 local function fixture()
-	local f = F.ui(900, 650); f.env.info.version = "4.2.1"
+	local f = F.ui(900, 650); f.env.info.version = "4.2.2"
 	f.notes, f.ui, f.config = f.env.require("runtime/changelog"), f.env.require("ui/changelog"), f.env.require("runtime/config")
 	f.app = { screen = f.env.root, window = { visible = true }, startupReady = true }
 	return f

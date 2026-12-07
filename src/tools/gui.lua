@@ -63,6 +63,7 @@ return function(env)
 	end
 
 	return {
+		--[=[ Archived UI LIB tool. See archive/ui-library/README.md.
 		{
 			name = "ui_library_docs",
 			examples = { { title = "Read UI LIB setup", arguments = { section = "quickstart", limit = 4000 },
@@ -95,6 +96,7 @@ return function(env)
 				return H.readSlice("Project UAI UI LIB / " .. section, body, args, 6000)
 			end,
 		},
+		]=]
 		{
 			name = "gui_tree",
 			risk = "read",

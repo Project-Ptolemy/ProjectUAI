@@ -3,7 +3,6 @@
   "entries": [
     "project-knowledge.md",
     "script-lifecycle.md",
-    "ui-library-lifecycle.md",
     "remote-contract.md",
     "remote-fixtures.md",
     "instance-configuration.md",
@@ -14,5 +13,6 @@
     "runtime-inspection.md",
     "embedding-scopes.md",
     "neural-network.md"
-  ]
+  ],
+  "archived": ["ui-library-lifecycle.md"]
 }

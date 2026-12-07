@@ -6,7 +6,8 @@ return function(env)
 		local root, why = env.require("runtime/script_project").path(directory)
 		if not root then return nil, why end
 		kind = kind or "basic"
-		if kind ~= "basic" and kind ~= "interface" then return nil, "Choose basic or interface" end
+		if kind == "interface" then return nil, "The interface starter is archived. Choose basic." end
+		if kind ~= "basic" then return nil, "Unknown starter kind. Choose basic." end
 		local modules = { main = "main.lua", settings = "settings.lua", ["tests/settings"] = "tests/settings.lua" }
 		local sources = {
 			main = 'local settings = require("settings")\nreturn { name = settings.name, enabled = settings.enabled }\n',
@@ -14,6 +15,7 @@ return function(env)
 			["tests/settings"] = 'local settings = require("settings")\nreturn {\n\tdefaults = function(t)\n\t\tt.equal(settings.name, "My script")\n\t\tt.truthy(settings.enabled)\n\tend,\n}\n',
 		}
 		local tests = { "tests/settings" }
+		--[=[ Archived UI LIB starter. See archive/ui-library/README.md.
 		if kind == "interface" then
 			modules.interface, modules.logic, modules["tests/logic"] = "interface.lua", "logic.lua", "tests/logic.lua"
 			sources.main = [[local source = game:HttpGet("https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua")
@@ -64,6 +66,7 @@ return {
 ]]
 			tests[#tests + 1] = "tests/logic"
 		end
+		]=]
 		local result = { { path = root .. "/uai.project.json", create = true,
 			content = util.encode({ version = 1, entry = "main", modules = modules, tests = tests }) } }
 		for _, id in ipairs(util.keys(modules, true)) do result[#result + 1] = { path = root .. "/" .. modules[id], create = true, content = sources[id] } end

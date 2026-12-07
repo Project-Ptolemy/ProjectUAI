@@ -19,6 +19,24 @@ return function(env)
 	local CATEGORY_ORDER = { "added", "improved", "fixed" }
 	local ENTRIES = {
 		{
+			version = "4.2.2",
+			revision = "2026-12-08-workspace-refresh",
+			date = "December 8, 2026",
+			title = "Workspace refresh",
+			highlights = "Updated Micro-goals, Master Vault, Tools and UI Mods make it easier to see progress, find actions and manage saved work.",
+			sections = {
+				{ category = "improved", label = "Planning and notes", items = {
+					"Micro-goals keeps the objective, task progress and available actions together. Tasks show their state and prerequisite names.",
+					"Master Vault puts note actions, search, filters and pagination above the results.",
+				} },
+				{ category = "improved", label = "Tools and UI Mods", items = {
+					"Tools opens with collapsible groups and loads the rows and details you open. Searching expands groups with matching tools.",
+					"The Mod workspace shows the active mod and its panels. The manager groups creation, import and saved work.",
+					"UI LIB is archived for new agent work. Existing scripts can still load the published standalone library.",
+				} },
+			},
+		},
+		{
 			version = "4.2.1",
 			revision = "2026-12-07-chat-questions-and-release-notes",
 			date = "December 7, 2026",

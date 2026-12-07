@@ -1,10 +1,9 @@
 # Embedding Project UAI
 
-Build a script interface with Project UAI UI LIB, add UAI to a host script, or
-connect your own library window to UAI's conversations and tools. This guide
-documents **embedding SDK 1.1.0** in **Project UAI 4.1.1**, alongside
-**UI LIB 1.6.0**. SDK metadata is exposed through `uai.sdk`; UI LIB remains a
-separate bundle with its own version and lifetime.
+Use the embedding SDK to add UAI to a host script and connect it to UAI's
+conversations and tools. This guide documents **embedding SDK 1.1.0**. SDK
+metadata is exposed through `uai.sdk`. Sections using **UI LIB 1.6.0** document
+existing standalone integrations. See the [UI LIB archive](../archive/ui-library/README.md).
 
 The client initially requires password setup or the explicit **Continue
 without encryption** choice. A vault requires unlock on every execution, including
@@ -1355,7 +1354,7 @@ For a new reusable control, follow
 [Extending UI LIB](UI_LIBRARY.md#extending). Define validation, methods, keyboard
 and touch behavior, state import/export, reduced motion, and ownership alongside
 the visual implementation. Public APIs belong in the canonical guide and
-examples, so the generated `ui_library_docs` reference stays usable by agents.
+examples. The build preserves the offline reference in the UI LIB archive.
 
 ## Distribution and verification
 
@@ -1368,11 +1367,9 @@ luajit tools/bundle.lua --native
 node tools/build_site.js
 ```
 
-Inspect the generated outputs before verification. UI guide changes generate
-`src/runtime/ui_library_docs.lua`, which is included in the client bundle.
-`src/tools/gui.lua` advertises selectable guide sections; new H2 sections in the
-UI guide must be added to that enum. The guide build derives section keys by
-lowercasing H2 names and replacing nonalphanumeric runs with underscores.
+Inspect the generated outputs before verification. The UI build derives
+section keys from H2 headings and writes the reference to
+`archive/ui-library/ui_library_docs.lua`.
 
 Focused verification for the guide and supplied examples:
 

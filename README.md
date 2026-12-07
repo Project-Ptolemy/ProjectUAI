@@ -1,7 +1,7 @@
 # Project UAI
 [![Reviewed on ScriptBlox](https://scriptblox.com/badge/Universal-Script-Project-UAI-2.0-230405)](https://scriptblox.com/script/Universal-Script-Project-UAI-2.0-230405)
 
-**4.2.1 — chat replies and faster release notes** · [Release notes](docs/RELEASE_4_2_1.md)
+**4.2.2 — workspace refresh** · [Release notes](docs/RELEASE_4_2_2.md)
 
 An open-source AI workspace inside Roblox: chat with your chosen model, inspect
 the game, build scripts, and run tools. Use it on its own or embed it in a host script.
@@ -56,8 +56,7 @@ calls before they run. Stop cancels further work, but does not undo applied chan
   MCP access, installed CLI routes, and [Obsidian vault support](docs/OBSIDIAN.md).
   Roblox discovers the Windows desktop app automatically; manual native bridging
   has been removed.
-- **Build your own interface:** use [Project UAI UI LIB](docs/UI_LIBRARY.md), or
-  connect the full client through the [embedding SDK](docs/EMBEDDING.md).
+- **Embed the client:** connect host scripts through the [embedding SDK](docs/EMBEDDING.md).
 
 Open **Find a command** in the app menu, or press **Ctrl+K** when no text field is
 focused. Search settings, actions and conversation titles without leaving a draft.
@@ -75,7 +74,8 @@ focused. Search settings, actions and conversation titles without leaving a draf
 | Connect a local Obsidian vault | [Obsidian](docs/OBSIDIAN.md) |
 | Browser workspace and bridge | [Bridge setup](bridge/README.md) |
 | Windows launcher | [Desktop app](desktop/README.md) |
-| Write a script or a script-owned UI | [Script development](docs/SCRIPT_DEVELOPMENT.md) / [UI LIB](docs/UI_LIBRARY.md) |
+| Write a script | [Script development](docs/SCRIPT_DEVELOPMENT.md) |
+| Maintain an existing UI LIB script | [UI LIB archive](archive/ui-library/README.md) |
 | Keys, passwords and transferring settings | [Configuration](docs/CONFIGURATION.md) |
 | Diagnose a problem | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | Contribute or build from source | [Development](docs/DEVELOPMENT.md) |

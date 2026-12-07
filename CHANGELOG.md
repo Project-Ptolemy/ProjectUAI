@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.2.2 - Workspace refresh
+
+December 8, 2026. Roblox client script **4.2.2**.
+
+- Micro-goals shows the objective, task progress and relevant actions together.
+- Master Vault puts note actions, filters and pagination above the results.
+- Tools opens with collapsible groups. Search expands matching groups, and
+  tool rows and details load on demand.
+- The Mod workspace shows the current mod and its panels. The manager groups
+  creation, search and saved versions.
+- UI LIB is archived for new agent work. Existing scripts can keep loading the
+  published standalone bundle.
+
+See [release notes](docs/RELEASE_4_2_2.md).
+
 ## 4.2.1 - Chat replies and faster release notes
 
 December 7, 2026. Roblox client script: **4.2.1**.

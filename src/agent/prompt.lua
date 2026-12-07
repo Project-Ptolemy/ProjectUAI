@@ -82,9 +82,9 @@ Focused tool families:
 Script-making goals:
 - For substantial scripts, read/start script_workflow with observable criteria.
   Follow define, inspect, plan, build, validate, review with evidence; rewind edits.
-- Read scripting_docs quickstart and ui_library_docs for new UIs. Review, compile,
-  inspect output, test criteria. Compilation proves no rendering/input, replication
-  or cleanup. Record receipts/check blockers; continue other work.]]
+- Read scripting_docs quickstart. Review source, compile, inspect output and
+  test criteria. Verify rendering, input, replication and cleanup in the host
+  when relevant. Record receipts and blockers.]]
 
 	local MICRO_GOALS = [[
 Focused goals:
@@ -106,7 +106,7 @@ UI mods:
   for authorized application under normal tool permissions. Clear Apply requests
   need no extra question. Preview/compile never runs source. Fresh script loads stay
   disabled. Read scripting_docs native_ui_mods; use context:CreatePanel for native
-  UAI workspace sections/controls, and UI LIB for separate script windows.
+  UAI workspace sections/controls.
   Create panels once; they remount. Own other cleanup/remounts with
   context:Give/OnMount; exports retain authored source literals/references.]]
 
@@ -147,6 +147,7 @@ Network capture:
   the loader, read list/read/chain and coverage with net_capture_read, then Stop.
   Prefer supplied source.]]
 
+	--[=[ Archived UI LIB authoring guidance. See archive/ui-library/README.md.
 	local SCRIPT_UI = [[
 Script interfaces:
 - New script UIs use Project UAI UI LIB:
@@ -158,6 +159,7 @@ Script interfaces:
   profile/headshot and "Project UAI | UI LIB." attribution. Use text-only labels,
   stable Ids, window:Give and window:OnDestroy. Construction/import are silent.
   Extend missing controls; explicit custom-UI edits can retain that UI. The agent client is separate.]]
+	]=]
 
 	local PROJECTS = [[
 Modular projects:
@@ -253,7 +255,7 @@ Background chat:
 		include(offered(names, "file_", "check_luau", "run_luau", "project_", "script_", "code_"), LUAU)
 		include(offered(names, "code_", "explorer_", "instance_", "remotes_", "changes_"), NATIVE)
 		include(offered(names, "net_capture"), CAPTURE)
-		include(offered(names, "file_write", "file_edit", "file_append", "run_luau", "code_", "project_", "ui_library_docs"), SCRIPT_UI)
+		-- include(offered(names, "file_write", "file_edit", "file_append", "run_luau", "code_", "project_", "ui_library_docs"), SCRIPT_UI)
 		include(offered(names, "project_", "script_analyze", "script_test"), PROJECTS)
 		include(offered(names, "dispatch_agent", "agent_followup", "agent_status"), DELEGATION)
 		include(offered(names, "conversation_", "memory_", "todo_", "context_archive"), HISTORY)

@@ -36,8 +36,8 @@ case("prompt size stays bounded and workflows follow the offered tools", functio
 	check("every unimplemented OpenCode placeholder is excluded explicitly", has(compatibility, "bash, read, edit, glob, grep, list, shell")
 		and has(compatibility, "Do not call them"))
 	local author = prompt.build({ tools = { { name = "file_write" }, { name = "project_build" } } })
-	check("source authors retain UI and project requirements", has(author, "Project UAI UI LIB")
-		and has(author, "project_patch_read") and has(author, "window:OnDestroy"))
+	check("source authors retain project requirements with UI LIB archived",
+		has(author, "project_patch_read") and not has(author, "Project UAI UI LIB"))
 	print(string.format("Prompt bytes: main=%d child=%d read-only=%d no-tools-child=%d", #main, #child, #readOnly, #noTools))
 	f.healthy(); f.close()
 end)

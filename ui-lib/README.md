@@ -1,5 +1,8 @@
 # Project UAI UI LIB
 
+UI LIB is archived for new agent work. Existing scripts can keep using the
+published loader. See the [archive](../archive/ui-library/README.md).
+
 An independent, responsive Roblox UI library with neutral defaults, semantic
 palettes, adjustable density/shape/type, and reusable application controls.
 
@@ -7,7 +10,7 @@ palettes, adjustable density/shape/type, and reusable application controls.
 local UI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua"))()
 ```
 
-- [API and agent guide](../docs/UI_LIBRARY.md)
+- [API guide for existing scripts](../docs/UI_LIBRARY.md)
 - [Embedding, state binding, and application patterns](../docs/UI_LIBRARY.md#embedding)
 - [Full UAI embedding reference](../docs/EMBEDDING.md)
 - [Custom assistant workbench](../examples/embedding/README.md)

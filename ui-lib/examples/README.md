@@ -1,5 +1,7 @@
 # UI library examples
 
+These examples are preserved in the [UI LIB archive](../../archive/ui-library/README.md).
+
 Run these scripts in a client that supports `loadstring` and HTTP, or replace the
 single entry loader with your reviewed ModuleScript. Each example loads the
 published `main` bundle; pin a reviewed commit for reproducible deployments.

@@ -13,6 +13,7 @@ frontmatter described in [Master Vault](../docs/MASTER_VAULT.md), identifies its
 sources, and attributes any verification claim. `tools/build_master_vault.lua`
 validates and embeds the collection during the client build. Do not edit the
 generated `src/runtime/master_vault_seed.lua` directly.
+The `archived` list records preserved recipes outside the starter collection.
 
 Contributions should include the concrete problem, required capabilities, a
 small reusable approach, checks that would establish success, and the limits of

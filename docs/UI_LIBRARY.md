@@ -1,5 +1,9 @@
 # Project UAI UI LIB
 
+UI LIB is archived for new agent work as of Project UAI 4.2.2. Existing
+scripts can keep using version 1.6.0 at the published URL. The
+[archive](../archive/ui-library/README.md) preserves maintenance resources.
+
 A standalone Roblox interface library for script-owned tools. Neutral surfaces,
 simple headings and semantic appearance preferences suit small utilities and
 larger workspaces. Every window includes an Appearance tab for palettes,
@@ -75,8 +79,8 @@ Seasonal palettes turn on automatically each year using the player's local date:
 Halloween October 30–November 2, Christmas December 20–26, and New Year
 December 31–January 2, plus the celebrations listed under Appearance below.
 
-Agents: read `ui_library_docs` sections `quickstart`, `controls`, and `lifecycle`
-before writing a script UI. Use declarative tabs, sections, and controls plus
+For existing integrations, review [Controls](#controls) and
+[Lifecycle](#lifecycle). Use declarative tabs, sections, and controls plus
 domain logic. Do not create GUI instances, styles, layout arithmetic, drag
 handlers, third-party UI loaders, or replacement attribution in scripts. Extend
 the shared library when a missing reusable component is required. Respect an
@@ -852,8 +856,8 @@ layouts omit the profile while keeping the controls reachable.
 ## Runtime integration
 
 UI LIB can be the presentation layer for a host model and a UAI session. The
-complete [embedding guide](EMBEDDING.md) documents the runtime APIs; this section
-provides the essential view contract for script authors reading `ui_library_docs`.
+complete [embedding guide](EMBEDDING.md) documents the runtime APIs. This section
+describes how existing views connect to those APIs.
 
 ### Attach a companion panel
 
@@ -1185,17 +1189,11 @@ measurement, accessibility, and data ownership contracts. A control that happens
 to fit one script is not yet a stable shared interface. Keep the permanent
 attribution and text navigation in the design.
 
-### Keep the agent reference discoverable
+### Preserve the offline reference
 
 Every H2 section in this file becomes a lowercase underscore key in the generated
-`runtime/ui_library_docs` module. `src/tools/gui.lua` advertises those keys in the
-`ui_library_docs` schema. Add new keys there whenever adding a section here.
-Do not edit `src/runtime/ui_library_docs.lua` directly.
-
-`test/ui_library_agent.lua` checks that the tool's advertised sections match the
-generated guide and that pagination reconstructs every section exactly. The
-tool returns bounded UTF-8 pages; agents must follow `nextOffset` until it is
-absent to read a long section completely.
+`archive/ui-library/ui_library_docs.lua` module. Keep edits in this guide.
+The archived reader and schema are preserved in `src/tools/gui.lua`.
 
 ## Development
 
@@ -1246,10 +1244,8 @@ out of scope; the verification report lists that omission. The bridge scenario
 runner accepts the same flag and suppresses screenshots and image-specific suites.
 
 The UI build emits `dist/uai-ui.lua`, a SHA-256 manifest, and
-`src/runtime/ui_library_docs.lua` generated from this guide. The generated guide
-backs the offline `ui_library_docs` tool, so agents can read the exact API without
-network access. Never hand-edit generated artifacts. Rebuild the main client
-after changing the guide or agent instructions.
+`archive/ui-library/ui_library_docs.lua` generated from this guide. Never
+hand-edit generated artifacts. Rebuild the client after changing client source.
 
 The behavioral tests execute the actual distributed library with the repository's
 Roblox mock, including mouse/touch ownership, value validation, config round-trips,

@@ -68,7 +68,7 @@ description: "Keep connections and created Instances under an explicit, repeatab
 kind: recipe
 scope: global
 tags: ["cleanup", "connections", "scripts"]
-sources: [{"label":"Execution and cleanup","url":"https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/SCRIPT_DEVELOPMENT.md#execution-and-cleanup"},{"label":"UI LIB lifecycle","url":"https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/UI_LIBRARY.md#lifecycle"}]
+sources: [{"label":"Execution and cleanup","url":"https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/SCRIPT_DEVELOPMENT.md#execution-and-cleanup"}]
 status: verified
 verification: "Documentation recipe reviewed for Project UAI 4.0.0; native engine callbacks and cleanup behavior still need host checks."
 ---
@@ -119,68 +119,12 @@ function. Do not delete unrelated objects just because their names match. If a
 setup fails after creating an object, clean up that exact object.
 
 For a script-owned interface, register the returned cleanup and application
-connections with `window:Give` or `window:OnDestroy`. Hide and Minimize retain
-the view's resources; Destroy and same-Id replacement release them.
+connections with the view's owner. Ensure permanent closure and replacement
+release them, and preserve the intended lifetime when the view is hidden.
 
 Check repeated Start/Stop, setup failure, late callbacks and the actual lifetime
 the user requested. Managed task deadlines cover managed work only; dynamically
 loaded code, native calls and persistent callbacks retain their documented limits.
-]=] },
-			{ id = "starter:ui-library-lifecycle", markdown = [=[
----
-uai_vault: 1
-title: "Build a UI LIB tool with owned cleanup"
-description: "Use stable declarative controls and attach domain cleanup to the library window."
-kind: recipe
-scope: global
-tags: ["ui", "ui-lib", "lifecycle"]
-sources: [{"label":"UI LIB Quickstart and Controls","url":"https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/UI_LIBRARY.md"},{"label":"Owned view work","url":"https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/UI_LIBRARY_LIFECYCLE.md"}]
-status: verified
-verification: "API recipe reviewed against UI LIB 1.6.0 documentation for Project UAI 4.0.0; native rendering and input are unverified."
----
-# Build a UI LIB tool with owned cleanup
-
-Read the library's Quickstart, Controls and Lifecycle before writing a new
-script-owned interface. Load the published bundle once at the entry point and
-pass the API into other modules. Scripts declare values and domain callbacks;
-the library owns controls, layout, appearance, drag behavior and attribution.
-
-```lua
-local UI = loadstring(game:HttpGet(
-	"https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua"
-))()
-local window = UI:CreateWindow({
-	Id = "my-project-observer", Title = "Project observer",
-	Subtitle = "Inspect the current session",
-})
-local tab = window:Tab({ Id = "main", Title = "Main" })
-local section = tab:Section({ Id = "actions", Title = "Actions" })
-local enabled = section:Toggle({
-	Id = "observer-enabled", Text = "Observe changes", Default = false,
-})
-local players = game:GetService("Players")
-window:Give(players.PlayerAdded:Connect(function(player)
-	if enabled:Get() then print("Player joined", player.Name) end
-end))
-window:OnDestroy(function()
-	-- Release any additional domain state owned by this application.
-end)
-return window
-```
-
-Give different applications different stable window IDs; keep control IDs unique
-within one window. Recreating the same window ID destroys the earlier view and
-calls its cleanup. Keep navigation and action labels as plain text. Every library
-window retains `Project UAI | UI LIB.` and the library-provided player profile.
-
-For delayed work use owned `window:Delay`; for a trailing update after a burst,
-use `window:Debounce`. Guard native asynchronous results with a request generation
-and `window.Alive` after they return. Closing a view does not roll back domain
-effects or destroy a shared client.
-
-Review the source, build affected artifacts, inspect output, and run appropriate
-offline checks. A mock preview establishes approximate layout; native rendering,
-host input and side-effect behavior require their own evidence.
 ]=] },
 			{ id = "starter:remote-contract", markdown = [=[
 ---
@@ -510,8 +454,8 @@ Project limits include 64 modules, 16 test modules, 256000 bytes per source,
 implicit directory scan or network import is part of the project loader.
 
 Modules receive `require` and `fixtures`. Keep initialization free of unwanted
-effects because test discovery loads modules too. For interfaces, use UI LIB at
-the entry point and keep runtime logic separate from declarative presentation.
+effects because test discovery loads modules too. Keep runtime logic separate
+from presentation so it can be tested independently.
 ]=] },
 			{ id = "starter:behavioral-testing", markdown = [=[
 ---
@@ -610,11 +554,11 @@ needed for the project, with their source and applicable game scope.
 ---
 uai_vault: 1
 title: "Give a host integration its own resource scope"
-description: "Use SDK scopes and request handles to keep host work independent from a library view."
+description: "Use SDK scopes and request handles to own host integrations."
 kind: recipe
 scope: global
 tags: ["embedding", "scopes", "cleanup"]
-sources: [{"label":"Embedding SDK guide","url":"https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/EMBEDDING.md"},{"label":"UI LIB runtime integration","url":"https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/UI_LIBRARY.md#runtime-integration"}]
+sources: [{"label":"Embedding SDK guide","url":"https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/EMBEDDING.md"}]
 status: verified
 verification: "Lifecycle guidance reviewed against SDK 1.1.0 documentation for Project UAI 4.0.0; actual host setup and input require separate checks."
 ---
@@ -630,16 +574,8 @@ Already-running callbacks and native calls remain cooperative. Tool removal
 invalidates running work and denies pending approval; it does not undo applied
 effects.
 
-For a companion UI LIB window:
-
-```lua
-local scope = assert(uai.sdk.createScope("my-project-view"))
-window:OnDestroy(function() scope.destroy() end)
-```
-
-Here `uai` and `window` are live handles supplied by the caller; this fragment
-does not create or connect them. SDK/client functions use dot calls, while UI LIB
-controls use colon calls. Read the SDK guide for the exact registration API.
+Register `scope.destroy` with the caller's cleanup lifecycle. SDK/client methods
+use dot calls. Read the SDK guide for the exact registration API.
 
 Use `sdk.request(session, text, options)` when a host needs request identity,
 cancellation and a terminal result. An accepted request settles once; admission
@@ -648,10 +584,8 @@ without cancelling the underlying request. A snapshot is detached from retained
 state and does not mutate another observer's result.
 
 The full client still owns provider setup, credential access and tool policy.
-`context.ui=false` keeps its normal application hidden after access is granted;
-it does not bypass required storage setup or password unlock. A custom host
-interface uses UI LIB and explicit domain ownership without replacing the
-established UAI application.
+`context.ui=false` keeps its normal application hidden after storage setup or
+password unlock. A custom host interface owns its own domain state and resources.
 ]=] },
 			{ id = "starter:neural-network", markdown = [=[
 ---

@@ -1,7 +1,6 @@
 'use strict';
 
-// Deterministic, dependency-free distribution. The client embeds only the
-// reference guide; generated scripts fetch the separate library from GitHub.
+// Build the published standalone library and preserve its offline reference.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -82,7 +81,7 @@ const reference = [
 const artifacts = {
   'dist/uai-ui.lua': bundle,
   'dist/uai-ui.manifest.json': JSON.stringify(manifest, null, 2) + '\n',
-  'src/runtime/ui_library_docs.lua': reference,
+  'archive/ui-library/ui_library_docs.lua': reference,
 };
 for (const [file, source] of Object.entries(artifacts)) {
   if (check) {
@@ -92,4 +91,4 @@ for (const [file, source] of Object.entries(artifacts)) {
     fs.writeFileSync(path.join(root, file), source);
   }
 }
-console.log('UI LIB v' + metadata.version + ': ' + modules.length + ' modules, ' + Buffer.byteLength(bundle) + ' bytes; ' + (check ? 'artifacts current' : 'bundle and agent reference built'));
+console.log('UI LIB v' + metadata.version + ': ' + modules.length + ' modules, ' + Buffer.byteLength(bundle) + ' bytes; ' + (check ? 'artifacts current' : 'bundle and archived reference built'));

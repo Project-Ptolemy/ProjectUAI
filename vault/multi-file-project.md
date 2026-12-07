@@ -56,5 +56,5 @@ Project limits include 64 modules, 16 test modules, 256000 bytes per source,
 implicit directory scan or network import is part of the project loader.
 
 Modules receive `require` and `fixtures`. Keep initialization free of unwanted
-effects because test discovery loads modules too. For interfaces, use UI LIB at
-the entry point and keep runtime logic separate from declarative presentation.
+effects because test discovery loads modules too. Keep runtime logic separate
+from presentation so it can be tested independently.

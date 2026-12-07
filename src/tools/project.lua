@@ -80,8 +80,8 @@ return function(env)
 		end, bindPatch)
 	add("project_patch_discard", "write", "Release a staged proposal or recovery checkpoint. Does not change files; discarded recovery source is no longer available.",
 		{ patch_id = str }, { "patch_id" }, function(args, ctx) local value, why = patch.discard(args.patch_id, ctx); return result(value, why) end)
-	add("project_scaffold", "write", "Stage a tested modular starter with manifest, entry, settings and tests. kind=interface adds a UI LIB view, separate domain model and lifecycle tests. Every destination must be new. Review the proposal, apply, analyze, build and test; nothing runs during scaffolding.",
-		{ directory = str, kind = { type = "string", enum = { "basic", "interface" }, description = "Default basic; interface declares a UI LIB app with owned cleanup." } }, { "directory" }, function(args, ctx)
+	add("project_scaffold", "write", "Stage a modular starter with a manifest, entry, settings and tests. Every destination must be new. Review the proposal, apply, analyze, build and test; nothing runs during scaffolding.",
+		{ directory = str, kind = { type = "string", enum = { "basic" }, description = "Defaults to basic." } }, { "directory" }, function(args, ctx)
 			local files, manifest = env.require("runtime/project_scaffold").files(args.directory, args.kind)
 			if not files then return N.fail(manifest) end
 			local plan, err = patch.stage(files, ctx); if not plan then return N.fail(err) end

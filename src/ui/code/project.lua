@@ -17,10 +17,9 @@ return function(env)
 		end
 		form = forms.form("Create script project", {
 			{ key = "directory", label = "New folder under files/", required = true, default = "MyProject" },
-			{ key = "kind", label = "Starter", type = "choice", choices = { "basic", "interface" }, default = "interface" },
 		}, function(data)
 			if context.aborted() then return nil, "This project draft belongs to an inactive operation; reopen Create project" end
-			local files, manifest = scaffold.files(data.directory, data.kind); if not files then return nil, manifest end
+			local files, manifest = scaffold.files(data.directory); if not files then return nil, manifest end
 			local plan, why = patch.stage(files, context); if not plan then return nil, why end
 			local function discard()
 				if plan.status == "proposed" and not plan.busy then patch.discard(plan.id, context) end
@@ -48,7 +47,7 @@ return function(env)
 			end
 			review, handedOff = result, true
 			return true
-		end, { key = "new-script-project", keepDraft = true, submit = "Review files", description = "The interface starter separates its UI LIB view, model, settings and tests. Existing files are never overwritten." })
+		end, { key = "new-script-project", keepDraft = true, submit = "Review files", description = "Start with an entry module, settings and a test. Your existing files are kept." })
 		return form
 	end
 	return M

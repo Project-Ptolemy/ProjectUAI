@@ -12,3 +12,8 @@ recovery and cancellation contracts.
 Use [the current specification](../SPEC.md) for the workspace contract and
 [the native testing guide](../docs/CODE_WORKSPACE_TESTING.md) for current workflows
 and coverage limits.
+
+## Standalone UI library
+
+The [UI LIB archive](ui-library/README.md) preserves maintenance resources
+for scripts that still use the published library.

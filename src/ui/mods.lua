@@ -249,11 +249,16 @@ return function(env)
 		props = props or {}
 		if not alive or dispose.draining then return nil end
 		if opened and not opened.closed then return opened end
-		local modal, notice, summary, rows, queryField, details, exported, disableButton, syncDetails
+		local modal, notice, summary, storage, rows, queryField, details, exported, disableButton, syncDetails
 		local pending, queued, needRefresh, query = false, false, false, ""
 		local buttons, rowButtons, cached = {}, {}, { writable = false }
 		local refresh, schedule
-		local function report(text) if modal and not modal.closed and notice then notice.Text = message(text) end end
+		local function report(text)
+			if modal and not modal.closed and notice then
+				notice.Text = message(text)
+				notice.Visible = notice.Text ~= ""
+			end
+		end
 		local function currentSession()
 			if type(props.getSession) == "function" then return props.getSession() end
 			return props.session or env.require("agent/session").current()
@@ -264,28 +269,43 @@ return function(env)
 			if exported and not exported.closed then exported.close() end
 			if draft and draft.owner and not draft.owner.closed then draft.owner.close() end
 		end
-		modal = overlay.modal({ title = "UI Mods", description = "Build and share a personal client workspace. Visual specifications and unrestricted Lua source are stored with their own saved versions.",
+		modal = overlay.modal({ title = "Manage UI mods",
 			width = theme.size.modalWide, scroll = true, fitContent = true, onClose = cleanup })
 		if not modal then return nil end
 		opened = modal; modal.card.Name = "UiModsManager"
-		summary = label(modal.content, "UiModsSummary", "Reading saved definitions...", 1, "caption")
-		queryField = P.field(modal.content, { name = "UiModsSearch", placeholder = "Search mod names and IDs", layoutOrder = 2,
+		local creation = P.card(modal.content, { name = "UiModsCreation", bg = theme.color.surface,
+			padding = theme.space.md, gap = theme.space.sm, layoutOrder = 1 })
+		label(creation, "UiModsCreationTitle", "Create or import", 1, "heading")
+		local actions = P.row(creation, { name = "UiModsActions", wrap = true, auto = "Y",
+			size = UDim2.new(1, 0, 0, 0), gap = theme.space.xs, layoutOrder = 2 })
+		local saved = P.column(modal.content, { name = "UiModsCatalog", auto = "Y",
+			size = UDim2.new(1, 0, 0, 0), gap = theme.space.xs, layoutOrder = 2 })
+		label(saved, "UiModsSavedTitle", "Saved mods", 1, "heading")
+		queryField = P.field(saved, { name = "UiModsSearch", placeholder = "Search names, IDs or descriptions",
+			bg = theme.color.surface, layoutOrder = 2,
 			onChange = function(value, control)
 				if #value > 160 or not util.validUtf8(value) or value:find("[%z\1-\31\127]") then control.set(query); report("Search accepts one line within 160 UTF-8 bytes."); return end
-				query = value; if schedule then schedule() end
+				if query ~= value then query = value; if schedule then schedule() end end
 			end })
-		local actions = P.row(modal.content, { name = "UiModsActions", wrap = true, auto = "Y",
+		local toolbar = P.row(saved, { name = "UiModsCatalogToolbar", wrap = true, auto = "Y",
 			size = UDim2.new(1, 0, 0, 0), gap = theme.space.xs, layoutOrder = 3 })
-		notice = label(modal.content, "UiModsNotice", "", 4, "caption")
+		summary = P.text(toolbar, { name = "UiModsSummary", text = "Loading…", role = "caption",
+			color = theme.color.textSecondary, auto = "XY", size = UDim2.fromOffset(0, 0), layoutOrder = 1 })
+		storage = label(saved, "UiModsStorage", "", 4, "caption")
+		storage.TextColor3, storage.Visible = theme.toneColor("warn"), false
+		notice = label(modal.content, "UiModsNotice", "", 3, "small")
+		notice.Visible = false
 		rows = P.column(modal.content, { name = "UiModRecords", auto = "Y", size = UDim2.new(1, 0, 0, 0),
-			gap = theme.space.sm, layoutOrder = 5 })
+			gap = theme.space.sm, layoutOrder = 4 })
 		local function sync()
 			if modal.closed then return end
 			for _, button in ipairs(buttons) do button.setEnabled(not pending) end
 			for _, item in ipairs(rowButtons) do item.button.setEnabled(not pending and (not item.write or not controllerBusy and cached.writable == true)) end
-			buttons.resume.setEnabled(not pending and unfinished(draft) == true and not draft.busy)
+			buttons.resume.instance.Visible = unfinished(draft) == true
+			buttons.resume.setEnabled(not pending and buttons.resume.instance.Visible and not draft.busy)
 			if disableButton then disableButton.setEnabled(not pending and not controllerBusy) end
-			queryField.setEnabled(not pending)
+			storage.Text = cached.error or "Storage is read-only."
+			storage.Visible = cached.loaded == true and cached.writable ~= true
 			if syncDetails then syncDetails() end
 		end
 		local function run(operation, finish, controlsClient)
@@ -366,41 +386,53 @@ return function(env)
 			syncDetails = update
 			paint(record)
 		end
-		local function rowAction(parent, name, text, write, callback)
-			local button = P.button(parent, { name = name, text = text, variant = "ghost", size = "sm", onClick = callback })
+		local function rowAction(parent, name, text, variant, write, callback)
+			local button = P.button(parent, { name = name, text = text, variant = variant, size = "sm",
+				layoutOrder = #rowButtons + 1, onClick = callback })
 			rowButtons[#rowButtons + 1] = { button = button, write = write }
 		end
 		local function paint(page)
 			cached = page.state or mods.state()
 			for _, child in ipairs(rows:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
 			rowButtons = {}
-			summary.Text = tostring(page.total) .. " saved mod" .. (page.total == 1 and "" or "s")
-				.. " / " .. (cached.writable and "Executor storage ready" or "Storage read-only")
-				.. (cached.activeId and (" / active: " .. cached.activeId) or " / no active mod")
-				.. (controllerBusy and " / application or cleanup in progress" or "")
-			if cached.error then report(cached.error) end
-			if #page.items == 0 then label(rows, "UiModsEmpty", query ~= "" and "No saved definitions match this search." or "Create a visual workspace or import a portable UI mod to begin.", 1) end
+			local searching = util.trim(query) ~= ""
+			summary.Text = util.pluralise(page.total, searching and "result" or "saved mod")
+			if #page.items == 0 then
+				local empty = P.card(rows, { name = "UiModsEmptyCard", bg = theme.color.surface,
+					padding = theme.space.md, gap = theme.space.xs, layoutOrder = 1 })
+				label(empty, "UiModsEmpty", searching and "No matching mods" or "No saved mods yet", 1, "bodyStrong")
+				if searching then
+					P.button(empty, { text = "Clear search", variant = "secondary", size = "sm", layoutOrder = 2, onClick = queryField.clear })
+				else
+					label(empty, "UiModsEmptyHint", "New mods appear here after you save their drafts.", 2, "small").TextColor3 = theme.color.textSecondary
+				end
+			end
 			for index, item in ipairs(page.items) do
 				local record = item
-				local card = P.card(rows, { name = "UiModRecord_" .. record.id, layoutOrder = index, padding = theme.space.md, gap = theme.space.xs })
+				local card = P.card(rows, { name = "UiModRecord_" .. record.id, bg = theme.color.surface, layoutOrder = index,
+					padding = theme.space.md, gap = theme.space.xs })
 				label(card, "UiModName_" .. record.id, record.name, 1, "bodyStrong")
-				label(card, "UiModMetadata_" .. record.id, record.id .. " / " .. (record.kind == "script" and "Lua script" or "Visual")
-					.. " / version " .. tostring(record.version) .. " / " .. (record.active and "Active" or "Disabled")
-					.. (record.selected and not record.active and " / previously selected; Apply to run" or ""), 2, "caption")
-				if record.description ~= "" then label(card, "UiModDescription_" .. record.id, record.description, 3) end
+				local meta = P.row(card, { name = "UiModMetadata_" .. record.id, auto = "Y", wrap = true,
+					size = UDim2.new(1, 0, 0, 0), gap = theme.space.xs, layoutOrder = 2 })
+				P.badge(meta, { text = record.active and "Active" or record.selected and "Previously selected" or "Disabled",
+					tone = record.active and "good" or "neutral", layoutOrder = 1 })
+				P.text(meta, { text = (record.kind == "script" and "Script mod" or "Visual mod") .. " · version " .. tostring(record.version),
+					role = "caption", color = theme.color.textSecondary, auto = "XY", size = UDim2.fromOffset(0, 0), layoutOrder = 2 })
+				label(card, "UiModId_" .. record.id, record.id, 3, "monoSmall").TextColor3 = theme.color.textSecondary
+				if record.description and record.description ~= "" then label(card, "UiModDescription_" .. record.id, record.description, 4) end
 				local row = P.row(card, { name = "UiModActions_" .. record.id, wrap = true, auto = "Y",
-					size = UDim2.new(1, 0, 0, 0), gap = theme.space.xxs, layoutOrder = 4 })
+					size = UDim2.new(1, 0, 0, 0), gap = theme.space.xxs, layoutOrder = 5 })
 				local function read(finish)
 					run(function() return mods.read(record.id, { refresh = true, aborted = function() return not alive or modal.closed end }) end,
 						function(value, why) if value then finish(value) else report(why); schedule() end end)
 				end
-				rowAction(row, "UiModRead_" .. record.id, "Details", false, function() read(showDetails) end)
-				rowAction(row, "UiModEdit_" .. record.id, "Edit", false, function() read(function(value) begin("edit", value, value.spec, report) end) end)
-				rowAction(row, "UiModExport_" .. record.id, "Export", false, function()
+				rowAction(row, "UiModApply_" .. record.id, "Apply", "secondary", true, function() apply(record) end)
+				rowAction(row, "UiModRead_" .. record.id, "Details", "soft", false, function() read(showDetails) end)
+				rowAction(row, "UiModEdit_" .. record.id, "Edit", "ghost", false, function() read(function(value) begin("edit", value, value.spec, report) end) end)
+				rowAction(row, "UiModExport_" .. record.id, "Export", "ghost", false, function()
 					read(function(value) if exported and not exported.closed then exported.close() end; exported = copySpec(value.spec, report) end)
 				end)
-				rowAction(row, "UiModApply_" .. record.id, "Apply", true, function() apply(record) end)
-				rowAction(row, "UiModDelete_" .. record.id, "Delete", true, function()
+				rowAction(row, "UiModDelete_" .. record.id, "Delete", "ghost", true, function()
 					if pending or controllerBusy or modal.closed then return end
 					if unfinished(draft) and draft.id == record.id then report("Save or discard this mod's unfinished form before deleting it."); return end
 					details = overlay.confirm({ title = "Delete this UI mod?", description = record.name .. " / " .. record.id .. ". Its saved definition and retained versions will be removed.",
@@ -413,30 +445,41 @@ return function(env)
 		end
 		refresh = function(force)
 			if pending then needRefresh = true; return end
-			run(function() return mods.list({ query = query, limit = 16, refresh = force == true,
+			local searched = query
+			run(function() return mods.list({ query = searched, limit = 16, refresh = force == true,
 				aborted = function() return not alive or modal.closed end }) end,
-				function(value, why) if value then paint(value) else cached = mods.state(); summary.Text = "Saved definitions could not be refreshed."; report(why) end end)
+				function(value, why)
+					if searched ~= query then needRefresh = true; return end
+					if value then paint(value)
+					else
+						cached = mods.state(); summary.Text = "Refresh failed"
+						if why ~= cached.error then report(why) end
+					end
+				end)
 		end
 		schedule = function()
 			if modal.closed or queued then return end
 			queued = true
 			clock.delay(0.05, function() queued = false; if not modal.closed then refresh(false) end end)
 		end
-		local function action(name, text, callback)
-			local button = P.button(actions, { name = name, text = text, variant = "secondary", size = "sm", onClick = callback })
+		local function action(name, text, variant, callback)
+			local button = P.button(actions, { name = name, text = text, variant = variant, size = "sm",
+				layoutOrder = #buttons + 1, onClick = callback })
 			buttons[#buttons + 1] = button; return button
 		end
-		action("UiModsNewVisual", "New visual", function() if not pending then begin("new", nil, template("visual"), report) end end)
-		action("UiModsNewScript", "New script", function() if not pending then begin("new", nil, template("script"), report) end end)
-		action("UiModsImport", "Import JSON", function() if not pending then begin("import", nil, nil, report) end end)
-		buttons.resume = action("UiModsResume", "Resume draft", function() if draft then openEditor(draft, report) end end)
-		action("UiModsRefresh", "Refresh", function() refresh(true) end)
+		action("UiModsNewVisual", "New visual mod", "primary", function() if not pending then begin("new", nil, template("visual"), report) end end)
+		action("UiModsNewScript", "New script mod", "secondary", function() if not pending then begin("new", nil, template("script"), report) end end)
+		action("UiModsImport", "Import JSON", "secondary", function() if not pending then begin("import", nil, nil, report) end end)
+		buttons.resume = action("UiModsResume", "Resume draft", "secondary", function() if draft then openEditor(draft, report) end end)
+		buttons[#buttons + 1] = P.button(toolbar, { name = "UiModsRefresh", text = "Refresh", variant = "ghost", size = "sm",
+			layoutOrder = 2, onClick = function() refresh(true) end })
 		disableButton = P.button(modal.footer, { name = "UiModsDisable", text = "Disable mods", variant = "secondary", size = "sm", layoutOrder = 1,
 			onClick = function()
 				if pending or controllerBusy or modal.closed then return end
 				local session = currentSession()
 				local stop = type(props.disable) == "function" and props.disable or session and session.disableUiMods
 				if type(stop) ~= "function" then report("The current session cannot disable UI mods."); return end
+				report("Disabling mods…")
 				run(function() return stop() end, function(value, why)
 					report(type(value) == "table" and value.text or why or (value and "UI mods disabled." or "UI mods could not be disabled.")); schedule()
 				end, true)

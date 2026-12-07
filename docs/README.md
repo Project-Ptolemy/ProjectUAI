@@ -34,11 +34,11 @@ Start with [Getting started](GETTING_STARTED.md). The root
 
 - [Script development](SCRIPT_DEVELOPMENT.md), [script projects](SCRIPT_PROJECTS.md),
   and [tool discovery](TOOL_DISCOVERY.md).
-- [UI library](UI_LIBRARY.md), [embedding SDK](EMBEDDING.md), and
-  [embedding examples](../examples/embedding/README.md).
+- [Embedding SDK](EMBEDDING.md) and [embedding examples](../examples/embedding/README.md).
+- [Archived UI library](../archive/ui-library/README.md) for existing integrations.
 - [Development workflow](DEVELOPMENT.md), [contract](../SPEC.md),
   [native host checks](CODE_WORKSPACE_TESTING.md), and [diagnostics](DIAGNOSTICS.md).
-- [4.2.1 script release](RELEASE_4_2_1.md), [4.2.0 release](RELEASE_4_2_0.md), and [Changelog](../CHANGELOG.md).
+- [4.2.2 script release](RELEASE_4_2_2.md), [4.2.1 release](RELEASE_4_2_1.md), and [Changelog](../CHANGELOG.md).
 - [4.1.1 verification](TESTING_4.1.1.md).
 
 Files named `TESTING_*`, `AUDIT_*`, or `INVESTIGATION_*` record a particular

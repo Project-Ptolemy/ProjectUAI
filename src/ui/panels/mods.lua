@@ -18,17 +18,29 @@ return function(env)
 		local metricsDirty, painting, disabling = true, false, false
 		local queueRefresh, cancelRefresh
 		local currentView, selectedPanel, liveRecord, metrics, tabs = nil, app.modPanelSelection, nil, {}, {}
-		local scriptPanels = {}
 		local scroll = P.scroll(parent, { name = "UiModsWorkspace", size = UDim2.fromScale(1, 1),
-			padding = theme.space.lg, gap = theme.space.sm })
-		P.text(scroll.instance, { name = "UiModsTitle", text = "Mod workspace", role = "heading", layoutOrder = 1 })
-		P.text(scroll.instance, { text = "Make Project UAI your own. Create an appearance preset, add useful panels, or write a scripted extension.",
-			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
-		local actions = P.row(scroll.instance, { name = "UiModsWorkspaceActions", auto = "Y", wrap = true,
-			size = UDim2.new(1, 0, 0, 0), gap = theme.space.xs, layoutOrder = 3 })
-		P.button(actions, { name = "ManageUiMods", text = "Manage UI mods", variant = "primary", size = "sm",
+			padding = { x = theme.space.lg, y = theme.space.xl }, alignX = "Center" })
+		local workspace = P.column(scroll.instance, { name = "UiModsWorkspaceBody", auto = "Y",
+			size = UDim2.new(1, 0, 0, 0), maxSize = Vector2.new(theme.size.readingMedium, math.huge), gap = theme.space.lg })
+		local overview = P.card(workspace, { name = "UiModsOverview", padding = theme.space.xl, gap = theme.space.md, layoutOrder = 1 })
+		local stateRow = P.row(overview, { name = "UiModsWorkspaceState", auto = "Y", gap = theme.space.xs,
+			size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
+		local dot = P.statusDot(stateRow, { layoutOrder = 1 })
+		local status = P.text(stateRow, { name = "UiModsWorkspaceStatus", text = "Loading mods…", role = "caption",
+			color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, -theme.size.dot - theme.space.xs, 0, 0), layoutOrder = 2 })
+		local introduction = P.column(overview, { name = "UiModsWorkspaceIntro", auto = "Y", size = UDim2.new(1, 0, 0, 0),
+			gap = theme.space.hair, layoutOrder = 2 })
+		local title = P.text(introduction, { name = "UiModsTitle", text = "Mod workspace", role = "display", wrap = true,
+			auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
+		local description = P.text(introduction, { name = "UiModsWorkspaceDescription", text = "", role = "body",
+			color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
+		local warning = P.text(overview, { name = "UiModsWorkspaceNotice", text = "", role = "small", visible = false,
+			color = theme.toneColor("warn"), wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 3 })
+		local actions = P.row(overview, { name = "UiModsWorkspaceActions", auto = "Y", wrap = true,
+			size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 4 })
+		P.button(actions, { name = "ManageUiMods", text = "Manage UI mods", variant = "primary", layoutOrder = 1,
 			onClick = function() if alive and visible then app.showUiMods() end end })
-		P.button(actions, { name = "DisableWorkspaceMods", text = "Disable mods", variant = "secondary", size = "sm",
+		local disable = P.button(actions, { name = "DisableWorkspaceMods", text = "Disable mods", variant = "secondary", layoutOrder = 2,
 			onClick = function(button)
 				if not alive or not visible or disabling then return end
 				local found, session = pcall(sessions.current)
@@ -45,16 +57,18 @@ return function(env)
 					if not ok or type(result) ~= "table" then
 						overlay.toast("Disabling UI mods stopped unexpectedly. Review the active mod before trying again.", "warn", 5); return
 					end
-					local warning = result.ok ~= true or type(result.data) == "table" and result.data.persisted == false
-					overlay.toast(type(result.text) == "string" and result.text or "The mod cleanup returned no status.", warning and "warn" or "info", 5)
+					local needsAttention = result.ok ~= true or type(result.data) == "table" and result.data.persisted == false
+					overlay.toast(type(result.text) == "string" and result.text or "The mod cleanup returned no status.", needsAttention and "warn" or "info", 5)
 				end)
 			end })
-		local status = P.text(scroll.instance, { name = "UiModsWorkspaceStatus", text = "", role = "small",
-			color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 4 })
-		local navigation = P.row(scroll.instance, { name = "UiModPanelTabs", auto = "Y", wrap = true,
-			size = UDim2.new(1, 0, 0, 0), gap = theme.space.xs, layoutOrder = 5 })
-		local content = P.column(scroll.instance, { name = "UiModsWorkspaceContent", auto = "Y",
-			size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 6 })
+		disable.instance.Visible = false
+		local panels = P.column(workspace, { name = "UiModsWorkspacePanels", auto = "Y", visible = false,
+			size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 2 })
+		local panelTitle = P.text(panels, { text = "Workspace panels", role = "heading", layoutOrder = 1 })
+		local navigation = P.row(panels, { name = "UiModPanelTabs", auto = "Y", wrap = true,
+			size = UDim2.new(1, 0, 0, 0), gap = theme.space.xs, layoutOrder = 2 })
+		local content = P.column(panels, { name = "UiModsWorkspaceContent", auto = "Y",
+			size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 3 })
 		local function requestRefresh()
 			if alive and visible and not painting and (dirty or metricsDirty) then queueRefresh() end
 		end
@@ -82,7 +96,7 @@ return function(env)
 				currentView = nativeView.new(content, id)
 			else currentView = preview.renderVisual(content, liveRecord.spec, { panelId = id,
 				metric = function(selector) return metrics[selector] end, navigate = navigate }) end
-			for key, button in pairs(tabs) do button.setVariant(key == id and "primary" or "secondary") end
+			for key, button in pairs(tabs) do button.setVariant(key == id and "secondary" or "ghost") end
 			scroll.instance.CanvasPosition = position
 			metricsDirty = true; requestRefresh()
 		end
@@ -95,40 +109,56 @@ return function(env)
 				for _, child in ipairs(holder:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
 			end
 			tabs, liveRecord = {}, record
-			if env.context.safeMode then
-				status.Text = "Safe mode: mods are disabled for this execution. Reload normally to review and apply a mod."
+			local run = runner.state()
+			local safeMode = env.context.safeMode
+			disable.instance.Visible = not safeMode and (record ~= nil or state.selectedId ~= nil or run.busy == true)
+			panels.Visible = not safeMode and record ~= nil
+			title.Text = record and record.spec.name or "No active mod"
+			description.Text = record and (record.spec.description or "") or "Use a visual mod to change appearance or add panels. Use a script mod for custom controls and behavior."
+			local stateText, tone = "", "neutral"
+			if safeMode then
+				title.Text = "Safe mode"
+				description.Text = "Mods are disabled for this run. Reload normally to apply a saved mod."
 			elseif not liveRecord then
-				status.Text = "No active mod. Open Manage UI mods to create, import or review a saved mod."
+				if run.status == "starting" then stateText, tone = "Starting mod", "info" end
 			elseif liveRecord.spec.kind == "script" then
-				local run = runner.state()
-				status.Text = liveRecord.spec.name .. " / version " .. tostring(liveRecord.version) .. " / " .. tostring(run.status)
-				scriptPanels = nativePanels.list(liveRecord.spec.id)
+				local version = tostring(liveRecord.version)
+				stateText, tone = "Active script mod · version " .. version, "good"
+				if run.status == "starting" or run.status == "disabled" then
+					local phase = run.status == "starting" and "Starting" or "Stopped"
+					stateText, tone = phase .. " · script mod · version " .. version, "warn"
+				end
+				local scriptPanels = nativePanels.list(liveRecord.spec.id)
 				local found
 				for _, item in ipairs(scriptPanels) do if item.key == selectedPanel then found = true end end
 				selectedPanel = found and selectedPanel or (scriptPanels[1] and scriptPanels[1].key)
-				for _, item in ipairs(scriptPanels) do
+				for index, item in ipairs(scriptPanels) do
 					local key = item.key
 					tabs[key] = P.button(navigation, { name = "UiModNativeTab_" .. item.id, text = item.title, size = "sm",
-						variant = selectedPanel == key and "primary" or "secondary", onClick = function() showPanel(key) end })
+						variant = selectedPanel == key and "secondary" or "ghost", layoutOrder = index, onClick = function() showPanel(key) end })
 				end
 				if selectedPanel then showPanel(selectedPanel)
-				else P.text(content, { name = "UiModScriptWorkspace", text = "This scripted mod has no native workspace panels. Ask your agent to add a panel, or open Manage UI mods to inspect and edit its source.",
-					role = "body", wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0) }) end
+				else P.text(content, { name = "UiModScriptWorkspace", text = "This script mod has no workspace panels. Its source is available in Manage UI mods.",
+					role = "small", color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0) }) end
 			else
-				status.Text = liveRecord.spec.name .. " / version " .. tostring(liveRecord.version)
+				stateText, tone = "Active visual mod · version " .. tostring(liveRecord.version), "good"
 				local found
 				for _, item in ipairs(liveRecord.spec.panels) do if item.id == selectedPanel then found = true end end
 				selectedPanel = found and selectedPanel or (liveRecord.spec.panels[1] and liveRecord.spec.panels[1].id)
-				for _, item in ipairs(liveRecord.spec.panels) do
+				for index, item in ipairs(liveRecord.spec.panels) do
 					local id = item.id
 					tabs[id] = P.button(navigation, { name = "UiModTab_" .. id, text = item.title, size = "sm",
-						variant = selectedPanel == id and "primary" or "secondary", onClick = function() showPanel(id) end })
+						variant = selectedPanel == id and "secondary" or "ghost", layoutOrder = index, onClick = function() showPanel(id) end })
 				end
 				if selectedPanel then showPanel(selectedPanel)
-				else P.text(content, { name = "UiModAppearanceOnly", text = "This mod changes the appearance without adding workspace panels.",
-					role = "body", wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0) }) end
+				else P.text(content, { name = "UiModAppearanceOnly", text = "This mod applies appearance settings only.",
+					role = "small", color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0) }) end
 			end
-			if state.error then status.Text = status.Text .. " " .. tostring(state.error) end
+			status.Text, dot.BackgroundColor3, stateRow.Visible = stateText, theme.toneColor(tone), stateText ~= ""
+			description.Visible = description.Text ~= ""
+			warning.Text, warning.Visible = state.error or "", state.error ~= nil
+			local hasPanels = next(tabs) ~= nil
+			panelTitle.Visible, navigation.Visible = hasPanels, hasPanels
 			scroll.instance.CanvasPosition = position
 		end
 		-- Reads can emit a change signal while loading. One deferred refresh keeps
@@ -143,7 +173,9 @@ return function(env)
 			painting = false
 			if not ok then
 				dirty, metricsDirty = false, false
-				if alive and visible then status.Text = "The mod workspace could not refresh. Open Manage UI mods to review the saved definition." end
+				if alive and visible then
+					warning.Text, warning.Visible = "The mod workspace could not refresh. Open Manage UI mods to review saved definitions.", true
+				end
 			end
 			requestRefresh()
 		end, 0)

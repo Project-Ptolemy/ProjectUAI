@@ -5,7 +5,7 @@ description: "Keep connections and created Instances under an explicit, repeatab
 kind: recipe
 scope: global
 tags: ["cleanup", "connections", "scripts"]
-sources: [{"label":"Execution and cleanup","url":"https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/SCRIPT_DEVELOPMENT.md#execution-and-cleanup"},{"label":"UI LIB lifecycle","url":"https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/UI_LIBRARY.md#lifecycle"}]
+sources: [{"label":"Execution and cleanup","url":"https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/SCRIPT_DEVELOPMENT.md#execution-and-cleanup"}]
 status: verified
 verification: "Documentation recipe reviewed for Project UAI 4.0.0; native engine callbacks and cleanup behavior still need host checks."
 ---
@@ -56,8 +56,8 @@ function. Do not delete unrelated objects just because their names match. If a
 setup fails after creating an object, clean up that exact object.
 
 For a script-owned interface, register the returned cleanup and application
-connections with `window:Give` or `window:OnDestroy`. Hide and Minimize retain
-the view's resources; Destroy and same-Id replacement release them.
+connections with the view's owner. Ensure permanent closure and replacement
+release them, and preserve the intended lifetime when the view is hidden.
 
 Check repeated Start/Stop, setup failure, late callbacks and the actual lifetime
 the user requested. Managed task deadlines cover managed work only; dynamically

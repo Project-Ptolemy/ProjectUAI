@@ -104,7 +104,7 @@ The normal deadline is 10 seconds; 1–60 seconds is supported when needed.
 Choose `environment_model` or `capabilities_and_permissions` for unfamiliar host
 behavior, `native_workflows` for Explorer/Remotes, `shared_state_and_concurrency`
 for multiple actors, and `executor_apis` for conditional executor functions.
-Choose `inspection` for unknown game behavior, `ui_scripts` for an interface,
+Choose `inspection` for unknown game behavior, `ui_scripts` for an existing interface,
 `execution_and_cleanup` for callbacks or persistent effects, `debugging` for a
 failure, `editor_and_actions` for a live Code draft, or `projects` for multiple
 modules. Follow a selected section's `nextOffset` with `offset` until `eof`.
@@ -258,7 +258,7 @@ Choose the shortest workflow that can satisfy the request:
 | Change a named saved script | Read that file or search within it | Exact edits and a focused behavior check |
 | Locate source by filename or extension | `file_find` under the current game directory | `file_read_many` for selected returned paths |
 | Fix the user's open Code document | `code_tabs`, then `code_read` | Revision-guarded edit and `code_run` |
-| Add controls to a standalone script | `ui_library_docs` Quickstart, Controls and Lifecycle | Other UI sections for the actual controls/layout |
+| Update an existing script's interface | Read its source and identify layout, input and lifetime | Review `ui_scripts` and verify the affected controls |
 | Understand one game behavior | Narrow instance/script query under the relevant root | Read selected source or observe the relevant remote |
 | Build several mutually dependent modules | `project_map` or `project_scaffold` | Reviewed patch, deterministic build, relevant project tests |
 | Inspect a source attachment | `file_read` or `file_read_many` on its `pastes/...` reference | Read the end too; it may contain the user's request |
@@ -852,7 +852,7 @@ Persistent resources need ownership:
 | Temporary property override | Save the observed original; restore only if the object is still valid and restoration is appropriate |
 | Delayed result | Check an alive flag/generation after yielding before applying it |
 | Script rerun | Release the earlier instance of that same script, not unrelated UI or game objects |
-| UI script resources | Register with `window:Give` or `window:OnDestroy` |
+| UI script resources | Register them with the view's cleanup owner |
 
 For a finite temporary listener, disconnect even when the wait/body raises:
 
@@ -878,80 +878,11 @@ visible status or diagnostic path; the completed run cannot capture future outpu
 			["ui_scripts"] = [=[
 ## UI scripts
 
-New script-owned interfaces use **Project UAI UI LIB**. Read `ui_library_docs`
-sections `quickstart`, `controls` and `lifecycle`, including continuations, before
-authoring. This section explains integration choices; the library tool remains
-the authoritative API reference. Read `layout`, `configuration`, `recipes` or
-`runtime_integration` only when needed.
-
-The canonical standalone bundle is:
-
-`https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua`
-
-Load it once at the script entry point, then pass the API to any application
-modules. Scripts declare tabs, sections, values and domain callbacks. The library
-owns ScreenGui/control creation, colors/fonts/spacing, drag/resize/input, local
-profile/headshot and the fixed `Project UAI | UI LIB.` attribution. Navigation and
-actions have text-only labels. Do not add icon marks, third-party UI loaders,
-arbitrary GUI instances or custom styling through exposed GUI handles. Missing
-reusable controls belong in the shared library. An explicit request to modify an
-existing custom UI may preserve that interface; the agent client's `src/ui` is a
-separate established application.
-
-This complete example creates a window and an owned domain folder. The marker is
-created only when the user presses the action. All GUI construction stays in the
-library, and closing/replacing the window releases the folder:
-
-```lua
-local UI = loadstring(game:HttpGet(
-	"https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua"
-))()
-local window = UI:CreateWindow({ Id = "example-marker-tools", Title = "Marker tools" })
-local tab = window:Tab({ Id = "main", Title = "Main" })
-local section = tab:Section({ Title = "Marker" })
-local height = section:Slider({
-	Id = "marker-height", Text = "Height", Min = 2, Max = 30, Step = 1, Default = 10,
-})
-local owned = Instance.new("Folder")
-owned.Name = "UAIExampleMarkers"
-owned.Parent = game:GetService("Workspace")
-window:Give(owned)
-local marker
-section:Button({
-	Id = "place-marker", Text = "Place marker", ActionText = "Place",
-	Callback = function()
-		if not window.Alive then return end
-		if not marker or not marker.Parent then
-			marker = Instance.new("Part")
-			marker.Name = "Marker"
-			marker.Anchored = true
-			marker.CanCollide = false
-			marker.Parent = owned
-		end
-		marker.Position = Vector3.new(0, height:Get(), 0)
-		window:Notify({ Title = "Marker placed", Content = "Created on this client.", Kind = "Success" })
-	end,
-})
-return { windowId = "example-marker-tools", ready = window.Alive }
-```
-
-Use stable, unique window and control IDs. Reusing the same window Id replaces
-the earlier window and runs its cleanup even when the script loads a fresh UI
-bundle. Different IDs coexist. Never delete every ScreenGui or every object whose
-name contains a broad keyword as a rerun strategy.
-
-Construction and configuration import are silent by default. A Toggle's Default
-does not execute its callback. If the product should start enabled, explicitly
-apply the initial domain value after constructing the controls; do not rely on a
-callback that did not run. Use `control:Get()` for values and `control:Set(value,
-true)` when synchronizing without re-triggering behavior.
-
-Register event connections as `window:Give(signal:Connect(callback))`. Use one
-`window:OnDestroy` cleanup for dependent restoration steps. Check `window.Alive`
-and a request generation after asynchronous work. Hide/Minimize preserve domain
-state and subscriptions; Destroy releases them. Buttons already own their finite
-callback tasks. Do not install an indefinite polling worker in a button callback.
-Report download/compile failures plainly; do not silently switch UI libraries.
+For an existing script interface, read its source and preserve the user's
+controls, state and cleanup behavior. Keep domain state and callbacks separate
+from presentation so the behavior can be tested independently. Own any new
+connections, delayed tasks and instances, and release them when the view closes
+or the script restarts. Verify layout and input in the host when available.
 ]=],
 			["debugging"] = [=[
 ## Debugging
@@ -1017,11 +948,9 @@ identity. The loader caches module values, preserves false, converts a nil retur
 to true, and detects active cycles. Keep module initialization free of avoidable
 side effects, especially for modules imported by tests.
 
-For a new project, `project_scaffold` with `directory` and optional `kind`
-(`basic` or `interface`) stages a starter and returns
-a `patchId` plus manifest path. It does not write files yet. The interface starter separates the UI LIB view,
-domain model, settings and lifecycle tests. Native Code offers the same reviewed
-Create project flow. Inspect with
+For a new project, `project_scaffold` with `directory` stages a basic starter
+and returns a `patchId` plus manifest path. Native Code offers the same reviewed
+Create project flow. Inspect the staged files with
 `project_patch_read` using `patch_id`, then `project_patch_apply`. For an existing
 project, `project_map` with `manifest` returns source hashes, outlines, imports and
 test IDs. Read the source needed to understand a change; an outline is not a body.
@@ -1180,7 +1109,6 @@ offered schema remains authoritative.
 | `code_read` | `document_id`; optional `start`, `count`, `offset`, `limit` | Reads current editor source and revision |
 | `code_edit` | `document_id`, `start`, `finish`, `code`, `expected_revision` | Inclusive line edit against a live revision |
 | `code_run` | `document_id`, `expected_revision`; optional `timeout` | Executes that document snapshot |
-| `ui_library_docs` | `section`; optional `offset`, `limit` | Read required UI sections before authoring |
 | `workspace_result_read` | `result_id`; optional `path`, `section`, `offset` | Retained native result details, not a filesystem path |
 
 Source/guide pages use `nextOffset`; queries may use a cursor; batch lists may use
@@ -1240,9 +1168,8 @@ end
 For a panel inside the existing UAI application, use `context:CreatePanel`.
 The native Mod workspace supplies ordinary sections, buttons, switches, inputs,
 select menus and sliders using UAI's appearance and mobile dimensions. Declare
-values and domain callbacks; do not construct a new GUI or add a header marker
-as a substitute for the requested panel. Standalone script interfaces continue
-to use Project UAI UI LIB.
+values and domain callbacks through the panel API. Use `CreatePanel` for
+workspace content that should remount with the client.
 
 `CreatePanel({id,title,description?})` returns `panel` or `nil, reason`.
 `panel:Section({id,title,description?})` returns a section, which provides
@@ -1309,10 +1236,6 @@ then run the focused `luajit test/scripting_docs.lua` integration check.
 `luajit tools/bundle.lua --native --check` verifies freshness without writing.
 If a section is added/renamed, update the reader's section enum. Keep the prompt
 pointer short; extended instructions belong here and are read on demand.
-
-The UI library guide and its bundle have their own build and version. Refer to
-`ui_library_docs` for that API rather than maintaining a competing copy of every
-control in this guide. Updating scripting guidance alone does not rebuild UI LIB.
 ]=],
 		},
 	}

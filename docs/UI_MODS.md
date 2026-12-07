@@ -234,8 +234,8 @@ them. Hidden panels suspend drawing and reconcile values when shown again. Use `
 
 Use current root references after remounts and check `IsAlive` after yielding.
 Register resources that should end with the mod. Existing native UAI primitives
-can extend the established application. New standalone script-owned interfaces
-follow [Project UAI UI LIB](UI_LIBRARY.md) and its ownership contract.
+can extend the established application. Existing UI LIB integrations can refer
+to the [archive](../archive/ui-library/README.md) for maintenance.
 
 If startup remains outstanding after ten seconds, the runner invalidates the
 context, releases registered resources and reports the outstanding work. It

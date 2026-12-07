@@ -7499,7 +7499,7 @@ scenario("the what's new modal renders recent and archived releases on wide and 
 		truthy("release cards include the " .. category .. " category", harness.byName("Category_" .. category, modal.content))
 	end
 	local latest = changelog.latest()
-	check("the release candidate is the latest entry", latest.version, "4.2.1")
+	check("the release candidate is the latest entry", latest.version, handle.version)
 	local latestCard = harness.byName("Release_" .. latest.version, modal.content)
 	truthy("the latest release has its own card", latestCard ~= nil)
 	local latestText = harness.textOf(latestCard)

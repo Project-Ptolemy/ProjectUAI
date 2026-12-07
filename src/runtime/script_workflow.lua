@@ -6,7 +6,7 @@ return function(env)
 	M.stages = {
 		{ id = "define", label = "Define the goal", hint = "State the result, acceptance criteria and required lifetime." },
 		{ id = "inspect", label = "Inspect the environment", hint = "Read relevant source, API capabilities and existing interfaces." },
-		{ id = "plan", label = "Plan the script", hint = "Choose modules, UI LIB controls, ownership and cleanup." },
+		{ id = "plan", label = "Plan the script", hint = "Choose modules, controls, ownership and cleanup." },
 		{ id = "build", label = "Build and review", hint = "Write focused changes and manually review source before checks." },
 		{ id = "validate", label = "Validate behavior", hint = "Compile, inspect generated output, run applicable checks and inspect effects." },
 		{ id = "review", label = "Review the result", hint = "Check every acceptance criterion; report evidence and remaining limits." },

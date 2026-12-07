@@ -1,5 +1,7 @@
 # Embedding examples
 
+The custom UI workbench uses the [archived UI LIB](../../archive/ui-library/README.md).
+
 A complete custom UI built with **Project UAI UI LIB**, connected to a live UAI
 conversation and a small host-owned settings model. It demonstrates composition,
 tool registration, state binding, request handling, and cleanup without building

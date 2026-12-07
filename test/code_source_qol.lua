@@ -18,21 +18,16 @@ case("line actions preserve Unicode, CRLF and neighboring lines", function()
 	check("summary distinguishes characters from bytes", facts.characters < facts.bytes and facts.lines == 3 and facts.lineEnding == "CRLF" and facts.selectionBytes == #source)
 	f.healthy(); f.close()
 end)
-case("scaffolds are valid new files with separately testable domain code", function()
+case("the basic scaffold contains valid new files with testable settings", function()
 	local f = F.new(); local scaffold = f.env.require("runtime/project_scaffold")
-	for _, kind in ipairs({ "basic", "interface" }) do
-		local files, manifest = assert(scaffold.files("Example", kind)); local names = {}
-		for _, file in ipairs(files) do
-			check("new-file proposal", file.create and not file.expected_hash and not names[file.path]); names[file.path] = file.content
-			if file.path:sub(-4) == ".lua" then check("starter parses under LuaJIT", loadstring(file.content) ~= nil) end
-		end
-		check("manifest lists the entry", names[manifest] and f.h.json.decode(names[manifest]).entry == "main")
-		if kind == "interface" then
-			check("view owns model cleanup", names["Example/interface.lua"]:find("window:OnDestroy(model.stop)", 1, true))
-			local make = assert(loadstring(names["Example/logic.lua"]))(); local model = make()
-			model.increment(); model.stop(); model.increment(); check("domain lifetime survives stopped calls", model.count == 1)
-		end
+	local files, manifest = assert(scaffold.files("Example", "basic")); local names = {}
+	for _, file in ipairs(files) do
+		check("new-file proposal", file.create and not file.expected_hash and not names[file.path]); names[file.path] = file.content
+		if file.path:sub(-4) == ".lua" then check("starter parses under LuaJIT", loadstring(file.content) ~= nil) end
 	end
+	check("manifest lists the entry", names[manifest] and f.h.json.decode(names[manifest]).entry == "main")
+	local archived, why = scaffold.files("Example", "interface")
+	check("archived interface starter is rejected", archived == nil and why:find("archived", 1, true))
 	check("invalid starter kinds rejected", scaffold.files("Example", "unknown") == nil)
 	f.healthy(); f.close()
 end)
