@@ -1,7 +1,8 @@
 # Project UAI — contract
 
-Release: **Project UAI client and Cowork bridge 4.2.0 — December 6, 2026**.
-Chat groups work above the answer and reports incomplete provider replies.
+Release: **Project UAI Roblox client 4.2.1 — December 7, 2026**.
+Chat keeps question context visible, disclosure arrows rotate, and What's New
+loads older release cards on demand. The Cowork bridge is at 4.2.0.
 The Windows launcher at 4.1.1 uses its existing independent bridge updater.
 Project UAI Free is retired along with community credentials and automatic free
 routing. HCNSEC is available as a personal-key preset in the Free gallery.
@@ -751,8 +752,8 @@ the source URLs, hashes and refresh date. Reviewed exact primary-source correcti
 live in `tools/data/model_official.json`; captured refresh verifies their document
 hashes and dates alongside the five feeds. `tools/sync_pricing.js` generates
 `provider/model_data`. Refresh uses verified TLS and fails on missing sources;
-offline generation and `--check` are deterministic. The November 14 snapshot has
-1,855 exact model/provider entries across 15 providers. Prices match exact ids within
+offline generation and `--check` are deterministic. The December 7 snapshot has
+1,862 exact model/provider entries across 15 providers. Prices match exact ids within
 their provider, never a paid id inferred from a free alias. Rates include documented
 cache categories and context tiers. Unknown gateway prices stay unknown. Free
 rates require exact provider/model metadata. Context
@@ -933,9 +934,10 @@ other as an excerpt; legacy producers supplying only `limited` remain supported.
 
 Native chat and Cowork put a collapsed work disclosure before the final answer.
 It contains reasoning, tool activity and intermediate assistant updates in
-arrival order. Completed disclosures use retained turn timestamps for elapsed
-time. Each tool opens separately to show its inputs and result. Live updates and
-settlement respect the reader's disclosure choice.
+arrival order. Assistant text sent with `ask_user` stays visible in the transcript
+through the question, its answer and later replay. Completed disclosures use
+retained turn timestamps for elapsed time. Each tool opens separately to show its
+inputs and result. Live updates and settlement respect the reader's disclosure choice.
 
 ## 5. Tool contract
 
@@ -1900,6 +1902,8 @@ text editing and existing overlays defer display. UI-hidden embeddings retain
 the pending notice until their normal app is shown. A manual opening consumes
 the same pending release notice. Same-version executions and revision edits do
 not automatically reopen it; disposal and screen destruction cancel the watcher.
+Release cards load in batches as the reader scrolls. Search covers the full
+release history.
 
 UI LIB retains its existing per-window Light/Dark token palettes and live bindings.
 Its built-in header mode icon, `GetTheme` and `ToggleTheme` use `SetTheme`;

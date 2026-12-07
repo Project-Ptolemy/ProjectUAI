@@ -38,7 +38,7 @@ Start with [Getting started](GETTING_STARTED.md). The root
   [embedding examples](../examples/embedding/README.md).
 - [Development workflow](DEVELOPMENT.md), [contract](../SPEC.md),
   [native host checks](CODE_WORKSPACE_TESTING.md), and [diagnostics](DIAGNOSTICS.md).
-- [4.2.0 release](RELEASE_4_2_0.md) and [Changelog](../CHANGELOG.md).
+- [4.2.1 script release](RELEASE_4_2_1.md), [4.2.0 release](RELEASE_4_2_0.md), and [Changelog](../CHANGELOG.md).
 - [4.1.1 verification](TESTING_4.1.1.md).
 
 Files named `TESTING_*`, `AUDIT_*`, or `INVESTIGATION_*` record a particular

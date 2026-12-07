@@ -91,9 +91,12 @@ case("opening an activity keeps its header anchored as results finish", function
 	Layout.settle(f.h, view, 0.3)
 	local run = view.run
 	local header = run.root:FindFirstChild("RunHeader", true)
+	local caret = header:FindFirstChild("IconChevron", true)
 	check("activity starts as one closed summary", header.Visible and not run.rows.Visible)
+	check("closed activity points right", caret and caret.Rotation == -90)
 	f.h.click(header); f.h.settle(0.1)
 	check("opening activity suspends follow", not view.pinned and run.rows.Visible)
+	check("opening rotates the glyph down inside its layout slot", caret and caret.Rotation == 0 and caret.Parent.Rotation == 0)
 	session.emit("tool:result", { id = "reading-call", name = "file_read", ok = true, text = "Saved notes", ms = 40 })
 	f.h.settle(0.1)
 	check("completion leaves inspected activity open", run.rows.Visible and not view.pinned)
@@ -101,6 +104,7 @@ case("opening an activity keeps its header anchored as results finish", function
 	f.h.click(header)
 	session.emit("tool:error", { id = "reading-error", name = "file_read", ok = false, text = "Missing file" })
 	check("failure leaves chosen collapse intact and flags the summary", not run.rows.Visible and f.h.textOf(header):find("failed", 1, true) ~= nil)
+	check("closing rotates the glyph back to the right", caret and caret.Rotation == -90)
 	f.healthy(); view.destroy(); f.close()
 end)
 

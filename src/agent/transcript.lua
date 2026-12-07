@@ -182,10 +182,20 @@ return function(env)
 		function store.restore(events, ctx, metadata)
 			store.reset()
 			local history, seen = {}, {}
+			local questionPreface
 			local function identity(kind, text) return kind .. "\0" .. util.truncate(tostring(text or ""), FIELD_CAP) end
 			for _, event in ipairs(type(events) == "table" and events or {}) do
 				if type(event) == "table" and KINDS[event.kind] then
 					history[#history + 1] = event
+					-- Older saves folded the preface into work. The assistant text sits
+					-- immediately before its recorded batch of tool calls.
+					if event.kind == "tool:call" then
+						if event.name == "ask_user" and questionPreface then
+							local preface = util.copy(history[questionPreface])
+							preface.intermediate = false
+							history[questionPreface], questionPreface = preface, nil
+						end
+					else questionPreface = event.kind == "assistant:text" and event.intermediate == true and #history or nil end
 					if event.kind == "user" or event.kind == "assistant:text" then
 						local key = identity(event.kind, event.text); seen[key] = (seen[key] or 0) + 1
 					end

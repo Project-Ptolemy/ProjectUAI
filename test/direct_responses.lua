@@ -58,7 +58,7 @@ end
 
 case("only exact supported IDs and official HTTPS routes select Responses", function()
 	local f = fixture(); local util = f.env.require("runtime/util")
-	for _, id in ipairs({ "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna" }) do
+	for _, id in ipairs({ "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna" }) do
 		for _, base in ipairs({ "https://api.openai.com/v1", "https://api.openai.com:443/v1/chat/completions?tenant=old",
 			"https://api.openai.com/v1/responses?tenant=old" }) do
 			local record = util.copy(f.record); record.model, record.baseUrl, record.query = id, base, { tenant = "new" }
@@ -145,9 +145,12 @@ case("direct bodies preserve optional schemas, effort and compatible includes", 
 	local none = f.responses.buildBody(f.record, request)
 	check("documented none retains intentional sampling and logprob fields", none.reasoning.effort == "none" and none.temperature == 0.8
 		and none.top_p == 0.9 and includes(none.include, "message.output_text.logprobs") and includes(none.include, "reasoning.encrypted_content"))
+	for _, id in ipairs({ "gpt-6.1-sol", "gpt-6.2-astra", "gpt-6.2-sol" }) do
+		f.record.model = id
+		local mandatory = f.responses.buildBody(f.record, request)
+		check(id .. " clamps none to low and removes unsupported sampling", mandatory.reasoning.effort == "low" and mandatory.temperature == nil)
+	end
 	f.record.model = "gpt-6.1-sol"
-	local mandatory = f.responses.buildBody(f.record, request)
-	check("Sol clamps none to low and removes unsupported sampling", mandatory.reasoning.effort == "low" and mandatory.temperature == nil)
 	f.config.set("agent.forceSampling", { ["gpt-6.1-sol"] = true })
 	local manual = f.responses.buildBody(f.record, request)
 	check("explicit manual sampling remains an override", manual.temperature == 0.8 and includes(manual.include, "message.output_text.logprobs"))

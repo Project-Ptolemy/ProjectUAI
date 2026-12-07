@@ -53,37 +53,37 @@ case("Kilo and Cline prices stay scoped to exact supported routes", function()
 	local f = F.new(); local pricing = f.env.require("agent/pricing"); local traits = f.env.require("provider/traits")
 	check("Kilo auto free has a verified zero rate", pricing.priceFor("kilo-auto/free", KILO)[1] == 0)
 	check("Kilo paid model keeps its published rate", pricing.priceFor("openai/gpt-6.1-sol", KILO)[2] == 10)
-	check("Kilo documented limits enrich discovered models", traits.contextWindow("recursive/flint-v1.0:free", KILO) == 262144
-		and traits.maxOutput("recursive/flint-v1.0:free", KILO) == 235929)
+	check("Kilo documented limits enrich discovered models", traits.contextWindow("recursive/flint-v1.1:free", KILO) == 262144
+		and traits.maxOutput("recursive/flint-v1.1:free", KILO) == 235929)
 	check("Kilo zero placeholders remain unknown", pricing.priceFor("google/lyria-3-pro-preview", KILO) == nil)
 	for _, base in ipairs({ "https://api.kilo.ai/unrelated", "http://api.kilo.ai/api/gateway", "https://api.kilo.ai:8443/api/gateway",
 		"https://api.kilo.ai.example/api/gateway", "https://custom.example/v1" }) do
 		check("Kilo prices cannot cross route " .. base, pricing.priceFor("kilo-auto/free", provider(base)) == nil)
 	end
 	check("documented Kilo gateway alias retains scoped prices", pricing.priceFor("kilo-auto/free", provider("https://ai-gateway.kilo.ai:443/api/v1/chat/completions"))[1] == 0)
-	for _, id in ipairs({ "cline-free/nemotron-3.5-super-vl", "cline-free/solar-mini4", "nvidia/nemotron-3.5-lightning-free" }) do
+	for _, id in ipairs({ "cline-free/nemotron-3.5-super-vl", "nvidia/nemotron-3.5-lightning-free" }) do
 		check("current Cline promotion has a zero rate " .. id, pricing.priceFor(id, CLINE)[1] == 0)
 	end
 	check("retired Cline promotions no longer establish free access", pricing.priceFor("reflection/beam-free", CLINE) == nil
-		and pricing.priceFor("poolside/laguna-s-2.1-free", CLINE) == nil)
+		and pricing.priceFor("poolside/laguna-s-2.1-free", CLINE) == nil and pricing.priceFor("cline-free/solar-mini4", CLINE) == nil)
 	check("Cline cannot borrow another free or paid ID", pricing.priceFor("reflection/beam", CLINE) == nil
 		and pricing.priceFor("invented:free", CLINE) == nil)
-	check("Cline promotion does not price another endpoint", pricing.priceFor("cline-free/solar-mini4", provider("https://custom.example/v1")) == nil)
-	check("unsupported Cline routes have no price", pricing.priceFor("cline-free/solar-mini4", provider("https://uai-tunnel.invalid/cline/v1/responses")) == nil)
+	check("Cline promotion does not price another endpoint", pricing.priceFor("cline-free/nemotron-3.5-super-vl", provider("https://custom.example/v1")) == nil)
+	check("unsupported Cline routes have no price", pricing.priceFor("cline-free/nemotron-3.5-super-vl", provider("https://uai-tunnel.invalid/cline/v1/responses")) == nil)
 	f.healthy(); f.close()
 end)
 
-case("November catalog changes update billing estimates and provider limits", function()
+case("current catalog data supplies billing estimates and provider limits", function()
 	local f = F.new(); local pricing = f.env.require("agent/pricing"); local traits = f.env.require("provider/traits")
 	local mistral = pricing.priceFor("mistral-large-4", provider("https://api.mistral.ai/v1"))
 	check("Mistral Large 4 uses the updated public rate", mistral[1] == 0.7 and mistral[2] == 2.1)
-	check("new exact Mistral alias retains documented limits", pricing.priceFor("mistral-large-4-0-8", provider("https://api.mistral.ai/v1"))[1] == 0.7
-		and traits.maxOutput("mistral-large-4-0-8", provider("https://api.mistral.ai/v1")) == 262144)
+	check("new exact Mistral model retains documented limits", pricing.priceFor("zai-glm-5-4", provider("https://api.mistral.ai/v1"))[1] == 1.4
+		and traits.maxOutput("zai-glm-5-4", provider("https://api.mistral.ai/v1")) == 128000)
 	local together = provider("https://api.together.xyz/v1")
 	check("Together Qwen has its provider-specific updated rate", pricing.priceFor("qwen/qwen3.7-max", together)[1] == 2.5)
 	check("Together Qwen reply limit comes from current catalog", traits.maxOutput("qwen/qwen3.6-plus", together) == 65536)
 	check("new Together Kimi exact ID is priced independently", pricing.priceFor("moonshotai/kimi-k3.1-pro", together)[1] == 2
-		and traits.maxOutput("moonshotai/kimi-k3.1-pro", together) == 131072)
+		and traits.maxOutput("moonshotai/kimi-k3.1-pro", together) == 1048576)
 	check("new Fireworks Kimi exact ID retains its own rate", pricing.priceFor("accounts/fireworks/models/kimi-k3p1-pro", provider("https://api.fireworks.ai/inference/v1"))[2] == 10)
 	check("retired Mistral model is no longer priced", pricing.priceFor("mistral-large-2411", provider("https://api.mistral.ai/v1")) == nil)
 	check("direct DeepSeek context uses its corrected size", traits.contextWindow("deepseek-v4-flash", provider("https://api.deepseek.com/v1")) == 1048576)
@@ -124,10 +124,11 @@ case("reseller thresholds and unknown scheduled rates remain provider scoped", f
 	check("OpenRouter inclusive threshold starts the new tier exactly", pricing.priceFor("openai/gpt-6.1-terra", ROUTER, 272000)[1] == 2)
 	check("the direct vendor retains its separately published boundary", pricing.priceFor("gpt-6.1-terra", OPENAI, 272000)[1] == 1)
 	check("Kilo rates do not borrow unpublished OpenRouter tiers", pricing.priceFor("openai/gpt-6.1-terra", KILO, 300000)[1] == 1)
-	for _, id in ipairs({ "minimax/minimax-m3.1-flash", "tencent/hy4-preview", "tencent/hy3" }) do
+	for _, id in ipairs({ "minimax/minimax-m3.1-flash", "tencent/hy3" }) do
 		check("scheduled reseller price is unknown " .. id, pricing.priceFor(id, ROUTER) == nil)
 		check("scheduled reseller limits remain available " .. id, traits.contextWindow(id, ROUTER) > 0 and traits.maxOutput(id, ROUTER) > 0)
 	end
+	check("HY4 has a published fixed reseller rate", pricing.priceFor("tencent/hy4-preview", ROUTER)[1] == 0.834)
 	for _, id in ipairs({ "deepseek-flash", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-v4-pro" }) do
 		local direct = provider("https://api.deepseek.com/v1")
 		check("scheduled direct DeepSeek price is unknown " .. id, pricing.priceFor(id, direct) == nil)
@@ -136,26 +137,39 @@ case("reseller thresholds and unknown scheduled rates remain provider scoped", f
 	f.healthy(); f.close()
 end)
 
-case("introductory estimates expire at the UTC boundary without erasing capabilities", function()
+case("current standard rates replace expired introductory estimates", function()
 	local f = F.new(); local pricing = f.env.require("agent/pricing"); local traits = f.env.require("provider/traits")
-	local now = 1796083199999
-	f.env.require("runtime/clock").ms = function() return now end
 	local google = provider("https://generativelanguage.googleapis.com/v1beta")
-	for _, entry in ipairs({ { "gpt-5.6-sol", OPENAI, 4 }, { "gpt-5.6", OPENAI, 4 },
-		{ "gemini-4-carbon", google, 2 }, { "gemini-4-argon", google, 2 } }) do
-		check("introductory price remains known before expiry " .. entry[1], pricing.priceFor(entry[1], entry[2])[1] == entry[3])
-	end
-	now = 1796083200000
-	for _, entry in ipairs({ { "gpt-5.6-sol", OPENAI }, { "gpt-5.6", OPENAI }, { "gemini-4-carbon", google }, { "gemini-4-argon", google } }) do
-		check("expired price is unknown exactly at UTC midnight " .. entry[1], pricing.priceFor(entry[1], entry[2], 300000) == nil
-			and pricing.costFor(entry[1], entry[2], 100, 20, 0, 0) == nil)
-		check("expired price does not erase model limits " .. entry[1], traits.contextWindow(entry[1], entry[2]) > 0 and traits.maxOutput(entry[1], entry[2]) > 0)
+	for _, entry in ipairs({ { "gpt-5.6-sol", OPENAI, 5, 30 }, { "gpt-5.6", OPENAI, 5, 30 },
+		{ "gemini-4-carbon", google, 4, 20 }, { "gemini-4-argon", google, 4, 20 } }) do
+		local rate = pricing.ratesFor(entry[1], entry[2])
+		check("standard pricing and limits are available " .. entry[1], rate.input == entry[3] and rate.output == entry[4]
+			and traits.contextWindow(entry[1], entry[2]) > 0 and traits.maxOutput(entry[1], entry[2]) > 0)
 	end
 	check("Hydrogen paid tiers stay priced", pricing.priceFor("gemini-4-hydrogen", google)[1] == 1.5)
-	check("unexpired primary models retain their rates", pricing.priceFor("gpt-6.1-terra", OPENAI)[1] == 1)
-	check("reseller estimates retain independent validity", pricing.priceFor("google/gemini-4-carbon", KILO)[1] == 2)
+	check("Neon uses its current rate and output ceiling", pricing.priceFor("gemini-4-neon", google)[2] == 15
+		and traits.maxOutput("gemini-4-neon", google) == 65536
+		and traits.thinkingStyle("gemini-4-neon") == "gemini-level" and traits.nearestEffort("gemini-4-neon", "xhigh") == "xhigh")
+	check("reseller estimates retain separate cache categories", pricing.ratesFor("google/gemini-4-carbon", KILO).cacheWrite == 0.1875
+		and pricing.ratesFor("gemini-4-carbon", google).cacheWrite == nil)
 	local result = f.env.require("agent/usage").record({ input_tokens = 100, output_tokens = 20 }, "gemini-4-carbon", nil, google)
-	check("expired rates remain an unknown estimate in accounting", not result.costKnown and result.cost == 0)
+	check("new rates are included in usage estimates", result.costKnown and near(result.cost, 0.0008))
+	f.healthy(); f.close()
+end)
+
+case("introductory rates expire at UTC midnight and retain model limits", function()
+	local f = F.new()
+	local id, cutoff = "expires-fixture", 1796083200000
+	local models = f.env.require("provider/model_data")
+	models.providers.openai[id] = { price = { input = 4, output = 20, expiresAt = cutoff }, context = 1000000, output = 65536 }
+	local clock = f.env.require("runtime/clock")
+	local now = cutoff - 1
+	clock.ms = function() return now end
+	local pricing = f.env.require("agent/pricing")
+	check("introductory price is known up to the expiry", pricing.priceFor(id, OPENAI)[1] == 4)
+	now = cutoff
+	check("price and cost become unknown at expiry", pricing.priceFor(id, OPENAI) == nil and pricing.costFor(id, OPENAI, 100, 20, 0, 0) == nil)
+	check("expired price retains its model limits", f.env.require("provider/traits").maxOutput(id, OPENAI) == 65536)
 	f.healthy(); f.close()
 end)
 

@@ -58,11 +58,11 @@ return function(env)
 		})
 		local header = toggle.instance
 		local headerRow = toggle.row
-		local caret = P.frame(headerRow, {
+		local caretSlot = P.frame(headerRow, {
 			size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
 			layoutOrder = 1,
 		})
-		icons.chevron(caret, theme.size.icon, theme.color.textTertiary, "right")
+		local caret = icons.chevron(caretSlot, theme.size.icon, theme.color.textTertiary, "right")
 		local summary = P.text(headerRow, {
 			name = "PlanSummary",
 			text = "",
@@ -118,10 +118,10 @@ return function(env)
 
 		local open = false
 		local function setOpen(value, animate)
+			local changed = open ~= value
 			open = value
 			list.Visible = open
-			if animate then P.animate(caret, "hover", { Rotation = open and 90 or 0 })
-			else caret.Rotation = open and 90 or 0 end
+			if changed then P.animate(caret, animate and "hover" or "instant", { Rotation = open and 0 or -90 }) end
 			if open then sizePlan() end
 		end
 		header.Activated:Connect(function()

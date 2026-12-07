@@ -18,6 +18,7 @@ return function(env)
 	local COOLDOWN_AFTER = 3
 	local COOLDOWN_SECONDS = 45
 	local DIRECT_OPENAI_RESPONSES = {
+		["gpt-6.2-astra"] = true, ["gpt-6.2-sol"] = true,
 		["gpt-6-astra"] = true, ["gpt-6.1-sol"] = true, ["gpt-6.1-terra"] = true,
 		["gpt-6-sol"] = true, ["gpt-6-luna"] = true,
 	}

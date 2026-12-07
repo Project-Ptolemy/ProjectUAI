@@ -1,9 +1,7 @@
 -- The What's New modal: release notes as cards with category badges.
 --
--- Reads runtime/changelog, one card per version, newest first. The whole list
--- sits in a scrolling modal body, so any amount of history fits any viewport
--- -- overlay.modal does the clamping (bounded height, sheet mode on a phone)
--- and this module only has to not fight it.
+-- Reads runtime/changelog, one card per version, newest first. Release cards
+-- mount in small batches as the reader scrolls through the modal body.
 --
 -- Responsiveness here is about the card header, which is the one row with
 -- three competing elements: a version pill, a title, and a date. On a wide
@@ -11,7 +9,6 @@
 -- caption size and the title wraps beneath them rather than truncating --
 -- a release title is the thing the reader is here for.
 return function(env)
-	local util = env.require("runtime/util")
 	local theme = env.require("ui/theme")
 	local P = env.require("ui/primitives")
 	local overlay = env.require("ui/overlay")
@@ -23,6 +20,7 @@ return function(env)
 	local M = {}
 	local cancelAutomatic
 	local OPEN_DELAY = 1.2
+	local RELEASE_BATCH = 2
 
 	-- Category -> tone. The theme's tone system already owns the palette, so
 	-- the badges match every other coloured chip in the client for free.
@@ -46,23 +44,19 @@ return function(env)
 
 		local releases = changelog.all(current and current.version)
 		local latestVersion = releases[1] and releases[1].version
-		local cards = {}
+		local indexText = {}
+		for index, release in ipairs(releases) do
+			local terms = { release.version, release.title or "", release.date or "", release.highlights or "" }
+			for _, section in ipairs(release.sections or {}) do
+				terms[#terms + 1] = section.label or section.category
+				for _, item in ipairs(section.items or {}) do terms[#terms + 1] = item end
+			end
+			indexText[index] = table.concat(terms, " "):lower()
+		end
 		local count = P.text(modal.content, { name = "ReleaseSearchCount", text = "", role = "caption",
 			auto = "Y", wrap = true, color = theme.color.textSecondary, layoutOrder = -1 })
-		local search = P.field(modal.content, { name = "ReleaseSearch", placeholder = "Find a release or change", layoutOrder = -2,
-			onChange = function(query)
-				query = util.trim(query:sub(1, 160)):lower()
-				local total = 0
-				for _, entry in ipairs(cards) do
-					local visible = true
-					for term in query:gmatch("%S+") do if not entry.search:find(term, 1, true) then visible = false; break end end
-					entry.card.Visible = visible
-					if visible then total = total + 1 end
-				end
-				count.Text = total == 0 and "No matching releases." or string.format("%d release%s", total, total == 1 and "" or "s")
-			end })
 
-		for index, release in ipairs(releases) do
+		local function drawRelease(release, index)
 			local card = P.column(modal.content, {
 				name = "Release_" .. release.version,
 				size = UDim2.new(1, 0, 0, 0),
@@ -74,12 +68,6 @@ return function(env)
 				layoutOrder = index,
 			})
 			P.stroke(card, theme.color.borderSubtle)
-			local terms = { release.version, release.title or "", release.date or "", release.highlights or "" }
-			for _, section in ipairs(release.sections or {}) do
-				terms[#terms + 1] = section.label or section.category
-				for _, item in ipairs(section.items or {}) do terms[#terms + 1] = item end
-			end
-			cards[#cards + 1] = { card = card, search = table.concat(terms, " "):lower() }
 
 			-- The header: top metadata row with version pill, optional latest badge,
 			-- spacer, and release date cleanly right-aligned.
@@ -237,9 +225,61 @@ return function(env)
 					})
 				end
 			end
+			return card
 		end
 
-		count.Text = string.format("%d releases", #cards)
+		local cards, matches = {}, {}
+		local more
+		local scroll = modal.scroll.instance
+		local rendering = false
+		local function showMore()
+			if modal.closed or rendering then return end
+			rendering = true
+			for index = #cards + 1, math.min(#cards + RELEASE_BATCH, #matches) do
+				cards[index] = drawRelease(matches[index], index)
+			end
+			more.instance.Visible = #cards < #matches
+			rendering = false
+		end
+		more = P.button(modal.content, { name = "ShowMoreReleases", text = "Show more releases", variant = "ghost", size = "sm",
+			layoutOrder = #releases + 1, onClick = showMore })
+		scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			if #cards < #matches and scroll.CanvasPosition.Y > 0 and modal.scroll.atBottom(theme.size.control) then showMore() end
+		end)
+
+		local function filter(query)
+			if modal.closed then return end
+			local terms = {}
+			for term in query:sub(1, 160):lower():gmatch("%S+") do terms[#terms + 1] = term end
+			local filtered, unchanged = {}, true
+			for index, release in ipairs(releases) do
+				local visible = true
+				for _, term in ipairs(terms) do
+					if not indexText[index]:find(term, 1, true) then visible = false; break end
+				end
+				if visible then
+					filtered[#filtered + 1] = release
+					if matches[#filtered] ~= release then unchanged = false end
+				end
+			end
+			local total = #filtered
+			count.Text = total == 0 and "No matching releases." or string.format("%d release%s", total, total == 1 and "" or "s")
+			if unchanged and #matches == total then return end
+			rendering = true
+			matches = filtered
+			for _, card in ipairs(cards) do card:Destroy() end
+			cards = {}
+			scroll.CanvasPosition = Vector2.new(0, 0)
+			rendering = false
+			showMore()
+		end
+		more.instance.Visible = false
+		local updateSearch, cancelSearch = clock.debounce(filter, 0.12)
+		modal.card.Destroying:Connect(cancelSearch)
+		local search = P.field(modal.content, { name = "ReleaseSearch", placeholder = "Find a release or change", layoutOrder = -2,
+			onChange = updateSearch })
+		filter("")
+
 		P.button(modal.footer, { name = "ClearReleaseSearch", text = "Clear search", variant = "ghost", size = "sm", layoutOrder = 1,
 			onClick = function() search.clear(); search.focus() end })
 		P.button(modal.footer, { name = "CopyLatestRelease", text = "Copy latest", size = "sm", layoutOrder = 2,

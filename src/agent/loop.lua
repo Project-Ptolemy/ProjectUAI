@@ -450,6 +450,15 @@ return function(env)
 			end
 			local displayed = result.content or ""
 			local coordination = #result.toolCalls == 0 and delegationReminder(session) or nil
+			local executionCalls, immediate, askingUser
+			if #result.toolCalls > 0 then
+				executionCalls, immediate = toolCatalog.resolve(result, definitions)
+				if requestToolNames.ask_user and result.finish ~= "length" then
+					for index, call in ipairs(executionCalls) do
+						if not immediate[index] and (call["function"] or {}).name == "ask_user" then askingUser = true; break end
+					end
+				end
+			end
 			local problem, code
 			if #result.toolCalls == 0 then
 				if result.finish == "length" then
@@ -461,9 +470,9 @@ return function(env)
 				end
 			end
 			if util.trim(displayed) ~= "" then
-				local intermediate = not problem and (#result.toolCalls > 0 or coordination ~= nil)
-				session.emit("assistant:text", { text = displayed, intermediate = intermediate,
-					final = problem ~= nil or (not intermediate and not (session.hasQueued and session.hasQueued())),
+				local continuing = #result.toolCalls > 0 or coordination ~= nil
+				session.emit("assistant:text", { text = displayed, intermediate = not problem and continuing and not askingUser,
+					final = problem ~= nil or (not continuing and not (session.hasQueued and session.hasQueued())),
 					requestId = result.requestId, streamId = result.streamId,
 					model = result.model, outputTokens = result.outputTokens, requestMs = result.requestMs })
 			end
@@ -500,7 +509,6 @@ return function(env)
 					break
 				end
 			else
-				local executionCalls, immediate = toolCatalog.resolve(result, definitions)
 				-- Identical batches mean the model is stuck. Rather than let it burn the
 				-- turn budget, the results are replaced with a refusal that names the
 				-- problem, which is enough for most models to change tack.

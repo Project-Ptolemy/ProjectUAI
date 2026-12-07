@@ -5,7 +5,7 @@ local suite = F.suite("Release changelog")
 local case, check = suite.case, suite.check
 local MARKER = "ui.changelogAutoShownVersion"
 local function fixture()
-	local f = F.ui(900, 650); f.env.info.version = "4.2.0"
+	local f = F.ui(900, 650); f.env.info.version = "4.2.1"
 	f.notes, f.ui, f.config = f.env.require("runtime/changelog"), f.env.require("ui/changelog"), f.env.require("runtime/config")
 	f.app = { screen = f.env.root, window = { visible = true }, startupReady = true }
 	return f
@@ -90,6 +90,29 @@ case("manual viewing consumes the pending notice while revision markers stay ind
 	f.ui.oncePerRelease(f.app); f.h.sched.advance(3)
 	check("a note revision does not reopen the modal", card(f) == nil)
 	assert(f.ui.show()); check("manual revision review clears unread", not f.notes.isUnread())
+	close(f); f.healthy(); f.close()
+end)
+
+case("release cards mount in batches and search reaches the whole archive", function()
+	local f = fixture()
+	for _, version in ipairs({ "9.3.0", "9.2.0", "9.1.0" }) do
+		f.notes.ENTRIES[#f.notes.ENTRIES + 1] = release(version)
+	end
+	local archived = release("9.0.0")
+	archived.sections[1].items[1] = "Hidden garden trail"
+	f.notes.ENTRIES[#f.notes.ENTRIES + 1] = archived
+	assert(f.ui.show())
+	local more = f.h.byName("ShowMoreReleases")
+	local count = f.h.byName("ReleaseSearchCount")
+	check("the newest cards open while older releases remain unmounted", card(f, "9.3.0") and card(f, "9.2.0")
+		and not card(f, "9.1.0") and more.Visible and count.Text == string.format("%d releases", #f.notes.all()))
+	local search = f.h.byName("ReleaseSearch"):FindFirstChildOfClass("TextBox")
+	f.h.type(search, "garden trail")
+	check("search mounts an unseen release by change text", card(f, "9.0.0") and not card(f, "9.3.0")
+		and not more.Visible and count.Text == "1 release")
+	f.h.click(f.h.byName("ClearReleaseSearch"))
+	f.h.click(more)
+	check("show more appends older cards after the newest entries", card(f, "9.3.0") and card(f, "9.1.0") and card(f, "9.0.0"))
 	close(f); f.healthy(); f.close()
 end)
 

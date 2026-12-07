@@ -19,6 +19,23 @@ return function(env)
 	local CATEGORY_ORDER = { "added", "improved", "fixed" }
 	local ENTRIES = {
 		{
+			version = "4.2.1",
+			revision = "2026-12-07-chat-questions-and-release-notes",
+			date = "December 7, 2026",
+			title = "Chat replies and faster release notes",
+			highlights = "Question context stays in the chat, disclosure arrows rotate, and What's New loads older releases as you scroll.",
+			sections = {
+				{ category = "fixed", label = "Chat and questions", items = {
+					"Keep the context for an agent's question visible after you answer and when you reopen the conversation.",
+					"Guide the agent to put its results in a standalone final reply. Disclosure arrows rotate as work, tool details, reasoning and the plan open or close.",
+				} },
+				{ category = "improved", label = "Release notes and models", items = {
+					"What's New opens with the two newest releases and loads older entries in batches. Search covers all releases.",
+					"Refresh bundled model metadata and pricing from the December 7 catalogs and official provider references.",
+				} },
+			},
+		},
+		{
 			version = "4.2.0",
 			revision = "2026-12-06-chat-activity-and-response-reliability",
 			date = "December 6, 2026",

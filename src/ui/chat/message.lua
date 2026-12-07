@@ -890,12 +890,13 @@ return function(env)
 			padding = { left = theme.space.sm, right = theme.space.sm },
 			alignY = "Center",
 		})
-		local caret = P.frame(row, {
+		local open = config.get("ui.expandThinking", false) == true
+		local caretSlot = P.frame(row, {
 			name = "Caret",
 			size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
 			layoutOrder = 1,
 		})
-		icons.chevron(caret, theme.size.icon, theme.color.textTertiary, "right")
+		local caret = icons.chevron(caretSlot, theme.size.icon, theme.color.textTertiary, open and "down" or "right")
 
 		local sparkBadge = P.frame(row, {
 			name = "SparkBadge",
@@ -950,7 +951,6 @@ return function(env)
 			text = "Visible reasoning may be summarized or shortened. Its estimated size is not the model's thinking budget or billed token usage.",
 			role = "caption", color = theme.color.textTertiary, wrap = true, auto = "Y",
 			size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
-		local open = config.get("ui.expandThinking", false) == true
 		local formatted, formattedMobile, formattedText, formattedRich, plainText
 		local function drawBody()
 			local mobile = mobileThought()
@@ -1009,10 +1009,12 @@ return function(env)
 				body.Text, body.RichText = "", false
 			end
 			bodyRow.Visible = open
-			P.animate(caret, "hover", { Rotation = open and 90 or 0 })
 			if open then fit() end
 		end
-		header.Activated:Connect(function() setOpen(not open) end)
+		header.Activated:Connect(function()
+			setOpen(not open)
+			P.animate(caret, "hover", { Rotation = open and 0 or -90 })
+		end)
 		setOpen(open)
 		disclosure(header, thinkStroke)
 		-- The wrapper, not the card: hiding the card alone left its frame in the list

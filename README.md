@@ -1,7 +1,7 @@
 # Project UAI
 [![Reviewed on ScriptBlox](https://scriptblox.com/badge/Universal-Script-Project-UAI-2.0-230405)](https://scriptblox.com/script/Universal-Script-Project-UAI-2.0-230405)
 
-**4.2.0 — chat activity and response reliability** · [Release notes](docs/RELEASE_4_2_0.md)
+**4.2.1 — chat replies and faster release notes** · [Release notes](docs/RELEASE_4_2_1.md)
 
 An open-source AI workspace inside Roblox: chat with your chosen model, inspect
 the game, build scripts, and run tools. Use it on its own or embed it in a host script.

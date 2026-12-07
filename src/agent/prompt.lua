@@ -45,6 +45,14 @@ Communication:
   report missing decisions to the parent/user; never guess. Clear requests need
   no ritual question or repeated approval. Use useful task lists. Stop when done.]]
 
+	local CHAT_VISIBILITY = [[
+Conversation display:
+- The chat shows your final reply directly. Reasoning and ordinary tool updates
+  are collapsed by default. Put findings, results and limitations in a self-contained
+  final reply with no tool calls.
+- Include the context needed to answer in the ask_user question itself. After the
+  user answers, continue the task and give a standalone final reply.]]
+
 	local TOOL_PROTOCOL = [[
 Tool calls:
 - Use the actual tool-call channel and exact schemas. Arguments are one JSON object
@@ -215,6 +223,7 @@ Background chat:
 		local parts = { child and "You are a subagent of UAI, working inside a running Roblox client."
 			or "You are UAI, an agent embedded in a running Roblox client.", CORE }
 		local function include(enabled, text) if enabled then parts[#parts + 1] = text end end
+		include(not child, CHAT_VISIBILITY)
 		if not publicChat then
 			parts[#parts + 1] = env.require("agent/ponytail")
 			local persona = env.require("runtime/personas").prompt(config.get("agent.persona", "uai"))

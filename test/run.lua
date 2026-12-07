@@ -6356,6 +6356,7 @@ end)
 -- question is the other path, and a subagent is refused in words rather than left to
 -- discover there is nobody to ask.
 scenario("ask_user asks, waits and answers", function()
+	local layout = require("chat_layout")
 	local step = 0
 	local harness, handle = bootWith({
 		handler = function(entry)
@@ -6363,6 +6364,7 @@ scenario("ask_user asks, waits and answers", function()
 			step = step + 1
 			if step == 1 then
 				return { StatusCode = 200, Body = chatBody({
+					content = "I found two possible bases.",
 					toolCalls = { toolCall("q1", "ask_user", {
 						question = "Which base do you want rebuilt?",
 						options = { "The skybase", "The one near spawn" },
@@ -6377,17 +6379,25 @@ scenario("ask_user asks, waits and answers", function()
 	local session = handle.sessions.current()
 	session.send("rebuild my base")
 	harness.settle(4)
+	local view = handle.app.chatPanel.view
+	view.scroll.instance.AbsoluteSize = harness.dt.Vector2.new(720, 450)
+	layout.settle(harness, view, 0.3)
 
 	-- The modal is up and the turn is parked on it.
 	contains("the question reached the screen", harness.textOf(), "Which base do you want rebuilt?")
 	contains("with its options as rows", harness.textOf(), "The one near spawn")
 	check("and the turn is waiting", session.busy, true)
+	local transcript = harness.byName("Transcript")
+	local preface = harness.byName("Agent", transcript)
+	truthy("the question context is visible while waiting", preface and preface.Parent == transcript)
+	contains("the visible context includes the findings", harness.textOf(preface), "I found two possible bases.")
 
 	-- Answering through an option row resolves the call.
 	local picked = harness.byName("AskOption1")
 	truthy("the first option is a control", picked ~= nil, harness.dump())
 	harness.click(picked)
 	harness.settle(8)
+	layout.settle(harness, view, 0.3)
 
 	local toolResults = {}
 	for _, message in ipairs(session.ctx.messages) do
@@ -6399,6 +6409,25 @@ scenario("ask_user asks, waits and answers", function()
 	check("so the model could finish the turn",
 		session.ctx.messages[#session.ctx.messages].content, "Rebuilding the skybase.")
 	check("and the turn ended", session.busy, false)
+	local replies = harness.allByName("Agent", transcript)
+	check("settlement keeps the question context and final reply visible", #replies, 2)
+	for _, reply in ipairs(replies) do
+		check("the reply is outside the collapsed activity", reply.Parent, transcript)
+	end
+	contains("the final reply is rendered", harness.textOf(replies[2]), "Rebuilding the skybase.")
+
+	local legacy = session.transcript.snapshot()
+	for _, event in ipairs(legacy) do
+		if event.text == "I found two possible bases." then event.intermediate = true end
+	end
+	local restored = {}
+	handle.env.require("agent/transcript").new(restored).restore(legacy, session.ctx, session.transcript.metadata())
+	local restoredPreface
+	for _, event in ipairs(restored.log) do
+		if event.text == "I found two possible bases." then restoredPreface = event; break end
+	end
+	truthy("restoring old history reveals the question context without marking it final",
+		restoredPreface and restoredPreface.intermediate == false and restoredPreface.final == false)
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
 end)
@@ -7448,7 +7477,7 @@ scenario("the changelog carries every release and marks itself read", function()
 	check("the client version matches the newest entry", changelog.latest().version, version)
 end)
 
-scenario("the what's new modal renders every release on wide and narrow viewports", function()
+scenario("the what's new modal renders recent and archived releases on wide and narrow viewports", function()
 	local harness, handle = bootWith({})
 	local app = handle.app
 	local changelog = handle.env.require("runtime/changelog")
@@ -7456,16 +7485,21 @@ scenario("the what's new modal renders every release on wide and narrow viewport
 	-- Desktop: the full window opens the modal from the app's entry point.
 	local modal = app.showChangelog()
 	truthy("the modal opens", modal ~= nil)
+	local releases = changelog.all()
+	local more = harness.byName("ShowMoreReleases", modal.content)
+	falsy("older releases are deferred when the modal opens", harness.byName("Release_" .. releases[3].version, modal.content))
+	harness.click(more)
 	local text = harness.textOf(harness.byName("Modal"))
-	for _, entry in ipairs(changelog.all()) do
+	for index = 1, 4 do
+		local entry = releases[index]
 		truthy("v" .. entry.version .. " is on screen", text:find(entry.version, 1, true) ~= nil)
 		contains("with its title", text, entry.title)
 	end
-	contains("category badges label the sections", text, "New")
-	contains("and the improved ones", text, "Improved")
-	contains("and the fixed ones", text, "Fixed")
+	for _, category in ipairs({ "added", "improved", "fixed" }) do
+		truthy("release cards include the " .. category .. " category", harness.byName("Category_" .. category, modal.content))
+	end
 	local latest = changelog.latest()
-	check("the release candidate is the latest entry", latest.version, "4.2.0")
+	check("the release candidate is the latest entry", latest.version, "4.2.1")
 	local latestCard = harness.byName("Release_" .. latest.version, modal.content)
 	truthy("the latest release has its own card", latestCard ~= nil)
 	local latestText = harness.textOf(latestCard)
@@ -7492,14 +7526,14 @@ scenario("the what's new modal renders every release on wide and narrow viewport
 	harness.settle(2)
 	local phoneModal = app.showChangelog()
 	truthy("the modal opens on a phone viewport", phoneModal ~= nil)
-	local phoneText = harness.textOf(harness.byName("Modal"))
-	for _, entry in ipairs(changelog.all()) do
-		truthy("v" .. entry.version .. " is on the phone too", phoneText:find(entry.version, 1, true) ~= nil)
-	end
 	local phoneLatest = harness.textOf(harness.byName("Release_" .. latest.version, phoneModal.content))
 	for _, section in ipairs(latest.sections) do
 		for _, item in ipairs(section.items) do contains("latest change survives narrow layout", phoneLatest, item) end
 	end
+	local oldest = releases[#releases]
+	local field = harness.byName("ReleaseSearch", phoneModal.content):FindFirstChildOfClass("TextBox")
+	harness.type(field, oldest.version .. " " .. oldest.title .. " " .. oldest.date)
+	truthy("an archived release is reachable by search on the phone", harness.byName("Release_" .. oldest.version, phoneModal.content))
 	phoneModal.close()
 	harness.settle(1)
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.2.1 - Chat replies and faster release notes
+
+December 7, 2026. Roblox client script: **4.2.1**.
+
+- Keep the context for an agent's question visible while waiting, after the
+  answer, and when reopening a saved conversation. The agent now knows to put
+  the result in a standalone final reply.
+- Rotate disclosure arrows as work, tool details, reasoning and the plan open
+  and close.
+- Open What's New with two release cards and load older entries in batches.
+  Search still covers the full release history.
+- Refresh bundled model metadata and pricing from December 7 sources.
+
+See [release notes](docs/RELEASE_4_2_1.md).
+
 ## 4.2.0 - Chat activity and response reliability
 
 December 6, 2026. Roblox client and Cowork bridge: **4.2.0**.

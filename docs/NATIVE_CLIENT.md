@@ -1,6 +1,6 @@
 # Native client features and limits
 
-Current native feature reference for **4.2.0**.
+Current native feature reference for **4.2.1**.
 For a shorter introduction, start with [Getting started](GETTING_STARTED.md).
 Internal APIs are described in
 [SPEC.md](../SPEC.md); verification and native-device scenarios are in

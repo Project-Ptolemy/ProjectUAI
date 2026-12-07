@@ -44,8 +44,9 @@ return function(env)
 			stroke.Color, stroke.Thickness = theme.color.borderSubtle, theme.stroke.hair
 			local row = P.row(button, { size = UDim2.fromScale(1, 1), gap = theme.space.sm,
 				padding = { x = theme.space.sm } })
-			local caret = P.frame(row, { name = "Caret", size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 })
-			icons.chevron(caret, theme.size.icon, theme.color.textTertiary, "right")
+			-- UIListLayout controls the slot's rotation. Animate the glyph inside it.
+			local caretSlot = P.frame(row, { name = "Caret", size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 })
+			local caret = icons.chevron(caretSlot, theme.size.icon, theme.color.textTertiary, "right")
 			if badgeName then
 				local badge = P.frame(row, { name = badgeName, size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 2 })
 				icons.draw(icon, badge, theme.size.icon, theme.color.accent)
@@ -73,7 +74,7 @@ return function(env)
 				open = value
 				if changed then changed(open) end
 				body.Visible = open
-				P.animate(head.caret, "hover", { Rotation = open and 90 or 0 })
+				P.animate(head.caret, "hover", { Rotation = open and 0 or -90 })
 			end
 			body.Visible = false
 			head.root.Activated:Connect(function()

@@ -1,120 +1,135 @@
 {
 	"schema": 1,
-	"reviewed": "2026-11-14",
+	"reviewed": "2026-12-07",
 	"sources": {
 		"openai-pricing-md": {
 			"url": "https://developers.openai.com/api/docs/pricing.md",
-			"sha256": "a1d8bbfbb336a18083d576e6df763a31648c08043f5d43b3e0e8dd3704c9a8be",
-			"retrievedAt": "2026-11-14T15:41:38.738Z",
-			"lastModified": "Sat, 14 Nov 2026 03:14:22 GMT"
+			"sha256": "c78ae71a88b175dad7559ac2afe9a6eddf60f3ef320c51db43527d22303a6aca",
+			"retrievedAt": "2026-12-07T15:21:00.530Z",
+			"lastModified": "Mon, 07 Dec 2026 15:17:57 GMT"
 		},
 		"openai-terra": {
 			"url": "https://developers.openai.com/api/docs/models/gpt-6.1-terra.md",
-			"sha256": "6a73b3e2e941fbe3813636d5bd2d653ff190e49cc3692eaf8daa3bb125c877f8",
-			"retrievedAt": "2026-11-14T15:41:38.978Z"
+			"sha256": "a45d279e6b3cd7855f777030f80f093c9131671a36d682f132fdfff6363c4566",
+			"retrievedAt": "2026-12-07T15:21:00.876Z"
 		},
 		"openai-terra-announcement": {
 			"url": "https://openai.com/index/introducing-gpt-6-1-terra/",
-			"sha256": "ad709844541efde2b0a765982abd50406fb6aa95c0a339180494740623c63263",
-			"retrievedAt": "2026-11-14T15:49:40.909Z"
+			"sha256": "7363f943e7141dbef4b607a34e0d1733311014ce3af20f479220de1a1b4f818a",
+			"retrievedAt": "2026-12-07T15:21:01.589Z"
 		},
 		"openai-sol": {
 			"url": "https://developers.openai.com/api/docs/models/gpt-6.1-sol.md",
 			"sha256": "02dff9ef937bbc97fb24ba7c936269a549563cfb8a49b91a6ba1c1575d2b77c0",
-			"retrievedAt": "2026-11-14T15:59:44.018Z"
+			"retrievedAt": "2026-12-07T15:21:00.880Z"
 		},
 		"openai-astra": {
 			"url": "https://developers.openai.com/api/docs/models/gpt-6-astra.md",
-			"sha256": "a9b79d0f5988c879aea6f4f7adb19743c469ee538d8e19744bdaee13d0c50ae2",
-			"retrievedAt": "2026-11-14T15:59:44.021Z"
+			"sha256": "31d55873985379d2b4e129fd41f974e8511b9de1a5105dc4e0692b53b504a8cb",
+			"retrievedAt": "2026-12-07T15:21:00.873Z"
 		},
 		"openai-luna": {
 			"url": "https://developers.openai.com/api/docs/models/gpt-6-luna.md",
-			"sha256": "44dcc0a50961150ee700aa701df8d46c59488f003979f3c755c3230bd8a0dfb2",
-			"retrievedAt": "2026-11-14T15:59:44.013Z"
+			"sha256": "b8ae32391b54f60c1c14026959908bcf7ec0776b53d2f9cf6b1cdcb01da85df8",
+			"retrievedAt": "2026-12-07T15:21:00.888Z"
 		},
 		"openai-sol-6": {
 			"url": "https://developers.openai.com/api/docs/models/gpt-6-sol.md",
 			"sha256": "8e3cd3378f0686313dd489ed37347d481d24d4b791e7bd28b1538c4df7762fc4",
-			"retrievedAt": "2026-11-14T15:59:43.987Z"
+			"retrievedAt": "2026-12-07T15:21:00.883Z"
 		},
 		"openai-sol-5-6": {
 			"url": "https://developers.openai.com/api/docs/models/gpt-5.6-sol.md",
-			"sha256": "c0c7f9a635a572335cfe0ba4ea9b920d9b3d2b40aa1ba9f31f3adff203834637",
-			"retrievedAt": "2026-11-14T15:59:44.015Z"
+			"sha256": "811be9b4d82372f7b16e2bfbcc8e27467f2e24dc33297d67e189f5d45832ab64",
+			"retrievedAt": "2026-12-07T15:21:00.868Z"
 		},
 		"openai-latest": {
 			"url": "https://developers.openai.com/api/docs/guides/latest-model.md",
-			"sha256": "b12f5dde985df0ac1e03ea5eaa40dfcdb0e4620a1bf1ae4d78cdd81f8c7f4c3a",
-			"retrievedAt": "2026-11-14T16:04:42.738Z",
-			"lastModified": "Sat, 14 Nov 2026 03:23:21 GMT"
+			"sha256": "d51a271ccee79b94428bc1d1a1591f9f98c424f2d9d084a37ccc4358dada40c0",
+			"retrievedAt": "2026-12-07T15:21:00.870Z",
+			"lastModified": "Mon, 07 Dec 2026 15:21:01 GMT"
 		},
 		"openai-reasoning": {
 			"url": "https://developers.openai.com/api/docs/guides/reasoning.md",
-			"sha256": "e99ca179fcf18cc452d3d2cf03deeb36db3b542f40d925668debba124dbb5fae",
-			"retrievedAt": "2026-11-14T16:04:42.744Z",
-			"lastModified": "Sat, 14 Nov 2026 03:22:38 GMT"
+			"sha256": "2b8039fe4e89b51fc3c50b411ee50c47855b63940f761cc53f353a28e256d72e",
+			"retrievedAt": "2026-12-07T15:21:00.907Z",
+			"lastModified": "Mon, 07 Dec 2026 15:21:01 GMT"
 		},
 		"anthropic-fable": {
 			"url": "https://platform.claude.com/docs/en/models/fable-5-2/overview.md",
-			"sha256": "da0d5c0705d0cc7ea46f828fb6ba236fd92d0f9ee26c4d223743df6f6d65ac65",
-			"retrievedAt": "2026-11-14T15:41:38.984Z"
+			"sha256": "4786688504a7c7ca7b8af108954734b5cabc09d3f4fb10234b82f199068502b8",
+			"retrievedAt": "2026-12-07T15:21:00.896Z"
 		},
 		"anthropic-mythos": {
 			"url": "https://platform.claude.com/docs/en/models/mythos-5-2/overview.md",
-			"sha256": "ccafb6a4256b2810441d5224dd44a333b308abdce944a60524966e5412221832",
-			"retrievedAt": "2026-11-14T15:41:39.001Z"
+			"sha256": "c25f05745d70f22179c785366d182932759b49bbda9361ce351942d759b1c611",
+			"retrievedAt": "2026-12-07T15:21:00.891Z"
 		},
 		"anthropic-effort": {
 			"url": "https://platform.claude.com/docs/en/build-with-claude/effort.md",
-			"sha256": "ed97da9bd61afde31998c4f3e5885c620c6992b8e39fd10d01f1d81baf7efd9b",
-			"retrievedAt": "2026-11-14T15:49:40.798Z"
+			"sha256": "97b187fef4549c13ccfe79465e9d70bd0f1820c6107a0bb4dabca4521fea1b5a",
+			"retrievedAt": "2026-12-07T15:21:00.902Z"
 		},
 		"google-pricing": {
 			"url": "https://ai.google.dev/gemini-api/docs/pricing",
-			"sha256": "b6388a59c1fbef9e5d5cee321b3e11490f42e9ef9fdbff8e53f6588c9e6c7dcf",
-			"retrievedAt": "2026-11-14T15:36:30.937Z"
+			"sha256": "ecf34e5dda934ab4c110952bee740fe6e45f413c0fba036fa3edadf1d2d4d086",
+			"retrievedAt": "2026-12-07T15:21:02.347Z"
 		},
 		"google-thinking": {
 			"url": "https://aistudio.google.com/docs/thinking",
-			"sha256": "950064fdcaf6d2c5d1567b432edd73a5c0ed78395980d06d39f5b2e09db663c3",
-			"retrievedAt": "2026-11-14T15:49:41.883Z"
+			"sha256": "6c3ca80d9b90ea5ce35097475382910e9228ee2995481d976780efdc0bba35df",
+			"retrievedAt": "2026-12-07T15:21:01.145Z"
 		},
 		"google-carbon": {
 			"url": "https://aistudio.google.com/docs/models/gemini-4-carbon",
-			"sha256": "5a09c441bfeea8f3f94c8e09cd0350327e2b191c6e3129d432860d908d4d852c",
-			"retrievedAt": "2026-11-14T15:41:39.920Z"
+			"sha256": "2910491da21320a977fbbd1c0211ae9a612fc189d0f5bd6902dee4ef67d2ad5a",
+			"retrievedAt": "2026-12-07T15:21:01.846Z"
 		},
 		"google-argon": {
 			"url": "https://aistudio.google.com/docs/models/gemini-4-argon",
-			"sha256": "fa4e4972f9024b30001e72139ced7c10cfc7cd600dd00051e0888fe75db20902",
-			"retrievedAt": "2026-11-14T15:41:40.328Z"
+			"sha256": "bff154d2b0acaee97ec1d9f899f0f11cc026a9c9e6f6a8164d7606355e5e45ff",
+			"retrievedAt": "2026-12-07T15:21:01.787Z"
 		},
 		"google-hydrogen": {
 			"url": "https://aistudio.google.com/docs/models/gemini-4-hydrogen",
-			"sha256": "cae30a72b6e9d70cf83545720c8be5fb22c8ce6f8ac76710b53ead324346d504",
-			"retrievedAt": "2026-11-14T15:41:39.900Z"
+			"sha256": "fc4803227a8c7e6186b3ab253afe2a3e4911aa160d53000269b4799680553d5c",
+			"retrievedAt": "2026-12-07T15:21:01.738Z"
 		},
 		"google-carbon-new": {
 			"url": "https://aistudio.google.com/docs/whats-new-gemini-4-carbon",
-			"sha256": "c9ccd8a626c07a5db4069d07c722f734762b2720c8c9557b01820635580d1db3",
-			"retrievedAt": "2026-11-14T15:59:44.868Z"
+			"sha256": "564e4650e5cde0708e654f0cfcf6b50efeb479095bb34fa4cbbc5fa93b3d0efd",
+			"retrievedAt": "2026-12-07T15:21:01.884Z"
 		},
 		"google-argon-new": {
 			"url": "https://aistudio.google.com/docs/whats-new-gemini-4-argon",
-			"sha256": "d1e02ae88554677df3e699caa78f1e859f55d1a33606de4d06182de9ea8027fa",
-			"retrievedAt": "2026-11-14T15:59:45.086Z"
+			"sha256": "7c0361a100fd62049baa137ff244e93c4db091f9cd113cda756525cbbbb4cbfb",
+			"retrievedAt": "2026-12-07T15:21:01.840Z"
 		},
 		"google-hydrogen-new": {
 			"url": "https://aistudio.google.com/docs/whats-new-gemini-4-hydrogen",
-			"sha256": "04080be897270f73ffd5b17024538b16d14f064d7194285fa4c80d21fe2a80bc",
-			"retrievedAt": "2026-11-14T15:59:44.812Z"
+			"sha256": "a68de381c11f05a6b13ebd2b97318e2c8ea9bd5ab77c20589a23ce12d3b97b1f",
+			"retrievedAt": "2026-12-07T15:21:01.861Z"
 		},
 		"deepseek-pricing": {
 			"url": "https://api-docs.deepseek.com/quick_start/pricing",
-			"sha256": "5126b5f69e78f6dacb0a8bfc91e0cf0b705416b0b918b12e1f45f66b122e7741",
-			"retrievedAt": "2026-11-14T15:36:29.596Z",
-			"lastModified": "Fri, 13 Nov 2026 15:02:12 GMT"
+			"sha256": "92048d20fbc5dd6be1f045cb3d09c706a8a60262f638cfe5f2688be0053ed157",
+			"retrievedAt": "2026-12-07T15:21:01.112Z",
+			"lastModified": "Fri, 27 Nov 2026 07:29:10 GMT"
+		},
+		"openai-astra-6-2": {
+			"url": "https://developers.openai.com/api/docs/models/gpt-6.2-astra.md",
+			"sha256": "f0f582c96eabcf9a61e25972ef45651ef16eb4b117902436f0ea49fc559fdf8b",
+			"retrievedAt": "2026-12-07T15:22:22.567Z"
+		},
+		"openai-sol-6-2": {
+			"url": "https://developers.openai.com/api/docs/models/gpt-6.2-sol.md",
+			"sha256": "c23c02dfce6462202760f8438813fccac22171a9cfa22ea9eeaf5238dbebd5a0",
+			"retrievedAt": "2026-12-07T15:22:22.548Z"
+		},
+		"google-neon": {
+			"url": "https://aistudio.google.com/docs/models/gemini-4-neon",
+			"sha256": "99a577cfdf390d1f0c09041f753261c385a0fa2953567b14b4cceda878b11f87",
+			"retrievedAt": "2026-12-07T15:22:23.555Z"
 		}
 	},
 	"providers": {
@@ -239,18 +254,17 @@
 			"gpt-5.6-sol": {
 				"source": "openai-pricing-md",
 				"price": {
-					"input": 4,
-					"output": 20,
-					"cacheRead": 0.4,
-					"cacheWrite": 5,
-					"expiresAt": 1796083200000,
+					"input": 5,
+					"output": 30,
+					"cacheRead": 0.5,
+					"cacheWrite": 6.25,
 					"tiers": [
 						{
 							"above": 272000,
-							"input": 8,
-							"output": 30,
-							"cacheRead": 0.8,
-							"cacheWrite": 10
+							"input": 10,
+							"output": 45,
+							"cacheRead": 1,
+							"cacheWrite": 12.5
 						}
 					]
 				},
@@ -259,23 +273,22 @@
 				"output": 128000,
 				"tools": true,
 				"reasoning": true,
-				"pricingNote": "Promotional Standard text-token rates through November 30, 2026; estimates become unknown on December 1 until reviewed again."
+				"pricingNote": "Standard text-token rates with 30-minute cache writes."
 			},
 			"gpt-5.6": {
 				"source": "openai-sol-5-6",
 				"price": {
-					"input": 4,
-					"output": 20,
-					"cacheRead": 0.4,
-					"cacheWrite": 5,
-					"expiresAt": 1796083200000,
+					"input": 5,
+					"output": 30,
+					"cacheRead": 0.5,
+					"cacheWrite": 6.25,
 					"tiers": [
 						{
 							"above": 272000,
-							"input": 8,
-							"output": 30,
-							"cacheRead": 0.8,
-							"cacheWrite": 10
+							"input": 10,
+							"output": 45,
+							"cacheRead": 1,
+							"cacheWrite": 12.5
 						}
 					]
 				},
@@ -284,7 +297,53 @@
 				"output": 128000,
 				"tools": true,
 				"reasoning": true,
-				"pricingNote": "The officially documented gpt-5.6 alias routes to GPT-5.6 Sol. Promotional rates end November 30, 2026."
+				"pricingNote": "The officially documented gpt-5.6 alias routes to GPT-5.6 Sol at its Standard rates."
+			},
+			"gpt-6.2-astra": {
+				"source": "openai-astra-6-2",
+				"price": {
+					"input": 8,
+					"output": 40,
+					"cacheRead": 0.4,
+					"cacheWrite": 10,
+					"tiers": [
+						{
+							"above": 272000,
+							"input": 16,
+							"output": 60,
+							"cacheRead": 0.8,
+							"cacheWrite": 20
+						}
+					]
+				},
+				"context": 1050000,
+				"input": 922000,
+				"output": 128000,
+				"tools": true,
+				"reasoning": true
+			},
+			"gpt-6.2-sol": {
+				"source": "openai-sol-6-2",
+				"price": {
+					"input": 2,
+					"output": 10,
+					"cacheRead": 0.1,
+					"cacheWrite": 2.5,
+					"tiers": [
+						{
+							"above": 272000,
+							"input": 4,
+							"output": 15,
+							"cacheRead": 0.2,
+							"cacheWrite": 5
+						}
+					]
+				},
+				"context": 1050000,
+				"input": 922000,
+				"output": 128000,
+				"tools": true,
+				"reasoning": true
 			}
 		},
 		"anthropic": {
@@ -323,30 +382,28 @@
 			"gemini-4-carbon": {
 				"source": "google-pricing",
 				"price": {
-					"input": 2,
-					"output": 10,
-					"cacheRead": 0.1,
-					"expiresAt": 1796083200000
+					"input": 4,
+					"output": 20,
+					"cacheRead": 0.2
 				},
 				"context": 1048576,
 				"output": 65536,
 				"tools": true,
 				"reasoning": true,
-				"pricingNote": "Introductory Standard rates through November 30, 2026; implicit cache reads only. December 1 list rates are 4 input, 20 output, 0.2 cache-read USD per million; estimates expire on that date pending review."
+				"pricingNote": "Standard text-token rates and implicit cache reads."
 			},
 			"gemini-4-argon": {
 				"source": "google-pricing",
 				"price": {
-					"input": 2,
-					"output": 10,
-					"cacheRead": 0.1,
-					"expiresAt": 1796083200000
+					"input": 4,
+					"output": 20,
+					"cacheRead": 0.2
 				},
 				"context": 1048576,
 				"output": 65536,
 				"tools": true,
 				"reasoning": true,
-				"pricingNote": "Introductory Standard rates through November 30, 2026; implicit cache reads only. December 1 list rates are 4 input, 20 output, 0.2 cache-read USD per million; estimates expire on that date pending review."
+				"pricingNote": "Standard text-token rates and implicit cache reads. Deprecated; API calls route to Gemini 4 Carbon at the same rates from December 15, 2026."
 			},
 			"gemini-4-hydrogen": {
 				"source": "google-pricing",
@@ -360,6 +417,19 @@
 				"tools": true,
 				"reasoning": true,
 				"pricingNote": "Paid-tier Standard text-token rates and implicit cache reads. Published free-account allowances do not establish that every keyed request is free."
+			},
+			"gemini-4-neon": {
+				"source": "google-pricing",
+				"price": {
+					"input": 3,
+					"output": 15,
+					"cacheRead": 0.15
+				},
+				"context": 1048576,
+				"output": 65536,
+				"tools": true,
+				"reasoning": true,
+				"pricingNote": "Standard text-token rates and implicit cache reads."
 			}
 		},
 		"deepseek": {

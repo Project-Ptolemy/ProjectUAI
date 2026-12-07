@@ -33,6 +33,8 @@ return function(env)
 	local TRAITS = {
 		-- Explicit Responses effort scales from the official model references.
 		-- Context and reply limits continue to come from provider-scoped metadata.
+		["gpt-6.2-astra"] = { sampling = false, effort = FIVE, exact = true },
+		["gpt-6.2-sol"] = { sampling = false, effort = FIVE, exact = true },
 		["gpt-6.1-sol"] = { sampling = false, effort = FIVE, default = "medium", exact = true },
 		["gpt-6-astra"] = { sampling = false, effort = FIVE, exact = true },
 		["gpt-6.1-terra"] = { effort = SIX, default = "medium", exact = true },
@@ -60,6 +62,8 @@ return function(env)
 		["gemini-4-argon"] = { sampling = false, effort = { "low", "medium", "high" }, thinking = "gemini-level",
 			default = "medium", nonStreamingOutput = 32768, exact = true },
 		["gemini-4-hydrogen"] = { sampling = false, effort = { "low", "medium", "high", "xhigh" },
+			thinking = "gemini-level", default = "high", exact = true },
+		["gemini-4-neon"] = { effort = { "low", "medium", "high", "xhigh" },
 			thinking = "gemini-level", default = "high", exact = true },
 		["claude-fable-5-2"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true, exact = true },
 		["claude-mythos-5-2"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true, exact = true },
