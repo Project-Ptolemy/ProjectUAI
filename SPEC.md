@@ -1,10 +1,11 @@
 # Project UAI — contract
 
-Release: **Project UAI Roblox client 4.2.2 — December 8, 2026**.
+Release: **Project UAI 4.2.2 — December 8, 2026**.
 Micro-goals, Master Vault, Tools and the UI Mods workspace and manager have
 updated native layouts. The standalone UI LIB integration is archived for
-new agent work. The Cowork bridge is at 4.2.0.
-The Windows launcher at 4.1.1 uses its existing independent bridge updater.
+new agent work. The Cowork bridge is at 4.2.2.
+The Windows launcher at 4.2.2 embeds the matching client and bridge and uses
+its existing independent bridge updater.
 Project UAI Free is retired along with community credentials and automatic free
 routing. HCNSEC is available as a personal-key preset in the Free gallery.
 Legacy personal HCNSEC connections migrate to custom endpoints with their
@@ -24,7 +25,7 @@ address after a failed connection without replaying a sent inference request.
 Its existing protocol and Kilo quota recovery remain compatible.
 
 Bridge/web 3.8.1 added the November 2 OpenCode API-key transport fix, retained in
-4.2.0. The bridge and Windows launcher use verified automatic GitHub updates.
+4.2.2. The bridge and Windows launcher use verified automatic GitHub updates.
 Bridge worker replacement waits for idle work and retains its session token;
 desktop app updates stage for restart with a retained fallback. Desktop detects
 Node.js 18+ or downloads a verified LTS runtime per user instead of bundling Node.
@@ -493,6 +494,9 @@ changes OpenCode privacy or subscription settings.
 
 A connected desktop bridge can additionally serve supported free OpenCode models
 through a separately installed official CLI binary. The binary is never packaged.
+Discovery covers OpenCode Desktop, OpenCode Rune (including its versioned
+`%APPDATA%\rune-opencode\cli` runtime), the legacy `ai.opencode.desktop` Electron
+layout, PATH/npm/Bun/nvm/pnpm payloads and `UAI_OPENCODE_BINARY`.
 The bridge advertises authenticated `capabilities.opencode` (schema 1, enabled,
 availability, state, binary filename and detected version), validates its required
 v2 API routes, lists verified CLI models at `/api/opencode/models`, and routes supported
@@ -2288,7 +2292,7 @@ automatic desktop-update preferences under the stable installation identity.
 Ctrl+1 through Ctrl+5 select Workspace, Connections, Updates, Settings and Tunnels
 through the same navigation commands. Current supported capability replies own
 OpenCode/Cline/Kilo status; missing, malformed or disconnected replies clear stale
-readiness and versions. Desktop 4.1.1 embeds the matching reviewed client and
+readiness and versions. Desktop 4.2.2 embeds the matching reviewed client and
 bridge, including all native/browser Obsidian payload modules.
 Integration switches apply at Start and remain disabled while running. Minimize
 retains the taskbar window; closing stops owned processes and exits. No tray icon

@@ -6,7 +6,7 @@ detects installed Node.js and offers a verified download if needed. Open the
 Windows executable, complete Node setup, click **Start Cowork**, and load the
 updated UAI script. The browser opens and Roblox connects automatically on
 dedicated port **28791**. No terminal or token copying is needed.
-[Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.1.1/UAI-Bridge-4.1.1-win-x64.exe)
+[Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.2.2/UAI-Bridge-4.2.2-win-x64.exe)
 
 The bridge needs **Node.js 18 or newer** and has no production npm dependencies.
 
@@ -54,7 +54,7 @@ executor and Android TLS behavior remain unverified. See the
 
 Version 3.2 also added an optional native route through an **already installed
 OpenCode CLI**. Install
-[OpenCode Desktop](https://opencode.ai), restart Cowork, and wait for its OpenCode
+[OpenCode Desktop or OpenCode Rune](https://opencode.ai), restart Cowork, and wait for its OpenCode
 status to become ready. UAI does not download or package the OpenCode binary.
 Mobile relayed requests use the UAI Relay app from Discord; install and start
 the app, then connect it in UAI. The [4.1.1 matrix](../docs/OPENCODE_4_1_1_VALIDATION.md)
@@ -67,9 +67,10 @@ The retired OpenCode HTTPS proxy is never used; the proxy supports AgentRouter o
 endpoint directly and never enter the isolated native free-model connection.
 The desktop-only free-model restriction does not apply to Go subscriptions.
 
-The bridge detects OpenCode Desktop's per-user and all-user Windows installations,
-macOS app bundles, native `opencode-cli`/`opencode` binaries on PATH, and
-`~/.opencode/bin`. It also finds native payloads behind npm and Bun shims, including
+The bridge detects OpenCode Desktop and OpenCode Rune's per-user and all-user
+Windows installations (including the legacy `ai.opencode.desktop` folder and
+Rune's versioned `%APPDATA%\rune-opencode\cli` runtime), macOS app bundles, native
+`opencode-cli`/`opencode` binaries on PATH, and `~/.opencode/bin`. It also finds native payloads behind npm and Bun shims, including
 the Windows user npm folder when the desktop app inherited an older PATH, active
 nvm paths, and custom `NPM_CONFIG_PREFIX`/`BUN_INSTALL` locations. For the current
 standalone v2 CLI, use `npm install -g @opencode/cli`; the legacy `opencode-ai`
@@ -125,7 +126,7 @@ and reasoning counts remain available separately for UAI's usage accounting.
 
 1. **Start the desktop app.** Open the Windows executable. In **Workspace**,
    finish Node.js setup if requested, then click **Start Cowork**.
-   [Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.1.1/UAI-Bridge-4.1.1-win-x64.exe)
+   [Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.2.2/UAI-Bridge-4.2.2-win-x64.exe)
 2. **Connect Roblox.** Load the updated UAI script on this computer. In
    **UAI → Cowork**, keep **Find desktop app automatically** enabled. Use
    **Reconnect** if discovery was disconnected. Credentials refresh automatically
@@ -152,9 +153,9 @@ update state before any restart it causes. The cache keeps the active version
 and recent entries, and prunes stale predecessors and quarantine folders.
 
 Publish `dist/bridge-release.json` and `dist/uai-bridge-package.json` on the same
-official `v4.2.0` GitHub release. Bridge-only releases may use a matching
-`bridge-v<version>` tag. The 4.1.1 Windows launcher installs the updated bridge
-independently. Generate the bundles with
+official `v4.2.2` GitHub release. Bridge-only releases may use a matching
+`bridge-v<version>` tag. The 4.2.2 Windows launcher and earlier compatible
+launchers install the updated bridge independently. Generate the bundles with
 `node tools/build_bridge.js` after reviewing final bridge/web inputs, inspect
 the outputs, then run `node tools/build_bridge.js --check` and focused tests.
 Later releases must bump `bridge/release.js` and use the matching release tag.
@@ -167,6 +168,7 @@ Existing compatible installs receive bridge and web updates while idle.
 Refresh an open browser page to load changed web assets. The desktop's **Copy
 client script** uses the client bundled inside the installed executable. Use
 the published script for the current client. See the
+[4.2.2 release guide](../docs/RELEASE_4_2_2.md),
 [4.2.0 release guide](../docs/RELEASE_4_2_0.md),
 [3.8.0 verification record](../docs/POLISH_2026_10.md),
 [3.6.5 verification](../docs/TESTING_3.6.5.md) and the earlier

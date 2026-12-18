@@ -5,14 +5,14 @@ workspace. The Roblox client discovers the running desktop bridge automatically.
 The desktop project uses the existing server in `--desktop` mode on
 **127.0.0.1:28791**.
 
-Download [UAI Bridge 4.1.1 for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.1.1/UAI-Bridge-4.1.1-win-x64.exe).
-Checksums and release notes are on the [4.1.1 release page](https://github.com/Project-Ptolemy/ProjectUAI/releases/tag/v4.1.1).
+Download [UAI Bridge 4.2.2 for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.2.2/UAI-Bridge-4.2.2-win-x64.exe).
+Checksums and release notes are on the [4.2.2 release page](https://github.com/Project-Ptolemy/ProjectUAI/releases/tag/v4.2.2).
 Open the executable, then click
 **Start Cowork** on **Workspace**. It detects Node.js 18+ on your computer. If
 none is available, choose **Get Node.js** or **Manual setup** in the Workspace
 runtime card, then **Check again**.
 
-Desktop 4.1.1 uses native WPF with a responsive interface, its own
+Desktop 4.2.2 uses native WPF with a responsive interface, its own
 title bar with custom window controls, keyboard navigation, and accessible controls. The sidebar
 becomes horizontal navigation on smaller windows, and page content scrolls so
 actions remain reachable. Five pages organize the app:
@@ -61,9 +61,10 @@ See [Obsidian setup](../docs/OBSIDIAN.md) for read-only access and reviewed edit
 
 ## Optional OpenCode native workaround
 
-Install [OpenCode Desktop](https://opencode.ai) separately, then restart the bridge.
+Install [OpenCode Desktop or OpenCode Rune](https://opencode.ai) separately, then restart the bridge.
 The OpenCode card on **Tunnels** reports when its free models are ready. The
-bridge detects the installed native CLI, starts its authenticated loopback server privately, and
+bridge detects the installed native CLI, including OpenCode Rune and the legacy
+`ai.opencode.desktop` layout, starts its authenticated loopback server privately, and
 routes models in its public catalog through the native connection. OpenCode is
 **not bundled, downloaded or copied into the desktop distribution**. The app uses
 its existing Windows Job Object to own the bridge and its CLI descendant; Stop
@@ -180,7 +181,7 @@ active work and retained receipts/pictures are idle. An automatic worker restart
 keeps the same pairing token. The browser reconnects to the updated bridge.
 Refresh an open browser page to load changed web assets. **Copy client script**
 on **Workspace** copies the client embedded in the desktop executable. Desktop
-4.1.1 includes the reviewed client and bridge, including native Master Vault,
+4.2.2 includes the reviewed client and bridge, including native Master Vault,
 micro-goals and local Obsidian support. Master Vault notes live in the executor
 workspace; connected Obsidian folders remain on the bridge computer. The Android
 companion remains on its separate existing release.

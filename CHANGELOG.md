@@ -2,7 +2,7 @@
 
 ## 4.2.2 - Workspace refresh
 
-December 8, 2026. Roblox client script **4.2.2**.
+December 8, 2026. Client, bridge package and Windows desktop: **4.2.2**.
 
 - Micro-goals shows the objective, task progress and relevant actions together.
 - Master Vault puts note actions, filters and pagination above the results.
@@ -12,6 +12,9 @@ December 8, 2026. Roblox client script **4.2.2**.
   creation, search and saved versions.
 - UI LIB is archived for new agent work. Existing scripts can keep loading the
   published standalone bundle.
+- OpenCode tunnel discovery finds OpenCode Rune and the legacy
+  `ai.opencode.desktop` Electron installation layout alongside existing CLI
+  installations. The 4.2.2 desktop app embeds the matching client and bridge.
 
 See [release notes](docs/RELEASE_4_2_2.md).
 

@@ -69,6 +69,26 @@ test('Desktop installations support all-user Windows and current macOS Resources
   assert.equal(findBinary({ HOME: path.join(f.root, 'Home') }, 'darwin'), mac);
 });
 
+test('OpenCode Rune installed folder and versioned runtime fallback are detected', t => {
+  const f = installation(t);
+  f.file('Roaming/rune-opencode/cli/0.0.0-dev-999-x64/opencode-cli.exe');
+  const newer = f.file('Roaming/rune-opencode/cli/0.0.0-dev-1466-x64/opencode-cli.exe');
+  assert.equal(findBinary({ APPDATA: path.join(f.root, 'Roaming') }, 'win32'), newer,
+    'the newest versioned Rune runtime CLI is selected');
+  const installed = f.file('Local/Programs/OpenCode Rune/opencode-cli.exe');
+  assert.equal(findBinary({ LOCALAPPDATA: path.join(f.root, 'Local'), APPDATA: path.join(f.root, 'Roaming') }, 'win32'), installed,
+    'the installed Rune folder is preferred over the runtime cache');
+});
+
+test('legacy Electron Desktop and per-user Programs layouts are detected', t => {
+  const f = installation(t);
+  const legacy = f.file('Local/Programs/ai.opencode.desktop/resources/opencode-cli.exe');
+  assert.equal(findBinary({ LOCALAPPDATA: path.join(f.root, 'Local') }, 'win32'), legacy);
+  const rune = f.file('Local/Programs/OpenCode Rune/opencode-cli.exe');
+  assert.equal(findBinary({ LOCALAPPDATA: path.join(f.root, 'Local') }, 'win32'), rune,
+    'OpenCode Rune is preferred when both installations are present');
+});
+
 test('Unix npm symlink layouts resolve native payloads and require executable permissions', { skip: process.platform === 'win32' }, t => {
   const f = installation(t);
   f.file('prefix/bin/opencode', '#!/bin/sh\nexit 87');

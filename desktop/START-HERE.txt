@@ -1,7 +1,7 @@
-UAI BRIDGE 4.1.1 - WINDOWS 10/11 (64-BIT)
+UAI BRIDGE 4.2.2 - WINDOWS 10/11 (64-BIT)
 
-1. Open UAI-Bridge-4.1.1-win-x64.exe directly. Download it at
-   https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.1.1/UAI-Bridge-4.1.1-win-x64.exe
+1. Open UAI-Bridge-4.2.2-win-x64.exe directly. Download it at
+   https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.2.2/UAI-Bridge-4.2.2-win-x64.exe
 2. On Workspace, if Node.js is missing, choose Get Node.js or Manual setup,
    then Check again. Click Start Cowork.
 3. Load the updated Project UAI script in Roblox. It connects automatically.
@@ -20,7 +20,7 @@ Ctrl+1 through Ctrl+5 switch desktop pages from Workspace through Tunnels.
 Use Tab and Shift+Tab to move between controls, then Space to activate one.
 
 The client starts without a provider. Add a provider from its Providers library
-and save it. Release 4.1.1 removes retired community access and migrates personal
+and save it. The client removes retired community access and migrates personal
 connections to custom endpoints. Provider setup does not require changing desktop settings.
 
 Chat opens in the existing Cowork browser workspace. There is no embedded chat
@@ -32,7 +32,7 @@ executable. Supporting files are prepared automatically in your private user
 cache. No ZIP extraction, terminal or administrator access is needed.
 
 OpenCode is optional and is never bundled or downloaded by this app. Install
-OpenCode Desktop from https://opencode.ai, then restart the bridge to use its native
+OpenCode Desktop or OpenCode Rune from https://opencode.ai, then restart the bridge to use its native
 free-model workaround. The OpenCode card on Tunnels shows the actual CLI
 version and readiness. Set the OpenCode tunnel switch before starting Cowork.
 The original direct desktop workaround also remains supported; on mobile,

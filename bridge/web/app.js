@@ -1344,7 +1344,7 @@ function renderCowork(root){
   function step(number,title,complete){const n=el('section','setup-step');n.dataset.complete=String(complete);n.append(el('span','step-number',String(number)),el('h3',null,title));steps.append(n);return n;}
   const one=step(1,'Start Project UAI Desktop',link==='online');
   one.append(el('p',null,'Open the Windows desktop app from the official release. Complete Node.js setup if prompted, then choose Start Cowork on Workspace.'));
-  const download=el('a','button outline','Get desktop app');download.href='https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.1.1/UAI-Bridge-4.1.1-win-x64.exe';download.target='_blank';download.rel='noopener noreferrer';one.append(download,el('small','setup-detail','The desktop app prepares its files and opens Cowork. Keep it running on the same computer as Roblox.'));
+  const download=el('a','button outline','Get desktop app');download.href='https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.2.2/UAI-Bridge-4.2.2-win-x64.exe';download.target='_blank';download.rel='noopener noreferrer';one.append(download,el('small','setup-detail','The desktop app prepares its files and opens Cowork. Keep it running on the same computer as Roblox.'));
   const two=step(2,'Connect Roblox',connected);
   two.append(el('p',null,'Load the updated UAI client in Roblox. In Cowork, keep Find desktop app automatically enabled. Discovery connects to the running desktop app.'),el('small','setup-detail','If you previously disconnected, choose Reconnect in UAI → Cowork. Old manual ports and tokens are discarded by client 4.0.0.'));
   const three=step(3,'Open your workspace',connected);

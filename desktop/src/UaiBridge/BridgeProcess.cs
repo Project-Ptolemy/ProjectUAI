@@ -37,8 +37,8 @@ internal sealed class BridgeProcess : IAsyncDisposable
     {
         "ready" => "Your installed OpenCode CLI is connected" + (OpenCodeVersion is { Length: > 0 } ? " (" + OpenCodeVersion + ")." : "."),
         "starting" => "Starting your installed OpenCode CLI...",
-        "missing" => OpenCodeMessage ?? "Install OpenCode Desktop or the v2 CLI, then restart Cowork.",
-        "failed" => OpenCodeMessage ?? "OpenCode could not start. Update OpenCode Desktop, then restart Cowork.",
+        "missing" => OpenCodeMessage ?? "Install OpenCode Desktop or OpenCode Rune, or the v2 CLI, then restart Cowork.",
+        "failed" => OpenCodeMessage ?? "OpenCode could not start. Update OpenCode Desktop or Rune, then restart Cowork.",
         "unavailable" => "OpenCode status is unavailable. Refresh the bridge connection or check for updates.",
         "disabled" => "Native OpenCode is off for this bridge session.",
         _ => "Use free models through your installed OpenCode CLI."

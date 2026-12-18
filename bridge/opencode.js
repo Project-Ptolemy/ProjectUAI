@@ -23,7 +23,7 @@ const HOST_GUARD = 'project-uai.desktop-guard';
 const HANDOFF_WAIT_MS = 5000;
 const REQUIRED_ROUTES = ['/api/model', '/api/session', '/api/session/{sessionID}', '/api/session/{sessionID}/prompt',
   '/api/session/{sessionID}/message', '/api/session/{sessionID}/interrupt', '/api/session/{sessionID}/permission', '/api/experimental/mcp/{server}', '/api/plugin'];
-const missing = 'OpenCode CLI not found. Install OpenCode Desktop or run npm install -g @opencode/cli, then restart Cowork.';
+const missing = 'OpenCode CLI not found. Install OpenCode Desktop or OpenCode Rune, or run npm install -g @opencode/cli, then restart Cowork.';
 const pause = (ms, signal) => new Promise((resolve, reject) => {
   if (signal?.aborted) { reject(Error('Stopped')); return; }
   const abort = () => { clearTimeout(timer); reject(Error('Stopped')); };
@@ -73,10 +73,17 @@ function findBinaries(env = process.env, platform = process.platform, arch = pro
     if (windows) {
       for (const root of [local && path.join(local, 'Programs'), value('ProgramFiles'), value('ProgramFiles(x86)'), local]) {
         if (!root || !path.isAbsolute(root)) continue;
-        for (const name of ['@opencodedesktop', 'OpenCode']) {
+        for (const name of ['@opencodedesktop', 'OpenCode', 'OpenCode Rune', 'ai.opencode.desktop']) {
           add(path.join(root, name, 'resources', cli));
           add(path.join(root, name, cli));
         }
+      }
+      for (const data of [roaming, local]) {
+        const runtime = data && path.join(data, 'rune-opencode', 'cli');
+        if (!runtime || !path.isAbsolute(runtime)) continue;
+        let folders = [];
+        try { folders = fs.readdirSync(runtime, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name); } catch { continue; }
+        for (const folder of folders.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))) add(path.join(runtime, folder, cli));
       }
     } else if (platform === 'darwin') {
       for (const root of [home && path.join(home, 'Applications'), '/Applications'].filter(Boolean)) {
@@ -427,7 +434,7 @@ function createOpenCode({ env = process.env, binary, binaryArgs = [], startupMs 
           try {
             const spec = await api('/openapi.json');
             if (!REQUIRED_ROUTES.every(route => spec.paths?.[route])) {
-              failure = 'OpenCode CLI' + (version ? ' ' + version : '') + ' has an incompatible server API. Install OpenCode Desktop v2 or npm install -g @opencode/cli, then restart Cowork.';
+              failure = 'OpenCode CLI' + (version ? ' ' + version : '') + ' has an incompatible server API. Install OpenCode Desktop or Rune v2, or run npm install -g @opencode/cli, then restart Cowork.';
               break;
             }
             const list = await api('/api/model');
