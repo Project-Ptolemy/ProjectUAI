@@ -61,11 +61,12 @@ case("Kilo and Cline prices stay scoped to exact supported routes", function()
 		check("Kilo prices cannot cross route " .. base, pricing.priceFor("kilo-auto/free", provider(base)) == nil)
 	end
 	check("documented Kilo gateway alias retains scoped prices", pricing.priceFor("kilo-auto/free", provider("https://ai-gateway.kilo.ai:443/api/v1/chat/completions"))[1] == 0)
-	for _, id in ipairs({ "cline-free/nemotron-3.5-super-vl", "nvidia/nemotron-3.5-lightning-free" }) do
+	for _, id in ipairs({ "cline-free/nemotron-3.5-super-vl" }) do
 		check("current Cline promotion has a zero rate " .. id, pricing.priceFor(id, CLINE)[1] == 0)
 	end
 	check("retired Cline promotions no longer establish free access", pricing.priceFor("reflection/beam-free", CLINE) == nil
-		and pricing.priceFor("poolside/laguna-s-2.1-free", CLINE) == nil and pricing.priceFor("cline-free/solar-mini4", CLINE) == nil)
+		and pricing.priceFor("poolside/laguna-s-2.1-free", CLINE) == nil and pricing.priceFor("cline-free/solar-mini4", CLINE) == nil
+		and pricing.priceFor("nvidia/nemotron-3.5-lightning-free", CLINE) == nil)
 	check("Cline cannot borrow another free or paid ID", pricing.priceFor("reflection/beam", CLINE) == nil
 		and pricing.priceFor("invented:free", CLINE) == nil)
 	check("Cline promotion does not price another endpoint", pricing.priceFor("cline-free/nemotron-3.5-super-vl", provider("https://custom.example/v1")) == nil)
@@ -115,6 +116,48 @@ case("reviewed primary releases retain exact rates, limits and controls", functi
 	check("new primary aliases are never inferred", pricing.priceFor("gpt-6.1-terra-pro", OPENAI) == nil
 		and pricing.priceFor("claude-fable-5.2", anthropic) == nil
 		and pricing.priceFor("deepseek-v4.1-flash-1017", provider("https://api.deepseek.com/v1")) == nil)
+	local nextAstra = pricing.ratesFor("gpt-6.3-astra", OPENAI, 272000)
+	check("GPT 6.3 Astra base rate covers the documented boundary", nextAstra.input == 8 and nextAstra.output == 40
+		and nextAstra.cacheRead == 0.4 and nextAstra.cacheWrite == 10)
+	local nextAstraLong = pricing.ratesFor("gpt-6.3-astra", OPENAI, 272001)
+	check("GPT 6.3 Astra long-context tier applies above 272000 input tokens", nextAstraLong.input == 16 and nextAstraLong.output == 60
+		and nextAstraLong.cacheRead == 0.8 and nextAstraLong.cacheWrite == 20)
+	check("GPT 6.3 Astra limits and effort scale come from official reference", traits.contextWindow("gpt-6.3-astra", OPENAI) == 922000
+		and traits.maxOutput("gpt-6.3-astra", OPENAI) == 128000 and traits.nearestEffort("gpt-6.3-astra", "none") == "low"
+		and not traits.allowsSampling("gpt-6.3-astra"))
+	local opus56 = pricing.ratesFor("claude-opus-5-6", anthropic)
+	local sonnet56 = pricing.ratesFor("claude-sonnet-5-6", anthropic)
+	check("Claude 5.6 direct primary rates", opus56.input == 4 and opus56.output == 20 and opus56.cacheRead == 0.2 and opus56.cacheWrite == 5
+		and sonnet56.input == 2 and sonnet56.output == 10 and sonnet56.cacheRead == 0.1 and sonnet56.cacheWrite == 2.5)
+	for _, id in ipairs({ "claude-opus-5-6", "claude-sonnet-5-6" }) do
+		check("Claude 5.6 limits, adaptive thinking and medium default " .. id, traits.contextWindow(id, anthropic) == 1000000
+			and traits.maxOutput(id, anthropic) == 128000 and traits.thinkingStyle(id) == "adaptive"
+			and traits.alwaysThinks(id) and traits.defaultEffort(id) == "medium" and not traits.allowsSampling(id))
+	end
+	f.healthy(); f.close()
+end)
+
+case("current Gemini promotional expiries, redirects and Helium follow official pages", function()
+	local f = F.new(); local pricing = f.env.require("agent/pricing"); local traits = f.env.require("provider/traits")
+	local clock = f.env.require("runtime/clock")
+	local google = provider("https://generativelanguage.googleapis.com/v1beta")
+	local expiry = 1798761600000
+	local realNow = clock.ms
+	clock.ms = function() return expiry - 1 end
+	local promo = pricing.priceFor("gemini-3.8-flash", google)
+	local helium = pricing.priceFor("gemini-helium", google)
+	clock.ms = function() return expiry end
+	check("Flash promo and Helium paid rates apply before expiry", promo ~= nil and promo[1] == 0.75 and promo[2] == 3.75
+		and helium ~= nil and helium[1] == 1.5 and helium[2] == 7.5)
+	check("Flash promo pauses at January 1 expiry while limits stay known", pricing.priceFor("gemini-3.8-flash", google) == nil
+		and pricing.priceFor("gemini-3.6-flash", google) == nil and traits.contextWindow("gemini-3.8-flash", google) == 1048576
+		and traits.maxOutput("gemini-3.8-flash", google) == 65536)
+	clock.ms = realNow
+	check("redirected and per-song routes never keep placeholder fixed rates", traits.contextWindow("gemini-2.5-pro", google) == 1048576
+		and pricing.priceFor("lyria-4", google) == nil and pricing.priceFor("lyria-realtime-exp", google) == nil)
+	check("Helium thinking scale includes minimal and defaults to high", traits.thinkingStyle("gemini-helium") == "gemini-level"
+		and traits.nearestEffort("gemini-helium", "minimal") == "minimal" and traits.defaultEffort("gemini-helium") == "high"
+		and traits.nearestEffort("gemini-helium", "xhigh") == "xhigh")
 	f.healthy(); f.close()
 end)
 
@@ -124,11 +167,13 @@ case("reseller thresholds and unknown scheduled rates remain provider scoped", f
 	check("OpenRouter inclusive threshold starts the new tier exactly", pricing.priceFor("openai/gpt-6.1-terra", ROUTER, 272000)[1] == 2)
 	check("the direct vendor retains its separately published boundary", pricing.priceFor("gpt-6.1-terra", OPENAI, 272000)[1] == 1)
 	check("Kilo rates do not borrow unpublished OpenRouter tiers", pricing.priceFor("openai/gpt-6.1-terra", KILO, 300000)[1] == 1)
-	for _, id in ipairs({ "minimax/minimax-m3.1-flash", "tencent/hy3" }) do
+	for _, id in ipairs({ "minimax/minimax-m3.1-flash" }) do
 		check("scheduled reseller price is unknown " .. id, pricing.priceFor(id, ROUTER) == nil)
 		check("scheduled reseller limits remain available " .. id, traits.contextWindow(id, ROUTER) > 0 and traits.maxOutput(id, ROUTER) > 0)
 	end
-	check("HY4 has a published fixed reseller rate", pricing.priceFor("tencent/hy4-preview", ROUTER)[1] == 0.834)
+	check("removed Tencent OpenRouter routes no longer inherit prices", pricing.priceFor("tencent/hy3", ROUTER) == nil
+		and pricing.priceFor("tencent/hy4-preview", ROUTER) == nil)
+	check("current HY4 has a published fixed reseller rate", pricing.priceFor("tencent/hy4", ROUTER)[1] == 0.417)
 	for _, id in ipairs({ "deepseek-flash", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-v4-pro" }) do
 		local direct = provider("https://api.deepseek.com/v1")
 		check("scheduled direct DeepSeek price is unknown " .. id, pricing.priceFor(id, direct) == nil)
@@ -150,7 +195,8 @@ case("current standard rates replace expired introductory estimates", function()
 	check("Neon uses its current rate and output ceiling", pricing.priceFor("gemini-4-neon", google)[2] == 15
 		and traits.maxOutput("gemini-4-neon", google) == 65536
 		and traits.thinkingStyle("gemini-4-neon") == "gemini-level" and traits.nearestEffort("gemini-4-neon", "xhigh") == "xhigh")
-	check("reseller estimates retain separate cache categories", pricing.ratesFor("google/gemini-4-carbon", KILO).cacheWrite == 0.1875
+	check("unpublished reseller cache-write rates stay unknown", pricing.ratesFor("google/gemini-4-carbon", KILO).cacheWrite == nil
+		and pricing.ratesFor("google/gemini-4-carbon", KILO).input == 4
 		and pricing.ratesFor("gemini-4-carbon", google).cacheWrite == nil)
 	local result = f.env.require("agent/usage").record({ input_tokens = 100, output_tokens = 20 }, "gemini-4-carbon", nil, google)
 	check("new rates are included in usage estimates", result.costKnown and near(result.cost, 0.0008))

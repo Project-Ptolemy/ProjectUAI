@@ -33,6 +33,7 @@ return function(env)
 	local TRAITS = {
 		-- Explicit Responses effort scales from the official model references.
 		-- Context and reply limits continue to come from provider-scoped metadata.
+		["gpt-6.3-astra"] = { sampling = false, effort = FIVE, exact = true },
 		["gpt-6.2-astra"] = { sampling = false, effort = FIVE, exact = true },
 		["gpt-6.2-sol"] = { sampling = false, effort = FIVE, exact = true },
 		["gpt-6.1-sol"] = { sampling = false, effort = FIVE, default = "medium", exact = true },
@@ -65,10 +66,17 @@ return function(env)
 			thinking = "gemini-level", default = "high", exact = true },
 		["gemini-4-neon"] = { effort = { "low", "medium", "high", "xhigh" },
 			thinking = "gemini-level", default = "high", exact = true },
+		["gemini-helium"] = { effort = { "minimal", "low", "medium", "high", "xhigh" },
+			thinking = "gemini-level", default = "high", exact = true },
 		["claude-fable-5-2"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true, exact = true },
 		["claude-mythos-5-2"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true, exact = true },
 		["claude-fable-5.2"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true, exact = true },
 		["claude-mythos-5.2"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true, exact = true },
+		-- 5.6 models reject sampling, forced tool use and non-adaptive thinking; their API default is medium.
+		["claude-opus-5-6"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "medium", alwaysThinks = true, exact = true },
+		["claude-opus-5.6"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "medium", alwaysThinks = true, exact = true },
+		["claude-sonnet-5-6"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "medium", alwaysThinks = true, exact = true },
+		["claude-sonnet-5.6"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "medium", alwaysThinks = true, exact = true },
 		["claude-fable-5-1"] = { context = 1000000, output = 128000, sampling = false,
 			effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true },
 		["claude-mythos-5-1"] = { context = 1000000, output = 128000, sampling = false,

@@ -122,4 +122,33 @@ case("native guards do not attach to custom endpoints or older model identities"
 	end
 end)
 
+case("Claude 5.6 native models enforce adaptive thinking and auto/none tool choice", function()
+	for _, model in ipairs({ "claude-opus-5-6", "claude-sonnet-5-6" }) do
+		local f, record, adapter = fixture(model)
+		local bodies = {}
+		f.h.http.handler = function(entry)
+			bodies[#bodies + 1] = f.h.json.decode(entry.body)
+			return reply(f, record)
+		end
+		local req = request(); req.toolChoice = "auto"; req.temperature = 0.7; req.effort = "medium"
+		local result, why = complete(f, adapter, record, req)
+		check("5.6 native request succeeds: " .. tostring(why), result ~= nil and result.content == "Inspected.")
+		check("5.6 omits sampling and keeps adaptive thinking with medium effort", bodies[1].temperature == nil and bodies[1].top_p == nil
+			and bodies[1].top_k == nil and bodies[1].thinking.type == "adaptive" and bodies[1].output_config.effort == "medium"
+			and f.env.require("provider/traits").defaultEffort(model) == "medium")
+		for _, invalid in ipairs({ false, { type = "disabled" }, { type = "between_tools" }, { type = "enabled", budget_tokens = 100 } }) do
+			local bad = request(); bad.extra = { thinking = invalid }
+			local r = complete(f, adapter, record, bad)
+			check("5.6 rejects non-adaptive thinking override before dispatch", r == nil)
+		end
+		for _, choice in ipairs({ "required", { type = "function", ["function"] = { name = "fixture_inspect" } } }) do
+			local bad = request(); bad.toolChoice = choice
+			local r, reason = complete(f, adapter, record, bad)
+			check("5.6 rejects forced tool choice before dispatch", r == nil and tostring(reason):find("forced tool use", 1, true) ~= nil)
+		end
+		check("5.6 invalid settings dispatch zero HTTP requests", f.h.http.requestCount == 1)
+		f.healthy(); f.close()
+	end
+end)
+
 suite.finish()

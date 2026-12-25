@@ -206,10 +206,13 @@ return function(env)
 	end
 
 	local function nativeThinkingContract(record, body)
-		if record.model ~= "claude-fable-5-2" and record.model ~= "claude-mythos-5-2" then return end
+		local model = tostring(record.model or ""):lower()
+		if model ~= "claude-fable-5-2" and model ~= "claude-mythos-5-2"
+			and model ~= "claude-opus-5-6" and model ~= "claude-sonnet-5-6" then return end
 		if env.require("provider/model_info").provider(record) ~= "anthropic" then return end
-		if type(body.thinking) ~= "table" or body.thinking.type ~= "adaptive"
-			or body.thinking.budget_tokens ~= nil then
+		-- 5.6 models also allow omitting thinking entirely; non-nil overrides must be adaptive.
+		if body.thinking ~= nil and (type(body.thinking) ~= "table" or body.thinking.type ~= "adaptive"
+			or body.thinking.budget_tokens ~= nil) then
 			error("This native Claude model requires adaptive thinking; remove the incompatible thinking override.", 0)
 		end
 		local choice = body.tool_choice
