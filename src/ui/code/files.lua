@@ -25,7 +25,7 @@ return function(env)
 		local root = P.frame(parent, { name = "WorkspaceFiles", size = UDim2.fromScale(1, 1), bg = theme.color.surface, clip = true })
 		local view = files.view
 		local handle = { root = root, alive = true, visible = true }
-		local bar = common.toolbar(root, { gap = 2, padding = 4 })
+		local bar = common.toolbar(root)
 		bar.root.BackgroundColor3, bar.root.BackgroundTransparency = theme.color.surface, 0
 		local list, refresh
 		local function fileMenu(button)
@@ -41,16 +41,15 @@ return function(env)
 				else forms.form("Open workspace file", { { key = "path", label = "File under " .. files.root, required = true, default = "files/" } }, function(data) return handle.open(data.path) end, { submit = "Open" }) end
 			end)
 		end
-		bar.add("", fileMenu, { icon = "bars", iconOnly = true, name = "WorkspaceFilesMenu" })
 		bar.add("", function() handle.create(false) end, { icon = "plus", iconOnly = true, name = "NewWorkspaceFile" })
 		bar.add("", function() handle.deleteSelected() end, { icon = "trash", iconOnly = true, name = "DeleteWorkspaceEntry" })
 		bar.add("Refresh", function() view.pages = {}; refresh() end, { tight = true, name = "RefreshWorkspaceFiles" })
-		local filter = P.field(root, { name = "WorkspaceFileSearch", placeholder = "Filter files", text = view.query or "", role = "small", onChange = function(text) view.query = text; if refresh then refresh() end end })
-		filter.shell.Position, filter.shell.Size = UDim2.fromOffset(theme.space.sm, common.barHeight() + theme.space.xs), UDim2.new(1, -theme.space.sm * 2, 0, common.barHeight())
-		local top = common.barHeight() * 2 + theme.space.md
-		local footerGap = theme.space.xs
-		local footerHeight = math.max(common.pixels(30), theme.text.caption.height + theme.space.xxs * 2 + footerGap)
-		local hint = P.text(root, { name = "WorkspaceFileStatus", text = "Select a file to open", role = "caption", color = theme.color.textSecondary, truncate = true, position = UDim2.new(0, theme.space.sm, 1, -footerHeight), size = UDim2.new(1, -theme.space.sm * 2, 0, footerHeight - footerGap) })
+		bar.add("", fileMenu, { icon = "ellipsis", iconOnly = true, right = true, name = "WorkspaceFilesMenu" })
+		local filterTop = common.barHeight() + theme.space.sm
+		local filter = common.filter(root, { name = "WorkspaceFileSearch", placeholder = "Filter files", text = view.query or "", onChange = function(text) view.query = text; if refresh then refresh() end end }, filterTop)
+		local top = filterTop + common.controlHeight() + theme.space.xs
+		local footerHeight = common.captionHeight()
+		local hint = P.text(root, { name = "WorkspaceFileStatus", text = "Select a file to open", role = "caption", color = theme.color.textTertiary, truncate = true, position = UDim2.new(0, common.textInset(), 1, -footerHeight), size = UDim2.new(1, -common.textInset() * 2, 0, footerHeight) })
 		local function load(path)
 			local result, why = files.children(path)
 			view.pages[path] = { items = result or {}, error = why, limit = 200 }
@@ -67,7 +66,7 @@ return function(env)
 			files.reveal(path); navigate("Editor"); return result
 		end
 		function handle.create(folder)
-			local base = view.selected and (view.pages[view.selected] and view.selected or view.selected:match("^(.*)/[^/]+$")) or "files"
+			local base = view.selected and ((view.selected == "" or files.isDir(view.selected)) and view.selected or view.selected:match("^(.*)/[^/]+$")) or "files"
 			forms.form(folder and "New workspace folder" or "New workspace file", { { key = "path", label = "Path under " .. files.root, required = true, default = (base ~= "" and base .. "/" or "") .. (folder and "New folder" or "Untitled.lua") } }, function(data)
 				local result, why = files.create(data.path, folder); if not result then return nil, why end
 				files.reveal(result.path); refresh()
@@ -102,7 +101,7 @@ return function(env)
 			deleteEntry(view.selected, view.selected and view.selected:match("[^/]+$"), view.selected and files.isDir(view.selected))
 		end
 		list = common.virtualList(root, { name = "WorkspaceFileTree", position = UDim2.fromOffset(0, top), size = UDim2.new(1, 0, 1, -top - footerHeight), dense = true,
-			icon = function(row) return row.path ~= nil and (row.isDir and "Folder" or row.name:lower():match("%.lua[u]?$") and "ModuleScript" or "Document") or nil end,
+			glyph = function(row) return row.path ~= nil and (row.isDir and "folder" or row.name:lower():match("%.lua[u]?$") and "code" or "document") or nil end,
 			indent = function(row) return row.depth or 0 end,
 			chevron = function(row) if row.isDir then return view.expanded[row.path] and "open" or "closed" end end,
 			onToggle = toggle,
@@ -139,10 +138,10 @@ return function(env)
 				end
 				if row.isDir and view.expanded[row.path] then
 					local branch = view.pages[row.path] or load(row.path)
-					if branch.error then rows[#rows + 1] = { id = "error:" .. row.path, label = branch.error, depth = depth + 1, color = theme.color.textSecondary }
+					if branch.error then rows[#rows + 1] = { id = "error:" .. row.path, label = branch.error, depth = depth + 1, inert = true, color = theme.color.textSecondary }
 					else
 						for index = 1, math.min(#branch.items, branch.limit) do append(branch.items[index], depth + 1) end
-						if #branch.items == 0 then rows[#rows + 1] = { id = "empty:" .. row.path, label = "Empty folder", depth = depth + 1, color = theme.color.textTertiary } end
+						if #branch.items == 0 then rows[#rows + 1] = { id = "empty:" .. row.path, label = "Empty folder", depth = depth + 1, inert = true, color = theme.color.textTertiary } end
 						if #branch.items > branch.limit then rows[#rows + 1] = { id = "more:" .. row.path, more = row.path, label = "Load more files…", depth = depth + 1 } end
 					end
 				end

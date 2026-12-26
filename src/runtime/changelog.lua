@@ -19,6 +19,51 @@ return function(env)
 	local CATEGORY_ORDER = { "added", "improved", "fixed" }
 	local ENTRIES = {
 		{
+			version = "4.3.0",
+			revision = "2026-12-27-long-conversations-seasons-and-icons",
+			date = "December 27, 2026",
+			title = "Long conversations and a refined look",
+			highlights = "Long chats scroll and save with far less work, replies format while they are written, prompts are easy to navigate, every panel has a cleaner, more modern finish, and seasonal themes come alive with falling snow, drifting ghosts, fireworks and more.",
+			sections = {
+				{ category = "added", label = "Reading long conversations", items = {
+					"A prompt bar above the chat names the question you are reading, shows your position and progress, and steps to the previous or next prompt. Ctrl+Up and Ctrl+Down do the same.",
+					"Conversation outline lists every retained prompt with its reply, tool calls and failures. Filter it and jump to any prompt from Message options, Find a command or Ctrl+Shift+O.",
+					"Replies format as they are written. Finished paragraphs, lists and tables stay in place, and code being written shows its newest lines with a running line count.",
+					"A New line marks where replies arrived while you were reading elsewhere, jumps briefly outline their destination, and prompts show when they were sent.",
+				} },
+				{ category = "added", label = "Seasonal effects and icons", items = {
+					"Every season now moves behind the conversation and sidebar: snow at Christmas, ghosts and embers at Halloween, fireworks at New Year, rising hearts for Valentine's Day, falling leaves for Earth Day, confetti for Pride and feathers for Peace Day.",
+					"Seasonal effects in Settings > General turns them off. They also stop with reduced motion and while the window is hidden, and use fewer pieces on phones.",
+					"28 new icons. Chat, Cowork, Code, Subagents, Providers, Tools, UI mods, Micro-goals and most Settings pages now have their own, and every row in the profile menu has one.",
+				} },
+				{ category = "improved", label = "Long-conversation performance", items = {
+					"Scrolling looks only at rows near the screen instead of the whole conversation.",
+					"Saves during a turn encode only messages and events that changed since the last one.",
+					"At the history limit, a new event releases only the rows that expired. Following a long streamed reply no longer redraws its earlier text.",
+				} },
+				{ category = "improved", label = "Interface", items = {
+					"The coral look is cleaner everywhere: matching headers, spacing, corners, buttons and selection across every panel, with less decoration and repeated text.",
+					"All eight Code tabs share one layout for tabs, toolbars, lists and empty views, and Code now uses the full width of a large or maximised window.",
+					"The agent's standing instructions are shorter, so each request spends slightly less context.",
+					"Editor search shows its position, such as 2 of 9, with clear Match case and Whole word buttons. Explorer and Remote spy hide controls that have nothing to act on.",
+					"Settings, menus and dialogs follow one structure, and hover, press, open and close animations match throughout. Reduced motion still applies.",
+				} },
+				{ category = "improved", label = "Seasonal themes", items = {
+					"All seven seasonal themes are rebuilt with cleaner surfaces, stronger accents, a second colour for your messages and selections, a coloured window outline that follows its rounded corners, and a greeting and drifting icons on the home screen. Text contrast matches the standard look.",
+				} },
+				{ category = "fixed", label = "Panels and dialogs", items = {
+					"Chat no longer stays hidden behind Code. Opening Code again while it was still loading left a copy on screen that nothing could close.",
+					"Changing theme or layout twice in quick succession rebuilds the window once more instead of leaving an extra one running.",
+					"The model list keeps more room on a landscape phone while the keyboard is open.",
+					"List items that wrap onto a second line keep their spacing instead of crowding the next item.",
+					"Opening a folder from the composer menu opens a conversation in that folder, including custom folders and Universal.",
+					"New file here starts in the folder you chose, even before that folder has been opened.",
+					"Explorer returns to an available root when its saved root no longer exists.",
+					"A closing dialog no longer takes the next click, and quick presses in the tutorial are no longer dropped.",
+				} },
+			},
+		},
+		{
 			version = "4.2.5",
 			revision = "2026-12-26-relay-protocol-code-stability",
 			date = "December 26, 2026",

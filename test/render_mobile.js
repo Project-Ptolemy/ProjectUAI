@@ -77,7 +77,10 @@ function render(node, parentLayout = null, parentProps = {}) {
     style.background = 'linear-gradient(' + (90 + (gradient.Rotation || 0)) + 'deg,' + stops.join(',') + ')';
   }
   const stroke = component(node, 'UIStroke');
-  if (stroke && (stroke.Transparency ?? 0) < 1) style.boxShadow = `inset 0 0 0 ${stroke.Thickness || 1}px ${color(stroke.Color, stroke.Transparency || 0)}`;
+  // A stroke gradient has no CSS shadow equivalent; its first colour stands for it.
+  const strokeNode = (node.children || []).find(child => child.class === 'UIStroke');
+  const strokeGradient = strokeNode && component(strokeNode, 'UIGradient')?.Color;
+  if (stroke && (stroke.Transparency ?? 0) < 1) style.boxShadow = `inset 0 0 0 ${stroke.Thickness || 1}px ${color(strokeGradient ? interpolate(strokeGradient, 0, stroke.Color) : stroke.Color, stroke.Transparency || 0)}`;
   if (p.ClipsDescendants) style.overflow = 'hidden';
   if (list) {
     style.display = 'flex'; style.flexDirection = list.FillDirection === 'Horizontal' ? 'row' : 'column';

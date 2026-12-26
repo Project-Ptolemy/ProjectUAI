@@ -63,7 +63,7 @@ return function(env)
 					elseif widget.type == "action" then
 						local action = widget.action
 						P.button(card, { name = "UiModAction_" .. widget.id, text = widget.label, variant = "secondary",
-							size = "sm", fill = true, layoutOrder = itemOrder, enabled = not preview and type(props.navigate) == "function",
+							size = "sm", layoutOrder = itemOrder, enabled = not preview and type(props.navigate) == "function",
 							onClick = function()
 								if handle.alive and not preview and type(props.navigate) == "function" then props.navigate(action) end
 							end })

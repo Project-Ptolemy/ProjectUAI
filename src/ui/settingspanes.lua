@@ -22,7 +22,6 @@ return function(env)
 	local place = env.require("runtime/place")
 	local theme = env.require("ui/theme")
 	local responsive = env.require("ui/responsive")
-	local icons = env.require("ui/icons")
 	local overlay = env.require("ui/overlay")
 	local quickchat = env.require("ui/quickchat")
 	local P = env.require("ui/primitives")
@@ -74,11 +73,19 @@ return function(env)
 			order = order + 1
 			return order
 		end
-		-- Share the same heading/card rhythm as the provider and settings panels.
+		-- Rows sit on the page itself: a heading, its rows, and a hairline between
+		-- them. A pane whose first section would only repeat the pane's own title
+		-- passes no title, and its description then reads as the pane's caption.
 		function api.section(title, description)
+			local heading = not title and description and container:FindFirstChild("SettingsPaneHeading")
+			if heading then
+				R.paragraph(heading, description, { layoutOrder = 2 })
+				description = nil
+			end
 			return R.section(container, {
 				title = title,
 				description = description,
+				flat = true,
 				layoutOrder = api.order(),
 			})
 		end
@@ -102,12 +109,11 @@ return function(env)
 	local function paneGeneral(container)
 		local build = builder(container)
 
-		local appearance = build.section("Appearance",
-			"Layout follows the viewport by default. Pin it if you would rather it did not.")
+		local appearance = build.section("Appearance")
 
 		R.select(appearance, {
 			name = "Theme", label = "Theme", path = "ui.theme",
-			hint = "Seasonal selections stay active year-round. Standard follows the automatic schedule when enabled.",
+			hint = "A seasonal theme you pick stays on all year.",
 			options = {
 				{ value = "default", label = "Standard" },
 				{ value = "newyear", label = "New Year", detail = "Automatic December 31–January 2." },
@@ -121,127 +127,90 @@ return function(env)
 		})
 		R.toggle(appearance, {
 			label = "Automatic seasonal themes", path = "ui.seasonalThemes",
-			hint = "With Standard selected, use coordinated holiday and celebration colors each year, based on your local date.",
+			hint = "While Standard is selected, follow holidays by your local date.",
 		})
-
-		P.text(appearance, { text = "Accent", role = "small" })
-		R.paragraph(appearance, "Saved for Standard; seasonal themes use their own coordinated accent.")
-		C.segmented(appearance, {
-			options = accentOptions(),
-			value = config.get("ui.accent", "claude"),
-			onChange = function(value) config.set("ui.accent", value) end,
+		R.toggle(appearance, {
+			label = "Seasonal effects", path = "ui.seasonalEffects",
+			hint = "Snow, hearts, fireworks and more behind the conversation. Reduced motion also stops them.",
 		})
-
-		P.text(appearance, { text = "Density", role = "small" })
-		C.segmented(appearance, {
+		R.select(appearance, {
+			name = "Accent", label = "Accent", path = "ui.accent", options = accentOptions(),
+			hint = "Used by Standard. Seasonal themes bring their own.",
+		})
+		R.segmented(appearance, {
+			name = "Density", label = "Density", path = "ui.density",
 			options = {
 				{ value = "comfortable", label = "Comfortable" },
 				{ value = "compact", label = "Compact" },
 			},
-			value = config.get("ui.density", "comfortable"),
-			onChange = function(value) config.set("ui.density", value) end,
 		})
-
-		P.text(appearance, { text = "Layout", role = "small" })
-		C.segmented(appearance, {
+		R.segmented(appearance, {
+			name = "Layout", label = "Layout", path = "ui.layout",
+			hint = "Auto follows the size of the screen.",
 			options = {
 				{ value = "auto", label = "Auto" },
 				{ value = "sheet", label = "Sheet" },
 				{ value = "panel", label = "Panel" },
 				{ value = "window", label = "Window" },
 			},
-			value = config.get("ui.layout", "auto"),
-			onChange = function(value) config.set("ui.layout", value) end,
 		})
+		R.number(appearance, "Text scale", nil, "ui.fontScale", 0.85, 1.4, 0.05)
 
-		R.number(appearance, "Text scale", "Multiplies every type size.", "ui.fontScale", 0.85, 1.4, 0.05)
-		local conversation = build.section("Conversation display", "Choose how messages, tool activity and notifications appear.")
+		local conversation = build.section("Conversation")
 		R.toggle(conversation, {
 			label = "Show reasoning",
-			hint = "Display the model's chain of thought when it sends one. Applies to the conversation already on screen.",
+			hint = "Show the model's thinking when it sends any.",
 			path = "ui.showReasoning",
 		})
 		R.toggle(conversation, {
 			label = "Show the code a tool was given",
-			hint = "Draws the Luau, the file body or the property map a tool call carries under its "
-				.. "row, outside the fold. Off, it is still there behind the row's own caret.",
+			hint = "Keep the script, file or properties visible under each tool call.",
 			path = "ui.showToolCode",
 		})
 		R.toggle(conversation, {
 			label = "Expand tool detail",
-			hint = "Open the remaining arguments and the result by default, rather than on the first click.",
+			hint = "Open arguments and results without a click.",
 			path = "ui.showToolDetail",
 		})
 		R.toggle(conversation, {
 			label = "Show token counts",
-			hint = "Token and cost details in the composer's options menu.",
+			hint = "Adds tokens and cost to the composer's options menu.",
 			path = "ui.showUsage",
 		})
 		R.toggle(conversation, {
 			label = "Show the activity card",
-			hint = "The greeting and the counters an empty conversation opens with.",
+			hint = "The greeting and counters on an empty conversation.",
 			path = "ui.showActivity",
 		})
 		R.toggle(conversation, {
 			label = "Notify while minimized",
-			hint = "A toast when a turn finishes, fails or is stopped with the window closed -- from any conversation. The count on the launcher appears either way.",
+			hint = "Show a notice when a turn finishes, fails or stops while the window is closed.",
 			path = "ui.notifications",
 		})
 
-		-- Keep the live layout note with the appearance controls it describes.
-		local viewportNote = P.text(appearance, {
-			text = "Now: " .. responsive.describe(),
-			role = "caption",
-			color = theme.color.textTertiary,
-			wrap = true,
-			auto = "Y",
+		local shortcuts = build.section("Shortcuts")
+		local slot = R.setting(shortcuts, {
+			label = "Quick chat key",
+			hint = "Opens a small box that sends one message to the current conversation. Select the button, then press a key.",
 		})
-		viewportNote.Size = UDim2.new(1, 0, 0, 0)
-		local unsubscribe = responsive.changed:connect(function()
-			if not viewportNote.Parent then return end
-			viewportNote.Text = "Now: " .. responsive.describe()
-		end)
-		viewportNote.Destroying:Connect(function() pcall(unsubscribe) end)
-
-		local shortcuts = build.section("Shortcuts",
-			"Quick chat opens in the middle of the screen, takes one message to the conversation the Chat panel shows, and closes itself.")
-		local row = P.row(shortcuts, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.sm })
-		local text = P.column(row, {
-			size = UDim2.new(0, 0, 0, 0), auto = "Y", flex = "Fill", gap = 0, layoutOrder = 1,
-		})
-		P.text(text, { text = "Quick chat key", role = "label", wrap = true, auto = "Y" })
-		local keyHint = P.text(text, {
-			text = "",
-			role = "caption",
-			color = theme.color.textTertiary,
-			wrap = true,
-			auto = "Y",
-		})
+		local holder = P.row(slot, { size = UDim2.new(1, 0, 0, 0), auto = "Y", alignX = "Right" })
 		local keyButton
-		local function describeKey()
-			keyHint.Text = "Currently " .. quickchat.keyName()
-				.. ". Press the button, then the key you want it to be."
-		end
-		keyButton = P.button(row, {
+		keyButton = P.button(holder, {
 			name = "QuickKey",
 			text = quickchat.keyName(),
 			variant = "secondary",
 			size = "sm",
 			width = theme.size.keyColumn + theme.space.xxl,
-			layoutOrder = 2,
 			onClick = function()
-				keyButton.setText("press a key")
+				keyButton.setText("Press a key")
 				-- Captured rather than typed: a user thinks "this key", and a character
 				-- would not survive a different keyboard layout.
 				quickchat.captureNext(function(name)
 					if not keyButton.instance.Parent then return end
 					keyButton.setText(name)
-					describeKey()
 				end)
 			end,
 		})
-		keyButton.instance.LayoutOrder = 2
-		describeKey()
 	end
 
 	-- Privacy -----------------------------------------------------------------
@@ -306,7 +275,8 @@ return function(env)
 		local vaultSection = build.section("Master-password vault",
 			"Encrypted storage requires unlocking each run. There is no password recovery: forgotten-password reset removes saved vault credentials. You can also choose unprotected storage after unlocking.")
 		local vaultStatus = R.paragraph(vaultSection, "", { name = "CredentialVaultStatus", layoutOrder = 1 })
-		local vaultButton = P.button(vaultSection, { name = "ManageCredentialVault", text = "Set master password", fill = true, layoutOrder = 2,
+		local vaultActions = P.row(vaultSection, { size = UDim2.new(1, 0, 0, 0), auto = "Y", layoutOrder = 2 })
+		local vaultButton = P.button(vaultActions, { name = "ManageCredentialVault", text = "Set master password", size = "sm",
 			onClick = function() env.require("ui/credentialvault").open() end })
 		local function refreshVault()
 			if not vaultSection.Parent then return end
@@ -335,23 +305,20 @@ return function(env)
 			path = "logs.mirror",
 			onChange = function(value) log.mirror = value == true end,
 		})
-		P.text(secrets, { text = "Level", role = "small" })
-		C.segmented(secrets, {
+		R.segmented(secrets, {
+			name = "LogLevel",
+			label = "Log level",
+			path = "logs.level",
 			options = {
 				{ value = "debug", label = "Debug" },
 				{ value = "info", label = "Info" },
 				{ value = "warn", label = "Warn" },
 				{ value = "error", label = "Error" },
 			},
-			value = config.get("logs.level", "info"),
-			onChange = function(value)
-				config.set("logs.level", value)
-				log.setLevel(value)
-			end,
+			onChange = function(value) log.setLevel(value) end,
 		})
 
-		local clear = build.section("Clear what is stored",
-			"Each of these is immediate and cannot be undone.")
+		local clear = build.section("Clear stored data", "This cannot be undone.")
 		R.actions(clear, {
 			{
 				name = "ClearRequests",
@@ -417,12 +384,12 @@ return function(env)
 		local build = builder(container)
 
 		local live = build.section("This session",
-			"What the client has spent since it started, as the provider reported it.")
+			"Reported by the provider since UAI started.")
 		local liveText = P.text(live, {
 			name = "UsageLine",
 			text = usage.line(),
-			role = "monoSmall",
-			color = theme.color.textSecondary,
+			role = "small",
+			color = theme.color.text,
 			wrap = true,
 			auto = "Y",
 		})
@@ -440,8 +407,7 @@ return function(env)
 		} })
 
 		local window = stats.window("all")
-		local totals = build.section("Everything recorded",
-			"Counted from what this client observed and kept on disk, so it survives a restart.")
+		local totals = build.section("All time", "Kept on this device across restarts.")
 		local facts = {
 			{ key = "Conversations", value = util.formatNumber(window.sessions) },
 			{ key = "Messages", value = util.formatNumber(window.messages) },
@@ -461,17 +427,15 @@ return function(env)
 		R.facts(totals, facts, { name = "Totals" })
 		if not window.tokensFrom then
 			R.paragraph(totals,
-				"No request has been recorded yet, so there are no token counts. Messages and "
-				.. "conversations from before counting began were read back out of the transcripts "
-				.. "already on disk; tokens could not be, because nothing recorded them.")
+				"No requests recorded yet. Messages and conversations from before counting began come from saved transcripts, which hold no token counts.")
 		end
 
 		if #window.models > 0 then
-			local models = build.section("By model", "Which model spent what.")
+			local models = build.section("By model")
 			for index, row in ipairs(window.models) do
 				C.keyValue(models, {
 					key = row.id,
-					value = string.format("%s tokens  %s  %d%%",
+					value = string.format("%s tokens, %s, %d%%",
 						util.formatCompact(row.tokens), util.pluralise(row.requests, "request"),
 						math.floor((row.share or 0) * 100 + 0.5)),
 					layoutOrder = index,
@@ -481,7 +445,7 @@ return function(env)
 
 		local tools = stats.topTools(8)
 		if #tools > 0 then
-			local toolCard = build.section("Most used tools", "Across every conversation.")
+			local toolCard = build.section("Most used tools")
 			for index, entry in ipairs(tools) do
 				C.keyValue(toolCard, {
 					key = entry.name,
@@ -548,13 +512,6 @@ return function(env)
 			truncate = true,
 			layoutOrder = 1,
 		})
-		if selected then
-			local mark = P.frame(head, {
-				size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
-				layoutOrder = 2,
-			})
-			icons.check(mark, theme.size.icon, theme.color.accent)
-		end
 
 		local lines = {
 			{ number = 1, prefix = " ", text = "local function greet(name)" },
@@ -608,9 +565,7 @@ return function(env)
 	local function paneClaudeCode(container)
 		local build = builder(container)
 
-		local appearance = build.section("Code appearance",
-			"How a fenced code block is drawn, in the transcript and everywhere else. "
-			.. "Press one to use it.")
+		local appearance = build.section("Code", "Pick a palette for code blocks.")
 		local row = P.row(appearance, {
 			name = "CodeThemes",
 			size = UDim2.new(1, 0, 0, 0),
@@ -629,13 +584,11 @@ return function(env)
 		R.segmented(appearance, {
 			name = "CodeFont",
 			label = "Code font",
-			hint = "Monospace fonts available on this device. Used for code and diagnostic details.",
 			path = "ui.codeFont",
 			options = fontOptions,
 		})
 
-		local interface = build.section("Appearance",
-			"The type the interface itself is set in.")
+		local interface = build.section("Text")
 		local interfaceOptions = {}
 		for _, key in ipairs(theme.INTERFACE_ORDER) do
 			interfaceOptions[#interfaceOptions + 1] = { value = key, label = theme.INTERFACE_FONTS[key].label }
@@ -643,19 +596,13 @@ return function(env)
 		R.select(interface, {
 			name = "InterfaceFont",
 			label = "Interface font",
-			hint = "The font for menus, navigation and messages. Shows the families available on this device.",
+			-- Without the modern type stack every heavier role falls back to a legacy
+			-- weight. Saying so is cheaper than someone wondering why headings look
+			-- like body text.
+			hint = not theme.hasFontFace and "This client has a legacy font set, so some weights look alike." or nil,
 			path = "ui.interfaceFont",
 			options = interfaceOptions,
 		})
-		-- What is being rendered, as opposed to what is selected. Two clients can resolve
-		-- the same setting differently: the weight axis needs the modern type stack, and
-		-- without it every "medium" role falls back to whichever legacy member pairs that
-		-- family with a heavier weight. Saying so is cheaper than someone wondering why
-		-- their headings look the same as their body text.
-		R.paragraph(interface, string.format("Now: %s, %s.",
-			theme.interfaceFontName,
-			theme.hasFontFace and "with the regular/medium/semibold weight axis"
-				or "weights from the legacy font set on this client"))
 
 		-- Text size is the same setting as the scale slider under General, expressed the
 		-- way the reference client expresses it. One value, two controls: the segmented
@@ -667,7 +614,7 @@ return function(env)
 		R.segmented(interface, {
 			name = "TranscriptSize",
 			label = "Transcript text size",
-			hint = "The same value as the text scale under General.",
+			hint = "Sets the text scale under General.",
 			value = currentSize,
 			options = {
 				{ value = "small", label = "Small" },
@@ -683,7 +630,7 @@ return function(env)
 		R.segmented(interface, {
 			name = "TranscriptWidth",
 			label = "Transcript width",
-			hint = "The widest the transcript and the composer will grow on a large screen.",
+			hint = "How wide messages and the composer grow on a large screen.",
 			path = "ui.transcriptWidth",
 			options = {
 				{ value = "narrow", label = "Narrow" },
@@ -697,10 +644,7 @@ return function(env)
 
 	local function paneCowork(container)
 		local build = builder(container)
-		build.section("Cowork",
-			"A browser on this machine can join the conversation that is open here. Both sides "
-			.. "dial out to a small local process, because a Roblox client cannot accept a "
-			.. "connection.")
+		build.section(nil, "Continue this conversation in a browser on the same computer, through a small local bridge.")
 		env.require("ui/panels/cowork").rows(container, { layoutOrder = build.order() })
 		build.order()
 	end
@@ -798,7 +742,7 @@ return function(env)
 			status.TextColor3 = theme.color.text
 		end
 		P.button(modal.footer, {
-			name = "ReviewConfigImport", text = "Review", size = "sm", layoutOrder = 2,
+			name = "ReviewConfigImport", text = "Review", variant = "secondary", size = "sm", layoutOrder = 2,
 			onClick = function()
 				if passwordModal and not passwordModal.closed then return end
 				local source, revision = field.get(), sourceRevision
@@ -858,11 +802,14 @@ return function(env)
 			"Copy provider records, permissions and preferences to another device. The default copy excludes credential fields, custom headers, query parameters and body overrides. Enter those again after import.")
 		R.paragraph(transfer,
 			"Saved memory and skill preferences are included. Review other text before sharing it. Conversations, activity history, workspace files and skill files are not included.")
-		local copyButton = P.button(transfer, {
+		local transferActions = P.row(transfer, { name = "TransferActions", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+			wrap = true, gap = theme.space.sm })
+		local copyButton = P.button(transferActions, {
 			name = "CopyFullConfig",
-			text = "Copy config without credentials",
+			text = "Copy without credentials",
 			variant = "secondary",
-			fill = true,
+			size = "sm",
+			layoutOrder = 1,
 			enabled = caps.clipboard,
 			onClick = function()
 				local copied, err = configTransfer.copyToClipboard(caps.fn.clipboard)
@@ -870,8 +817,8 @@ return function(env)
 			end,
 		})
 		copyButton.setEnabled(caps.clipboard)
-		local privateCopyButton = P.button(transfer, {
-			name = "CopyPrivateConfig", text = "Copy private config including credentials", variant = "ghost", fill = true,
+		local privateCopyButton = P.button(transferActions, {
+			name = "CopyPrivateConfig", text = "Copy with credentials", variant = "ghost", size = "sm", layoutOrder = 3,
 			enabled = caps.clipboard,
 			onClick = function()
 				local copied, err = configTransfer.copyToClipboard(caps.fn.clipboard, { includeCredentials = true })
@@ -887,15 +834,14 @@ return function(env)
 		if not caps.clipboard then
 			R.paragraph(transfer, "This host cannot write to the clipboard. You can still paste an export to import it.")
 		end
-		P.button(transfer, {
-			name = "PasteFullConfig", text = "Paste configuration to import", fill = true,
+		P.button(transferActions, {
+			name = "PasteFullConfig", text = "Import from paste", variant = "secondary", size = "sm", layoutOrder = 2,
 			onClick = fullConfigImport,
 		})
 
 		local out = build.section("Diagnostic export",
-			"Writes a copy of your settings and the activity history into the client's own "
-			.. "folder. Credential fields, custom headers, query parameters, body overrides and connection tokens "
-			.. "are excluded. Review remaining text before sharing.")
+			"A copy of your settings and activity history. Credential fields, custom headers, query parameters, "
+			.. "body overrides and connection tokens are excluded. Review remaining text before sharing.")
 		local outPath = EXPORT_DIR .. "/uai-export.json"
 		local result = P.text(out, {
 			name = "ExportResult",
@@ -941,8 +887,8 @@ return function(env)
 		end
 		if #actions > 0 then R.actions(out, actions) end
 
-		local inbound = build.section("Import",
-			"Reads a preferences file from the client's folder and applies its settings. Provider settings and keys are excluded from this export.")
+		local inbound = build.section("Import a file",
+			"Applies the preferences from a diagnostic export. Provider settings and keys are not part of it.")
 		local importResult = P.text(inbound, {
 			name = "ImportResult",
 			text = "",
@@ -992,12 +938,11 @@ return function(env)
 	local function paneDesktop(container)
 		local build = builder(container)
 
-		local shell = build.section("Window",
-			"Where the interface opens and how much of the screen it takes.")
-		R.segmented(shell, {
+		local shell = build.section(nil, "Where UAI opens and what the sidebar shows.")
+		R.select(shell, {
 			name = "OpenPanel",
 			label = "Open on",
-			hint = "Which surface the interface shows when it is opened.",
+			hint = "The page shown when UAI starts.",
 			path = "ui.panel",
 			options = {
 				{ value = "chat", label = "Chat" },
@@ -1010,12 +955,12 @@ return function(env)
 		})
 		R.toggle(shell, {
 			label = "Start with the sidebar collapsed",
-			hint = "The conversation list can always be brought back with the toggle in the header.",
+			hint = "The toggle in the header brings it back.",
 			path = "ui.sidebarCollapsed",
 		})
 		R.toggle(shell, {
 			label = "Keep the panel list open",
-			hint = "Whether the sidebar's More section starts expanded.",
+			hint = "Start with the sidebar's More section expanded.",
 			path = "ui.sidebarExpanded",
 		})
 		R.actions(shell, {
@@ -1030,7 +975,7 @@ return function(env)
 			},
 			{
 				name = "ResetLauncher",
-				text = "Reset the launcher",
+				text = "Reset launcher position",
 				variant = "ghost",
 				onClick = function()
 					config.set("ui.launcher", util.deepCopy(util.get(config.defaults, "ui.launcher")))
@@ -1040,8 +985,7 @@ return function(env)
 		})
 
 		local host = build.section("This host",
-			"What the client found when it started. None of it is configurable; all of it "
-			.. "decides what works.")
+			"Detected at startup. These decide which features are available.")
 		local facts = {
 			{ key = "Client", value = tostring(env.info and env.info.version or "") },
 			{ key = "Transport", value = caps.http .. (caps.requestName and (" (" .. caps.requestName .. ")") or "") },
@@ -1061,19 +1005,19 @@ return function(env)
 		local build = builder(container)
 
 		local logs = build.section("Diagnostics",
-			"Every request and every log line the client has kept, and what it keeps them for.")
+			"Requests and log entries kept in this run.")
 		local counts = P.text(logs, {
 			name = "LogCounts",
 			text = "",
-			role = "monoSmall",
-			color = theme.color.textSecondary,
+			role = "small",
+			color = theme.color.text,
 			wrap = true,
 			auto = "Y",
 		})
 		counts.Size = UDim2.new(1, 0, 0, 0)
 		local function describeCounts()
-			counts.Text = string.format("%s in the request history\n%s in the log\n%s registered for cleanup",
-				util.pluralise(#http.history, "entry"),
+			counts.Text = string.format("%s in the history\n%s in the log\n%s registered for cleanup",
+				util.pluralise(#http.history, "request"),
 				util.pluralise(#log.entries, "line"),
 				util.pluralise(env.require("runtime/dispose").count(), "handle"))
 		end
@@ -1156,6 +1100,7 @@ return function(env)
 		})
 		R.field(identity, {
 			name = "IdentityVersion",
+			label = "Identity version",
 			path = "identity.version",
 			placeholder = ua.DEFAULT_VERSION,
 			transform = function(text)
@@ -1163,18 +1108,11 @@ return function(env)
 				return util.trim(text)
 			end,
 		})
-		local identityBox = P.frame(identity, {
-			size = UDim2.new(1, 0, 0, 0),
-			auto = "Y",
-			bg = theme.color.codeSurface,
-			radius = theme.radius.md,
-			padding = theme.space.sm,
-		})
-		P.stroke(identityBox, theme.color.codeBorder)
-		local identityText = P.text(identityBox, {
+		local identityText = P.text(identity, {
+			name = "IdentityPreview",
 			text = ua.describe(),
 			role = "monoSmall",
-			color = theme.color.codeText,
+			color = theme.color.textTertiary,
 			wrap = true,
 			auto = "Y",
 		})
@@ -1193,7 +1131,7 @@ return function(env)
 		end
 
 		local danger = build.section("Reset",
-			"Providers, permission rules and memory are kept unless you say otherwise.")
+			"Resetting keeps your providers, permission rules and memory.")
 		R.actions(danger, {
 			{
 				name = "ResetSettings",
@@ -1201,7 +1139,7 @@ return function(env)
 				variant = "danger",
 				onClick = function()
 					overlay.confirm({
-						title = "Reset every setting?",
+						title = "Reset all settings?",
 						description = "Appearance and agent settings go back to defaults. Providers, rules and memory are kept.",
 						confirmText = "Reset",
 						danger = true,
@@ -1248,10 +1186,10 @@ return function(env)
 	local function paneAgent(container)
 		local build = builder(container)
 		local personas = env.require("runtime/personas")
-		local personality = build.section("Persona", "Pick the voice. Every persona stays direct and gets the work done.")
+		local personality = build.section()
 		R.select(personality, {
 			name = "AgentPersona", label = "Persona", path = "agent.persona", options = personas.options(),
-			hint = "Applies to the next model request, including delegated agents. Custom instructions can override the style.",
+			hint = "The agent's voice, from the next request on. Custom instructions can override it.",
 		})
 		local preview = R.paragraph(personality, "", { name = "AgentPersonaPreview" })
 		local function showPersona()
@@ -1263,27 +1201,26 @@ return function(env)
 			if path == nil or path == "agent" or path == "agent.persona" then showPersona() end
 		end)
 		preview.Destroying:Connect(stopPersona)
-		R.paragraph(personality, "Ponytail workflow is built in: fix the shared cause, reuse UAI's components, finish the whole task, and check the result.")
 
-		local agent = build.section("Tools & execution", "Control how much work the agent can do in one turn.")
-		R.number(agent, "Step limit", "Tool rounds allowed in one turn, unless the switch below removes it.",
+		local agent = build.section("Tools and execution")
+		R.number(agent, "Step limit", "Tool rounds allowed in one turn.",
 			"agent.maxTurns", 4, 60, 1)
 		R.toggle(agent, {
 			label = "Unlimited tool calls",
-			hint = "Ignore the step limit and the fifteen-minute turn deadline, and keep calling tools until the answer is written. The repeat breaker, each tool's own timeout and Stop still apply, and subagents keep their own budgets.",
+			hint = "Ignore the step limit and the fifteen-minute turn deadline. The repeat breaker, tool timeouts and Stop still apply; subagents keep their own budgets.",
 			path = "agent.unlimitedTurns",
 		})
 		R.number(agent, "Parallel tools", "Tool calls run at once within one step.",
 			"agent.toolConcurrency", 1, 8, 1)
 		R.select(agent, {
 			label = "Tool profile",
-			hint = "All keeps every tool declared. Other profiles declare a smaller core; hidden tools remain callable through tool_search with their normal permissions and scope.",
+			hint = "Smaller profiles declare fewer tools up front. The rest stay reachable through tool_search with the same permissions.",
 			path = "agent.toolProfile",
 			options = env.require("agent/tool_profiles").options(),
 		})
 		R.select(agent, {
 			label = "Tool evidence",
-			hint = "Large keeps only results at or above 8 KiB for later recovery; source and file tools are already durable. All keeps every result; Off writes nothing.",
+			hint = "Which tool results are saved for later recovery. Large saves those of 8 KiB and over. Source and file tools are always kept.",
 			path = "agent.evidence",
 			options = {
 				{ value = "large", label = "Large results (8 KiB+)" },
@@ -1292,17 +1229,17 @@ return function(env)
 			},
 		})
 		R.number(agent, "Tool timeout",
-			"Seconds before a tool is abandoned. Subagents are exempt: they run to their own budget below.",
+			"Seconds before a tool is abandoned. Subagents use their own budget.",
 			"agent.toolTimeout", 5, 60, 1)
 		R.number(agent, "Tool result cap",
-			"Maximum bytes kept from one tool result. A tool's own page limit can be smaller. Roughly four bytes per token for English text; code and Unicode vary.",
+			"Most bytes kept from one result, at roughly four bytes per token of English. A tool's own page limit can be smaller.",
 			"agent.resultCap", RESULT_STOPS)
 
-		local requests = build.section("Model requests", "Routing, wait time and recovery when contacting your provider.")
+		local requests = build.section("Model requests")
 		R.field(requests, {
 			name = "GlobalRequestsPerMinute",
 			label = "Requests per minute",
-			hint = "0 is unlimited. All conversations and subagents share this cap. Inference attempts, including retries, count; provider caps apply too. Stop cancels while waiting.",
+			hint = "0 is unlimited. Shared by every conversation and subagent, and retries count. Provider caps apply too.",
 			path = "agent.requestsPerMinute",
 			value = config.get("agent.requestsPerMinute", 0),
 			placeholder = "0",
@@ -1313,11 +1250,11 @@ return function(env)
 			end,
 		})
 		R.number(requests, "Request timeout",
-			"Wait for a direct or companion model call. Direct native requests cap at 300 seconds; hosts and providers may stop sooner. Cowork bridge requests always wait until completion, failure or Stop.",
+			"Seconds to wait for a model. Direct requests cap at 300; hosts and providers may stop sooner. Cowork bridge requests have no limit.",
 			"agent.requestTimeout", REQUEST_STOPS)
 		R.toggle(requests, {
 			label = "Maximum request wait",
-			hint = "Use the direct transport's maximum wait instead of a shorter timeout, up to 300 seconds. Cowork bridge requests already have no time limit. Stop remains available.",
+			hint = "Ignore the timeout and wait as long as the transport allows, up to 300 seconds for direct requests.",
 			path = "agent.requestUnlimited",
 		})
 		R.number(requests, "Retries", "Attempts per provider before moving to the next.",
@@ -1333,9 +1270,9 @@ return function(env)
 			path = "agent.fallback",
 		})
 
-		local delegation = build.section("Subagents", "Set the capacity and limits for delegated work.")
+		local delegation = build.section("Subagents")
 		R.number(delegation, "Subagent budget",
-			"Seconds one subagent may work before it wraps up. The main agent can continue its own work and check progress while the child runs. Ignored while the switch below is on.",
+			"Seconds one subagent may work before it wraps up.",
 			"agent.subagentBudget", 30, 900, 30)
 		-- The switch the step-limit message asks for. A subagent that stops mid-job and
 		-- says "I reached this session's step limit" has spent the whole dispatch and
@@ -1344,28 +1281,28 @@ return function(env)
 		-- user is watching.
 		R.toggle(delegation, {
 			label = "Unlimited subagents",
-			hint = "Let a dispatched subagent run with no step limit or clock while its parent continues working. The repeat breaker, each tool's timeout, the ceilings below and Stop still apply. The Subagents panel can stop one child, and ending the parent turn stops unfinished children.",
+			hint = "Ignore the subagent budget and step limit. The repeat breaker, tool timeouts, the limits below and Stop still apply, and ending the parent turn stops unfinished subagents.",
 			path = "agent.subagentUnlimited",
 		})
 		R.number(delegation, "Parallel subagents",
-			"Subagents alive at once across the whole tree. Several dispatched in one step run together; this is the ceiling on how many, including the ones a subagent starts itself. Anything over it waits for a slot.",
+			"Most subagents running at once, including those started by other subagents. The rest wait for a slot.",
 			"agent.subagentConcurrency", 1, 12, 1)
 		-- Two ceilings that had no control anywhere: the only way to change either was
 		-- to edit config.json, which for the depth cap means the only switch that can
 		-- turn delegation off entirely was unreachable.
 		R.number(delegation, "Subagent steps",
-			"Tool rounds one subagent may take before it has to answer the parent with what it has. Ignored while Unlimited subagents is on.",
+			"Tool rounds one subagent may take before it reports what it has.",
 			"agent.subagentTurns", 1, 30, 1)
 		R.number(delegation, "Delegation depth",
-			"How many levels of subagent are allowed. A subagent given the full tool set can dispatch its own; at 0 the agent cannot dispatch at all and does the work in the conversation instead. The Subagents panel lists what is running under these limits.",
+			"How many levels deep subagents can start their own. 0 turns delegation off.",
 			"agent.subagentDepth", 0, 4, 1)
 
-		local context = build.section("Conversation memory", "Keep long conversations within the model's context window.")
+		local context = build.section("Conversation memory")
 		R.number(context, "Context budget",
-			"Hard ceiling on tokens kept before older turns are summarised. When the model's context window is known, compaction begins at the Compact-at fraction of it, so this mainly caps models with very large or unknown windows.",
+			"Most tokens kept before older turns are summarised, whatever the model's window.",
 			"agent.contextTokens", BUDGET_STOPS)
 		R.number(context, "Compact at",
-			"Share of the model's context window at which older turns are summarised, when the window is known. Lower compacts sooner and cheaper; higher keeps more history in view. The Context budget above is still a hard ceiling.",
+			"Share of the model's context window, when known, at which older turns are summarised. Lower is cheaper; higher keeps more history.",
 			"agent.contextFraction", 0.5, 0.95, 0.05)
 		R.toggle(context, {
 			label = "Summarise old turns",
@@ -1373,19 +1310,18 @@ return function(env)
 			path = "agent.compaction",
 		})
 
-		local response = build.section("Responses", "Adjust response length, effort and language.")
+		local response = build.section("Responses")
 		R.number(response, "Reply ceiling",
-			"Maximum generated tokens per request, including reasoning where the provider counts it. Model limits, available context and learned provider caps may lower it. This does not require the model to use the whole allowance.",
+			"Most tokens generated per request, including reasoning where the provider counts it. The model's own limits may lower it.",
 			"agent.maxTokens", REPLY_STOPS)
 		R.choice(response, "Effort",
-			"Low is the faster default; raise it for difficult tasks. Existing saved choices are kept. "
-			.. "Sent as the provider's effort level where supported; raw provider parameters can override it. Provider default omits the effort field and may still think extensively. The Thinking row shows visible text, not a 5,999-token limit.",
+			"Faster on the left, deeper reasoning to the right. Provider default sends no effort level and may still think at length. "
+			.. "Raw provider parameters can override it.",
 			"agent.effort",
 			{ "low", "medium", "high", "xhigh", "max", "off" },
-			{ "Low", "Medium", "High", "Very high", "Max", "Provider default" },
-			{ "Faster", "Provider default" })
+			{ "Low", "Medium", "High", "Very high", "Max", "Provider default" })
 		R.number(response, "Temperature",
-			"Lower is steadier; 0 is as deterministic as the provider allows. The current Claude models reject it, and it is not sent to them.",
+			"Lower is steadier. Not sent to current Claude models, which reject it.",
 			"agent.temperature", 0, 1.5, 0.05)
 		-- One field, and the only half of the old language picker that was ever wired to
 		-- anything. That control was a grid of eleven tiles behind a modal behind a menu
@@ -1395,9 +1331,7 @@ return function(env)
 		R.field(response, {
 			name = "ReplyLanguage",
 			label = "Reply language",
-			hint = "Added to the system prompt as one line: answer in this language, leaving code "
-				.. "and identifiers alone. Empty means whatever the conversation is already in, "
-				.. "which is what a model does by default.",
+			hint = "Leave empty to match the conversation. Code and identifiers stay as they are.",
 			path = "agent.replyLanguage",
 			placeholder = "Japanese",
 		})
@@ -1406,17 +1340,13 @@ return function(env)
 		-- the built-in half is fixed on purpose, and the copy action below is how it is
 		-- inspected -- read-only, on the record, diffable between versions.
 		local custom = build.section("Custom instructions",
-			"Added to the system prompt every turn, after the built-in rules, so they win "
-			.. "when the two disagree. The rest of the prompt is not editable: it is this "
-			.. "client's own behaviour, and what is yours is kept separate from it so you "
-			.. "can always tell which is which.")
+			"Added to every turn after the built-in rules, and they win when the two disagree.")
 		R.textarea(custom, {
 			name = "CustomInstructions",
 			path = "agent.customInstructions",
 			height = theme.size.formTextarea,
 			placeholder = "e.g. Reply short. I build obby games. My alt account is DaveAlt99 -- ignore it when counting players.",
-			hint = "Written when the box loses focus. Applies from the next turn, including "
-				.. "subagents, which inherit it with the rest of the brief.",
+			hint = "Saved when you leave the box. Applies from the next turn, subagents included.",
 		})
 		R.actions(custom, { {
 			name = "CopySystemPrompt",
@@ -1449,14 +1379,16 @@ return function(env)
 
 	local function panePermissions(container)
 		local build = builder(container)
-		local card = build.section("Permissions", "Choose when tools can run and review saved exceptions.")
+		local card = build.section()
 
 		local modeOptions = {}
 		for _, mode in ipairs(permissions.MODES) do
 			modeOptions[#modeOptions + 1] = { value = mode, label = permissions.MODE_LABELS[mode] or mode }
 		end
 		local modeHint
-		C.segmented(card, {
+		R.select(card, {
+			name = "PermissionMode",
+			label = "When tools can run",
 			options = modeOptions,
 			value = permissions.mode(),
 			onChange = function(value)
@@ -1479,9 +1411,11 @@ return function(env)
 			path = "permissions.remember",
 		})
 
-		local rulesLabel = P.text(card, {
+		local saved = build.section("Saved rules")
+		local clearRules
+		local rulesLabel = P.text(saved, {
 			text = "",
-			role = "caption",
+			role = "small",
 			color = theme.color.textSecondary,
 			wrap = true,
 			auto = "Y",
@@ -1489,31 +1423,32 @@ return function(env)
 		rulesLabel.Size = UDim2.new(1, 0, 0, 0)
 		local function refreshRules()
 			local rules = permissions.listRules()
+			if clearRules then clearRules.Visible = #rules > 0 end
 			if #rules == 0 then
 				rulesLabel.Text = "No per-tool rules saved."
 				return
 			end
 			local parts = {}
 			for _, rule in ipairs(rules) do
-				parts[#parts + 1] = rule.pattern .. " = " .. rule.verdict
+				parts[#parts + 1] = rule.pattern .. ": " .. rule.verdict
 			end
-			rulesLabel.Text = util.pluralise(#rules, "saved rule") .. ": " .. table.concat(parts, ", ")
+			rulesLabel.Text = table.concat(parts, "\n")
 		end
-		refreshRules()
 		local unsubscribe = permissions.changed:connect(function()
 			if not rulesLabel.Parent then return end
 			refreshRules()
 		end)
 		rulesLabel.Destroying:Connect(function() pcall(unsubscribe) end)
-		R.actions(card, { {
+		clearRules = R.actions(saved, { {
 			name = "ClearRules",
 			text = "Clear saved rules",
-			variant = "ghost",
+			variant = "secondary",
 			onClick = function()
 				permissions.clearRules()
 				refreshRules()
 			end,
 		} })
+		refreshRules()
 	end
 
 	-- Skills ------------------------------------------------------------------
@@ -1529,16 +1464,15 @@ return function(env)
 		-- written by the agent, or installed from GitHub. The toggle is the one
 		-- bit of state kept, and it is stored per filename.
 		local skillsCard = build.section("Playbooks",
-			"Agents read enabled skills when relevant or explicitly requested, and reuse "
-			.. "unchanged bodies still in context. Drop a .md playbook into skills/, or ask "
-			.. "the agent to install one from GitHub. Turn off a skill to exclude it.")
+			"Instructions the agent reads when they are relevant or you ask for them. Drop a .md file into skills/, "
+			.. "or ask the agent to install one from GitHub.")
 		local skillsEngine = env.require("runtime/skills")
 
 		local skillsList = P.column(skillsCard, {
 			name = "SkillsList",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			gap = theme.space.sm,
+			gap = theme.space.md,
 		})
 		local function refreshSkills()
 			-- Keep the layout: clearing it stacked every installed skill at (0, 0).
@@ -1548,7 +1482,7 @@ return function(env)
 			local list = skillsEngine.list()
 			if #list == 0 then
 				R.paragraph(skillsList, "No skills installed yet.",
-					{ layoutOrder = 1 })
+					{ role = "small", color = theme.color.textSecondary, layoutOrder = 1 })
 				return
 			end
 			for index, skill in ipairs(list) do
@@ -1556,15 +1490,15 @@ return function(env)
 					name = "Skill_" .. skill.file,
 					size = UDim2.new(1, 0, 0, 0),
 					auto = "Y",
-					gap = theme.space.sm,
+					gap = theme.space.lg,
 					layoutOrder = index,
 				})
 				local text = P.column(row, {
-					size = UDim2.new(0, 0, 0, 0), auto = "Y", flex = "Fill", gap = 0, layoutOrder = 1,
+					size = UDim2.new(0, 0, 0, 0), auto = "Y", flex = "Fill", gap = theme.space.hair, layoutOrder = 1,
 				})
 				P.text(text, { text = skill.name, role = "small", wrap = true, auto = "Y" })
 				local detail = skill.description ~= "" and util.ellipsis(skill.description, 140)
-					or (skill.unreadable and "could not be read") or "no description"
+					or (skill.unreadable and "Could not be read.") or "No description."
 				P.text(text, {
 					text = detail,
 					role = "caption",
@@ -1589,23 +1523,24 @@ return function(env)
 		skillsList.Destroying:Connect(function() pcall(unsubscribeSkills) end)
 
 		local memory = build.section("Memory",
-			"Facts the agent has chosen to keep between sessions. It writes these itself, with "
-			.. "the memory tool; this is where they can be read and removed.")
+			"Facts the agent keeps between sessions.")
 		R.toggle(memory, {
-			label = "Enabled",
-			hint = "When off, nothing new is stored and nothing is injected.",
+			label = "Use memory",
+			hint = "When off, nothing new is stored and nothing is added to requests.",
 			path = "memory.enabled",
 		})
 		local memoryList = P.column(memory, {
 			name = "MemoryEntries", size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xs,
 		})
+		local forgetAll
 		local function refreshMemory()
 			for _, child in ipairs(memoryList:GetChildren()) do
 				if child:IsA("GuiObject") then child:Destroy() end
 			end
 			local list = state.memoryList()
+			if forgetAll then forgetAll.Visible = #list > 0 end
 			if #list == 0 then
-				P.text(memoryList, { text = "Nothing stored.", role = "caption", color = theme.color.textTertiary,
+				P.text(memoryList, { text = "Nothing stored.", role = "small", color = theme.color.textSecondary,
 					auto = "Y", wrap = true })
 				return
 			end
@@ -1627,16 +1562,15 @@ return function(env)
 				})
 			end
 		end
-		refreshMemory()
 		local unsubscribe = state.memoryChanged:connect(function()
 			if not memoryList.Parent then return end
 			refreshMemory()
 		end)
 		memoryList.Destroying:Connect(function() pcall(unsubscribe) end)
-		R.actions(memory, { {
+		forgetAll = R.actions(memory, { {
 			name = "ForgetEverything",
 			text = "Forget everything",
-			variant = "ghost",
+			variant = "danger",
 			onClick = function()
 				overlay.confirm({
 					title = "Clear memory?",
@@ -1650,10 +1584,10 @@ return function(env)
 				})
 			end,
 		} })
+		refreshMemory()
 
 		local host = build.section("Host instructions",
-			"A script that embeds this client can add its own instructions and hooks. This is "
-			.. "what the current host provided.")
+			"Added by a script that embeds this client.")
 		local hostPrompt = env.context and env.context.prompt
 		local hooks = env.require("agent/hooks")
 		local hookCounts = {}
@@ -1664,7 +1598,7 @@ return function(env)
 		if type(hostPrompt) == "string" and util.trim(hostPrompt) ~= "" then
 			R.paragraph(host, util.ellipsis(hostPrompt, 600), { role = "small", color = theme.color.text })
 		else
-			R.paragraph(host, "No host instructions: this client was loaded on its own.")
+			R.paragraph(host, "None. This client was loaded on its own.", { role = "small", color = theme.color.textSecondary })
 		end
 		if #hookCounts > 0 then
 			table.sort(hookCounts, function(a, b) return a.key < b.key end)
@@ -1677,11 +1611,10 @@ return function(env)
 	local function paneConnectors(container)
 		local build = builder(container)
 
-		local card = build.section("Inference providers",
-			"Your configured providers and models. Add a service or edit its connection details in Providers.")
+		local card = build.section("Model providers")
 		local list = providers.list()
 		if #list == 0 then
-			R.paragraph(card, "Nothing configured yet.")
+			R.paragraph(card, "No providers yet.", { role = "small", color = theme.color.textSecondary })
 		else
 			local facts = {}
 			for _, record in ipairs(list) do
@@ -1706,9 +1639,7 @@ return function(env)
 			end,
 		} })
 
-		local bridgeCard = build.section("Web bridge",
-			"The one connector that is not a model: a browser on this machine sharing the "
-			.. "conversation.")
+		local bridgeCard = build.section("Web bridge", "Shares this conversation with a browser on the same computer.")
 		local status = bridgeModule.status()
 		R.facts(bridgeCard, {
 			{ key = "State", value = status.running and (status.online and "connected" or "polling") or "off",
@@ -1718,7 +1649,7 @@ return function(env)
 		R.actions(bridgeCard, { {
 			name = "OpenCowork",
 			text = "Open Cowork",
-			variant = "ghost",
+			variant = "secondary",
 			onClick = function()
 				env.require("ui/app").show("cowork")
 			end,
@@ -1739,36 +1670,24 @@ return function(env)
 	-- below say which state it will find.
 	local function paneInfiniteYield(container)
 		local build = builder(container)
-		local card = build.section("Infinite Yield",
-			"Run Infinite Yield inside this client and give the agent every one of its "
-			.. "commands through the iy tools.")
+		local card = build.section(nil, "Gives the agent every Infinite Yield command. Each one still follows your permission mode.")
 
 		local iy = env.require("runtime/iy")
-		local facts = P.column(card, {
-			name = "IyStatus",
-			size = UDim2.new(1, 0, 0, 0),
-			auto = "Y",
-			gap = theme.space.xxs,
-		})
+		local facts
 		local function refresh()
 			for _, child in ipairs(facts:GetChildren()) do
 				if child:IsA("GuiObject") then child:Destroy() end
 			end
-			local status = iy.status()
-			for index, row in ipairs(status) do
-				P.text(facts, {
-					text = row[1] .. ": " .. tostring(row[2]),
-					role = "caption",
-					color = theme.color.textTertiary,
-					wrap = true,
-					auto = "Y",
-					layoutOrder = index,
-				}).Size = UDim2.new(1, 0, 0, 0)
+			for index, row in ipairs(iy.status()) do
+				C.keyValue(facts, { key = tostring(row[1]), value = tostring(row[2]), layoutOrder = index })
 			end
 		end
-		refresh()
 
-		C.segmented(card, {
+		R.segmented(card, {
+			name = "IyMode",
+			label = "Mode",
+			hint = "Hidden keeps its interface off your screen. If Infinite Yield is already running, that copy is used as it is.",
+			layoutOrder = 1,
 			options = {
 				{ value = "off", label = "Off" },
 				{ value = "hidden", label = "Hidden" },
@@ -1780,20 +1699,20 @@ return function(env)
 				refresh()
 			end,
 		})
-
-		R.paragraph(card,
-			"Hidden loads Infinite Yield with its interface parked, so the agent has "
-			.. "every command and you keep the screen. With GUI loads it untouched. "
-			.. "Either way the agent reaches everything through the same dispatcher, and "
-			.. "iy_cmd calls still pass the permission prompt. If Infinite Yield is "
-			.. "already running when a command is sent, that copy is used as-is.",
-			{ layoutOrder = 4 })
+		facts = P.column(card, {
+			name = "IyStatus",
+			size = UDim2.new(1, 0, 0, 0),
+			auto = "Y",
+			gap = theme.space.xxs,
+			layoutOrder = 3,
+		})
+		refresh()
 
 		if not caps.exec then
 			R.paragraph(card,
-				"This host cannot compile code, so an internal load is unavailable here. "
-				.. "An Infinite Yield you start yourself still works.",
-				{ color = theme.color.warn })
+				"This host cannot compile code, so UAI cannot load Infinite Yield here. "
+				.. "One you start yourself still works.",
+				{ color = theme.color.warn, layoutOrder = 2 })
 		end
 	end
 
@@ -1801,40 +1720,22 @@ return function(env)
 
 	local function panePlugins(container)
 		local build = builder(container)
-		local card = build.section("Tool groups",
-			"A family of tools can be withheld from the model entirely. That is a different "
-			.. "thing from denying a call: a tool that is not offered is one the model will not "
-			.. "spend a turn discovering it cannot use.")
+		local card = build.section(nil, "Tools in a group you turn off are never offered to the model.")
 
 		for _, group in ipairs(registry.groups()) do
-			local row = P.row(card, {
-				name = "Group_" .. group.id,
-				size = UDim2.new(1, 0, 0, 0),
-				auto = "Y",
-				gap = theme.space.sm,
-			})
-			local text = P.column(row, {
-				size = UDim2.new(0, 0, 0, 0), auto = "Y", flex = "Fill", gap = 0, layoutOrder = 1,
-			})
-			P.text(text, { text = group.label, role = "label", wrap = true, auto = "Y" })
 			local detail = util.pluralise(group.total, "tool")
 			if group.unavailable > 0 then
 				detail = detail .. ", " .. tostring(group.unavailable) .. " unavailable on this host"
 			end
-			P.text(text, {
-				text = detail,
-				role = "caption",
-				color = theme.color.textTertiary,
-				wrap = true,
-				auto = "Y",
-			})
-			local switch = C.switch(row, {
-				value = group.enabled,
+			R.toggle(card, {
+				name = "Group_" .. group.id,
+				label = group.label,
+				hint = detail,
+				value = group.enabled == true,
 				onChange = function(value)
 					registry.setGroupEnabled(group.id, value)
 				end,
 			})
-			switch.instance.LayoutOrder = 2
 		end
 
 		R.actions(card, { {
@@ -1854,18 +1755,18 @@ return function(env)
 	-- and the permission mode are the settings this client is actually about, and
 	-- filing them under Developer to preserve a menu shape would hide them.
 	M.PANES = {
-		{ id = "general", section = "Settings", label = "General", icon = "gear", build = paneGeneral },
-		{ id = "privacy", section = "Settings", label = "Privacy", icon = "worktree", build = paneprivacy },
-		{ id = "usage", section = "Settings", label = "Usage", icon = "sliders", build = paneUsage },
-		{ id = "claude_code", section = "Settings", label = "Project UAI", icon = "code", build = paneClaudeCode },
-		{ id = "cowork", section = "Settings", label = "Cowork", icon = "terminal", build = paneCowork },
-		{ id = "import_export", section = "Settings", label = "Import & export", icon = "document", build = paneImportExport },
-		{ id = "agent", section = "Agent", label = "Behaviour", icon = "spark", build = paneAgent },
-		{ id = "permissions", section = "Agent", label = "Permissions", icon = "check", build = panePermissions },
-		{ id = "desktop_general", section = "Desktop app", label = "General", icon = "windowMaximize", build = paneDesktop },
-		{ id = "developer", section = "Desktop app", label = "Developer", icon = "terminal", build = paneDeveloper },
-		{ id = "skills", section = "Customize", label = "Skills", icon = "book", build = paneSkills },
-		{ id = "connectors", section = "Customize", label = "Connectors", icon = "branch", build = paneConnectors },
+		{ id = "general", section = "App", label = "General", icon = "gear", build = paneGeneral },
+		{ id = "privacy", section = "App", label = "Privacy", icon = "eye", build = paneprivacy },
+		{ id = "usage", section = "App", label = "Usage", icon = "chart", build = paneUsage },
+		{ id = "claude_code", section = "App", label = "Project UAI", icon = "info", build = paneClaudeCode },
+		{ id = "cowork", section = "App", label = "Cowork", icon = "monitor", build = paneCowork },
+		{ id = "import_export", section = "App", label = "Import & export", icon = "download", build = paneImportExport },
+		{ id = "agent", section = "Agent", label = "Behaviour", icon = "bot", build = paneAgent },
+		{ id = "permissions", section = "Agent", label = "Permissions", icon = "shield", build = panePermissions },
+		{ id = "desktop_general", section = "Desktop", label = "Window", icon = "windowMaximize", build = paneDesktop },
+		{ id = "developer", section = "Desktop", label = "Developer", icon = "code", build = paneDeveloper },
+		{ id = "skills", section = "Customize", label = "Skills", icon = "graduation", build = paneSkills },
+		{ id = "connectors", section = "Customize", label = "Connectors", icon = "plug", build = paneConnectors },
 		{ id = "obsidian", section = "Customize", label = "Obsidian", icon = "book", build = function(container) env.require("ui/obsidian").build(container) end },
 		{ id = "infinite_yield", section = "Customize", label = "Infinite Yield", icon = "terminal", build = paneInfiniteYield },
 		{ id = "plugins", section = "Customize", label = "Plugins", icon = "worktree", build = panePlugins },
@@ -1898,11 +1799,9 @@ return function(env)
 		local entry = M.pane(id)
 		if not entry then return false end
 		local heading = P.column(container, { name = "SettingsPaneHeading", size = UDim2.new(1, 0, 0, 0),
-			auto = "Y", gap = theme.space.xxs, layoutOrder = -1 })
-		P.text(heading, { name = "SettingsPaneSection", text = entry.section, role = "caption",
-			color = theme.color.textTertiary, auto = "Y", wrap = true, layoutOrder = 1 })
+			auto = "Y", gap = theme.space.hair, layoutOrder = -1 })
 		P.text(heading, { name = "SettingsPaneTitle", text = entry.label, role = "title",
-			auto = "Y", wrap = true, layoutOrder = 2 })
+			auto = "Y", wrap = true, layoutOrder = 1 })
 		local ok, err = pcall(entry.build, container)
 		if not ok then
 			log.warn("settings", "the " .. tostring(id) .. " pane failed to build", err)

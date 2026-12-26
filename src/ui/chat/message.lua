@@ -448,6 +448,7 @@ return function(env)
 					rich = true,
 					wrap = true,
 					auto = "Y",
+					layoutOrder = 1,
 				})
 				label.Size = UDim2.new(1, 0, 0, 0)
 			elseif block.kind == "rule" then
@@ -456,15 +457,10 @@ return function(env)
 				local body = ruled(column, {
 					name = "Quote",
 					layoutOrder = index,
-					color = theme.color.accent,
+					color = theme.color.borderStrong,
 					width = theme.stroke.focus,
-					bg = theme.color.surface,
-					radius = theme.radius.sm,
 					ruleRadius = theme.radius.xs,
-					padY = theme.space.xs,
-					padRight = theme.space.sm,
-					inset = theme.space.sm,
-					clip = true,
+					inset = theme.space.md,
 				})
 				local quoted = P.text(body, {
 					text = markdown.inline(block.text),
@@ -501,6 +497,10 @@ return function(env)
 				-- separately, agreeing only by luck, and they did not: every bullet in a
 				-- reply sat low, near the descender of the line it belonged to.
 				local bulletRole = theme.textRole("body")
+				-- The engine measures a paragraph's last line at the font's own height, not
+				-- the line height, so an item that wrapped ended short and the next one
+				-- crowded it. Every item reserves the difference instead.
+				local lineGap = math.max(0, bulletRole.height - math.ceil(bulletRole.size * 1.1))
 				for position, item in ipairs(block.items) do
 					local row = P.row(list, {
 						size = UDim2.new(1, 0, 0, 0),
@@ -534,6 +534,7 @@ return function(env)
 						layoutOrder = 2,
 					})
 					P.text(row, {
+						padding = { bottom = lineGap },
 						text = markdown.inline(item.text),
 						role = "body",
 						line = bulletRole.line,
@@ -560,6 +561,88 @@ return function(env)
 		end
 	end
 
+	-- Adds parsed blocks after `order` existing ones and returns the new last order.
+	-- `ready` draws the final few at once, for text that is already being read.
+	local function appendBlocks(target, blocks, order, viewport, ready)
+		if not viewport then
+			if #blocks > 0 then renderBlocks(target, "", blocks, order + 1) end
+			return order + #blocks
+		end
+		local pieces = {}
+		for _, source in ipairs(blocks) do
+			-- Long lists are several independent drawing chunks. Code and tables
+			-- already have bounded, scrollable previews of their own.
+			if source.kind == "bullets" and #source.items > 16 then
+				for first = 1, #source.items, 16 do
+					pieces[#pieces + 1] = { kind = "bullets", items = util.slice(source.items, first, first + 15) }
+				end
+			else pieces[#pieces + 1] = source end
+		end
+		for index, block in ipairs(pieces) do
+			local slot = order + index
+			local plain = block.text or ""
+			if block.items then
+				local lines = {}; for _, item in ipairs(block.items) do lines[#lines + 1] = item.text end
+				plain = table.concat(lines, "\n")
+			end
+			viewport.add(target, { order = slot, fallback = plain, immediate = ready and index > #pieces - 4,
+				estimate = function(width)
+					if block.kind == "table" then return theme.text.body.height * math.min(12, #(block.rows or {}) + 2) end
+					local height = env.require("ui/chat/viewport").estimate(plain, width, theme.space.sm)
+					return block.kind == "code" and math.min(height, theme.text.body.height * 14) or height
+				end,
+				build = function(parent)
+					local chunk = P.column(parent, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = 0 })
+					renderBlocks(chunk, "", { block }, slot)
+					return { root = chunk }
+				end,
+			})
+		end
+		return order + #pieces
+	end
+
+	-- Code that is still arriving: a fixed-height window on its newest lines, so a
+	-- thousand-line script costs the same to follow as a short one.
+	local LIVE_CODE_LINES = 16
+	local function liveCode(parent, order)
+		local role = theme.textRole("mono")
+		local lineHeight = math.ceil(role.size * theme.line.code)
+		local card = P.column(parent, { name = "LiveCode", size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = 0, clip = true,
+			bg = theme.color.codeSurface, radius = theme.radius.md, layoutOrder = order, visible = false })
+		P.stroke(card, theme.color.codeBorder)
+		local bar = P.row(card, { name = "Bar", size = UDim2.new(1, 0, 0, math.max(theme.size.controlSmall, responsive.minTarget())),
+			bg = theme.color.codeBar, padding = { x = theme.space.lg }, gap = theme.space.sm, layoutOrder = 1 })
+		local title = P.text(bar, { name = "Language", text = "", role = "caption", color = theme.color.codeGutter, truncate = true,
+			size = UDim2.new(0, 0, 1, 0), flex = "Fill", layoutOrder = 1 })
+		local meta = P.text(bar, { name = "Meta", text = "", role = "caption", color = theme.color.accent, auto = "X",
+			size = UDim2.new(0, 0, 1, 0), layoutOrder = 2 })
+		local window = P.frame(card, { name = "LiveCodeWindow", clip = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
+		local body = P.text(window, { name = "LiveCodeText", text = "", role = "mono", rich = true, line = theme.line.code,
+			color = theme.color.codeText, alignY = "Top", size = UDim2.new(1, -theme.space.lg * 2, 1, -theme.space.md * 2),
+			position = UDim2.fromOffset(theme.space.lg, theme.space.md) })
+		local handle = { root = card }
+		function handle.set(text, scan)
+			local source = text:sub(scan.code or 1)
+			-- Bound the bytes first: one enormous line must not reach the label either.
+			local recent = source
+			if #source > 4096 then
+				local first = #source - 4095
+				while first < #source and source:byte(first) >= 128 and source:byte(first) < 192 do first = first + 1 end
+				recent = source:sub(first)
+			end
+			local lines = util.lines(recent)
+			local first = math.max(1, #lines - LIVE_CODE_LINES + 1)
+			if #recent < #source and first == 1 and #lines > 1 then first = 2 end
+			local shown = util.slice(lines, first, #lines)
+			title.Text = scan.lang and scan.lang:lower() or "code"
+			meta.Text = "Writing \194\183 " .. util.pluralise(scan.fenceLines + 1, "line")
+			body.Text = markdown.highlight(table.concat(shown, "\n"), scan.lang)
+			window.Size = UDim2.new(1, 0, 0, math.max(1, #shown) * lineHeight + theme.space.md * 2)
+			card.Visible = true
+		end
+		return handle
+	end
+
 	-- Build a replacement before releasing the current reply/preview. An unusual
 	-- Markdown block must not leave a byline above an empty, permanently broken row.
 	function M.renderBlocks(column, text, viewport, state)
@@ -569,39 +652,7 @@ return function(env)
 			if not viewport then renderBlocks(staged, tostring(text or "")); return end
 			local blocks = state and state.text == text and state.blocks or markdown.blocks(tostring(text or ""))
 			if state then state.text, state.blocks = text, blocks end
-			local order = 0
-			for _, source in ipairs(blocks) do
-				-- Long lists are several independent drawing chunks. Code and tables
-				-- already have bounded, scrollable previews of their own.
-				local pieces = { source }
-				if source.kind == "bullets" and #source.items > 16 then
-					pieces = {}
-					for first = 1, #source.items, 16 do
-						pieces[#pieces + 1] = { kind = "bullets", items = util.slice(source.items, first, first + 15) }
-					end
-				end
-				for _, block in ipairs(pieces) do
-					order = order + 1
-					local slot = order
-					local plain = block.text or ""
-					if block.items then
-						local lines = {}; for _, item in ipairs(block.items) do lines[#lines + 1] = item.text end
-						plain = table.concat(lines, "\n")
-					end
-					viewport.add(staged, { order = slot, fallback = plain,
-						estimate = function(width)
-							if block.kind == "table" then return theme.text.body.height * math.min(12, #(block.rows or {}) + 2) end
-							local height = env.require("ui/chat/viewport").estimate(plain, width, theme.space.sm)
-							return block.kind == "code" and math.min(height, theme.text.body.height * 14) or height
-						end,
-						build = function(parent)
-							local chunk = P.column(parent, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = 0 })
-							renderBlocks(chunk, "", { block }, slot)
-							return { root = chunk }
-						end,
-					})
-				end
-			end
+			appendBlocks(staged, blocks, 0, viewport)
 		end)
 		if not ok then
 			staged:Destroy()
@@ -654,7 +705,8 @@ return function(env)
 		})
 		if props.detail then
 			P.text(row, {
-				name = "ModelAttribution", text = props.detail, role = "caption",
+				name = props.detailName or "ModelAttribution", text = props.detail, role = "caption",
+				align = props.detailAlign,
 				color = theme.color.textTertiary, size = UDim2.new(0, 0, 1, 0),
 				flex = "Fill", truncate = true, layoutOrder = 3,
 			})
@@ -690,14 +742,17 @@ return function(env)
 			auto = "Y",
 			gap = theme.space.xs,
 			layoutOrder = order or 0,
+			-- A question starts a turn, so it stands further from the answer above it
+			-- than that answer's own parts stand from each other.
+			padding = props and props.startsTurn and { top = theme.space.md } or nil,
 		})
 		local body = P.column(holder, {
 			name = "Bubble", size = UDim2.new(1, 0, 0, 0), auto = "Y",
 			bg = theme.color.bubbleUser, radius = theme.radius.md,
 			padding = { x = theme.space.md, y = theme.space.sm }, gap = theme.space.xxs, layoutOrder = 1,
 		})
-		P.stroke(body, theme.color.bubbleUserBorder)
-		byline(body, { name = localName(), color = theme.color.textTertiary, layoutOrder = 1 })
+		byline(body, { name = localName(), color = theme.color.textSecondary, layoutOrder = 1,
+			detail = props and props.sentAt, detailName = "SentAt", detailAlign = "Right" })
 
 		local label = P.text(body, {
 			text = state.expanded and tostring(text) or util.truncate(tostring(text), 1200),
@@ -780,7 +835,11 @@ return function(env)
 		})
 
 		local currentText = text or ""
-		local streamLabel = nil
+		-- A streamed reply is settled blocks followed by one label for the paragraph
+		-- still being written. Settled blocks are formatted once and never touched
+		-- again, so following a long reply costs the same as following a short one.
+		local live = nil
+		local streamViewport = props and props.viewport
 
 		local handle = { root = holder, column = column }
 		local modelLabel = attributionRow:FindFirstChild("ModelAttribution")
@@ -797,23 +856,63 @@ return function(env)
 			if text ~= "" then modelLabel.Text = text end
 		end
 
+		local function settleLive(value)
+			if not live or live.scan.raw or #live.prefix == 0 or live.column.Parent ~= column
+				or value:sub(1, #live.prefix) ~= live.prefix then return false end
+			-- Parse before releasing the tail: a failure must leave readable text.
+			local ok = pcall(function()
+				local blocks = markdown.blocks(value:sub(#live.prefix + 1))
+				appendBlocks(live.column, blocks, live.order, streamViewport, true)
+			end)
+			if not ok then return false end
+			live.label:Destroy()
+			if live.code then live.code.root:Destroy() end
+			return true
+		end
+
 		function handle.setText(value)
 			currentText = value or ""
-			streamLabel = nil
+			-- What the reader followed stays exactly where it is when the reply ends.
+			local settled = settleLive(currentText)
+			live = nil
+			if settled then return end
 			M.renderBlocks(column, currentText, props and props.viewport, props and props.renderState)
 		end
 
 		function handle.stream(partial)
 			currentText = tostring(partial or "")
-			-- Incomplete tables/code fences stay in one label until the final render.
-			if not streamLabel or streamLabel.Parent ~= column then
+			local function begin(plain)
 				for _, child in ipairs(column:GetChildren()) do
 					if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then child:Destroy() end
 				end
-				streamLabel = P.text(column, { name = "StreamText", text = "", role = "body", wrap = true,
-					auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
+				local holder = P.column(column, { name = "LiveBlocks", size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.md })
+				live = { column = holder, prefix = "", order = 0, scan = markdown.newScan(), plain = plain,
+					label = P.text(holder, { name = "StreamText", text = "", role = "body", wrap = true, rich = true,
+						auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 1000001 }) }
 			end
-			streamLabel.Text = currentText .. " ●"
+			if not live or live.column.Parent ~= column or currentText:sub(1, #live.prefix) ~= live.prefix then begin(false) end
+			local settled = live.plain and 0 or markdown.settle(currentText, live.scan)
+			if settled > #live.prefix then
+				local ok, order = pcall(function()
+					return appendBlocks(live.column, markdown.blocks(currentText:sub(#live.prefix + 1, settled)), live.order, streamViewport, true)
+				end)
+				if ok then live.order, live.prefix = order, currentText:sub(1, settled)
+				else begin(true) end
+			end
+			local writingCode = not live.plain and live.scan.fence ~= nil
+			live.label.Visible = not writingCode
+			if live.code then live.code.root.Visible = false end
+			if writingCode then
+				live.code = live.code or liveCode(live.column, 1000000)
+				live.code.set(currentText, live.scan)
+				live.label.Text = ""
+			else
+				-- Emphasis closes as it is typed. Very long unbroken text stays plain.
+				local tail = currentText:sub(#live.prefix + 1)
+				local ok, rich = false, nil
+				if #tail <= 4096 then ok, rich = pcall(markdown.inline, tail) end
+				live.label.Text = (ok and rich or markdown.escape(tail)) .. " ●"
+			end
 		end
 
 		function handle.finish(finalText, finalModel, outputTokens, requestMs)
@@ -872,17 +971,14 @@ return function(env)
 		header.Name = "ReasoningHeader"
 		header.Text = ""
 		header.AutoButtonColor = false
-		header.BackgroundColor3 = theme.color.surface
-		header.BackgroundTransparency = 0.45
 		header.Size = UDim2.new(1, 0, 0, math.max(theme.size.rowSmall,
 			responsive.minTarget()))
 		header.LayoutOrder = 1
 		header.Selectable = true
-		Instance.new("UICorner", header).CornerRadius = UDim.new(0, theme.radius.sm)
+		Instance.new("UICorner", header).CornerRadius = UDim.new(0, theme.radius.md)
 		local thinkStroke = Instance.new("UIStroke", header)
 		thinkStroke.Color = theme.color.borderSubtle
 		thinkStroke.Thickness = theme.stroke.hair
-		thinkStroke.Transparency = 0.4
 
 		local row = P.row(header, {
 			size = UDim2.fromScale(1, 1),
@@ -903,7 +999,7 @@ return function(env)
 			size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
 			layoutOrder = 2,
 		})
-		icons.spark(sparkBadge, theme.size.icon, theme.color.accent)
+		icons.spark(sparkBadge, theme.size.icon, theme.color.textSecondary)
 
 		local title = P.text(row, {
 			text = "Thinking",

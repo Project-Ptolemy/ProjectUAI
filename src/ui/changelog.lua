@@ -1,13 +1,9 @@
--- The What's New modal: release notes as cards with category badges.
+-- The What's New modal: release notes as one continuous document.
 --
--- Reads runtime/changelog, one card per version, newest first. Release cards
--- mount in small batches as the reader scrolls through the modal body.
---
--- Responsiveness here is about the card header, which is the one row with
--- three competing elements: a version pill, a title, and a date. On a wide
--- viewport they share the line; on a narrow one the pill and date shrink to
--- caption size and the title wraps beneath them rather than truncating --
--- a release title is the thing the reader is here for.
+-- Reads runtime/changelog, one entry per version, newest first. Entries mount in
+-- small batches as the reader scrolls through the modal body. Each one is a title,
+-- a line saying which version it is and when it shipped, and its changes; a
+-- hairline separates it from the release above.
 return function(env)
 	local theme = env.require("ui/theme")
 	local P = env.require("ui/primitives")
@@ -22,20 +18,11 @@ return function(env)
 	local OPEN_DELAY = 1.2
 	local RELEASE_BATCH = 2
 
-	-- Category -> tone. The theme's tone system already owns the palette, so
-	-- the badges match every other coloured chip in the client for free.
-	local CATEGORY_TONE = {
-		added = "good",
-		improved = "accent",
-		fixed = "warn",
-	}
-
 	function M.show(options)
 		local current = options and options.automatic and changelog.current() or nil
 		if options and options.automatic and not current then return nil end
 		local modal = overlay.modal({
 			title = "What's new",
-			description = "Every release this client has shipped, newest first.",
 			width = theme.size.modalWide,
 			height = theme.size.modalHistory,
 			scroll = true,
@@ -61,109 +48,52 @@ return function(env)
 				name = "Release_" .. release.version,
 				size = UDim2.new(1, 0, 0, 0),
 				auto = "Y",
-				bg = theme.color.canvas,
-				radius = theme.radius.lg,
-				padding = theme.space.md,
+				padding = { top = index > 1 and theme.space.md or 0, bottom = theme.space.sm },
 				gap = theme.space.md,
 				layoutOrder = index,
 			})
-			P.stroke(card, theme.color.borderSubtle)
+			if index > 1 then P.divider(card, { layoutOrder = 0 }) end
 
-			-- The header: top metadata row with version pill, optional latest badge,
-			-- spacer, and release date cleanly right-aligned.
-			local header = P.row(card, {
-				name = "Head",
-				size = UDim2.new(1, 0, 0, 0),
-				auto = "Y",
-				gap = theme.space.sm,
-				wrap = true,
-				alignY = "Center",
-				layoutOrder = 1,
-			})
-			local pill = P.frame(header, {
-				name = "VersionPill",
-				size = UDim2.new(0, 0, 0, 0),
-				auto = "XY",
-				bg = theme.color.accentSurface,
-				radius = theme.radius.pill,
-				padding = { x = theme.space.sm, y = theme.space.hair },
-				layoutOrder = 1,
-			})
-			P.stroke(pill, theme.color.accentBorder)
-			P.text(pill, {
-				text = "v" .. release.version,
-				role = "label",
-				auto = "XY",
-				color = theme.color.accent,
-			})
-
-			if release.version == latestVersion then
-				local latestBadge = P.frame(header, {
-					name = "LatestBadge",
-					size = UDim2.new(0, 0, 0, 0),
-					auto = "XY",
-					bg = theme.toneSurface("good"),
-					radius = theme.radius.pill,
-					padding = { x = theme.space.xs, y = theme.space.hair },
-					layoutOrder = 2,
-				})
-				P.stroke(latestBadge, theme.toneColor("good"))
-				P.text(latestBadge, {
-					text = "LATEST",
-					role = "overline",
-					auto = "XY",
-					color = theme.toneColor("good"),
-				})
-			end
-
-			P.spacer(header, { grow = true, layoutOrder = 3 })
-
-			P.text(header, {
-				text = release.date,
-				role = "caption",
-				color = theme.color.textTertiary,
-				auto = "XY",
-				layoutOrder = 4,
-			})
-
-			-- Release title: dedicated line across the full card width
-			P.text(card, {
+			local head = P.column(card, { name = "Head", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+				gap = theme.space.hair, layoutOrder = 1 })
+			P.text(head, {
 				name = "Title",
 				text = release.title,
-				role = "title",
+				role = "heading",
 				color = theme.color.text,
+				wrap = true,
+				auto = "Y",
+				size = UDim2.new(1, 0, 0, 0),
+				layoutOrder = 1,
+			})
+			local meta = { "v" .. release.version, release.date }
+			if release.version == latestVersion then table.insert(meta, 2, "latest") end
+			P.text(head, {
+				name = "Version",
+				text = table.concat(meta, " \194\183 "),
+				role = "caption",
+				color = theme.color.textTertiary,
 				wrap = true,
 				auto = "Y",
 				size = UDim2.new(1, 0, 0, 0),
 				layoutOrder = 2,
 			})
 
-			-- Highlights callout box
 			if release.highlights and release.highlights ~= "" then
-				local callout = P.frame(card, {
+				P.text(card, {
 					name = "Highlights",
-					size = UDim2.new(1, 0, 0, 0),
-					auto = "Y",
-					bg = theme.color.surface,
-					radius = theme.radius.md,
-					padding = { x = theme.space.md, y = theme.space.sm },
-					layoutOrder = 3,
-				})
-				P.stroke(callout, theme.color.borderSubtle)
-				P.text(callout, {
 					text = release.highlights,
 					role = "small",
 					line = theme.line.reading,
-					color = theme.color.textSecondary,
+					color = theme.color.text,
 					wrap = true,
 					auto = "Y",
 					size = UDim2.new(1, 0, 0, 0),
+					layoutOrder = 3,
 				})
 			end
 
 			for sectionIndex, section in ipairs(release.sections or {}) do
-				local tone = CATEGORY_TONE[section.category] or "neutral"
-				local badgeColor = theme.toneColor(tone)
 				local group = P.column(card, {
 					name = "Category_" .. section.category,
 					size = UDim2.new(1, 0, 0, 0),
@@ -172,13 +102,12 @@ return function(env)
 					layoutOrder = 10 + sectionIndex,
 				})
 
-				-- Category title: pure colored text without pill background or outline
 				P.text(group, {
 					name = "Section_" .. section.category,
 					text = section.label or section.category,
-					role = "heading",
+					role = "label",
 					wrap = true,
-					color = badgeColor,
+					color = theme.color.text,
 					auto = "Y",
 					size = UDim2.new(1, 0, 0, 0),
 					layoutOrder = 1,
@@ -206,7 +135,7 @@ return function(env)
 						text = "\194\183",
 						role = "small",
 						line = smallRole.line,
-						color = badgeColor,
+						color = theme.color.textTertiary,
 						align = "Right",
 						alignY = "Top",
 						size = UDim2.new(0, markerWidth, 0, smallRole.height),
@@ -280,9 +209,9 @@ return function(env)
 			onChange = updateSearch })
 		filter("")
 
-		P.button(modal.footer, { name = "ClearReleaseSearch", text = "Clear search", variant = "ghost", size = "sm", layoutOrder = 1,
+		P.button(modal.footer, { name = "ClearReleaseSearch", text = "Clear search", variant = "ghost", size = "sm", layoutOrder = 2,
 			onClick = function() search.clear(); search.focus() end })
-		P.button(modal.footer, { name = "CopyLatestRelease", text = "Copy latest", size = "sm", layoutOrder = 2,
+		P.button(modal.footer, { name = "CopyLatestRelease", text = "Copy latest", variant = "secondary", size = "sm", layoutOrder = 3,
 			enabled = releases[1] ~= nil, onClick = function()
 				local release = releases[1]
 				if not release then return end
@@ -296,8 +225,8 @@ return function(env)
 			end })
 		P.button(modal.footer, {
 			text = "Close",
-			layoutOrder = 3,
-			variant = "secondary",
+			layoutOrder = 1,
+			variant = "ghost",
 			size = "sm",
 			onClick = function() modal.close() end,
 		})

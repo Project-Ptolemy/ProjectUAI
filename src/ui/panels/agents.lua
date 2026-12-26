@@ -16,6 +16,7 @@ return function(env)
 	local theme = env.require("ui/theme")
 	local P = env.require("ui/primitives")
 	local C = env.require("ui/controls")
+	local page = env.require("ui/panels/page")
 	local overlay = env.require("ui/overlay")
 	local subagent = env.require("agent/subagent")
 	local registry = env.require("agent/registry")
@@ -78,18 +79,20 @@ return function(env)
 			name = "Agents",
 			size = UDim2.new(1, 0, 1, 0),
 			gap = theme.space.lg,
-			padding = theme.space.lg,
+			padding = page.padding(),
 		})
 
-		P.sectionHeader(scroll.instance, {
+		page.header(scroll.instance, {
 			title = "Subagents",
-			description = "Follow delegated work in one place. Open Details for live progress, messages, reports and follow-ups.",
+			caption = "Delegated work in this session. Open Details for progress, reports and follow-ups.",
 			layoutOrder = 1,
 		})
 
 		-- Capacity ------------------------------------------------------------
 
-		local capacityCard = P.card(scroll.instance, { layoutOrder = 2, gap = theme.space.sm })
+		-- Only while something is running. Idle, the empty list says the same thing, and
+		-- the limits this measures against are listed below either way.
+		local capacityCard = P.card(scroll.instance, { name = "CapacityCard", layoutOrder = 2, gap = theme.space.sm })
 		local capacityRow = P.row(capacityCard, {
 			name = "Capacity",
 			size = UDim2.new(1, 0, 0, 0),
@@ -120,17 +123,7 @@ return function(env)
 					or ("Stopping " .. util.pluralise(stopped, "subagent")), "info", 2)
 			end,
 		})
-		stopAll.instance.LayoutOrder = 2
 		local capacityBar = C.progress(capacityCard, { value = 0, layoutOrder = 2 })
-		local capacityHint = P.text(capacityCard, {
-			name = "CapacityHint",
-			text = "",
-			role = "caption",
-			color = theme.color.textTertiary,
-			wrap = true,
-			auto = "Y",
-			layoutOrder = 3,
-		})
 
 		-- The register --------------------------------------------------------
 
@@ -175,31 +168,36 @@ return function(env)
 				tabButtons[id] = P.button(tabs, { name = "AgentTab_" .. id, text = section[2], size = "sm", variant = id == monitor.section and "secondary" or "ghost", layoutOrder = index,
 					onClick = function() monitor.section = id; monitor.update(); modal.scroll.instance.CanvasPosition = Vector2.new(0, 0) end })
 			end
-			local summary = P.card(modal.content, { name = "AgentLiveStatus", layoutOrder = 1, gap = theme.space.xs })
+			-- Plain sections: the dialog is already the card they would sit in.
+			local function section(name, order, gap)
+				return P.column(modal.content, { name = name, size = UDim2.new(1, 0, 0, 0), auto = "Y",
+					gap = gap or theme.space.xs, padding = { y = theme.space.xs }, layoutOrder = order })
+			end
+			local summary = section("AgentLiveStatus", 1)
 			local stateLabel = textBlock(summary, "CurrentStep", "bodyStrong", 1)
 			local metaLabel = textBlock(summary, "LiveMeta", "caption", 2)
 			local providerLabel = textBlock(summary, "Provider", "caption", 3)
 			local deliveryLabel = textBlock(summary, "Delivery", "caption", 4)
 			local workLabel = textBlock(summary, "CurrentProgress", "small", 5)
-			local taskSection = P.card(modal.content, { name = "AgentTaskDetails", layoutOrder = 2, gap = theme.space.sm })
+			local taskSection = section("AgentTaskDetails", 2, theme.space.sm)
 			local _, taskLabel = C.keyValue(taskSection, { key = "Task", value = record.currentTask or record.task, layoutOrder = 1 })
 			C.keyValue(taskSection, { key = "Id", value = tostring(record.id), role = "monoSmall", layoutOrder = 2 })
 			C.keyValue(taskSection, { key = "Tools", value = describePreset(record.preset), layoutOrder = 3 })
-			local messages = P.card(modal.content, { name = "AgentMessages", layoutOrder = 3, gap = theme.space.xs })
+			local messages = section("AgentMessages", 3)
 			local messageTitle = textBlock(messages, "MessageTitle", "label", 1)
 			local messageLabel = textBlock(messages, "LatestMessage", "small", 2)
 			local reasoningTitle = textBlock(messages, "ReasoningTitle", "label", 3)
 			local reasoningLabel = textBlock(messages, "LatestReasoning", "small", 4)
 			setText(reasoningTitle, "Latest reasoning")
-			local activity = P.card(modal.content, { name = "AgentActivity", layoutOrder = 4, gap = theme.space.sm })
+			local activity = section("AgentActivity", 4, theme.space.sm)
 			local activityTitle = textBlock(activity, "ActivityTitle", "label", 1)
 			local activityHint = textBlock(activity, "ActivityHint", "caption", 2)
 			setText(activityTitle, "Recent tool activity")
-			local report = P.card(modal.content, { name = "AgentReport", layoutOrder = 5, gap = theme.space.xs })
+			local report = section("AgentReport", 5)
 			setText(textBlock(report, "ReportTitle", "label", 1), "Report")
 			local reportLabel = textBlock(report, "Report", "small", 2)
 			local followLabel = textBlock(report, "FollowUp", "caption", 3)
-			local followCard = P.card(modal.content, { name = "AgentFollowup", layoutOrder = 6, gap = theme.space.xs })
+			local followCard = section("AgentFollowup", 6)
 			setText(textBlock(followCard, "FollowupTitle", "label", 1), "Continue this subagent")
 			local followHint = textBlock(followCard, "FollowupHint", "caption", 2)
 			local sendButton, submitting = nil, false
@@ -213,7 +211,7 @@ return function(env)
 					if record and subagent.stop(record.id) then overlay.toast("Asked it to stop. It finishes the step it is on.", "info", 3) end
 				end,
 			})
-			sendButton = P.button(modal.footer, { name = "SendAgentFollowup", text = "Send follow-up", variant = "secondary", size = "sm", layoutOrder = 2,
+			sendButton = P.button(modal.footer, { name = "SendAgentFollowup", text = "Send follow-up", variant = "primary", size = "sm", layoutOrder = 2,
 				enabled = false, onClick = function()
 					if not record or submitting or isLive(record) or not record.session then return end
 					local text = util.trim(followInput.get()); if text == "" then return end
@@ -226,7 +224,7 @@ return function(env)
 				end })
 			P.button(modal.footer, {
 				text = "Close",
-				variant = "primary",
+				variant = "secondary",
 				size = "sm",
 				layoutOrder = 3,
 				onClick = function() modal.close() end,
@@ -245,7 +243,12 @@ return function(env)
 				local live = isLive(record)
 				local status = STATUS[record.status] or STATUS.done
 				local position = modal.scroll.instance.CanvasPosition
-				for id, button in pairs(tabButtons) do button.setVariant(id == monitor.section and "secondary" or "ghost") end
+				-- Only when the tab changed: this runs up to ten times a second, and
+				-- repainting restarts the hover transition under the pointer.
+				if monitor.paintedSection ~= monitor.section then
+					monitor.paintedSection = monitor.section
+					for id, button in pairs(tabButtons) do button.setVariant(id == monitor.section and "secondary" or "ghost") end
+				end
 				taskSection.Visible = monitor.section == "task"
 				messages.Visible = monitor.section == "overview"
 				activity.Visible = monitor.section == "tools"
@@ -361,7 +364,10 @@ return function(env)
 			local live = isLive(record)
 			local status = STATUS[record.status] or STATUS.done
 			view.card.LayoutOrder = order
-			view.dot.BackgroundColor3 = theme.color[status.colour]
+			if view.status ~= record.status then
+				view.status = record.status
+				P.animate(view.dot, "hover", { BackgroundColor3 = theme.color[status.colour] })
+			end
 			local elapsed = live and clock.since(record.startedAt or clock.ms()) or (record.ms or 0)
 			setText(view.elapsed, elapsed >= 1000 and util.formatDuration(elapsed) or "")
 			if live then elapsedLabels[record.id] = { record = record, label = view.elapsed } end
@@ -399,25 +405,10 @@ return function(env)
 			local running = #subagent.running()
 			local ceiling = subagent.concurrencyLimit()
 
-			capacityText.Text = running == 0
-				and "Nothing is delegated right now."
-				or string.format("%d of %d slots in use", running, ceiling)
+			capacityCard.Visible = running > 0
+			setText(capacityText, string.format("%d of %d slots in use", running, ceiling))
 			local capacity = ceiling > 0 and (running / ceiling) or 0
 			if lastCapacity ~= capacity then capacityBar.set(capacity); lastCapacity = capacity end
-			if subagent.unlimited() then
-				capacityHint.Text = string.format(
-					"Subagents run without a step limit or clock while the main agent continues working. "
-					.. "Admitted work over the ceiling waits for a slot; a subagent "
-					.. "may dispatch its own up to %s deep. Stop is the bound that still applies.",
-					util.pluralise(tonumber(config.get("agent.subagentDepth", 2)) or 2, "level"))
-			else
-				capacityHint.Text = string.format(
-					"Each one may work for %s and take up to %s. Anything over the ceiling waits for a slot; "
-					.. "a subagent may dispatch its own up to %s deep.",
-					util.formatDuration(subagent.budgetSeconds() * 1000),
-					util.pluralise(tonumber(config.get("agent.subagentTurns", 14)) or 14, "step"),
-					util.pluralise(tonumber(config.get("agent.subagentDepth", 2)) or 2, "level"))
-			end
 			stopAll.instance.Visible = running > 0
 
 			local retained = {}
@@ -429,9 +420,8 @@ return function(env)
 				if not retained[id] then view.card:Destroy(); cards[id] = nil end
 			end
 			if #records == 0 and not emptyState then
-				emptyState = C.emptyState(list, {
-					title = "No subagents yet",
-					description = "Delegated tasks appear here while they run. Their reports stay available when the work is finished.",
+				emptyState = page.empty(list, {
+					text = "Nothing is delegated right now. Subagents appear here while they run, and their reports stay when they finish.",
 					layoutOrder = 1,
 				})
 			elseif #records > 0 and emptyState then
@@ -450,7 +440,7 @@ return function(env)
 			name = "LimitsTitle",
 			text = "Limits",
 			role = "label",
-			color = theme.color.textSecondary,
+			color = theme.color.text,
 			layoutOrder = 1,
 		})
 		local limitFacts = P.column(limits, {
@@ -482,19 +472,19 @@ return function(env)
 				{
 					key = "Budget",
 					value = unlimited
-						and "no clock while the parent turn remains active; the main agent can keep working"
+						and "No clock while the parent turn is active; the main agent can keep working"
 						or (util.formatDuration(subagent.budgetSeconds() * 1000)
 							.. " of work each, then it wraps up"),
 				},
 				{
 					key = "At once",
 					value = util.pluralise(subagent.concurrencyLimit(), "subagent")
-						.. " across the whole tree; the rest wait for a slot",
+						.. " across the whole tree. The rest wait for a slot",
 				},
 				{
 					key = "Steps",
 					value = unlimited
-						and "no limit -- only the repeat breaker and Stop end a run"
+						and "No limit. Only the repeat breaker and Stop end a run"
 						or (util.pluralise(tonumber(config.get("agent.subagentTurns", 14)) or 14, "tool round")
 							.. " before it has to answer with what it has"),
 				},
@@ -503,15 +493,15 @@ return function(env)
 					value = (function()
 						local depth = tonumber(config.get("agent.subagentDepth", 2)) or 2
 						if depth <= 0 then
-							return "delegation is off -- the agent does the work in the conversation"
+							return "Delegation is off. The agent does the work in the conversation"
 						end
 						return util.pluralise(depth, "level") .. " of delegation"
 					end)(),
 				},
 				{
 					key = "Follow-ups",
-					value = "the agent can send a finished subagent another message with agent_followup; "
-						.. "the newest few keep their context for it",
+					value = "The agent can message a finished subagent with agent_followup. "
+						.. "The newest few keep their context for it",
 				},
 			}
 			for index, row in ipairs(rows) do
@@ -529,12 +519,12 @@ return function(env)
 
 		-- Presets -------------------------------------------------------------
 
-		local presets = P.card(scroll.instance, { layoutOrder = 5, gap = theme.space.xs })
+		local presets = P.card(scroll.instance, { layoutOrder = 5, gap = theme.space.sm })
 		P.text(presets, {
 			name = "PresetsTitle",
 			text = "What a subagent is given",
 			role = "label",
-			color = theme.color.textSecondary,
+			color = theme.color.text,
 			layoutOrder = 1,
 		})
 		P.text(presets, {
@@ -553,7 +543,8 @@ return function(env)
 		for index, id in ipairs(presetOrder) do
 			C.keyValue(presets, {
 				key = presetLabels[id],
-				value = describePreset(id),
+				-- The key already names the access level.
+				value = (describePreset(id):gsub("^%a[%a ]*: ", ""):gsub("^%l", string.upper)),
 				color = id == "full" and theme.color.warn or theme.color.textSecondary,
 				layoutOrder = index + 2,
 			})

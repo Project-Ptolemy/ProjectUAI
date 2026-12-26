@@ -20,7 +20,7 @@ return function(env)
 
 	local M = { queue = {}, showing = false }
 
-	local RISK_TONE = { read = "info", write = "warn", danger = "bad" }
+	local RISK_LABEL = { read = "Read-only", write = "Makes changes", danger = "High risk" }
 
 	local RISK_TEXT = {
 		read = "This only reads. Nothing changes.",
@@ -66,9 +66,14 @@ return function(env)
 			gap = theme.space.xs,
 			layoutOrder = 1,
 		})
-		P.badge(badgeRow, {
-			text = tostring(request.risk or "write"),
-			tone = RISK_TONE[request.risk or "write"] or "warn",
+		-- Coloured words rather than a pill: this row is a caption under the title.
+		P.text(badgeRow, {
+			name = "Risk",
+			text = RISK_LABEL[request.risk or "write"] or tostring(request.risk),
+			role = "caption",
+			color = theme.riskColor(request.risk or "write"),
+			auto = "XY",
+			size = UDim2.fromOffset(0, 0),
 			layoutOrder = 1,
 		})
 		-- Which conversation is asking. With one prompt queue serving every open
@@ -135,10 +140,10 @@ return function(env)
 			size = UDim2.new(0, 0, 0, 0),
 			auto = "Y",
 			flex = "Fill",
-			gap = 0,
+			gap = theme.space.hair,
 			layoutOrder = 1,
 		})
-		P.text(rememberText, { text = "Remember this answer", role = "label", wrap = true, auto = "Y" })
+		P.text(rememberText, { text = "Remember this answer", role = "small", wrap = true, auto = "Y" })
 		P.text(rememberText, {
 			text = "Applies to every future " .. tostring(request.name) .. " call. Change it later in the Tools panel.",
 			role = "caption",

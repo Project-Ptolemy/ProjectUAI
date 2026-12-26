@@ -72,7 +72,7 @@ return function(env)
 					common.choice(holder, def.label or def.key, def.choices, draft[def.key], function(value) draft[def.key] = value end)
 				else
 					local button; local function caption() return (def.label or def.key) .. ": " .. (draft[def.key] == nil and "Not supplied" or draft[def.key]) end
-					button = common.button(holder, { text = caption(), fill = true, size = "sm", onClick = function()
+					button = common.button(holder, { text = caption(), fill = true, size = "sm", align = "Left", trailing = "chevron", trailingColor = theme.color.textTertiary, onClick = function()
 						local choices = { { label = "Not supplied", value = false } }
 						for _, value in ipairs(def.choices) do choices[#choices + 1] = { label = "Value: " .. value, value = value } end
 						common.menu(button, def.label or def.key, choices, function(value) draft[def.key] = value ~= false and value or nil; button.setText(caption()) end)

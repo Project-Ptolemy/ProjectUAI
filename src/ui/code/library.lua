@@ -95,7 +95,7 @@ return function(env)
 		local root = P.frame(parent, { name = "CodeLibrary", size = UDim2.fromScale(1, 1) })
 		local query = store.workspace.libraryQuery or ""
 		local bar = common.toolbar(root)
-		local mode, search, list, selectButton, newButton, allButton, clearButton, deleteButton, selectionInfo, render
+		local mode, search, list, selectButton, newButton, allButton, clearButton, deleteButton, selectionInfo, render, infoTop, infoHeight
 		local alive = true
 		local selected = store.workspace.librarySelection or {}
 		store.workspace.librarySelection = selected
@@ -118,7 +118,7 @@ return function(env)
 				if index <= 8 then names[#names + 1] = (entry.kind == "document" and "Script: " or "Action: ") .. entry.name end
 			end
 			if plan.count > 8 then names[#names + 1] = "and " .. (plan.count - 8) .. " more selected entries" end
-			local summary = plan.documents .. " scripts and " .. plan.actions .. " actions"
+			local summary = util.pluralise(plan.documents, "script") .. " and " .. util.pluralise(plan.actions, "action")
 			overlay.confirm({ title = plan.count == 1 and ("Delete " .. plan.entries[1].name .. "?") or ("Delete " .. plan.count .. " selected entries?"),
 				description = summary .. ". Script source, saved versions and pending proposals are removed. Workspace files stay on disk. This cannot be undone.\n\n" .. table.concat(names, "\n"),
 				danger = true, confirmText = plan.count == 1 and "Delete" or ("Delete " .. plan.count), onConfirm = function()
@@ -135,8 +135,8 @@ return function(env)
 				local id = kind .. ":" .. item.id; present[id] = true
 				if match(item.name, detail, item.description) then items[#items + 1] = { kind = kind, id = item.id, label = item.name, detail = detail, selected = selecting and selected[id] == true } end
 			end
-			for _, doc in ipairs(store.list()) do add("document", doc, "Script · revision " .. doc.revision .. " · " .. #doc.source .. " bytes") end
-			for _, action in ipairs(store.actions()) do add("action", action, "Action · " .. #action.inputs .. " inputs · revision " .. action.revision) end
+			for _, doc in ipairs(store.list()) do add("document", doc, "Script · revision " .. doc.revision .. " · " .. util.pluralise(#doc.source, "byte")) end
+			for _, action in ipairs(store.actions()) do add("action", action, "Action · " .. util.pluralise(#action.inputs, "input") .. " · revision " .. action.revision) end
 			for id in pairs(selected) do if not present[id] then selected[id] = nil end end
 			list.set(items, true)
 			local scripts, acts = #store.list(), #store.actions()
@@ -151,9 +151,12 @@ return function(env)
 			deleteButton.setText("Delete selected (" .. count .. ")")
 			search.instance.PlaceholderText = selecting and "Search names; hidden selections stay selected" or "Search script and action names"
 			selectionInfo.Text = selecting and (count .. " selected" .. (count > visible and (" · " .. (count - visible) .. " hidden by search") or "") .. ". Select rows, then delete once.")
-				or ((scripts == limits.documents or acts == limits.actions) and "Library limit reached. Use Select to remove several entries with one confirmation." or "Use Select to remove several scripts or actions at once.")
+				or (scripts == limits.documents or acts == limits.actions) and "Library limit reached. Use Select to remove several entries with one confirmation." or ""
+			local listTop = infoTop + (selectionInfo.Text ~= "" and infoHeight or theme.space.sm)
+			list.root.Position, list.root.Size = UDim2.fromOffset(0, listTop), UDim2.new(1, 0, 1, -listTop)
+			list.setEmpty(#items == 0 and (query ~= "" and "Nothing matches this search." or "No scripts yet. New starts one.") or nil)
 		end
-		mode = bar.add("Scripts & actions", function() end, { flex = true, trailing = false })
+		mode = bar.add("Scripts and actions", nil, { static = true, flex = true, name = "LibrarySummary" })
 		selectButton = bar.add("Select", function()
 			selecting = not selecting; store.workspace.librarySelecting = selecting
 			if not selecting then clearSelection() end
@@ -163,17 +166,17 @@ return function(env)
 			forms.form("New script", { { key = "name", label = "Name", required = true, default = "Untitled.lua" } }, function(data)
 				local doc, why = store.create(data.name, "", { select = true }); if not doc then return nil, why end; navigate("Editor"); return true
 			end)
-		end, { icon = "plus" })
+		end, { name = "LibraryNewScript" })
 		allButton = bar.add("Select all", function() for _, row in ipairs(list.items) do selected[key(row)] = true end; render() end, { name = "LibrarySelectAll" })
 		clearButton = bar.add("Clear", function() clearSelection(); render() end, { name = "LibraryClearSelection" })
 		deleteButton = bar.add("Delete selected (0)", function() remove(chosen()) end, { name = "LibraryDeleteSelected", variant = "danger" })
-		search = P.field(root, { name = "LibrarySearch", placeholder = "Search script and action names", text = query, onChange = function(value) query = value; store.workspace.libraryQuery = value; render() end })
-		search.shell.Position, search.shell.Size = UDim2.fromOffset(common.inset(), common.barHeight() + theme.space.xs), UDim2.new(1, -common.inset() * 2, 0, common.controlHeight())
-		local infoTop = common.barHeight() * 2 + theme.space.sm
+		local searchTop = common.barHeight() + theme.space.sm
+		search = common.filter(root, { name = "LibrarySearch", placeholder = "Search script and action names", text = query, onChange = function(value) query = value; store.workspace.libraryQuery = value; render() end }, searchTop)
+		infoTop, infoHeight = searchTop + common.controlHeight(), common.captionHeight()
 		selectionInfo = P.text(root, { name = "LibrarySelectionInfo", text = "", role = "caption", color = theme.color.textSecondary, truncate = true,
-			position = UDim2.fromOffset(common.inset(), infoTop), size = UDim2.new(1, -common.inset() * 2, 0, theme.text.caption.height) })
-		local top = infoTop + theme.text.caption.height + theme.space.sm
-		list = common.virtualList(root, { position = UDim2.fromOffset(0, top), size = UDim2.new(1, 0, 1, -top),
+			position = UDim2.fromOffset(common.textInset(), infoTop), size = UDim2.new(1, -common.textInset() * 2, 0, infoHeight) })
+		local top = infoTop + theme.space.sm
+		list = common.virtualList(root, { name = "LibraryList", closeIcon = "trash", position = UDim2.fromOffset(0, top), size = UDim2.new(1, 0, 1, -top),
 			detail = function(row) return row.detail end,
 			key = key, closable = function() return not selecting end,
 			onClose = function(row) remove({ row }) end,

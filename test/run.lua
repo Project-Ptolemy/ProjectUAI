@@ -15,8 +15,12 @@ local zenCatalog = require("opencode_catalog_fixture")
 
 local suite = { passed = 0, failed = 0, scenarios = 0, failures = {} }
 local filters, nativeOnly = {}, false
+-- `--shard=2/3` runs every third scenario, so independent processes can share a run.
+local shard, shards, seen = 1, 1, 0
 for index = 1, #(arg or {}) do
-	if arg[index] == "--native" then nativeOnly = true else filters[#filters + 1] = tostring(arg[index]):lower() end
+	local part, total = arg[index]:match("^%-%-shard=(%d+)/(%d+)$")
+	if part then shard, shards = tonumber(part), tonumber(total); assert(shard >= 1 and shard <= shards, "invalid shard")
+	elseif arg[index] == "--native" then nativeOnly = true else filters[#filters + 1] = tostring(arg[index]):lower() end
 end
 
 local current = "?"
@@ -73,6 +77,8 @@ local function scenario(name, fn)
 		end
 		if not matched then return end
 	end
+	seen = seen + 1
+	if (seen - 1) % shards ~= shard - 1 then return end
 	suite.scenarios = suite.scenarios + 1
 	current = name
 	print("  " .. name)
@@ -4183,7 +4189,7 @@ scenario("cowork is the web bridge rather than a slogan", function()
 	harness.settle(6)
 	local text = harness.textOf(harness.byName("Cowork"))
 	contains("desktop discovery reports the connection", text, "Connected")
-	contains("and which conversation is shared", text, "sharing:")
+	contains("and which conversation is shared", text, "Sharing:")
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
 end)

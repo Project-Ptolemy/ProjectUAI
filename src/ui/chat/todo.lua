@@ -53,7 +53,7 @@ return function(env)
 			height = math.max(theme.size.control, responsive.minTarget()),
 			radius = theme.radius.none,
 			gap = theme.space.xs,
-			padding = { x = theme.space.xl },
+			padding = { x = theme.space.lg },
 			layoutOrder = 1,
 		})
 		local header = toggle.instance
@@ -79,8 +79,8 @@ return function(env)
 			name = "PlanProgress", size = UDim2.new(1, 0, 0, theme.size.track + theme.space.sm), layoutOrder = 2,
 		})
 		local track = P.frame(trackHolder, {
-			name = "Track", size = UDim2.new(1, -theme.space.xl * 2, 0, theme.size.track),
-			position = UDim2.fromOffset(theme.space.xl, 0), bg = theme.color.surfaceOverlay, radius = theme.radius.pill,
+			name = "Track", size = UDim2.new(1, -theme.space.lg * 2, 0, theme.size.track),
+			position = UDim2.fromOffset(theme.space.lg, 0), bg = theme.color.surfaceOverlay, radius = theme.radius.pill,
 		})
 		local progress = P.frame(track, {
 			name = "Completed", size = UDim2.fromScale(0, 1), bg = theme.color.accent, radius = theme.radius.pill,
@@ -90,7 +90,7 @@ return function(env)
 			name = "Items",
 			size = UDim2.new(1, 0, 0, 0),
 			gap = theme.space.xs,
-			padding = { x = theme.space.xl, top = theme.space.xxs, bottom = theme.space.md },
+			padding = { x = theme.space.lg, top = theme.space.xxs, bottom = theme.space.md },
 			layoutOrder = 3,
 			visible = false,
 		})
@@ -121,7 +121,7 @@ return function(env)
 			local changed = open ~= value
 			open = value
 			list.Visible = open
-			if changed then P.animate(caret, animate and "hover" or "instant", { Rotation = open and 0 or -90 }) end
+			if changed then P.animate(caret, animate and "slide" or "instant", { Rotation = open and 0 or -90 }) end
 			if open then sizePlan() end
 		end
 		header.Activated:Connect(function()
@@ -173,7 +173,7 @@ return function(env)
 					layoutOrder = 1,
 				})
 				if mark.glyph then
-					icons.draw(mark.glyph, glyphHolder, theme.size.icon - 2, theme.color[mark.colour])
+					icons.draw(mark.glyph, glyphHolder, theme.size.icon - theme.space.hair, theme.color[mark.colour])
 				else
 					P.statusDot(glyphHolder, {
 						diameter = item.status == "active" and theme.size.dot or theme.size.dotSmall,

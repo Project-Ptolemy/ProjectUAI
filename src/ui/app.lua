@@ -27,14 +27,14 @@ return function(env)
 	-- Chat, Cowork and Code share the mode switch. Master Vault has its own row;
 	-- the remaining destinations are reached from the app menu or sidebar More.
 	local PANELS = {
-		{ id = "chat", label = "Chat", icon = "code" },
-		{ id = "cowork", label = "Cowork", icon = "terminal" },
-		{ id = "code", label = "Code", icon = "terminal" },
+		{ id = "chat", label = "Chat", icon = "message" },
+		{ id = "cowork", label = "Cowork", icon = "monitor" },
+		{ id = "code", label = "Code", icon = "code" },
 		{ id = "vault", label = "Master Vault", icon = "book" },
-		{ id = "mods", label = "Mod workspace", icon = "sliders" },
-		{ id = "agents", label = "Subagents", icon = "spark" },
-		{ id = "providers", label = "Providers", icon = "sliders" },
-		{ id = "tools", label = "Tools", icon = "worktree" },
+		{ id = "mods", label = "Mod workspace", icon = "palette" },
+		{ id = "agents", label = "Subagents", icon = "bot" },
+		{ id = "providers", label = "Providers", icon = "plug" },
+		{ id = "tools", label = "Tools", icon = "wrench" },
 		{ id = "settings", label = "Settings", icon = "gear" },
 		{ id = "logs", label = "Logs", icon = "document" },
 	}
@@ -290,7 +290,10 @@ return function(env)
 			if action == "commands" then M.showCommands()
 			elseif action == "search" then M.showSearch()
 			elseif action == "settings" then M.showSettingsDialog("general")
-			elseif action == "focus" then M.focusComposer() end
+			elseif action == "focus" then M.focusComposer()
+			elseif action == "outline" then M.showOutline()
+			elseif action == "promptPrevious" then M.stepPrompt(-1)
+			elseif action == "promptNext" then M.stepPrompt(1) end
 		end), "app.shortcuts")
 		screen.Destroying:Connect(stopShortcuts)
 
@@ -721,6 +724,7 @@ return function(env)
 		-- bottom when they come back.
 		M.window.onShow = function()
 			if credentialAccessRequired() then M.syncCredentialAccess(); return end
+			for _, layer in ipairs(M.weather or {}) do layer.setRunning(true) end
 			local panel = M.panels and M.panels[M.panel]; if panel and panel.setVisible then panel.setVisible(true) end
 			if responsive.isMobile() and M.launcher then M.launcher.Visible = false end
 			M.setLauncherBusy(false)
@@ -730,6 +734,7 @@ return function(env)
 			end
 		end
 		M.window.onHide = function()
+			for _, layer in ipairs(M.weather or {}) do layer.setRunning(false) end
 			local panel = M.panels and M.panels[M.panel]; if panel and panel.setVisible then panel.setVisible(false) end
 			if responsive.isMobile() then
 				if M.launcher then M.launcher.Visible = not credentialAccessRequired() and not M.suppressInitialShow end
@@ -956,15 +961,18 @@ return function(env)
 				bg = theme.color.sidebar,
 				radius = theme.radius.xl,
 			})
+			local season = env.require("ui/season")
+			season.wash(sideHolder, theme.color.sidebar)
+			M.weather = { season.weather(sideHolder, theme.color.sidebar, 0.3) }
 			-- UICorner rounds a Frame's own fill, not its descendants. The full-height
 			-- sidebar therefore needs the shell's radius too. Fill only its internal
 			-- right edge so the divider stays square and the outer left corners stay clear.
-			P.frame(sideHolder, {
+			season.wash(P.frame(sideHolder, {
 				name = "SidebarEdgeFill",
 				size = UDim2.new(0, theme.radius.xl, 1, 0),
 				position = UDim2.new(1, -theme.radius.xl, 0, 0),
 				bg = theme.color.sidebar,
-			})
+			}), theme.color.sidebar)
 			M.sidebar = sidebarModule.new(sideHolder, M)
 			M.sideHolder = sideHolder
 
@@ -985,20 +993,21 @@ return function(env)
 		M.layoutNavigation()
 
 		local headerHeight = M.window.headerHeight or theme.size.header
-		P.frame(host, {
+		env.require("ui/season").rule(P.frame(host, {
 			name = "HeaderDivider",
 			size = UDim2.new(1, 0, 0, theme.stroke.hair),
 			position = UDim2.new(0, 0, 0, headerHeight - theme.stroke.hair),
 			bg = theme.color.borderSubtle,
-		})
+		}), theme.color.borderSubtle)
 		M.body = P.frame(host, {
 			name = "Panels",
 			size = UDim2.new(1, 0, 1, -headerHeight),
 			bg = theme.color.canvas,
-			maxSize = Vector2.new(theme.size.reading, math.huge),
-			anchor = Vector2.new(0.5, 0),
-			position = UDim2.new(0.5, 0, 0, headerHeight),
+			position = UDim2.fromOffset(0, headerHeight),
 		})
+
+		-- Behind every panel. A panel that fills itself, such as Code, simply covers it.
+		M.weather[#M.weather + 1] = env.require("ui/season").weather(M.body, theme.color.canvas)
 
 		M.panels = {}
 		M.showPanel(M.panel)
@@ -1011,7 +1020,6 @@ return function(env)
 		local column = P.frame(parent, {
 			name = "Chat",
 			size = UDim2.fromScale(1, 1),
-			bg = theme.color.canvas,
 		})
 
 		panel.todos = env.require("ui/chat/todo").new(column, {
@@ -1108,19 +1116,43 @@ return function(env)
 		return tostring(id)
 	end
 
+	-- Panels that use every pixel they are given. The rest are read as a column, so
+	-- they stop at the reading width and sit in the middle of a wide window.
+	local FULL_WIDTH = { code = true }
+	-- Which body each panel is being built for. A build can wait on files or storage,
+	-- and a second build of the same panel would leave the first one on screen with
+	-- nothing left that knows how to hide it.
+	local building = {}
+
 	function M.showPanel(id)
 		if M.disposed or dispose.draining or not M.body then return end
 		if not BUILDERS[id] then id = "chat" end
+		-- The last panel asked for wins, however long an earlier one takes to build.
+		M.requestedPanel = id
 		-- Keep the current panel usable until the requested view is ready.
 		if not M.panels[id] then
-			local holder = P.frame(M.body, {
+			local body, panels = M.body, M.panels
+			if building[id] == body then return end
+			building[id] = body
+			local full = FULL_WIDTH[id]
+			local holder = P.frame(body, {
 				name = "Panel_" .. id,
 				size = UDim2.fromScale(1, 1),
-				bg = theme.color.canvas,
+				maxSize = not full and Vector2.new(theme.size.reading, math.huge) or nil,
+				anchor = not full and Vector2.new(0.5, 0) or nil,
+				position = not full and UDim2.fromScale(0.5, 0) or nil,
 				visible = false,
 			})
 			local ok, panel = pcall(BUILDERS[id], holder)
+			if building[id] == body then building[id] = nil end
+			-- The window was rebuilt or unloaded meanwhile. This panel belongs to neither.
+			if M.panels ~= panels or M.disposed or dispose.draining then
+				if ok and panel.destroy then pcall(panel.destroy) end
+				holder:Destroy()
+				return
+			end
 			if not ok then
+				if M.requestedPanel == id then M.requestedPanel = M.panel end
 				log.error("app", "panel '" .. id .. "' failed to build: " .. util.ellipsis(tostring(panel), 600), panel)
 				holder:Destroy()
 				overlay.toast("Could not open " .. M.panelLabel(id) .. ". Open Logs and copy the failed-to-build error for help.", "warn")
@@ -1129,6 +1161,11 @@ return function(env)
 			panel.root = holder
 			M.panels[id] = panel
 			if id == "chat" then M.chatPanel = panel end
+			if M.requestedPanel ~= id then
+				-- Kept for next time, but someone has since moved on.
+				if panel.setVisible then pcall(panel.setVisible, false) end
+				return
+			end
 		end
 		-- Flip every holder first (pure property writes) so two panels can never stay
 		-- drawn on top of each other, then publish M.panel before callbacks read it.
@@ -1348,6 +1385,16 @@ return function(env)
 		return env.require("ui/conversation_export").open(session or sessions.current())
 	end
 
+	function M.showOutline()
+		if not M.syncCredentialAccess() then return end
+		if M.panel ~= "chat" then M.showPanel("chat") end
+		return M.chatPanel and M.chatPanel.view.openOutline() or nil
+	end
+	function M.stepPrompt(direction)
+		if M.panel ~= "chat" or not M.chatPanel then return false end
+		return M.chatPanel.view.stepPrompt(direction)
+	end
+
 	function M.focusComposer()
 		if not M.syncCredentialAccess() then return end
 		M.show("chat")
@@ -1373,13 +1420,13 @@ return function(env)
 			}
 		end
 		options[#options + 1] = { divider = true }
-		options[#options + 1] = { label = "Find a command", value = "commands", shortcut = "Ctrl+K" }
-		options[#options + 1] = { label = "Micro-goals", value = "microGoals", icon = "check" }
-		options[#options + 1] = { label = "Manage UI mods", value = "uiMods", icon = "sliders" }
+		options[#options + 1] = { label = "Find a command", value = "commands", icon = "command", shortcut = "Ctrl+K" }
+		options[#options + 1] = { label = "Micro-goals", value = "microGoals", icon = "target" }
+		options[#options + 1] = { label = "Manage UI mods", value = "uiMods", icon = "palette" }
 		options[#options + 1] = { label = "New conversation", value = "new", icon = "plus" }
 		options[#options + 1] = { label = "Search conversations", value = "search", icon = "search" }
-		options[#options + 1] = { label = "Conversation folders", value = "folders" }
-		options[#options + 1] = { label = "Export conversation", value = "export" }
+		options[#options + 1] = { label = "Conversation folders", value = "folders", icon = "folder" }
+		options[#options + 1] = { label = "Export conversation", value = "export", icon = "download" }
 		-- The one thing a phone has no other road to: with no sidebar there is no
 		-- profile row, and Settings is several taps deeper. Unload is offered here
 		-- so every layout mode can reach the same exit.
@@ -1418,9 +1465,9 @@ return function(env)
 				options = {
 					{ isHeader = true, title = session.title, subtitle = sessions.folderLabel(session) },
 					{ label = "Open", value = "open", icon = "arrowRight" },
-					{ label = "Rename", value = "rename", icon = "document" },
+					{ label = "Rename", value = "rename", icon = "pencil" },
 					{ label = "Move to folder", value = "move" },
-					{ label = "Export Markdown", value = "export" },
+					{ label = "Export Markdown", value = "export", icon = "download" },
 					{ label = "Delete", value = "delete", icon = "trash", tone = "bad" },
 				},
 				onSelect = function(value)
@@ -1528,16 +1575,16 @@ return function(env)
 			options = {
 				env.require("ui/profile").menuHeader(),
 				{ label = "Settings", value = "settings", icon = "gear", shortcut = "Ctrl ," },
-				{ label = "Providers & models", value = "providers", icon = "sliders" },
-				{ label = "Find a command", value = "commands", shortcut = "Ctrl+K" },
-				{ label = "Keyboard shortcuts", value = "shortcuts" },
+				{ label = "Providers & models", value = "providers", icon = "plug" },
+				{ label = "Find a command", value = "commands", icon = "command", shortcut = "Ctrl+K" },
+				{ label = "Keyboard shortcuts", value = "shortcuts", icon = "keyboard" },
 				{ divider = true },
-				{ label = env.require("ui/changelog").menuLabel(), value = "changelog", icon = "spark" },
+				{ label = env.require("ui/changelog").menuLabel(), value = "changelog", icon = "gift" },
 				{ label = "ProjectUAI", value = "project", icon = "brand" },
-				{ label = "About this build", value = "about", icon = "book" },
-				{ label = "Tutorial", value = "tutorial", icon = "book" },
-				{ label = "Join Discord", value = "discord", icon = "globe" },
-				{ label = "Donate", value = "donate", icon = "spark" },
+				{ label = "About this build", value = "about", icon = "info" },
+				{ label = "Tutorial", value = "tutorial", icon = "graduation" },
+				{ label = "Join Discord", value = "discord", icon = "message" },
+				{ label = "Donate", value = "donate", icon = "heart" },
 				{ divider = true },
 				{ label = "Unload UAI", value = "unload", icon = "signOut", tone = "bad" },
 			},
@@ -1854,10 +1901,9 @@ return function(env)
 	-- Throws the tree away and builds it again for the current mode and tokens.
 	-- Cheap enough to be the answer to every discrete change, and it means no
 	-- component has to know how to re-theme itself in place.
-	function M.rebuild(reason)
-		if M.disposed or dispose.draining or not M.screen then return end
+	local function rebuildNow(reason)
 		local wasVisible = M.window and M.window.visible
-		local panel = M.panel
+		local panel = M.requestedPanel or M.panel
 
 		if M.sessionUnsubscribe then
 			M.sessionUnsubscribe()
@@ -1887,6 +1933,21 @@ return function(env)
 		if M.syncCredentialAccess() and wasVisible then M.window.show() end
 		M.setLauncherBusy(not wasVisible and sessions.busyCount() > 0)
 		log.debug("app", "rebuilt for " .. tostring(reason) .. " as " .. responsive.mode)
+	end
+
+	-- One at a time. Saving panels can wait, and a second rebuild inside that wait
+	-- would build a window that nothing owns; it runs once the first has finished.
+	local rebuilding, rebuildAgain = false, nil
+	function M.rebuild(reason)
+		if M.disposed or dispose.draining or not M.screen then return end
+		if rebuilding then rebuildAgain = reason or "repeat"; return end
+		rebuilding = true
+		local ok, why = pcall(rebuildNow, reason)
+		rebuilding = false
+		local again = rebuildAgain
+		rebuildAgain = nil
+		if not ok then log.error("app", "rebuild failed: " .. util.ellipsis(tostring(why), 600), why) end
+		if again then M.rebuild(again) end
 	end
 
 	return M

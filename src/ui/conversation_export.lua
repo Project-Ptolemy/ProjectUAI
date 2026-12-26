@@ -20,12 +20,15 @@ return function(env)
 			role = "caption", color = theme.color.textSecondary, auto = "Y", wrap = true,
 			size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
 		local feedback = P.text(modal.content, { name = "ExportFeedback", text = receipt.limited and "Export reached its size limit." or "",
-			role = "caption", auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 3 })
+			role = "caption", color = theme.color.textSecondary, auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 3 })
+		local function syncFeedback() feedback.Visible = feedback.Text ~= "" end
+		feedback:GetPropertyChangedSignal("Text"):Connect(syncFeedback)
+		syncFeedback()
 		local preview = P.field(modal.content, { name = "ExportPreview", text = util.truncate(text, 12000),
 			multiline = true, role = "small", height = theme.size.control * 5, layoutOrder = 4 })
 		preview.instance.TextEditable = false
 		if #text > 12000 then P.text(modal.content, { text = "Preview shows the beginning; copy and save include the full export.",
-			role = "caption", auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 5 }) end
+			role = "caption", color = theme.color.textTertiary, auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 5 }) end
 		if not caps.clipboard and not fsx.enabled then feedback.Text = "Select text in the preview to copy it manually." end
 		P.button(modal.footer, { text = "Close", variant = "ghost", size = "sm", layoutOrder = 1, onClick = modal.close })
 		if caps.clipboard then

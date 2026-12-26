@@ -10,6 +10,7 @@ return function(env)
 	local theme = env.require("ui/theme")
 	local P = env.require("ui/primitives")
 	local C = env.require("ui/controls")
+	local page = env.require("ui/panels/page")
 	local overlay = env.require("ui/overlay")
 	local http = env.require("net/http")
 	local log = env.require("runtime/log")
@@ -19,7 +20,7 @@ return function(env)
 
 	local M = {}
 
-	local LEVEL_TONE = { debug = "info", info = "info", warn = "warn", error = "bad" }
+	local LEVEL_TONE = { debug = "neutral", info = "neutral", warn = "warn", error = "bad" }
 	local DETAIL_LIMIT = 65536
 	local PREVIEW_LIMIT = 480
 
@@ -176,15 +177,15 @@ return function(env)
 		local head = P.column(column, {
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			gap = theme.space.sm,
-			padding = { x = theme.space.lg, top = theme.space.lg, bottom = theme.space.md },
+			gap = theme.space.md,
+			padding = { x = page.padding(), top = page.padding(), bottom = theme.space.sm },
 			layoutOrder = 1,
 		})
 
 		local scroll
 		local function render() end
 
-		P.sectionHeader(head, { title = "Logs & traces", description = "Select a request or log entry to inspect its details.", layoutOrder = 1 })
+		page.header(head, { title = "Logs", caption = "Requests and application events from this session. Select one for its details.", layoutOrder = 1 })
 		C.segmented(head, {
 			layoutOrder = 2,
 			options = {
@@ -256,14 +257,12 @@ return function(env)
 		scroll = P.scroll(listHolder, {
 			name = "LogList",
 			size = UDim2.new(1, 0, 1, 0),
-			-- Tight, because the rows now carry their own banding and padding; a six
-			-- pixel gap between banded rows reads as a gap in the data.
 			gap = theme.space.sm,
-			padding = { x = theme.space.lg, top = theme.space.sm, bottom = theme.space.xl },
+			padding = { x = page.padding(), bottom = page.padding() },
 			layoutOrder = 2,
 		})
 
-		local function requestRow(entry, order)
+		local function requestRow(host, entry, order)
 			local tone = "good"
 			if entry.error then
 				tone = "bad"
@@ -273,12 +272,12 @@ return function(env)
 				tone = "warn"
 			end
 
-			local item = P.rowButton(scroll.instance, {
+			local item = P.rowButton(host, {
 				name = "RequestEntry", vertical = true, auto = "Y", size = UDim2.new(1, 0, 0, 0),
-				bg = theme.color.surfaceRaised, stroke = true,
+				radius = theme.radius.md,
 				layoutOrder = order,
 				gap = theme.space.xxs,
-				padding = theme.space.sm,
+				padding = theme.space.md,
 				onClick = function() inspect(entry, "requests") end,
 			})
 			local card = item.row
@@ -368,13 +367,13 @@ return function(env)
 			return item.instance
 		end
 
-		local function logRow(entry, order)
-			local tone = LEVEL_TONE[entry.level] or "info"
-			local item = P.rowButton(scroll.instance, {
+		local function logRow(host, entry, order)
+			local tone = LEVEL_TONE[entry.level] or "neutral"
+			local item = P.rowButton(host, {
 				name = "LogEntry", vertical = true, auto = "Y", size = UDim2.new(1, 0, 0, 0),
-				bg = theme.color.surfaceRaised, stroke = true,
-				gap = theme.space.xs,
-				padding = theme.space.sm,
+				radius = theme.radius.md,
+				gap = theme.space.xxs,
+				padding = theme.space.md,
 				layoutOrder = order,
 				onClick = function() inspect(entry, "log") end,
 			})
@@ -386,7 +385,8 @@ return function(env)
 				gap = theme.space.sm,
 				layoutOrder = 1,
 			})
-			P.badge(metadata, { text = entry.level or "info", tone = tone, layoutOrder = 1 })
+			P.text(metadata, { name = "Level", text = entry.level or "info", role = "caption", auto = "X",
+				color = theme.toneColor(tone), layoutOrder = 1 })
 			P.text(metadata, {
 				name = "Source", text = safe(entry.source), role = "caption",
 				color = theme.color.textSecondary, truncate = true,
@@ -423,24 +423,28 @@ return function(env)
 				end
 				countLabel.Text = util.pluralise(#entries, "request") .. (filter ~= "" and (" matched / " .. #http.history .. " kept") or " kept")
 				if #entries == 0 then
-					C.emptyState(scroll.instance, {
-						icon = "document",
-						title = filter ~= "" and "No matching requests" or "No requests yet",
-						description = filter ~= "" and "Try fewer words, an HTTP status or a provider host." or "Requests appear here with status, duration and transport details after you send a message.",
-						layoutOrder = 1,
-					})
+					page.empty(scroll.instance, { text = filter ~= ""
+						and "No matching requests. Try fewer words, an HTTP status or a provider host."
+						or "No requests yet. They appear here with their status and duration after you send a message.", layoutOrder = 1 })
 					return
 				end
-				for index, entry in ipairs(entries) do requestRow(entry, index) end
+				local list = page.list(scroll.instance, { layoutOrder = 1 })
+				for _, entry in ipairs(entries) do
+					list.row(function(host, order) requestRow(host, entry, order) end)
+				end
 			else
 				local entries = util.reverse(log.filter(nil, filter))
 				countLabel.Text = util.pluralise(#entries, "line") .. (filter ~= "" and (" matched / " .. #log.entries .. " kept") or " kept")
 				if #entries == 0 then
-					C.emptyState(scroll.instance, { icon = "document", title = filter ~= "" and "No matching log entries" or "All clear",
-						description = filter ~= "" and "Try a source, level or a word from the details." or "Application events will appear here as they occur.", layoutOrder = 1 })
+					page.empty(scroll.instance, { text = filter ~= ""
+						and "No matching log entries. Try a source, level or a word from the details."
+						or "No log entries yet. Application events appear here as they occur.", layoutOrder = 1 })
 					return
 				end
-				for index, entry in ipairs(entries) do logRow(entry, index) end
+				local list = page.list(scroll.instance, { layoutOrder = 1 })
+				for _, entry in ipairs(entries) do
+					list.row(function(host, order) logRow(host, entry, order) end)
+				end
 			end
 			scroll.instance.CanvasPosition = position
 		end

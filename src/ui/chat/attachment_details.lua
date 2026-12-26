@@ -10,8 +10,8 @@ return function(env)
 		if not modal then return nil end
 		for index, entry in ipairs(entries) do
 			local value = summary.describe(entry)
-			local card = P.column(modal.content, { auto = "Y", gap = theme.space.xs, padding = theme.space.sm,
-				bg = theme.color.surfaceRaised, radius = theme.radius.md, layoutOrder = index })
+			local card = P.column(modal.content, { auto = "Y", gap = theme.space.xs, padding = theme.space.md,
+				bg = theme.color.surfaceRaised, radius = theme.radius.lg, layoutOrder = index })
 			P.text(card, { text = value.label, role = "label", wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
 			P.text(card, { text = value.detail, role = "small", color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
 			if value.path then P.button(card, { text = "Copy path", variant = "ghost", size = "sm", layoutOrder = 3, onClick = function()

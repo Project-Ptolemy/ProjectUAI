@@ -426,6 +426,37 @@ return function(env)
 		return blocks
 	end
 
+	-- How much of a growing reply is settled. A blank line, or either end of a code
+	-- fence, ends every open block in M.blocks, so splitting there gives exactly the
+	-- blocks of the whole text. `state` persists between calls on the same reply.
+	function M.newScan() return { at = 1, settled = 0, seen = "", fence = nil, fenceLines = 0 } end
+	function M.settle(text, state)
+		-- Leave two cases to the parser: a carriage return, which can also break a line,
+		-- and scanned text that was replaced, because its line positions are gone.
+		if not state.raw and (text:find("\r", state.at, true) or text:sub(1, state.at - 1) ~= state.seen) then
+			state.raw, state.fence = true, nil
+		end
+		if state.raw then return state.settled end
+		while true do
+			local ending = text:find("\n", state.at, true)
+			if not ending then
+				state.seen = text:sub(1, state.at - 1)
+				return state.settled
+			end
+			local line = text:sub(state.at, ending - 1)
+			local fence, tail = fenceOf(line)
+			if state.fence then
+				if fence and fence:sub(1, 1) == state.fence:sub(1, 1) and #fence >= #state.fence and util.trim(tail) == "" then
+					state.fence, state.settled = nil, ending
+				else state.fenceLines = state.fenceLines + 1 end
+			elseif fence then
+				state.fence, state.lang, state.fenceLines = fence, tail:match("^%s*(%S+)"), 0
+				state.settled, state.code = state.at - 1, ending + 1
+			elseif util.trim(line) == "" then state.settled = ending end
+			state.at = ending + 1
+		end
+	end
+
 	-- Plain text, for a toast or a title where RichText is not wanted.
 	function M.plain(source)
 		local out = tostring(source or "")

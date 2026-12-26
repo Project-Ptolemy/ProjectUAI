@@ -5,6 +5,7 @@ return function(env)
 	local overlay = env.require("ui/overlay")
 	local search = env.require("runtime/code_search")
 	local store = env.require("runtime/code_store")
+	local util = env.require("runtime/util")
 	local M = {}
 	function M.open(contents, navigate)
 		local modal = overlay.modal({ title = contents and "Search workspace source" or "Quick open script",
@@ -32,7 +33,7 @@ return function(env)
 			if contents then result, why = search.contents(query, { offset = offset }) else result = { items = search.documents(query), complete = true } end
 			matches, nextOffset = result and result.items or {}, result and result.nextOffset
 			more.instance.Visible = nextOffset ~= nil
-			status.Text = why or (#matches .. " results" .. (result.total and (" / " .. result.total .. " retained matches") or "") .. (result.complete == false and " · narrow your search to inspect more" or ""))
+			status.Text = why or (#matches == 0 and (query == "" and "Type to search." or "Nothing matches this search.") or util.pluralise(#matches, "result") .. (result.total and (" / " .. result.total .. " retained matches") or "") .. (result.complete == false and " · narrow your search to inspect more" or ""))
 			for index, item in ipairs(matches) do
 				local entry = item
 				local row = P.rowButton(rows, { name = "CodeSearchResult", auto = "Y", vertical = true, size = UDim2.new(1, 0, 0, 0), padding = theme.space.sm, layoutOrder = index, onClick = function() choose(entry) end })

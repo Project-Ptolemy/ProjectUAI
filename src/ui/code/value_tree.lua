@@ -35,12 +35,12 @@ return function(env)
 				else forms.typed(node, "New " .. kind, function(value) callback(value); changed(); return true end) end
 			end)
 		end
-		title = bar.add("Values", function() end, { flex = true, trailing = false })
+		title = bar.add("Values", nil, { static = true, flex = true })
 		if options.editable then
 			bar.add("Add argument", function(button)
 				if graph.count >= values.limits.slots then common.message(nil, "At most 256 arguments"); return end
 				choose(button, function(node) graph.count = graph.count + 1; graph.slots[graph.count] = node end)
-			end, { icon = "plus" })
+			end, { tight = true })
 		end
 		local function inspect(row)
 			local node = row.node
@@ -106,8 +106,8 @@ return function(env)
 				end
 			end
 			for i = 1, graph.count do add(graph.slots[i], graph.slots, i, "Argument " .. i, tostring(i), 0, nil, i) end
-			if #rows == 0 then rows[1] = { empty = true, label = "Zero values (explicit arity 0)" } end
-			title.setText((options.editable and "Draft · " or "") .. graph.count .. " values" .. (graph.complete == false and " · incomplete" or ""))
+			if #rows == 0 then rows[1] = { empty = true, inert = true, flat = true, label = "No values were passed." } end
+			title.setText((options.editable and "Draft · " or "") .. util.pluralise(graph.count, "value") .. (graph.complete == false and " · incomplete" or ""))
 			list.set(rows, true)
 		end
 		local handle = { root = root, list = list, render = refresh }

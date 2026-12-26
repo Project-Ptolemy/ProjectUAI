@@ -1,6 +1,6 @@
 # Native client features and limits
 
-Current native feature reference for **4.2.5**.
+Current native feature reference for **4.3.0**.
 For a shorter introduction, start with [Getting started](GETTING_STARTED.md).
 Internal APIs are described in
 [SPEC.md](../SPEC.md); verification and native-device scenarios are in
@@ -15,7 +15,8 @@ Revised notes restore the unread marker even when the client version stays the s
 **Find a command** in the app/profile menu searches actions, settings and loaded
 conversation titles. Ctrl+K opens it while the UAI window is visible and no text
 field or dialog owns input. Ctrl+Shift+P searches dialogue; Ctrl+L focuses the
-composer; Ctrl+, opens settings. [Keyboard navigation](SHORTCUTS.md) explains
+composer; Ctrl+Shift+O opens the conversation outline; Ctrl+Up/Down step between
+prompts; Ctrl+, opens settings. [Keyboard navigation](SHORTCUTS.md) explains
 selection, modifier handling and touch alternatives.
 
 Conversation search includes **Show more** for matches beyond the first 12.

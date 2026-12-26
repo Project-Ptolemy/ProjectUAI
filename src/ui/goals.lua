@@ -25,10 +25,12 @@ return function(env)
 		return P.text(parent, { name = name, text = text or "", role = role or "small", wrap = true,
 			auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = order })
 	end
-	local function setStatus(badge, text, status)
-		local tone = statusTones[status] or "neutral"
-		text.Text, text.TextColor3 = statusNames[status], theme.toneColor(tone)
-		badge.BackgroundColor3 = theme.toneSurface(tone)
+	local function statusLabel(parent, order)
+		return P.text(parent, { name = "GoalStatus", text = "", role = "small", auto = "X", layoutOrder = order })
+	end
+	local function setStatus(text, status)
+		text.Text = statusNames[status]
+		text.TextColor3 = statusTones[status] and theme.toneColor(statusTones[status]) or theme.color.textSecondary
 	end
 	local function showAction(button, visible)
 		button.instance.Visible = visible
@@ -70,18 +72,19 @@ return function(env)
 			scroll = true, fitContent = true, onClose = cleanup })
 		if not modal then return nil end
 		opened = modal; modal.card.Name = "MicroGoals"
-		local overview = P.card(modal.content, { name = "GoalsOverview", layoutOrder = 1, gap = theme.space.sm })
+		local overview = P.column(modal.content, { name = "GoalsOverview", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+			layoutOrder = 1, gap = theme.space.sm, padding = { bottom = theme.space.sm } })
 		local conversation = label(overview, "GoalsConversation", "", 1, "caption")
 		conversation.TextColor3 = theme.color.textSecondary
-		local title = label(overview, "GoalsObjective", "", 2, "title")
+		local title = label(overview, "GoalsObjective", "", 2, "heading")
 		local facts = P.row(overview, { name = "GoalsFacts", auto = "Y", wrap = true,
 			size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 3 })
-		local status, statusText = P.badge(facts, { layoutOrder = 1 })
+		local statusText = statusLabel(facts, 1)
 		local progressText = P.text(facts, { name = "GoalsProgressText", role = "small", auto = "X",
 			color = theme.color.textSecondary, layoutOrder = 2 })
 		local progress = P.frame(overview, { name = "GoalsProgress", layoutOrder = 4, clip = true,
 			size = UDim2.new(1, 0, 0, theme.size.track), bg = theme.color.surfaceOverlay, radius = theme.radius.pill })
-		local fill = P.frame(progress, { name = "GoalsProgressFill", bg = theme.color.accent, radius = theme.radius.pill })
+		local fill = P.frame(progress, { name = "GoalsProgressFill", size = UDim2.fromScale(0, 1), bg = theme.color.accent, radius = theme.radius.pill })
 		local summary = label(overview, "GoalsSummary", "", 5)
 		summary.TextColor3 = theme.color.textSecondary
 		local actions = P.row(overview, { name = "GoalsActions", auto = "Y", wrap = true,
@@ -201,7 +204,7 @@ return function(env)
 				local reviewing = review
 				label(review.content, "GoalCurrentRecord", readable(latest), 1)
 				P.button(review.footer, { text = "Close", variant = "ghost", size = "sm", onClick = reviewing.close })
-				P.button(review.footer, { name = "KeepGoalDraft", text = "Keep draft", variant = "secondary", size = "sm", layoutOrder = 2,
+				P.button(review.footer, { name = "KeepGoalDraft", text = "Keep draft", variant = "primary", size = "sm", layoutOrder = 3,
 					onClick = function()
 						if form.closed then reviewing.close(); return end
 						draft.base = base(latest)
@@ -209,7 +212,7 @@ return function(env)
 						feedback.TextColor3, feedback.Visible = theme.color.textSecondary, true
 						reviewing.close()
 					end })
-				P.button(review.footer, { name = "UseCurrentGoal", text = "Use current", variant = "ghost", size = "sm", layoutOrder = 3,
+				P.button(review.footer, { name = "UseCurrentGoal", text = "Use current", variant = "secondary", size = "sm", layoutOrder = 2,
 					onClick = function()
 						if form.closed then reviewing.close(); return end
 						draft.values, draft.base = formValues(draft, latest), base(latest)
@@ -252,22 +255,22 @@ return function(env)
 			onClick = function() local draft = drafts[session]; if draft then openForm(draft, true) end end })
 		local discardForm = P.button(actions, { name = "DiscardGoalForm", text = "Discard form", variant = "ghost", size = "sm", layoutOrder = 5,
 			onClick = function() drafts[session] = nil; schedule() end })
-		local complete = P.button(modal.footer, { name = "CompleteMicroGoals", text = "Complete objective", variant = "secondary", size = "sm",
+		local complete = P.button(modal.footer, { name = "CompleteMicroGoals", text = "Complete objective", variant = "primary", size = "sm", layoutOrder = 3,
 			onClick = function() if current then apply({ action = "complete" }, current) end end })
-		local clear = P.button(modal.footer, { name = "ClearMicroGoals", text = "Clear plan", variant = "ghost", size = "sm", layoutOrder = 2,
+		local clear = P.button(modal.footer, { name = "ClearMicroGoals", text = "Clear plan", variant = "danger", size = "sm", layoutOrder = 2,
 			onClick = function()
 				local observed = current
 				if not observed then return end
 				overlay.confirm({ title = "Clear this plan?", description = "Remove this objective and its task evidence. Running tools keep their own lifetime.",
 					confirmText = "Clear plan", danger = true, onConfirm = function() apply({ action = "clear" }, observed) end })
 			end })
-		P.button(modal.footer, { name = "CloseMicroGoals", text = "Close", variant = "ghost", size = "sm", layoutOrder = 3, onClick = modal.close })
+		P.button(modal.footer, { name = "CloseMicroGoals", text = "Close", variant = "ghost", size = "sm", layoutOrder = 1, onClick = modal.close })
 		local function makeEntry(task)
 			local entry = {}
 			entry.card = P.card(rows, { name = "MicroGoal_" .. task.id, gap = theme.space.xs, padding = theme.space.md })
 			entry.heading = label(entry.card, "MicroGoalHeading", "", 1, "bodyStrong")
 			local taskFacts = P.row(entry.card, { auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
-			entry.status, entry.statusText = P.badge(taskFacts)
+			entry.statusText = statusLabel(taskFacts, 1)
 			entry.criterion = label(entry.card, "MicroGoalCriterion", "", 3)
 			entry.result = label(entry.card, "MicroGoalResult", "", 4, "caption")
 			entry.result.TextColor3 = theme.color.textSecondary
@@ -322,10 +325,10 @@ return function(env)
 			title.Text = current and current.objective or "No objective yet"
 			facts.Visible, progress.Visible, rows.Visible = current ~= nil, counts.total > 0, counts.total > 0
 			if current then
-				setStatus(status, statusText, current.status)
+				setStatus(statusText, current.status)
 				progressText.Text = string.format("%d of %d tasks done", counts.done, counts.total)
-				fill.Size = UDim2.fromScale(counts.done / math.max(1, counts.total), 1)
-				fill.BackgroundColor3 = finished and theme.color.success or theme.color.accent
+				P.animate(fill, "slide", { Size = UDim2.fromScale(counts.done / math.max(1, counts.total), 1),
+					BackgroundColor3 = finished and theme.color.success or theme.color.accent })
 			end
 			summary.Text = not current and "Set an objective, then add tasks with a clear finish condition."
 				or paused and "The plan is paused. Running tools continue."
@@ -333,11 +336,13 @@ return function(env)
 			summary.Visible = summary.Text ~= ""
 			objective.setText(not current and "Start objective" or finished and "New objective" or "Edit objective")
 			objective.setVariant(canAdd and not finished and "secondary" or "primary")
-			add.setVariant(finished and "secondary" or "primary")
+			-- Finishing the plan is the one loud action once every task is done.
+			local canComplete = current ~= nil and current.status == "active" and counts.total > 0 and counts.done == counts.total
+			add.setVariant((finished or canComplete) and "secondary" or "primary")
 			showAction(add, canAdd)
 			showAction(pause, current ~= nil and not finished)
 			pause.setText(paused and "Resume" or "Pause")
-			showAction(complete, current ~= nil and current.status == "active" and counts.total > 0 and counts.done == counts.total)
+			showAction(complete, canComplete)
 			showAction(clear, current ~= nil)
 			local draft = drafts[session]
 			showAction(resumeForm, draft ~= nil and draft.dirty)
@@ -347,7 +352,7 @@ return function(env)
 				local entry = entries[task.id] or makeEntry(task); entries[task.id], keep[task.id] = entry, true
 				entry.task, entry.index, entry.card.LayoutOrder = task, index, index
 				entry.heading.Text = task.text
-				setStatus(entry.status, entry.statusText, task.status)
+				setStatus(entry.statusText, task.status)
 				entry.criterion.Text = "Complete when: " .. task.criterion
 				local details = {}
 				if #task.dependsOn > 0 then

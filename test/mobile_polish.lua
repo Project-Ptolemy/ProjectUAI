@@ -18,6 +18,8 @@ local function boot(width, height, desktop)
 	-- These form fixtures begin after the independent first-run tutorial.
 	app.env.require("ui/tutorial").markSeen()
 	authenticate(h, app); h.settle(1); app.app.show("chat")
+	-- The release notice follows the tutorial; close it for the same reason.
+	app.env.require("ui/overlay").closeAll(); h.settle(0.3)
 	return h, app
 end
 local function healthy(h)

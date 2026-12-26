@@ -147,7 +147,8 @@ return function(env)
 		local release = dispose.add(function()
 			stopped = true
 			for _, connection in ipairs(connections) do connection:Disconnect() end
-			for _, button in ipairs(regions) do button.Active, button.Interactable = false, false end
+			-- A surface that is still fading out must not swallow the next click.
+			for _, button in ipairs(regions) do button.Active, button.Interactable, button.Visible = false, false, false end
 		end, "overlay dismiss bounds")
 		scrim.Destroying:Connect(release)
 		update()
@@ -239,7 +240,7 @@ return function(env)
 		local toneColor = theme.toneColor(toneKey)
 		local pad = theme.space.md
 		local closeSize = math.max(theme.size.controlSmall, responsive.minTarget())
-		local badgeSize = theme.size.avatar
+		local badgeSize = theme.size.icon
 		local inset = pad + badgeSize + theme.space.sm
 		local trailing = pad + closeSize + theme.space.xs
 		local titleText = util.trim(tostring(options.title or ""))
@@ -280,8 +281,6 @@ return function(env)
 			name = "Indicator",
 			size = UDim2.fromOffset(badgeSize, badgeSize),
 			position = UDim2.fromOffset(pad, pad),
-			bg = theme.toneSurface(toneKey),
-			radius = theme.radius.md,
 			zIndex = theme.z.toast + 1,
 		})
 		if toneKey == "good" then
@@ -493,6 +492,12 @@ return function(env)
 
 	-- Modals -----------------------------------------------------------------
 
+	-- Every modal shares one anatomy: a title with an optional description and a
+	-- close control on one line, a padded body, and right-aligned footer actions
+	-- ordered from quietest to strongest (ghost Cancel or Close, secondary, then a
+	-- single primary or danger button). The whole card is one surface; a hairline
+	-- appears above the footer only while the body has more to scroll.
+	--
 	-- Returns a handle with `content` (a column to fill) and `close`. The caller
 	-- builds the body; this owns the scrim, the card, the animation and dismissal.
 	--
@@ -522,7 +527,7 @@ return function(env)
 		local card = P.group(scrim, {
 			name = "Modal",
 			size = UDim2.fromOffset(math.min(props.width or theme.size.modal, rect.width), math.min(props.height or theme.size.modalTall, rect.height)),
-			bg = theme.color.surfaceRaised,
+			bg = theme.color.surface,
 			radius = theme.radius.xl,
 			zIndex = theme.z.modal + 1,
 			clip = true,
@@ -534,27 +539,32 @@ return function(env)
 
 		local closeDiameter = math.max(theme.size.control, responsive.minTarget(), props.minTarget or 0)
 		local closeButton
-		local headerContentHeight = math.max(closeDiameter,
-			theme.text.title.height + (props.description and (theme.space.hair + theme.text.small.height) or 0))
+		local dismissable = props.dismissable ~= false
+		-- Centre the first title line on the close control beside it, and seat that
+		-- control in the corner with the same gap above it and to its right.
+		local function titleInset() return math.max(0, math.floor((closeDiameter - theme.text.title.height) / 2)) end
+		local function closeRoom() return dismissable and (closeDiameter + theme.space.lg) or 0 end
+		local headerContentHeight = math.max(closeDiameter, titleInset() + theme.text.title.height
+			+ (props.description and (theme.space.hair + theme.text.small.height) or 0))
 		local footerContentHeight = math.max(theme.size.control, responsive.minTarget())
 		local pad = theme.space.lg
 		local bodyPad = theme.space.md
 		local headerPad = theme.space.sm
-		local footerPad = theme.space.sm
+		local footerPad = theme.space.md
 		local headerTotal = headerContentHeight + headerPad * 2
 		local footerTotal = footerContentHeight + footerPad * 2
 
 		local header = P.row(card, {
 			name = "Header",
 			size = UDim2.new(1, 0, 0, headerTotal),
-			padding = { x = pad, y = headerPad },
-			gap = theme.space.sm,
+			padding = { left = pad, right = dismissable and headerPad or pad, y = headerPad },
+			gap = theme.space.lg,
 			alignY = "Top",
 			layoutOrder = 1,
 		})
 		local titleScroll = P.scroll(header, {
 			name = "TitleScroll",
-			size = UDim2.new(1, -(props.dismissable ~= false and (closeDiameter + theme.space.sm) or 0), 1, 0),
+			size = UDim2.new(1, -closeRoom(), 1, 0),
 			gap = 0,
 			bar = 0,
 			layoutOrder = 1,
@@ -563,6 +573,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
 			gap = theme.space.hair,
+			padding = { top = titleInset() },
 			layoutOrder = 1,
 		})
 		local titleLabel = P.text(titleColumn, {
@@ -582,7 +593,7 @@ return function(env)
 			})
 		end
 
-		local handle = { card = card, scrim = scrim, closed = false, dismissable = props.dismissable ~= false }
+		local handle = { card = card, scrim = scrim, closed = false, dismissable = dismissable }
 		local unbindResponsive
 		local unbindDismiss
 		local stopFit
@@ -630,7 +641,9 @@ return function(env)
 			if props.minTarget then
 				closeDiameter = math.max(theme.size.control, responsive.minTarget(), props.minTarget)
 				if closeButton then closeButton.instance.Size = UDim2.fromOffset(closeDiameter, closeDiameter) end
-				titleScroll.Size = UDim2.new(1, -(props.dismissable ~= false and (closeDiameter + theme.space.sm) or 0), 1, 0)
+				titleScroll.Size = UDim2.new(1, -closeRoom(), 1, 0)
+				local titlePadding = titleColumn:FindFirstChildOfClass("UIPadding")
+				if titlePadding then titlePadding.PaddingTop = UDim.new(0, titleInset()) end
 			end
 			local isSheet = responsive.mode == "sheet"
 			local bounds = responsive.usableRect(M.layer, isSheet and theme.space.md or theme.space.lg)
@@ -647,7 +660,7 @@ return function(env)
 		unbindResponsive = dispose.add(responsive.changed:connect(relayout), "modal layout")
 		card.Destroying:Connect(unbindResponsive)
 
-		if props.dismissable ~= false then
+		if dismissable then
 			unbindDismiss = bindOutsideDismiss(handle, theme.z.modal)
 			closeButton = P.iconButton(header, {
 				name = "Close",
@@ -658,11 +671,6 @@ return function(env)
 			})
 			closeButton.instance.LayoutOrder = 2
 		end
-
-		-- The footer's own rounded fill, and the straight fill that keeps the edge
-		-- it shares with the body square. The fit pass retunes both when a short
-		-- keyboard moves the footer off the card's bottom edge and into the scroll.
-		local footerCorner, footerEdge
 
 		-- The body. In bounded scroll mode, it takes the region between the fixed-height
 		-- header and pinned footer without layout-fighting UIFlexItem.
@@ -682,34 +690,22 @@ return function(env)
 				gap = theme.space.sm,
 				layoutOrder = 1,
 			})
-			-- UICorner rounds a frame's own fill, not its descendants, so the footer
-			-- painting over the card's bottom edge would square the card's rounded
-			-- corners. The footer carries the card's radius itself, and this straight
-			-- fill covers the rounded corners that radius leaves at its inner edge --
-			-- the same correction the shell's sidebar makes at the other edge.
-			footerEdge = P.frame(card, {
-				name = "FooterEdgeFill",
-				size = UDim2.new(1, 0, 0, theme.radius.xl),
-				position = UDim2.new(0, 0, 1, -footerTotal),
-				bg = theme.color.surface,
-			})
 			handle.footer = P.row(card, {
 				name = "Footer",
 				size = UDim2.new(1, 0, 0, footerTotal),
 				anchor = Vector2.new(0, 1),
 				position = UDim2.new(0, 0, 1, 0),
 				padding = { x = pad, y = footerPad },
-				bg = theme.color.surface,
 				gap = theme.space.sm,
 				alignX = "Right",
 				wrap = true,
 			})
-			footerCorner = P.corner(handle.footer, theme.radius.xl)
 			P.frame(card, {
 				name = "FooterDivider",
 				size = UDim2.new(1, 0, 0, theme.stroke.hair),
 				position = UDim2.new(0, 0, 1, -footerTotal),
 				bg = theme.color.borderSubtle,
+				visible = false,
 			})
 		end
 
@@ -722,6 +718,7 @@ return function(env)
 			local bodyLayout = handle.content:FindFirstChildOfClass("UIListLayout")
 			local headerPadding = header:FindFirstChildOfClass("UIPadding")
 			local footerPadding = handle.footer:FindFirstChildOfClass("UIPadding")
+			local bodyScrollPadding = handle.scroll.instance:FindFirstChildOfClass("UIPadding")
 			local textMeasurements = {}
 			fitChrome = function(roomHeight)
 				if handle.closed or fitting then return end
@@ -729,7 +726,7 @@ return function(env)
 				local roomNow = roomHeight or responsive.usableRect(M.layer,
 					responsive.mode == "sheet" and theme.space.md or theme.space.lg).height
 				local width = math.max(1, card.Size.X.Offset - pad * 2
-					- (props.dismissable ~= false and (closeDiameter + theme.space.sm) or 0))
+					- (dismissable and (closeDiameter + theme.space.sm) or 0))
 				local function textHeight(label, role)
 					local textRole = theme.textRole(role)
 					local measured = textMeasurements[label]
@@ -740,7 +737,7 @@ return function(env)
 					end
 					return math.max(textRole.height, math.ceil(label.TextBounds.Y), measured.height)
 				end
-				local titleHeight = textHeight(titleLabel, "title")
+				local titleHeight = titleInset() + textHeight(titleLabel, "title")
 				if descriptionLabel then titleHeight = titleHeight + theme.space.hair + textHeight(descriptionLabel, "small") end
 				local hasFooter, footerHeight = false, 0
 				for _, child in ipairs(handle.footer:GetChildren()) do
@@ -754,9 +751,15 @@ return function(env)
 				footerTotal = hasFooter and (footerHeight + footerPad * 2) or 0
 				local bodyBounds = bodyLayout.AbsoluteContentSize
 				local bodyHeight = bodyBounds and bodyBounds.Y or handle.content.AbsoluteSize.Y
-				local chromePad = roomNow < (headerTotal + footerTotal + closeDiameter) and theme.space.xs or headerPad
+				-- Short keyboard space goes to the body: with less than two controls left
+				-- for it, the header, footer and body insets all tighten.
+				local tight = roomNow < headerTotal + footerTotal + closeDiameter * 2
+				local chromePad = tight and theme.space.xs or headerPad
+				local footerInset = tight and theme.space.xs or footerPad
+				if hasFooter then footerTotal = footerHeight + footerInset * 2 end
 				local wantedHeader = math.max(closeDiameter, titleHeight) + chromePad * 2
-				local bodyPadding = bodyHeight > 0 and bodyPad * 2 or 0
+				local bodyInset = tight and theme.space.xs or bodyPad
+				local bodyPadding = bodyHeight > 0 and bodyInset * 2 or 0
 				local naturalHeight = wantedHeader + footerTotal + bodyHeight + bodyPadding
 				local preferred = props.height or (props.scroll == true and theme.size.modalTall or naturalHeight)
 				if props.fitContent == true then preferred = math.min(naturalHeight, props.height or roomNow) end
@@ -795,20 +798,19 @@ return function(env)
 				setLayout(handle.footer, "Size", UDim2.new(1, 0, 0, inlineFooter and footerTotal or pinnedFooter))
 				setLayout(footerPadding, "PaddingLeft", UDim.new(0, inlineFooter and 0 or pad))
 				setLayout(footerPadding, "PaddingRight", UDim.new(0, inlineFooter and 0 or pad))
+				if bodyScrollPadding then
+					setLayout(bodyScrollPadding, "PaddingTop", UDim.new(0, bodyInset))
+					setLayout(bodyScrollPadding, "PaddingBottom", UDim.new(0, bodyInset))
+				end
+				setLayout(footerPadding, "PaddingTop", UDim.new(0, footerInset))
+				setLayout(footerPadding, "PaddingBottom", UDim.new(0, footerInset))
 				footerShown = hasFooter
 				setLayout(handle.footer, "Visible", footerShown)
 				if divider then
-					setLayout(divider, "Visible", hasFooter and not inlineFooter)
+					setLayout(divider, "Visible", hasFooter and not inlineFooter
+						and bodyHeight + bodyPadding > cardHeight - measured - pinnedFooter + 1)
 					setLayout(divider, "Position", UDim2.new(0, 0, 1, -pinnedFooter))
 				end
-				-- The footer follows the card's radius while it is pinned to the
-				-- card's bottom edge and drops it when it moves into the body scroll.
-				-- The edge fill squares the inner corners that radius leaves and keeps
-				-- the card's silhouette intact at the outer ones.
-				setLayout(footerCorner, "CornerRadius", UDim.new(0, inlineFooter and 0 or theme.radius.xl))
-				setLayout(footerEdge, "Size", UDim2.new(1, 0, 0, math.min(theme.radius.xl, pinnedFooter)))
-				setLayout(footerEdge, "Position", UDim2.new(0, 0, 1, -pinnedFooter))
-				setLayout(footerEdge, "Visible", hasFooter and not inlineFooter and pinnedFooter > 0)
 				fitting = false
 			end
 			local pendingFit, fitScheduled, fitDirty
@@ -1036,7 +1038,7 @@ return function(env)
 				text = "Copy",
 				variant = "secondary",
 				size = "sm",
-				layoutOrder = 1,
+				layoutOrder = 2,
 				onClick = function()
 					local ok = env.require("runtime/clipboard").write(tostring(props.code or ""))
 					M.toast(ok and "Copied" or "Could not reach the clipboard",
@@ -1048,7 +1050,7 @@ return function(env)
 			text = "Close",
 			variant = "ghost",
 			size = "sm",
-			layoutOrder = 2,
+			layoutOrder = 1,
 			onClick = function() modal.close() end,
 		})
 		return modal
@@ -1169,6 +1171,7 @@ return function(env)
 		if not ensure() then return nil end
 		local target = props.target
 		if not target or not target.Parent or not target.Visible then return nil end
+		finishClosingSurfaces()
 
 		local scrim = P.frame(M.layer, {
 			name = "MenuLayer",
@@ -1176,14 +1179,20 @@ return function(env)
 			zIndex = theme.z.dropdown,
 		})
 		local width = math.max(props.width or target.AbsoluteSize.X, theme.size.menuMin)
+		-- A menu that marks a current choice quiets the other labels. A menu of
+		-- actions has no current choice, so all of its labels stay at full strength.
+		local hasSelection = false
+		for _, option in ipairs(props.options or {}) do
+			if option.selected then hasSelection = true end
+		end
 		if not props.width then
 			for _, option in ipairs(props.options or {}) do
 				local labelWidth = P.measureText(option.label or option.title or option.value or "", {
 					role = option.isHeader and "bodyStrong" or "small",
 				}).X
 				local detailWidth = P.measureText(option.detail or option.subtitle or "", { role = "caption" }).X
-				local trailing = (option.chevron or option.selected) and (theme.size.icon + theme.space.xs) or 0
-				if option.shortcut then trailing = P.measureText(option.shortcut, { role = "caption" }).X + theme.space.xs * 3 end
+				local trailing = option.chevron and (theme.size.icon + theme.space.xs) or 0
+				if option.shortcut then trailing = P.measureText(option.shortcut, { role = "caption" }).X + theme.space.lg end
 				width = math.max(width, math.max(labelWidth, detailWidth) + trailing + theme.space.sm * 2
 					+ theme.space.xs * 2 + theme.size.scrollbar + (option.icon and (theme.size.icon + theme.space.xs) or 0))
 			end
@@ -1222,7 +1231,7 @@ return function(env)
 		bodyHeight = math.min(bodyHeight + searchInset, props.maxHeight or theme.size.menuMax)
 		local preferredWidth, preferredHeight = math.ceil(width), bodyHeight
 
-		local card = P.frame(scrim, {
+		local card = P.group(scrim, {
 			name = "Menu",
 			size = UDim2.fromOffset(width, bodyHeight),
 			bg = theme.color.surfaceOverlay,
@@ -1231,9 +1240,8 @@ return function(env)
 			clip = true,
 		})
 		card.Active = true
+		card.GroupTransparency = 1
 		P.stroke(card, theme.color.border)
-		local scale = Instance.new("UIScale", card)
-		scale.Scale = responsive.reduceMotion and 1 or theme.scale.enter
 
 		local handle = { closed = false, card = card, scrim = scrim }
 		local releases = {}
@@ -1248,11 +1256,19 @@ return function(env)
 		function handle.close()
 			if handle.closed then return end
 			handle.closed = true
+			releaseFocusWithin(card)
 			cleanup()
-			pcall(function() scrim:Destroy() end)
+			retireSurface(handle)
 			if props.onClose then pcall(props.onClose) end
 		end
+		-- The anchor went away underneath the menu. Leave with it instead of fading
+		-- over whatever took its place.
+		local function abandon()
+			handle.close()
+			scrim:Destroy()
+		end
 		scrim.Destroying:Connect(function()
+			closingSurfaces[scrim] = nil
 			local notify = not handle.closed
 			handle.closed = true
 			cleanup()
@@ -1260,10 +1276,10 @@ return function(env)
 		end)
 		local function relayout()
 			if handle.closed then return end
-			if not target.Parent or not target.Visible then handle.close(); return end
+			if not target.Parent or not target.Visible then abandon(); return end
 			local ancestor = target.Parent
 			while ancestor do
-				if ancestor:IsA("GuiObject") and not ancestor.Visible then handle.close(); return end
+				if ancestor:IsA("GuiObject") and not ancestor.Visible then abandon(); return end
 				ancestor = ancestor.Parent
 			end
 			local bounds = responsive.usableRect(M.layer, theme.space.xs)
@@ -1292,7 +1308,7 @@ return function(env)
 		for _, property in ipairs({ "AbsolutePosition", "AbsoluteSize", "Visible" }) do
 			releases[#releases + 1] = dispose.connection(target:GetPropertyChangedSignal(property):Connect(relayout), "menu anchor")
 		end
-		releases[#releases + 1] = dispose.connection(target.Destroying:Connect(handle.close), "menu target")
+		releases[#releases + 1] = dispose.connection(target.Destroying:Connect(abandon), "menu target")
 		local ancestor = target.Parent
 		while ancestor do
 			if ancestor:IsA("GuiObject") then
@@ -1407,7 +1423,8 @@ return function(env)
 				P.text(labelColumn, {
 					text = tostring(option.label or option.value or ""),
 					role = "small",
-					color = option.tone and theme.toneColor(option.tone) or theme.color.text,
+					color = option.tone and theme.toneColor(option.tone)
+						or (hasSelection and not option.selected) and theme.color.textSecondary or theme.color.text,
 					size = UDim2.new(1, 0, 0, theme.text.small.height),
 					truncate = true,
 				})
@@ -1424,22 +1441,18 @@ return function(env)
 				if option.shortcut then
 					local keycap = P.frame(row, {
 						name = "Keycap",
-						size = UDim2.fromOffset(0, theme.text.caption.height + theme.space.hair * 2),
-						bg = theme.color.surfaceRaised,
-						radius = theme.radius.xs,
-						padding = { x = theme.space.xs, y = theme.space.hair },
+						size = UDim2.fromOffset(0, theme.text.caption.height),
 						auto = "X",
 						layoutOrder = 3,
 					})
-					P.stroke(keycap, theme.color.borderSubtle)
 					local scLabel = P.text(keycap, {
 						text = tostring(option.shortcut),
 						role = "caption",
-						color = theme.color.textSecondary,
+						color = theme.color.textTertiary,
 						auto = "X",
 					})
 					scLabel.Size = UDim2.fromOffset(0, theme.text.caption.height)
-					local shortcutWidth = P.measureText(option.shortcut, { role = "caption" }).X + theme.space.xs * 2
+					local shortcutWidth = P.measureText(option.shortcut, { role = "caption" }).X
 					local function fitShortcut()
 						-- Optional key hints must not take the action label's entire width
 						-- when the menu is clamped to a phone or a split-screen viewport.
@@ -1457,12 +1470,6 @@ return function(env)
 						layoutOrder = 3,
 					})
 					icons.chevron(chSlot, theme.size.icon, theme.color.textTertiary, "right")
-				elseif option.selected then
-					local mark = P.frame(row, {
-						size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
-						layoutOrder = 3,
-					})
-					icons.check(mark, theme.size.icon, theme.color.accent)
 				end
 
 				local hovered, focused, pressed = false, false, false
@@ -1524,8 +1531,8 @@ return function(env)
 		end
 
 		M.open[#M.open + 1] = handle
-		P.animate(scale, "enter", { Scale = 1 }, function()
-			if not handle.closed then scale.Scale = 1 end
+		P.animate(card, "modalEnter", { GroupTransparency = 0 }, function()
+			if not handle.closed then card.GroupTransparency = 0 end
 		end)
 		return handle
 	end

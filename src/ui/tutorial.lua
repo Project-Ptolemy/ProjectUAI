@@ -19,7 +19,6 @@ return function(env)
 	local MARKER = "\194\183"
 
 	-- Follow the same density and device scale as the surrounding controls.
-	local TILE = theme.size.control
 	local MARK_SIZE = theme.size.iconLarge
 
 	-- Actions navigate to existing panels/dialogs without submitting work.
@@ -100,19 +99,16 @@ return function(env)
 	-- body's UIListLayout, and a layout owns its children's positions; the inner
 	-- frame is a plain child of the group, which owns nothing.
 	local function showPage(tour, index, forward)
-		if tour.modal.closed or tour.swapping then return end
-		if index < 1 or index > #PAGES then return end
-
-		tour.swapping = true
+		if tour.modal.closed or index < 1 or index > #PAGES then return end
+		-- A second press mid-motion replaces the page and restarts the same two
+		-- tweens, so quick navigation never drops a click.
 		tour.render(index)
 		if tour.modal.closed then return end
 		local inner = tour.inner
 		inner.Position = UDim2.fromOffset(0, forward and theme.space.sm or -theme.space.sm)
 		tour.page.GroupTransparency = 1
 		P.animate(tour.page, "enter", { GroupTransparency = 0 })
-		P.animate(inner, "enter", { Position = UDim2.fromOffset(0, 0) }, function()
-			tour.swapping = false
-		end)
+		P.animate(inner, "enter", { Position = UDim2.fromOffset(0, 0) })
 	end
 
 	-- Paints the dotted trail: the current step stretches into an accent pill,
@@ -147,9 +143,6 @@ return function(env)
 			return order
 		end
 
-		-- The page mark and heading: the icon on a soft coral tile, the way a
-		-- starter card pairs its accent-hot icon with its label, with a tint
-		-- behind it so the page opens on colour rather than on grey prose.
 		local head = P.row(inner, {
 			name = "TourHead",
 			size = UDim2.new(1, 0, 0, 0),
@@ -160,15 +153,13 @@ return function(env)
 		})
 		local mark = P.frame(head, {
 			name = "TourMark",
-			size = UDim2.fromOffset(TILE, TILE),
-			bg = theme.color.accentSurface,
-			radius = theme.radius.sm,
+			size = UDim2.fromOffset(MARK_SIZE, MARK_SIZE),
 			layoutOrder = 1,
 		})
 		if page.icon == "brand" then
 			icons.brand(mark, MARK_SIZE)
 		else
-			icons.draw(page.icon, mark, MARK_SIZE, theme.color.accentHot)
+			icons.draw(page.icon, mark, MARK_SIZE, theme.color.textSecondary)
 		end
 		P.text(head, {
 			name = "TourTitle",
@@ -176,7 +167,7 @@ return function(env)
 			role = "heading",
 			wrap = true,
 			auto = "Y",
-			size = UDim2.new(1, -(TILE + theme.space.sm), 0, 0),
+			size = UDim2.new(1, -(MARK_SIZE + theme.space.sm), 0, 0),
 			layoutOrder = 2,
 		})
 
@@ -216,7 +207,7 @@ return function(env)
 					text = MARKER,
 					role = "small",
 					line = role.line,
-					color = theme.color.accentHot,
+					color = theme.color.textTertiary,
 					align = "Right",
 					alignY = "Top",
 					size = UDim2.new(0, markerWidth, 0, role.height),
@@ -291,7 +282,7 @@ return function(env)
 		-- height left short pages floating in an empty card.
 		local modal = overlay.modal({
 			title = "Getting started",
-			description = "Six short steps. Close any time and reopen from your profile menu.",
+			description = "Reopen this any time from your profile menu.",
 			width = theme.size.modalWide,
 			onClose = function() current = nil end,
 		})
@@ -315,7 +306,7 @@ return function(env)
 			gap = theme.space.md,
 		})
 
-		local tour = { modal = modal, page = page, inner = inner, index = 0, swapping = false, dots = {} }
+		local tour = { modal = modal, page = page, inner = inner, index = 0, dots = {} }
 		tour.render = function(index) render(tour, index) end
 
 		-- Sized for the widest state: one pill plus the rest dots. The layout

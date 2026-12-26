@@ -81,9 +81,13 @@ return function(env)
 					or string.format("%d of %d connections", visible, #rows)
 			end
 			local empty = modal.content:FindFirstChild("NoSavedProviderMatch")
-			if empty then empty.Visible = visible == 0 end
+			if empty then
+				empty.Visible = visible == 0
+				empty.Text = #rows == 0 and "No saved providers yet. Add one in Manage providers."
+					or "No matching providers. Try another search."
+			end
 		end
-		P.field(modal.content, { name = "ProviderSwitchSearch", placeholder = "Search saved providers...", role = "small", height = target,
+		P.field(modal.content, { name = "ProviderSwitchSearch", placeholder = "Search saved providers…", role = "small", height = target,
 			layoutOrder = 1, onChange = function(text) filter = text; filterRows() end })
 		count = P.text(modal.content, { name = "SavedProviderCount", text = "Your saved connections", role = "caption", color = theme.color.textTertiary, layoutOrder = 2 })
 		local function render()
@@ -100,8 +104,7 @@ return function(env)
 					local button = P.rowButton(modal.content, { name = "Option_" .. record.id,
 						height = theme.text.small.height + theme.text.caption.height * 2 + theme.space.sm * 2 + theme.space.hair * 2,
 						selected = active and active.id == record.id, bgSelected = theme.color.surfaceActive,
-						bg = theme.color.surface, radius = theme.radius.md,
-						stroke = true, strokeColor = theme.color.borderSubtle, padding = { x = theme.space.md }, gap = theme.space.sm,
+						radius = theme.radius.md, padding = { x = theme.space.md }, gap = theme.space.sm,
 						layoutOrder = index + 2, onClick = function()
 							local ok, why = providers.setActive(record.id)
 							if not ok then overlay.toast(why or "This provider is no longer available.", "warn"); return end
@@ -114,7 +117,7 @@ return function(env)
 						size = UDim2.new(1, 0, 0, theme.text.caption.height), layoutOrder = 2 })
 					local route = P.text(text, { name = "ProviderRoute", text = info.route, role = "caption", color = theme.color.textTertiary, truncate = true,
 						size = UDim2.new(1, 0, 0, theme.text.caption.height), layoutOrder = 3 })
-					local mark = button.icon("check", 3, theme.color.accentHot)
+					local mark = button.icon("check", 3, theme.color.textSecondary)
 					entry = { id = record.id, button = button, name = name, status = status, route = route, mark = mark }
 				end
 				entry.name.Text, entry.status.Text, entry.status.TextColor3, entry.route.Text = record.label, info.detail, info.tone, info.route

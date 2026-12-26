@@ -12,10 +12,15 @@ return function(env)
 		local action, offset, nextOffset, loading = "links", 1, nil, false
 		local load, more
 		local switch = P.row(modal.content, { auto = "Y", gap = theme.space.xs, layoutOrder = 1 })
-		for _, option in ipairs({ { "Outgoing", "links" }, { "Backlinks", "backlinks" } }) do
-			P.button(switch, { text = option[1], variant = "secondary", size = "sm", onClick = function()
-				if loading then return end; action, offset = option[2], 1; load()
-			end })
+		local tabs = {}
+		for index, option in ipairs({ { "Outgoing", "links" }, { "Backlinks", "backlinks" } }) do
+			tabs[option[2]] = P.button(switch, { text = option[1], variant = option[2] == action and "secondary" or "ghost",
+				size = "sm", layoutOrder = index, onClick = function()
+					if loading then return end
+					action, offset = option[2], 1
+					for id, tab in pairs(tabs) do tab.setVariant(id == action and "secondary" or "ghost") end
+					load()
+				end })
 		end
 		local status = P.text(modal.content, { name = "ObsidianLinkStatus", text = "Loading links...", role = "small",
 			wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
@@ -30,14 +35,14 @@ return function(env)
 				loading = false
 				if not value or type(value.data) ~= "table" or #value.data > 100 then status.Text = tostring(why or "Invalid link listing."); return end
 				for _, child in ipairs(rows:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
-				status.Text = tostring(value.total or #value.data) .. (action == "links" and " outgoing links" or " backlinks")
+				status.Text = env.require("runtime/util").pluralise(tonumber(value.total) or #value.data, action == "links" and "outgoing link" or "backlink")
 					.. (value.incomplete and ". Coverage is incomplete." or ".")
 				for index, link in ipairs(value.data) do
 					if type(link) == "table" then
 						local resolved = env.require("runtime/obsidian").path(link.path)
 						local label = resolved or tostring(link.target or "Unresolved link")
 						local row = P.rowButton(rows, { name = "ObsidianLink_" .. tostring(index), vertical = true, auto = "Y", size = UDim2.new(1, 0, 0, 0),
-							padding = theme.space.sm, bg = theme.color.surfaceRaised, radius = theme.radius.md, gap = theme.space.xxs,
+							padding = theme.space.sm, radius = theme.radius.md, gap = theme.space.xxs,
 							layoutOrder = index, onClick = function()
 								if loading or not resolved then return end
 								loading = true; status.Text = "Reading linked note..."

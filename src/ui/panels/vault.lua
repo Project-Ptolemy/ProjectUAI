@@ -7,7 +7,7 @@ return function(env)
 	local vault = env.require("runtime/master_vault")
 	local editor = env.require("ui/vault_editor")
 	local P = env.require("ui/primitives")
-	local C = env.require("ui/controls")
+	local pages = env.require("ui/panels/page")
 	local icons = env.require("ui/icons")
 	local theme = env.require("ui/theme")
 	local overlay = env.require("ui/overlay")
@@ -54,20 +54,17 @@ return function(env)
 		local info = vault.stats()
 		local writable = info.writable == true
 		local scroll = P.scroll(parent, { name = "MasterVaultPanel", size = UDim2.fromScale(1, 1),
-			padding = { x = theme.space.lg, top = theme.space.lg, bottom = theme.space.lg }, gap = theme.space.md })
-		local heading = P.column(scroll.instance, { name = "VaultHeading", auto = "Y", gap = theme.space.xxs,
-			size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
-		P.text(heading, { name = "MasterVaultTitle", text = "Master Vault", role = "display", auto = "Y", wrap = true, layoutOrder = 1 })
-		P.text(heading, { text = "Your Markdown notes and the bundled starter library.", role = "small",
-			color = theme.color.textSecondary, wrap = true, auto = "Y", layoutOrder = 2 })
-		local controls = P.card(scroll.instance, { name = "VaultBrowseControls", gap = theme.space.sm,
-			padding = theme.space.md, bg = theme.color.surface, radius = theme.radius.md, layoutOrder = 3 })
+			padding = pages.padding(), gap = theme.space.lg })
+		pages.header(scroll.instance, { name = "VaultHeading", titleName = "MasterVaultTitle", title = "Master Vault",
+			caption = "Your Markdown notes and the bundled starter library.", layoutOrder = 1 })
+		local controls = P.column(scroll.instance, { name = "VaultBrowseControls", auto = "Y", size = UDim2.new(1, 0, 0, 0),
+			gap = theme.space.sm, layoutOrder = 3 })
 		local pagination = P.row(scroll.instance, { name = "VaultPagination", auto = "Y", size = UDim2.new(1, 0, 0, 0),
 			gap = theme.space.xs, layoutOrder = 4 })
 		local status = P.text(pagination, { name = "VaultBrowseStatus", text = resultText, role = "small",
 			color = theme.color.textSecondary, auto = "Y", wrap = true, size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 1 })
 		local rows = P.column(scroll.instance, { name = "VaultNotes", auto = "Y", size = UDim2.new(1, 0, 0, 0),
-			gap = theme.space.sm, layoutOrder = 5 })
+			gap = theme.space.none, layoutOrder = 5 })
 		P.field(controls, { name = "VaultSearch", placeholder = "Search titles, tags and note text", text = state.query, layoutOrder = 1,
 			onChange = function(text, field)
 				if #text > SEARCH_LIMIT or not util.validUtf8(text) or text:find("%z") then
@@ -95,7 +92,7 @@ return function(env)
 		project.shell.Visible = state.scope == "project"
 		local function filter(name, key, options, order)
 			P.button(filters, { name = name, text = labelOf(options, state[key]), variant = "secondary", size = "sm",
-				icon = "chevron", tight = true, layoutOrder = order,
+				trailing = "chevron", layoutOrder = order,
 				onClick = function(button)
 					overlay.menu({ target = button.instance, options = options, onSelect = function(value)
 						if destroyed then return end
@@ -111,6 +108,12 @@ return function(env)
 		local function syncBusy()
 			if previous then previous.setEnabled(not loading and #state.back > 0) end
 			if more then more.setEnabled(not loading and nextOffset ~= nil) end
+			-- One page needs no pager. Settled only between loads, so typing a search does
+			-- not blink the buttons in and out.
+			if previous and more and not loading then
+				local paged = #state.back > 0 or nextOffset ~= nil
+				previous.instance.Visible, more.instance.Visible = paged, paged
+			end
 			if refresh then refresh.setEnabled(not loading) end
 			if create then create.setEnabled(writable) end
 			if import then import.setEnabled(writable) end
@@ -140,20 +143,20 @@ return function(env)
 			status.Text = resultText
 			if #page.items == 0 then
 				local localNotes = state.origin == "notes" and state.query == "" and state.kind == "" and state.status == ""
-				local empty = C.emptyState(rows, { icon = localNotes and "book" or "search",
-					title = localNotes and "No saved notes in this scope" or "No matching notes",
-					description = localNotes and writable and "Create a note or import a Markdown file."
-						or "Try a broader scope or a different search." })
-				empty.Name = "VaultEmpty"
+				pages.empty(rows, { name = "VaultEmpty", text = localNotes
+					and ("No saved notes in this scope." .. (writable and " Create a note or import a Markdown file." or ""))
+					or "No matching notes. Try a broader scope or a different search." })
+				return
 			end
+			local list = pages.list(rows, { name = "VaultNoteList" })
 			for index, document in ipairs(page.items) do
 				local id = document.id
-				local row = P.rowButton(rows, { name = "VaultNote_" .. tostring(index), vertical = true, auto = "Y",
-					size = UDim2.new(1, 0, 0, 0), padding = theme.space.md, gap = theme.space.xs,
-					bg = theme.color.surface, stroke = true, radius = theme.radius.md, layoutOrder = index, onClick = function() open(id) end })
+				local row = list.row(function(host, order)
+					return P.rowButton(host, { name = "VaultNote_" .. tostring(index), vertical = true, auto = "Y",
+						size = UDim2.new(1, 0, 0, 0), padding = theme.space.md, gap = theme.space.xxs,
+						radius = theme.radius.md, layoutOrder = order, onClick = function() open(id) end })
+				end)
 				local title = P.row(row.row, { auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 1 })
-				local icon = P.frame(title, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 })
-				icons.draw(document.readOnly and "book" or "document", icon, theme.size.icon, theme.color.textSecondary)
 				P.text(title, { text = document.title, role = "bodyStrong", auto = "Y", wrap = true,
 					size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 2 })
 				local chevron = P.frame(title, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 3 })
@@ -161,7 +164,8 @@ return function(env)
 				if document.description and document.description ~= "" then P.text(row.row, { text = document.description,
 					role = "small", color = theme.color.textSecondary, auto = "Y", wrap = true, layoutOrder = 2 }) end
 				local meta = P.row(row.row, { auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 3 })
-				P.badge(meta, { text = labelOf(STATUSES, document.status), tone = STATUS_TONES[document.status], layoutOrder = 1 })
+				P.text(meta, { name = "VaultNoteStatus", text = labelOf(STATUSES, document.status), role = "caption", auto = "X",
+					color = theme.toneColor(STATUS_TONES[document.status] or "neutral"), layoutOrder = 1 })
 				P.text(meta, { text = (document.readOnly and "Starter library" or "My Vault") .. " · " .. scopeLabel(document)
 					.. " · " .. labelOf(KINDS, document.kind), role = "caption", color = theme.color.textTertiary,
 					auto = "Y", wrap = true, size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 2 })

@@ -1,0 +1,118 @@
+-- The parts every panel page shares: its header, its empty state and its list.
+--
+-- A page is a title, an optional line saying what it is for, then the content. The
+-- panels used to build that opening themselves and no two agreed on the type size or
+-- the inset, so moving between them read as moving between applications.
+return function(env)
+	local theme = env.require("ui/theme")
+
+	local P = env.require("ui/primitives")
+
+	local M = {}
+
+	-- The inset of a scrolling page, one value on every side.
+	function M.padding()
+		return theme.space.lg
+	end
+
+	-- props: name, title, titleName, caption, captionName, layoutOrder. Returns
+	-- { root, title, caption }.
+	function M.header(parent, props)
+		local root = P.column(parent, {
+			name = props.name or "PageHeader",
+			size = UDim2.new(1, 0, 0, 0),
+			auto = "Y",
+			gap = theme.space.xxs,
+			layoutOrder = props.layoutOrder,
+		})
+		local title = P.text(root, {
+			name = props.titleName or "PageTitle",
+			text = tostring(props.title or ""),
+			role = "title",
+			wrap = true,
+			auto = "Y",
+			layoutOrder = 1,
+		})
+		local caption
+		if props.caption then
+			caption = P.text(root, {
+				name = props.captionName or "PageCaption",
+				text = tostring(props.caption),
+				role = "small",
+				color = theme.color.textSecondary,
+				wrap = true,
+				auto = "Y",
+				maxSize = Vector2.new(theme.size.reading, math.huge),
+				layoutOrder = 2,
+			})
+		end
+		return { root = root, title = title, caption = caption }
+	end
+
+	-- One plain sentence where the content would be, and at most one way forward.
+	-- props: name, text, layoutOrder, action, actionName, onAction.
+	function M.empty(parent, props)
+		local root = P.column(parent, {
+			name = props.name or "Empty",
+			size = UDim2.new(1, 0, 0, 0),
+			auto = "Y",
+			gap = theme.space.md,
+			layoutOrder = props.layoutOrder,
+		})
+		P.text(root, {
+			name = "EmptyText",
+			text = tostring(props.text or ""),
+			role = "small",
+			color = theme.color.textSecondary,
+			wrap = true,
+			auto = "Y",
+			layoutOrder = 1,
+		})
+		if props.action then
+			P.button(root, {
+				name = props.actionName or "EmptyAction",
+				text = props.action,
+				variant = "secondary",
+				size = "sm",
+				layoutOrder = 2,
+				onClick = props.onAction,
+			})
+		end
+		return root
+	end
+
+	-- A single surface that holds rows, instead of one bordered card per row. Add
+	-- rows in order through `row`, which draws the hairline between two of them.
+	function M.list(parent, props)
+		props = props or {}
+		local root = P.column(parent, {
+			name = props.name or "List",
+			size = UDim2.new(1, 0, 0, 0),
+			auto = "Y",
+			gap = theme.space.none,
+			bg = theme.color.surfaceRaised,
+			radius = theme.radius.lg,
+			padding = theme.space.xxs,
+			layoutOrder = props.layoutOrder,
+		})
+		P.stroke(root, theme.color.borderSubtle)
+		local handle = { root = root, count = 0 }
+		-- Calls `build(parent, layoutOrder)`, with a rule above every row but the first.
+		function handle.row(build)
+			handle.count = handle.count + 1
+			if handle.count > 1 then
+				local rule = P.frame(root, {
+					name = "Rule",
+					size = UDim2.new(1, 0, 0, theme.stroke.hair),
+					padding = { x = theme.space.md },
+					layoutOrder = handle.count * 2 - 1,
+				})
+				P.divider(rule, {}).Size = UDim2.fromScale(1, 1)
+			end
+			return build(root, handle.count * 2)
+		end
+		return handle
+	end
+
+	return M
+end

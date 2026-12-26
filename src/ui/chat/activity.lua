@@ -39,7 +39,7 @@ return function(env)
 			button.BackgroundTransparency = 1
 			button.Size = UDim2.new(1, 0, 0, math.max(theme.size.row, responsive.minTarget()))
 			button.LayoutOrder, button.Selectable = order or 1, true
-			Instance.new("UICorner", button).CornerRadius = UDim.new(0, theme.radius.sm)
+			Instance.new("UICorner", button).CornerRadius = UDim.new(0, theme.radius.md)
 			local stroke = Instance.new("UIStroke", button)
 			stroke.Color, stroke.Thickness = theme.color.borderSubtle, theme.stroke.hair
 			local row = P.row(button, { size = UDim2.fromScale(1, 1), gap = theme.space.sm,
@@ -49,7 +49,7 @@ return function(env)
 			local caret = icons.chevron(caretSlot, theme.size.icon, theme.color.textTertiary, "right")
 			if badgeName then
 				local badge = P.frame(row, { name = badgeName, size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 2 })
-				icons.draw(icon, badge, theme.size.icon, theme.color.accent)
+				icons.draw(icon, badge, theme.size.icon, theme.color.textSecondary)
 			end
 			local titleHost, preview = row, nil
 			if withPreview then
@@ -74,7 +74,7 @@ return function(env)
 				open = value
 				if changed then changed(open) end
 				body.Visible = open
-				P.animate(head.caret, "hover", { Rotation = open and 0 or -90 })
+				P.animate(head.caret, "slide", { Rotation = open and 0 or -90 })
 			end
 			body.Visible = false
 			head.root.Activated:Connect(function()

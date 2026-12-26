@@ -10,6 +10,7 @@ return function(env)
 	local sessions = env.require("agent/session")
 	local P = env.require("ui/primitives")
 	local theme = env.require("ui/theme")
+	local page = env.require("ui/panels/page")
 	local preview = env.require("ui/mod_preview")
 	local overlay = env.require("ui/overlay")
 	local M = {}
@@ -19,28 +20,26 @@ return function(env)
 		local queueRefresh, cancelRefresh
 		local currentView, selectedPanel, liveRecord, metrics, tabs = nil, app.modPanelSelection, nil, {}, {}
 		local scroll = P.scroll(parent, { name = "UiModsWorkspace", size = UDim2.fromScale(1, 1),
-			padding = { x = theme.space.lg, y = theme.space.xl }, alignX = "Center" })
+			padding = page.padding() })
 		local workspace = P.column(scroll.instance, { name = "UiModsWorkspaceBody", auto = "Y",
-			size = UDim2.new(1, 0, 0, 0), maxSize = Vector2.new(theme.size.readingMedium, math.huge), gap = theme.space.lg })
-		local overview = P.card(workspace, { name = "UiModsOverview", padding = theme.space.xl, gap = theme.space.md, layoutOrder = 1 })
+			size = UDim2.new(1, 0, 0, 0), gap = theme.space.lg })
+		local overview = P.column(workspace, { name = "UiModsOverview", auto = "Y", size = UDim2.new(1, 0, 0, 0),
+			gap = theme.space.md, layoutOrder = 1 })
 		local stateRow = P.row(overview, { name = "UiModsWorkspaceState", auto = "Y", gap = theme.space.xs,
-			size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
+			size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
 		local dot = P.statusDot(stateRow, { layoutOrder = 1 })
 		local status = P.text(stateRow, { name = "UiModsWorkspaceStatus", text = "Loading mods…", role = "caption",
 			color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, -theme.size.dot - theme.space.xs, 0, 0), layoutOrder = 2 })
-		local introduction = P.column(overview, { name = "UiModsWorkspaceIntro", auto = "Y", size = UDim2.new(1, 0, 0, 0),
-			gap = theme.space.hair, layoutOrder = 2 })
-		local title = P.text(introduction, { name = "UiModsTitle", text = "Mod workspace", role = "display", wrap = true,
-			auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
-		local description = P.text(introduction, { name = "UiModsWorkspaceDescription", text = "", role = "body",
-			color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
+		local introduction = page.header(overview, { name = "UiModsWorkspaceIntro", titleName = "UiModsTitle",
+			title = "Mod workspace", captionName = "UiModsWorkspaceDescription", caption = "", layoutOrder = 1 })
+		local title, description = introduction.title, introduction.caption
 		local warning = P.text(overview, { name = "UiModsWorkspaceNotice", text = "", role = "small", visible = false,
 			color = theme.toneColor("warn"), wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 3 })
 		local actions = P.row(overview, { name = "UiModsWorkspaceActions", auto = "Y", wrap = true,
 			size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 4 })
-		P.button(actions, { name = "ManageUiMods", text = "Manage UI mods", variant = "primary", layoutOrder = 1,
+		P.button(actions, { name = "ManageUiMods", text = "Manage UI mods", variant = "primary", size = "sm", layoutOrder = 1,
 			onClick = function() if alive and visible then app.showUiMods() end end })
-		local disable = P.button(actions, { name = "DisableWorkspaceMods", text = "Disable mods", variant = "secondary", layoutOrder = 2,
+		local disable = P.button(actions, { name = "DisableWorkspaceMods", text = "Disable mods", variant = "secondary", size = "sm", layoutOrder = 2,
 			onClick = function(button)
 				if not alive or not visible or disabling then return end
 				local found, session = pcall(sessions.current)
@@ -64,7 +63,7 @@ return function(env)
 		disable.instance.Visible = false
 		local panels = P.column(workspace, { name = "UiModsWorkspacePanels", auto = "Y", visible = false,
 			size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 2 })
-		local panelTitle = P.text(panels, { text = "Workspace panels", role = "heading", layoutOrder = 1 })
+		local panelTitle = P.text(panels, { text = "Workspace panels", role = "heading", auto = "Y", wrap = true, layoutOrder = 1 })
 		local navigation = P.row(panels, { name = "UiModPanelTabs", auto = "Y", wrap = true,
 			size = UDim2.new(1, 0, 0, 0), gap = theme.space.xs, layoutOrder = 2 })
 		local content = P.column(panels, { name = "UiModsWorkspaceContent", auto = "Y",
@@ -113,8 +112,9 @@ return function(env)
 			local safeMode = env.context.safeMode
 			disable.instance.Visible = not safeMode and (record ~= nil or state.selectedId ~= nil or run.busy == true)
 			panels.Visible = not safeMode and record ~= nil
-			title.Text = record and record.spec.name or "No active mod"
-			description.Text = record and (record.spec.description or "") or "Use a visual mod to change appearance or add panels. Use a script mod for custom controls and behavior."
+			title.Text = record and record.spec.name or "Mod workspace"
+			description.Text = record and (record.spec.description or "")
+				or "No mod is active. A visual mod changes appearance or adds panels. A script mod adds its own controls and behavior."
 			local stateText, tone = "", "neutral"
 			if safeMode then
 				title.Text = "Safe mode"

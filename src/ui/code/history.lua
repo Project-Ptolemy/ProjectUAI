@@ -35,10 +35,10 @@ return function(env)
 		local minimumTray = pathHeight + headingHeight + theme.text.mono.height * 2 + theme.space.sm * 2
 		local root, surface, surfaceScroll = common.surface(parent, { name = gameChanges and "GameChanges" or "SourceHistory", size = UDim2.fromScale(1, 1), clip = true },
 			function()
-				local header = common.barHeight() * 2 + theme.text.body.height + theme.text.caption.height * 3 + theme.space.md + theme.space.xl
+				local header = common.barHeight() * 2 + theme.text.body.height + theme.text.caption.height * 2 + common.captionHeight() + theme.space.xl
 				local review = common.barHeight() * 2 + theme.text.mono.height * 3
 				if gameChanges then
-					local fieldRow = math.max(common.pixels(58), common.controlHeight(), theme.text.small.height + theme.text.caption.height + theme.space.xs * 2)
+					local fieldRow = math.max(common.pixels(58), common.controlHeight(), theme.text.small.height + theme.space.xxs + theme.text.caption.height + theme.space.xs * 2)
 					review = math.max(review, minimumTray + fieldRow)
 				end
 				return math.max(common.pixels(360), header + review)
@@ -49,12 +49,12 @@ return function(env)
 		local remembered, filter, query, section, detailOpen, fieldIndex = {}, "all", "", "changes", false, 1
 		local resultText, paneWidth = "", nil
 		local selectField, sizeFields
-		local bar = common.toolbar(root)
+		local bar = common.toolbar(root, { divider = false })
 		local title = bar.add(gameChanges and "Game changes" or "History", function(button)
 			if gameChanges then return end
 			local options = {}; for _, doc in ipairs(store.list()) do options[#options + 1] = { label = doc.name, value = doc.id, selected = doc.id == store.activeId() } end
 			common.menu(button, "Script history", options, function(id) common.message(store.select(id)) end)
-		end, { flex = true, trailing = not gameChanges and "chevron" or false })
+		end, { flex = true, static = gameChanges, trailing = not gameChanges and "chevron" or false, name = "HistoryDocument" })
 		local saveButton, explorerButton, saveVersion
 		if gameChanges then
 			explorerButton = bar.add("Explorer", function() if navigate then navigate("Explorer") end end, { tight = true, name = "ChangesExplorer" })
@@ -69,27 +69,27 @@ return function(env)
 			end
 			saveButton = bar.add("Save version", saveVersion, { tight = true, name = "SaveSourceVersion" })
 		end
-		local captionHeight = theme.text.caption.height + theme.space.md
-		local caption = P.text(root, { name = "HistorySummary", text = "", role = "caption", color = theme.color.textSecondary, truncate = true,
-			position = UDim2.fromOffset(common.pixels(10), common.barHeight()), size = UDim2.new(1, -common.pixels(20), 0, captionHeight) })
+		local captionHeight = common.captionHeight()
+		local caption = P.text(root, { name = "HistorySummary", text = "", role = "caption", color = theme.color.textTertiary, truncate = true,
+			position = UDim2.fromOffset(common.textInset(), common.barHeight()), size = UDim2.new(1, -common.textInset() * 2, 0, captionHeight) })
+		P.frame(root, { name = "HistorySummaryRule", bg = theme.color.borderSubtle, position = UDim2.fromOffset(0, common.barHeight() + captionHeight - theme.stroke.hair), size = UDim2.new(1, 0, 0, theme.stroke.hair) })
 		local top = common.barHeight() + captionHeight
 		local body = P.frame(root, { name = "HistoryBody", position = UDim2.fromOffset(0, top), size = UDim2.new(1, 0, 1, -top), clip = true })
 		local timeline = P.frame(body, { name = "HistoryTimeline", clip = true })
 		local detail = P.frame(body, { name = "HistoryReview", clip = true })
 		local filters = tabs.new(timeline, { name = "HistoryFilters", size = UDim2.new(1, 0, 0, common.barHeight()), onSelect = function(id) filter = id; render() end })
-		local search = P.field(timeline, { name = "HistorySearch", placeholder = gameChanges and "Filter objects or fields" or "Filter versions", role = "small", onChange = function(text) query = text; if render then render() end end })
-		search.shell.Position, search.shell.Size = UDim2.fromOffset(theme.space.sm, common.barHeight() + theme.space.sm), UDim2.new(1, -theme.space.sm * 2, 0, common.barHeight())
-		local listTop = common.barHeight() * 2 + theme.space.lg
-		local list = common.virtualList(timeline, { name = "HistoryEntries", position = UDim2.fromOffset(0, listTop), size = UDim2.new(1, 0, 1, -listTop), rowHeight = common.pixels(58),
+		local searchTop = common.barHeight() + theme.space.xxs
+		common.filter(timeline, { name = "HistorySearch", placeholder = gameChanges and "Filter objects or fields" or "Filter versions", onChange = function(text) query = text; if render then render() end end }, searchTop)
+		local listTop = searchTop + common.controlHeight() + theme.space.sm
+		local list = common.virtualList(timeline, { name = "HistoryEntries", position = UDim2.fromOffset(0, listTop), size = UDim2.new(1, 0, 1, -listTop),
 			detail = function(item) return item.description end, meta = function(item) return item.meta end, metaWidth = common.pixels(70),
 			onSelect = function(item)
 				selectedId, detailOpen, resultText, fieldIndex = item.id, true, "", 1
 				if documentId then remembered[documentId] = selectedId end
 				render(); layout()
 			end })
-		local empty = P.text(timeline, { name = "HistoryEmpty", text = "", wrap = true, color = theme.color.textSecondary,
-			position = UDim2.fromOffset(common.pixels(18), listTop + common.pixels(24)), size = UDim2.new(1, common.pixels(-36), 0, common.pixels(110)) })
-		local actions = common.toolbar(detail, { name = "HistoryReviewActions", gap = 4, padding = 4 })
+		local empty = common.empty(timeline, { name = "HistoryEmpty", y = listTop + theme.space.xs })
+		local actions = common.toolbar(detail, { name = "HistoryReviewActions" })
 		local backButton = actions.add("", function() detailOpen = false; layout() end, { icon = "arrowLeft", iconOnly = true, name = "BackToHistory" })
 		local applyButton = actions.add(gameChanges and "Undo fields" or "Restore version", function()
 			if not selected then return end
@@ -125,22 +125,21 @@ return function(env)
 		end
 		local secondary = actions.add(gameChanges and "Reveal" or "Discard", secondaryAction,
 			{ name = gameChanges and "RevealChangedObject" or "DiscardSourceProposal", tight = true })
-		local heading = P.text(detail, { name = "HistoryReviewTitle", text = "Select an entry", role = "body", truncate = true, position = UDim2.fromOffset(theme.space.md, common.barHeight() + theme.space.sm), size = UDim2.new(1, -theme.space.md * 2, 0, theme.text.body.height) })
+		local heading = P.text(detail, { name = "HistoryReviewTitle", text = "Select an entry", role = "bodyStrong", truncate = true, position = UDim2.fromOffset(common.textInset(), common.barHeight() + theme.space.sm), size = UDim2.new(1, -common.textInset() * 2, 0, theme.text.body.height) })
 		local metadata = P.text(detail, { name = "HistoryReviewMetadata", text = "", role = "caption", wrap = true, color = theme.color.textSecondary,
-			position = UDim2.fromOffset(theme.space.md, common.barHeight() + theme.text.body.height + common.pixels(10)), size = UDim2.new(1, -theme.space.md * 2, 0, theme.text.caption.height * 2) })
+			position = UDim2.fromOffset(common.textInset(), common.barHeight() + theme.text.body.height + theme.space.sm), size = UDim2.new(1, -common.textInset() * 2, 0, theme.text.caption.height * 2) })
 		local notice = P.text(detail, { name = "HistoryReviewNotice", text = "", role = "caption", wrap = true, color = theme.color.warn })
 		local detailTabs = tabs.new(detail, { name = "HistoryReviewTabs", size = UDim2.new(1, 0, 0, common.barHeight()), onSelect = function(id) section = id; renderDetail() end })
 		local content = P.frame(detail, { name = "HistoryReviewContent", bg = theme.color.codeSurface, clip = true })
-		local reviewEmpty = P.text(detail, { name = "HistoryReviewEmpty", text = gameChanges and "Select an edit to inspect its before and after values." or "Select a version or proposal to review its changes.", wrap = true, color = theme.color.textSecondary,
-			position = UDim2.fromOffset(common.pixels(20), common.pixels(24)), size = UDim2.new(1, common.pixels(-40), 0, common.pixels(90)) })
+		local reviewEmpty = common.empty(detail, { name = "HistoryReviewEmpty", text = gameChanges and "Select an edit to see its before and after values." or "Select a version or proposal to review its changes.", y = theme.space.md })
 		local function fieldReview(batch)
 			local trayHeight = math.max(common.pixels(140), minimumTray)
 			local tray = P.frame(content, { name = "ChangedFieldValues", position = UDim2.new(0, 0, 1, -trayHeight), size = UDim2.new(1, 0, 0, trayHeight), bg = theme.color.codeSurface, clip = true })
-			local pathLabel = P.text(tray, { name = "ChangedFieldPath", text = "", role = "caption", color = theme.color.codeGutter, truncate = true, position = UDim2.fromOffset(common.pixels(10), 0), size = UDim2.new(1, common.pixels(-20), 0, pathHeight) })
+			local pathLabel = P.text(tray, { name = "ChangedFieldPath", text = "", role = "caption", color = theme.color.codeGutter, truncate = true, position = UDim2.fromOffset(common.textInset(), 0), size = UDim2.new(1, -common.textInset() * 2, 0, pathHeight) })
 			local beforeHost = P.frame(tray, { name = "BeforeField", position = UDim2.fromOffset(0, pathHeight), size = UDim2.new(0.5, common.pixels(-3), 1, -pathHeight), clip = true })
 			local afterHost = P.frame(tray, { name = "AfterField", position = UDim2.new(0.5, common.pixels(3), 0, pathHeight), size = UDim2.new(0.5, common.pixels(-3), 1, -pathHeight), clip = true })
-			P.text(beforeHost, { name = "BeforeFieldLabel", text = "Before", role = "caption", color = theme.color.codeRemoveText, position = UDim2.fromOffset(common.pixels(10), 0), size = UDim2.new(1, common.pixels(-20), 0, headingHeight) })
-			P.text(afterHost, { name = "AfterFieldLabel", text = "After", role = "caption", color = theme.color.codeAddText, position = UDim2.fromOffset(common.pixels(10), 0), size = UDim2.new(1, common.pixels(-20), 0, headingHeight) })
+			P.text(beforeHost, { name = "BeforeFieldLabel", text = "Before", role = "caption", color = theme.color.codeRemoveText, position = UDim2.fromOffset(common.textInset(), 0), size = UDim2.new(1, -common.textInset() * 2, 0, headingHeight) })
+			P.text(afterHost, { name = "AfterFieldLabel", text = "After", role = "caption", color = theme.color.codeAddText, position = UDim2.fromOffset(common.textInset(), 0), size = UDim2.new(1, -common.textInset() * 2, 0, headingHeight) })
 			local beforeValues = P.frame(beforeHost, { position = UDim2.fromOffset(0, headingHeight), size = UDim2.new(1, 0, 1, -headingHeight), clip = true })
 			local afterValues = P.frame(afterHost, { position = UDim2.fromOffset(0, headingHeight), size = UDim2.new(1, 0, 1, -headingHeight), clip = true })
 			local fieldsList
@@ -160,7 +159,7 @@ return function(env)
 				local after = preview.new(afterValues, afterValue(item.record) .. (item.record.uncertain and ("\n" .. tostring(item.record.reason or "The final value could not be read.")) or ""), "AfterValue")
 				valuePreview = { destroy = function() before.destroy(); after.destroy() end }
 			end
-			fieldsList = common.virtualList(content, { name = "ChangedFields", size = UDim2.new(1, 0, 1, -trayHeight), rowHeight = common.pixels(58), detail = function(item) return item.description end, onSelect = function(item) selectField(item.index) end })
+			fieldsList = common.virtualList(content, { name = "ChangedFields", size = UDim2.new(1, 0, 1, -trayHeight), detail = function(item) return item.description end, onSelect = function(item) selectField(item.index) end })
 			selectField(fieldIndex)
 			sizeFields = function()
 				local height = math.min(trayHeight, math.max(minimumTray, common.pixels(100), content.AbsoluteSize.Y * 0.46))
@@ -176,7 +175,9 @@ return function(env)
 		renderDetail = function()
 			if not handle.alive or not handle.visible then return end
 			local hasSelection = selected ~= nil
-			actions.root.Visible, heading.Visible, metadata.Visible, content.Visible, reviewEmpty.Visible = hasSelection, hasSelection, hasSelection, hasSelection, not hasSelection
+			actions.root.Visible, heading.Visible, metadata.Visible, content.Visible = hasSelection, hasSelection, hasSelection, hasSelection
+			-- An empty timeline already explains itself; do not ask for a selection too.
+			reviewEmpty.Visible = not hasSelection and #list.items > 0
 			detailTabs.root.Visible = hasSelection and not gameChanges
 			secondary.instance.Visible = hasSelection and (gameChanges or selected.proposal ~= nil)
 			notice.Visible = false
@@ -189,7 +190,7 @@ return function(env)
 			local message = resultText
 			if gameChanges then
 				local batch = selected.batch
-				metadata.Text = timestamp(batch.at) .. " · " .. batch.origin .. "\n" .. #batch.records .. " fields · " .. batch.status
+				metadata.Text = timestamp(batch.at) .. " · " .. batch.origin .. "\n" .. util.pluralise(#batch.records, "field") .. " · " .. batch.status
 				applyButton.setEnabled(batch.status == "applied")
 				if batch.status == "partial" and message == "" then message = "Some final values are unknown. Inspect the recorded fields." end
 			else
@@ -202,8 +203,8 @@ return function(env)
 			local detailTop = common.barHeight() + theme.text.body.height + theme.text.caption.height * 2 + theme.space.xl
 			notice.Text, notice.Visible = message, message ~= ""
 			if message ~= "" then
-				local height = math.max(theme.text.caption.height + theme.space.sm, P.measureText(message, { role = "caption", width = math.max(common.pixels(80), detail.AbsoluteSize.X - theme.space.md * 2) }).Y + theme.space.sm)
-				notice.Position, notice.Size = UDim2.fromOffset(theme.space.md, detailTop), UDim2.new(1, -theme.space.md * 2, 0, height)
+				local height = math.max(theme.text.caption.height + theme.space.sm, P.measureText(message, { role = "caption", width = math.max(common.pixels(80), detail.AbsoluteSize.X - common.textInset() * 2) }).Y + theme.space.sm)
+				notice.Position, notice.Size = UDim2.fromOffset(common.textInset(), detailTop), UDim2.new(1, -common.textInset() * 2, 0, height)
 				detailTop = detailTop + height
 			end
 			detailTabs.root.Position = UDim2.fromOffset(0, detailTop)
@@ -261,7 +262,7 @@ return function(env)
 				caption.Text = util.pluralise(counts.all, "edit") .. " · " .. counts.applied .. " can be undone · Local properties and attributes"
 				filters.set({ { id = "all", label = "All " .. counts.all }, { id = "applied", label = "Undoable " .. counts.applied }, { id = "undone", label = "Undone " .. counts.undone } }, filter)
 			else
-				caption.Text = counts.versions .. " versions · " .. counts.proposals .. " proposals" .. (store.active() and (" · Current r" .. store.active().revision) or "")
+				caption.Text = util.pluralise(counts.versions, "version") .. " · " .. util.pluralise(counts.proposals, "proposal") .. (store.active() and (" · Current r" .. store.active().revision) or "")
 				filters.set({ { id = "all", label = "All " .. counts.all }, { id = "versions", label = "Versions " .. counts.versions }, { id = "proposals", label = "Proposals " .. counts.proposals } }, filter)
 			end
 			selected = nil; for _, item in ipairs(items) do if item.id == selectedId then selected = item; break end end
@@ -269,7 +270,7 @@ return function(env)
 			for _, item in ipairs(items) do item.selected = item.id == selectedId end
 			list.set(items, true)
 			empty.Visible = #items == 0
-			empty.Text = (query ~= "" or filter ~= "all") and "No matching entries. Try another filter." or gameChanges and "No field edits yet.\n\nProperty and attribute edits appear here with their before and after values." or "No versions yet.\n\nEdit this script or save a named version to start its history."
+			empty.Text = (query ~= "" or filter ~= "all") and "No matching entries. Try another filter." or gameChanges and "No edits yet. Property and attribute changes appear here with their before and after values." or documentId and "No versions yet. Edit this script or save a version to start its history." or "Open a script to see its history."
 			if not selected then detailOpen = false end
 			renderDetail(); layout()
 		end
@@ -282,7 +283,7 @@ return function(env)
 			local width = math.max(common.pixels(240), math.min(root.AbsoluteSize.X - common.pixels(380), paneWidth or root.AbsoluteSize.X * 0.32))
 			timeline.Visible, detail.Visible = wide or not detailOpen, wide or detailOpen
 			timeline.Size = wide and UDim2.new(0, width, 1, 0) or UDim2.fromScale(1, 1)
-			detail.Position, detail.Size = UDim2.fromOffset(wide and width + theme.space.xs or 0, 0), UDim2.new(1, wide and -width - theme.space.xs or 0, 1, 0)
+			detail.Position, detail.Size = UDim2.fromOffset(wide and width + theme.stroke.hair or 0, 0), UDim2.new(1, wide and -width - theme.stroke.hair or 0, 1, 0)
 			backButton.instance.Visible = not wide
 			divider.root.Position, divider.root.Size = UDim2.fromOffset(width, 0), UDim2.new(0, theme.space.xs, 1, 0)
 			divider.root.Visible = wide and handle.visible

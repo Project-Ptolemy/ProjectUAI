@@ -38,11 +38,11 @@ return function(env)
 		local avatar = P.frame(parent, {
 			name = "ProfileAvatar",
 			size = UDim2.fromOffset(diameter, diameter),
-			bg = theme.color.accentSurface,
+			bg = theme.color.surfaceActive,
 			radius = diameter / 2,
 			layoutOrder = order,
 		})
-		P.stroke(avatar, theme.color.accentBorder)
+		P.stroke(avatar, theme.color.border)
 		local fallback = P.text(avatar, {
 			name = "AvatarInitial",
 			text = identity.initial,
@@ -105,7 +105,7 @@ return function(env)
 		local identity = M.identity()
 		local identityHeight = math.max(theme.size.profileAvatarLarge,
 			theme.text.title.height + theme.text.caption.height + theme.space.hair)
-		local providerHeight = theme.text.caption.height + theme.space.xs * 2
+		local providerHeight = theme.text.caption.height
 		local height = identityHeight + providerHeight + theme.space.sm * 3
 		return {
 			isHeader = true,
@@ -152,15 +152,12 @@ return function(env)
 				local provider = P.row(header, {
 					name = "ProfileProviderCard",
 					size = UDim2.new(1, 0, 0, providerHeight),
-					bg = theme.color.surface,
-					radius = theme.radius.sm,
-					padding = { x = theme.space.sm },
-					gap = theme.space.sm,
+					gap = theme.space.xs,
 					layoutOrder = 2,
 				})
 				P.text(provider, {
 					text = "Provider",
-					role = "overline",
+					role = "caption",
 					color = theme.color.textTertiary,
 					auto = "X",
 					layoutOrder = 1,

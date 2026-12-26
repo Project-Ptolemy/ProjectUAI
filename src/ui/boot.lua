@@ -89,8 +89,6 @@ return function(env)
 		local outline = Instance.new("UIStroke", card)
 		outline.Color, outline.Thickness = COLOR.border, 1
 		M.card = card
-		local accent = frame(card, "BootAccent", COLOR.accent)
-		accent.Size = UDim2.new(1, 0, 0, 2)
 		local mark = frame(card, "BootBrand")
 		mark.Size, mark.Position = UDim2.fromOffset(32, 32), UDim2.fromOffset(18, 19)
 		pcall(function() env.require("ui/brand").draw(mark, 32) end)
@@ -116,14 +114,14 @@ return function(env)
 			label.Position, label.Size = UDim2.fromOffset(0, 9), UDim2.new(1, 0, 0, 15)
 			stages[index] = { slot = slot, bar = bar, label = label }
 		end
-		local facts = frame(card, "BootFacts", COLOR.raised)
-		facts.Position, facts.Size = UDim2.fromOffset(12, 183), UDim2.new(1, -24, 0, 32); corner(facts, 7)
+		local facts = frame(card, "BootFacts")
+		facts.Position, facts.Size = UDim2.fromOffset(18, 183), UDim2.new(1, -36, 0, 32)
 		M.pulse = frame(facts, "BootActivity", COLOR.accent)
-		M.pulse.Position, M.pulse.Size = UDim2.fromOffset(10, 13), UDim2.fromOffset(6, 6); corner(M.pulse, 3)
+		M.pulse.Position, M.pulse.Size = UDim2.fromOffset(0, 13), UDim2.fromOffset(6, 6); corner(M.pulse, 3)
 		M.count = text(facts, "BootCount", 11, COLOR.dim)
-		M.count.Position, M.count.Size = UDim2.fromOffset(23, 0), UDim2.new(1, -88, 1, 0)
+		M.count.Position, M.count.Size = UDim2.fromOffset(14, 0), UDim2.new(1, -72, 1, 0)
 		M.elapsed = text(facts, "BootElapsed", 11, COLOR.dim)
-		M.elapsed.Position, M.elapsed.Size = UDim2.new(1, -60, 0, 0), UDim2.new(0, 50, 1, 0)
+		M.elapsed.Position, M.elapsed.Size = UDim2.new(1, -50, 0, 0), UDim2.new(0, 50, 1, 0)
 		M.elapsed.TextXAlignment = Enum.TextXAlignment.Right
 		M.note = text(card, "BootNote", 11, COLOR.dim)
 		M.note.Position, M.note.Size = UDim2.fromOffset(18, 226), UDim2.new(1, -36, 0, 31)
@@ -134,7 +132,7 @@ return function(env)
 		close.BackgroundColor3, close.TextColor3 = COLOR.raised, COLOR.text
 		close.Font, close.TextSize, close.BorderSizePixel = Enum.Font.GothamMedium, 12, 0
 		close.Visible, close.Selectable = false, true
-		corner(close, 7)
+		corner(close, 10)
 		close.Activated:Connect(M.destroy)
 		M.close = close
 		layout = function()
@@ -160,7 +158,7 @@ return function(env)
 				stage.slot.Position = UDim2.fromOffset(18 + (index - 1) * (segmentWidth + 8), short and 117 or 145)
 				stage.slot.Size = UDim2.fromOffset(index == 3 and math.max(1, cardWidth - 52 - segmentWidth * 2) or segmentWidth, 26)
 			end
-			facts.Position = UDim2.fromOffset(12, short and 149 or 183)
+			facts.Position = UDim2.fromOffset(18, short and 149 or 183)
 			close.Position = UDim2.fromOffset(18, short and 184 or 268)
 			card.Size = UDim2.fromOffset(cardWidth, cardHeight)
 			card.Position = UDim2.new(0.5, 0, 1, -math.min(24, math.max(8, height * 0.03)))

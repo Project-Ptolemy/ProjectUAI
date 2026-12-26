@@ -56,8 +56,8 @@ return function(env)
 		layer.Active, layer.Selectable = false, false
 		local currentLine = P.frame(layer, { name = "SourceCurrentLine", bg = theme.color.codeBar, zIndex = 5, visible = false })
 		currentLine.Active, currentLine.Selectable = false, false
-		local gutter = P.frame(scroll.instance, { name = "Gutter", bg = theme.color.codeBar, zIndex = 8 })
-		P.frame(gutter, { name = "GutterRule", size = UDim2.new(0, theme.stroke.hair, 1, 0), position = UDim2.new(1, -theme.stroke.hair, 0, 0), bg = theme.color.codeBorder, zIndex = 9 })
+		-- Opaque so long lines scroll underneath it, but the same surface as the source.
+		local gutter = P.frame(scroll.instance, { name = "Gutter", bg = theme.color.codeSurface, zIndex = 8 })
 		local caret = P.frame(scroll.instance, { name = "SourceCaret", bg = theme.color.codeText, size = UDim2.fromOffset(2, role.height), zIndex = 7, visible = false })
 		caret.Active, caret.Selectable = false, false
 		handle.box, handle.scroll = box, scroll.instance
@@ -111,6 +111,11 @@ return function(env)
 			if box.CursorPosition > 0 then view.cursor, view.selection = box.CursorPosition, box.SelectionStart end
 			view.x, view.y = scroll.instance.CanvasPosition.X, scroll.instance.CanvasPosition.Y
 		end
+		local function countText()
+			if searchState.query == "" then return "" end
+			if #searchState.items == 0 then return "No matches" end
+			return searchState.current .. " of " .. #searchState.items .. (searchState.complete == false and "+ (limit reached)" or "")
+		end
 		local function matchCount()
 			local cursor = math.max(1, box.CursorPosition)
 			searchState.current = 0
@@ -118,7 +123,7 @@ return function(env)
 				if match.first <= cursor and match.after >= cursor then searchState.current = i; break end
 				if match.first > cursor then break end
 			end
-			if findCount then findCount.Text = searchState.current .. " / " .. #searchState.items .. (searchState.complete == false and "+ matches (limit)" or " matches") end
+			if findCount then findCount.Text = countText() end
 		end
 		local function firstMatch(offset)
 			local low, high = 1, #searchState.items + 1
@@ -351,7 +356,7 @@ return function(env)
 				for i, match in ipairs(result.items) do if match.first < before then current = i else break end end
 			else for i, match in ipairs(result.items) do if match.first >= cursor then current = i; break end end end
 			local match = result.items[current]; searchState.current = match and current or 0
-			if findCount then findCount.Text = searchState.current .. " / " .. #result.items .. (result.complete and " matches" or "+ matches (limit)") end
+			if findCount then findCount.Text = countText() end
 			if not match then draw(); return nil, "No match" end
 			handle.gotoLine(codeText.lineAt(cache.starts, match.first)); box.SelectionStart, box.CursorPosition = match.first, match.after
 			draw(); return true
@@ -385,22 +390,29 @@ return function(env)
 			return line, codeText.column(box.Text, cache and cache.starts[line] or 1, offset)
 		end
 		findBar = P.frame(root, { name = "EditorFind", size = UDim2.new(1, 0, 0, common.barHeight() * 2), bg = theme.color.codeBar, visible = false, zIndex = 10 })
-		findCount = P.text(findBar, { name = "FindMatchCount", text = "0 matches", role = "caption", truncate = true, zIndex = 11 })
+		P.frame(findBar, { name = "FindRule", size = UDim2.new(1, 0, 0, theme.stroke.hair), position = UDim2.new(0, 0, 1, -theme.stroke.hair), bg = theme.color.codeBorder })
+		findCount = P.text(findBar, { name = "FindMatchCount", text = "", role = "caption", color = theme.color.codeGutter, truncate = true, zIndex = 11 })
 		local function findNext(backwards)
 			local ok, why = handle.find(findField.get(), backwards)
 			if not ok then common.message(nil, why) end
 		end
-		findField = P.field(findBar, { name = "FindSourceText", placeholder = "Find in this file", role = "small", onSubmit = function() findNext(false) end })
+		findField = P.field(findBar, { name = "FindSourceText", placeholder = "Find in this file", role = "small", padX = theme.space.sm, onSubmit = function() findNext(false) end })
 		local previous = common.button(findBar, { name = "FindPrevious", text = "", icon = "arrowLeft", tight = true, fill = true, variant = "ghost", onClick = function() findNext(true) end })
 		local nextButton = common.button(findBar, { name = "FindNext", text = "", icon = "arrowRight", tight = true, fill = true, variant = "ghost", onClick = function() findNext(false) end })
 		local close = common.button(findBar, { name = "CloseFind", text = "", icon = "close", tight = true, fill = true, variant = "ghost", onClick = function() handle.closeFind() end })
 		local caseButton, wordButton
-		caseButton = common.button(findBar, { name = "FindCaseSensitive", text = "Aa: on", tight = true, onClick = function()
-			searchState.options.caseSensitive = not searchState.options.caseSensitive; caseButton.setText(searchState.options.caseSensitive and "Aa: on" or "Aa: off"); findNext(false)
-		end })
-		wordButton = common.button(findBar, { name = "FindWholeWord", text = "Word: off", tight = true, onClick = function()
-			searchState.options.wholeWord = not searchState.options.wholeWord; wordButton.setText(searchState.options.wholeWord and "Word: on" or "Word: off"); findNext(false)
-		end })
+		-- An option that is on is filled, like every other selected control.
+		local function option(name, text, key)
+			local button
+			button = common.button(findBar, { name = name, text = text, fill = true, tight = true, variant = searchState.options[key] and "secondary" or "ghost", onClick = function()
+				searchState.options[key] = not searchState.options[key]
+				button.setVariant(searchState.options[key] and "secondary" or "ghost")
+				if findField.get() ~= "" then findNext(false) end
+			end })
+			return button
+		end
+		caseButton = option("FindCaseSensitive", "Match case", "caseSensitive")
+		wordButton = option("FindWholeWord", "Whole word", "wholeWord")
 		local function layoutFind()
 			local target, gap, padding = common.controlHeight(), common.gap(), common.inset()
 			local height = common.barHeight() * 2
@@ -409,11 +421,11 @@ return function(env)
 			local top = math.max(theme.space.xxs, math.floor((common.barHeight() - target) / 2))
 			local buttons = { previous, nextButton, close }
 			local actionsWidth = (target + gap) * #buttons + padding
-			local caseWidth = math.max(common.pixels(76), common.buttonWidth("Aa: off", { tight = true }))
-			local wordWidth = math.max(common.pixels(82), common.buttonWidth("Word: off", { tight = true }))
+			local caseWidth = common.buttonWidth("Match case", { tight = true })
+			local wordWidth = common.buttonWidth("Whole word", { tight = true })
 			caseButton.instance.Position, caseButton.instance.Size = UDim2.new(1, -padding - wordWidth - gap - caseWidth, 0, common.barHeight() + top), UDim2.fromOffset(caseWidth, target)
 			wordButton.instance.Position, wordButton.instance.Size = UDim2.new(1, -padding - wordWidth, 0, common.barHeight() + top), UDim2.fromOffset(wordWidth, target)
-			findCount.Position, findCount.Size = UDim2.fromOffset(padding, common.barHeight()), UDim2.new(1, -padding * 2 - wordWidth - caseWidth - gap * 2, 0, common.barHeight())
+			findCount.Position, findCount.Size = UDim2.fromOffset(common.textInset(), common.barHeight()), UDim2.new(1, -padding - common.textInset() - wordWidth - caseWidth - gap * 2, 0, common.barHeight())
 			findField.shell.Position, findField.shell.Size = UDim2.fromOffset(padding, top), UDim2.new(1, -padding - actionsWidth, 0, target)
 			for index, button in ipairs(buttons) do
 				button.instance.Position = UDim2.new(1, -padding - target * (#buttons + 1 - index) - gap * (#buttons - index), 0, top)

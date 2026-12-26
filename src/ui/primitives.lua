@@ -317,7 +317,7 @@ return function(env)
 		})
 		P.text(holder, {
 			text = tostring(props.title or ""),
-			role = "label",
+			role = "heading",
 			color = theme.color.text,
 			auto = "Y",
 			wrap = true,
@@ -356,12 +356,11 @@ return function(env)
 				text = theme.color.textOnAccent, stroke = nil, font = "bodyStrong",
 			}
 		end,
-		-- No fill at rest, only a hairline. A dark-grey fill on a dark-grey panel adds
-		-- a rectangle without adding contrast; the outline is what says "control".
+		-- One step above a card with a hairline, so it reads as a key to press.
 		secondary = function()
 			return {
-				bg = nil, bgHover = theme.color.surfaceHover, bgPress = theme.color.surfaceActive,
-				text = theme.color.text, stroke = theme.color.border, font = "bodyStrong",
+				bg = theme.color.surfaceOverlay, bgHover = theme.color.surfaceActive, bgPress = theme.color.border,
+				text = theme.color.text, stroke = theme.color.borderSubtle, font = "bodyStrong",
 			}
 		end,
 		ghost = function()
@@ -703,7 +702,7 @@ return function(env)
 
 		local function paint()
 			local target = props.bg
-			if handle.selected then target = props.bgSelected or theme.color.surfaceActive end
+			if handle.selected then target = props.bgSelected or theme.color.surfaceSelected end
 			if handle.enabled and (hovered or focused) and not handle.selected then target = props.bgHover or theme.color.surfaceHover end
 			if handle.enabled and pressed then target = props.bgPress or theme.color.surfaceActive end
 			local motion = pressed and "press" or "hover"
@@ -959,7 +958,7 @@ return function(env)
 				theme.text.caption.height + theme.space.hair * 2)),
 			auto = "XY",
 			bg = props.bg or theme.toneSurface(tone),
-			radius = theme.radius.sm,
+			radius = theme.radius.xs + theme.space.hair,
 			gap = theme.space.xxs,
 			padding = { x = theme.space.xs, y = theme.space.hair },
 			layoutOrder = props.layoutOrder,

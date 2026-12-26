@@ -6,6 +6,9 @@ return function(env)
 		{ key = "P", id = "search", label = "Search conversations", display = "Ctrl+Shift+P", shift = true },
 		{ key = "Comma", id = "settings", label = "Open settings", display = "Ctrl+," },
 		{ key = "L", id = "focus", label = "Focus message", display = "Ctrl+L" },
+		{ key = "O", id = "outline", label = "Conversation outline", display = "Ctrl+Shift+O", shift = true },
+		{ key = "Up", id = "promptPrevious", label = "Previous prompt", display = "Ctrl+Up" },
+		{ key = "Down", id = "promptNext", label = "Next prompt", display = "Ctrl+Down" },
 	}
 	function M.resolve(key, modifiers, state)
 		modifiers, state = modifiers or {}, state or {}

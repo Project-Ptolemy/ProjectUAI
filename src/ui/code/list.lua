@@ -16,9 +16,17 @@ return function(env)
 		if horizontal then scroll.instance.ScrollingDirection = Enum.ScrollingDirection.XY end
 		if options.bg then scroll.instance.BackgroundColor3, scroll.instance.BackgroundTransparency = options.bg, 0 end
 		local labelHeight, detailHeight = theme.textRole(options.role or "small").height, theme.text.caption.height
-		local textHeight = options.detail and labelHeight + detailHeight + theme.space.xs * 2 or labelHeight + theme.space.xxs * 2
+		local textHeight = options.detail and labelHeight + theme.space.xxs + detailHeight + theme.space.xs * 2 or labelHeight + theme.space.xxs * 2
 		local rowHeight = math.max(options.rowHeight or common.pixels(options.detail and 50 or options.dense and 28 or 34), options.passive and 1 or responsive.minTarget(), textHeight)
 		local chevronWidth = math.max(common.pixels(24), responsive.minTarget())
+		-- The chevron glyph, not its larger hit target, sits on the text edge.
+		local chevronLead = math.floor((chevronWidth - theme.size.icon) / 2)
+		local iconAdvance = theme.size.icon + theme.space.xs
+		-- Source lines run edge to edge; every other row is inset like a control.
+		local flush = options.passive or options.role == "mono"
+		local inset = flush and 0 or common.inset()
+		local trim = flush and theme.size.scrollbar or inset * 2
+		local hoverColor = options.hoverColor or theme.color.surfaceRaised
 		local list = { root = scroll.instance, items = {}, rows = {}, selected = 1, visible = true, rowHeight = rowHeight }
 		local alive, rendering, contentWidth, measurements = true, false, 0, {}
 		local function indent(item) return math.max(0, options.indent and options.indent(item) or 0) * theme.space.lg end
@@ -32,7 +40,7 @@ return function(env)
 				nextMeasurements[key] = width; return width
 			end
 			for index, item in ipairs(list.items) do
-				local left = theme.space.sm + indent(item) + (options.chevron and chevronWidth or 0) + (options.icon and theme.size.icon + theme.space.xs or 0)
+				local left = theme.space.sm + inset * 2 + indent(item) + (options.chevron and chevronWidth - chevronLead or 0) + ((options.icon or options.glyph) and iconAdvance or 0)
 				local width = measure(labelOf(item, index), options.role or "small") + (options.meta and (options.metaWidth or common.pixels(60)) + theme.space.xs or 0)
 				if options.detail then width = math.max(width, measure(options.detail(item, index) or "", "caption")) end
 				contentWidth = math.max(contentWidth, left + width + theme.space.lg + theme.size.scrollbar)
@@ -42,12 +50,44 @@ return function(env)
 		local function key(item, index)
 			return options.key and options.key(item, index) or item.id or item.instanceId or item.path or item.key or item.more or (tostring(index) .. ":" .. tostring(item.label))
 		end
-		local function paint(row)
-			local selected = row.item and row.item.selected
-			local background = row.item and (row.item.background or (options.background and options.background(row.item)))
-			row.button.instance.BackgroundColor3 = selected and theme.color.surfaceSelected or (row.hovered or row.focused) and (options.hoverColor or theme.color.surfaceHover) or background or theme.color.surfaceHover
-			row.button.instance.BackgroundTransparency = (selected or row.hovered or row.focused or background) and 0 or 1
-			row.mark.Visible = selected == true
+		-- Rebound rows are set directly. Only a pointer, focus or selection change on the
+		-- same entry animates, and a rebind during that motion has to replace its tween.
+		local function paint(row, animated)
+			local item, target = row.item, row.button.instance
+			local selected = item and item.selected
+			local active = (row.hovered or row.focused) and not (item and item.inert)
+			local background = item and (item.background or (options.background and options.background(item)))
+			local color = selected and theme.color.surfaceSelected or active and hoverColor or background or hoverColor
+			local transparency = (selected or active or background) and 0 or 1
+			local now = clock.ms()
+			if animated or now < (row.motionUntil or 0) then
+				if animated then row.motionUntil = now + 250 end
+				P.animate(target, animated and "hover" or "instant", { BackgroundColor3 = color, BackgroundTransparency = transparency })
+			else target.BackgroundColor3, target.BackgroundTransparency = color, transparency end
+			if row.focused and not row.outline and not flush then row.outline = P.stroke(target, theme.color.accent) end
+			if row.outline then row.outline.Transparency = row.focused and 0 or 1 end
+			row.wasSelected = selected == true
+		end
+		local function slotFill(slot)
+			local mark = theme.size.icon + theme.space.xxs
+			local fill = P.frame(slot, { name = "SlotFill", size = UDim2.fromOffset(mark, mark), anchor = Vector2.new(0.5, 0.5), position = UDim2.fromScale(0.5, 0.5), radius = theme.radius.xs })
+			fill.BackgroundColor3 = theme.color.surfaceActive
+			local function show(visible) P.animate(fill, "hover", { BackgroundTransparency = visible and 0 or 1 }) end
+			slot.MouseEnter:Connect(function() show(true) end)
+			slot.MouseLeave:Connect(function() show(false) end)
+			slot.SelectionGained:Connect(function() show(true) end)
+			slot.SelectionLost:Connect(function() show(false) end)
+		end
+		local function paintGlyph(row, name, left)
+			for key, glyph in pairs(row.glyphs) do glyph.Visible = key == name end
+			if not name then return end
+			local glyph = row.glyphs[name]
+			if not glyph then
+				glyph = P.frame(row.button.instance, { name = "RowGlyph", size = UDim2.fromOffset(theme.size.icon, theme.size.icon) })
+				icons.draw(name, glyph, theme.size.icon, name == "folder" and theme.color.textSecondary or theme.color.textTertiary)
+				row.glyphs[name] = glyph
+			end
+			glyph.Position = UDim2.fromOffset(left, math.floor((rowHeight - theme.size.icon) / 2))
 		end
 		local function activate(row)
 			if row.pressed and row.pressed ~= row.key then row.pressed = nil; return end
@@ -62,15 +102,15 @@ return function(env)
 			elseif options.onSelect then options.onSelect(item, row.index, row.button) end
 		end
 		local function createRow()
-			local row = {}
+			local row = { glyphs = {} }
 			local button = Instance.new("TextButton", list.root)
 			button.Name, button.Text, button.AutoButtonColor = "VirtualRow", "", false
 			button.BackgroundTransparency, button.BorderSizePixel = 1, 0
 			button.Active, button.Selectable, button.ClipsDescendants = not options.passive, not options.passive, true
+			if not flush then P.corner(button, theme.radius.sm) end
 			local label = P.text(button, { name = "Label", text = "", role = options.role or "small", truncate = not horizontal })
 			label.Active = false
 			row.button = { instance = button, label = label, setText = function(value) label.Text = tostring(value) end }
-			row.mark = P.frame(button, { name = "SelectedMark", size = UDim2.new(0, 2, 1, 0), bg = theme.color.accent, visible = false })
 			if options.detail then row.detail = P.text(button, { name = "Detail", text = "", role = "caption", color = theme.color.textSecondary, truncate = true }); row.detail.Active = false end
 			if options.meta then row.meta = P.text(button, { name = "Meta", text = "", role = "caption", color = theme.color.textTertiary, align = "Right", truncate = true }); row.meta.Active = false end
 			if options.value then row.value = P.text(button, { name = "Value", text = "", role = "small", truncate = true }); row.value.Active = false end
@@ -86,6 +126,7 @@ return function(env)
 				expand.Name, expand.Text, expand.AutoButtonColor = "ChevronSlot", "", false
 				expand.BackgroundTransparency, expand.BorderSizePixel, expand.ZIndex = 1, 0, button.ZIndex + 2
 				expand.Active, expand.Selectable = true, true
+				slotFill(expand)
 				row.chevronSlot, row.chevronIcon = expand, icons.draw("chevron", expand, theme.size.icon, theme.color.textSecondary)
 				row.chevronIcon.AnchorPoint = Vector2.new(0.5, 0.5); row.chevronIcon.Position = UDim2.fromScale(0.5, 0.5)
 				expand.InputBegan:Connect(function(input)
@@ -101,11 +142,13 @@ return function(env)
 				-- A sibling of the row, not a child of it, so removing an entry cannot
 				-- also select it. Mirrors the chevron slot on the opposite edge.
 				local close = Instance.new("TextButton", list.root)
-				close.Name, close.Text, close.AutoButtonColor = "RowClose", "×", false
-				close.Font, close.TextSize, close.TextColor3 = theme.text.small.font, theme.text.small.size + 3, theme.color.textSecondary
+				close.Name, close.Text, close.AutoButtonColor = "RowClose", "", false
 				close.BackgroundTransparency, close.BorderSizePixel, close.ZIndex = 1, 0, button.ZIndex + 2
 				close.Active, close.Selectable = true, true
 				row.closeSlot = close
+				slotFill(close)
+				local glyph = icons.draw(options.closeIcon or "close", close, theme.size.icon, theme.color.textTertiary)
+				glyph.AnchorPoint, glyph.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 				close.InputBegan:Connect(function(input)
 					if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then row.closePressed = row.key end
 				end)
@@ -115,10 +158,10 @@ return function(env)
 					if row.item and options.onClose then options.onClose(row.item, row.index, row.button) end
 				end)
 			end
-			button.MouseEnter:Connect(function() row.hovered = not options.passive; paint(row) end)
-			button.MouseLeave:Connect(function() row.hovered = false; paint(row) end)
-			button.SelectionGained:Connect(function() row.focused = true; paint(row); if row.item and options.onFocus then options.onFocus(row.item) end end)
-			button.SelectionLost:Connect(function() row.focused = false; paint(row) end)
+			button.MouseEnter:Connect(function() row.hovered = not options.passive; paint(row, not options.passive) end)
+			button.MouseLeave:Connect(function() row.hovered = false; paint(row, not options.passive) end)
+			button.SelectionGained:Connect(function() row.focused = true; paint(row, true); if row.item and options.onFocus then options.onFocus(row.item) end end)
+			button.SelectionLost:Connect(function() row.focused = false; paint(row, true) end)
 			button.InputBegan:Connect(function(input)
 				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then row.pressed = row.key end
 			end)
@@ -148,14 +191,15 @@ return function(env)
 				if not row then row = createRow(); list.rows[slot] = row end
 				local index = first + slot - 1; local item = list.items[index]
 				local identity = item and key(item, index)
-				if row.key ~= identity then row.lastClick, row.lastKey, row.hovered = nil, nil, false end
+				local rebound = row.key ~= identity
+				if rebound then row.lastClick, row.lastKey, row.hovered = nil, nil, false end
 				row.item, row.index, row.key = item, index, identity
 				row.button.instance.Visible = item ~= nil
 				if row.chevronSlot then row.chevronSlot.Visible = false end
 				if row.closeSlot then row.closeSlot.Visible = false end
 				if item then
 					local top = (index - 1) * rowHeight
-					row.button.instance.Position, row.button.instance.Size = UDim2.fromOffset(0, top), UDim2.fromOffset(canvasWidth - theme.size.scrollbar, rowHeight)
+					row.button.instance.Position, row.button.instance.Size = UDim2.fromOffset(inset, top), UDim2.fromOffset(canvasWidth - trim, rowHeight)
 					row.button.instance.SelectionOrder = index
 					local left = theme.space.sm + indent(item)
 					local closeWidth = math.max(common.pixels(24), responsive.minTarget())
@@ -163,28 +207,42 @@ return function(env)
 					local rightReserve = closing and closeWidth or 0
 					if row.closeSlot then
 						row.closeSlot.Visible = closing
-						row.closeSlot.Position, row.closeSlot.Size = UDim2.fromOffset(canvasWidth - theme.size.scrollbar - closeWidth, top), UDim2.fromOffset(closeWidth, rowHeight)
+						row.closeSlot.Position, row.closeSlot.Size = UDim2.fromOffset(inset + canvasWidth - trim - closeWidth, top), UDim2.fromOffset(closeWidth, rowHeight)
 					end
 					if row.chevronSlot then
 						local state = options.chevron(item)
 						row.chevronSlot.Visible = state ~= nil
-						row.chevronSlot.Position, row.chevronSlot.Size = UDim2.fromOffset(left, top), UDim2.fromOffset(chevronWidth, rowHeight)
-						row.chevronIcon.Rotation = state == "open" and 0 or -90
-						left = left + chevronWidth
+						row.chevronSlot.Position, row.chevronSlot.Size = UDim2.fromOffset(inset + left - chevronLead, top), UDim2.fromOffset(chevronWidth, rowHeight)
+						local rotation = state == "open" and 0 or -90
+						if not rebound and row.chevronState ~= state then
+							row.chevronUntil = clock.ms() + 250
+							P.animate(row.chevronIcon, "hover", { Rotation = rotation })
+						elseif row.chevronIcon.Rotation ~= rotation then
+							if rebound and clock.ms() < (row.chevronUntil or 0) then P.animate(row.chevronIcon, "instant", { Rotation = rotation })
+							elseif rebound then row.chevronIcon.Rotation = rotation end
+						end
+						row.chevronState = state
+						-- A message row has no columns to line up with.
+						if not item.flat then left = left + chevronWidth - chevronLead end
+					end
+					if options.glyph then
+						paintGlyph(row, options.glyph(item), left)
+						if not item.flat then left = left + iconAdvance end
 					end
 					if row.iconImage then
 						local class = options.icon(item)
 						row.iconImage.Visible = class ~= nil
 						row.iconImage.Position = UDim2.fromOffset(left, math.floor((rowHeight - theme.size.icon) / 2))
 						if class then instanceIcons.paint(row.iconImage, class) end
-						left = left + theme.size.icon + theme.space.xs
+						if not item.flat then left = left + iconAdvance end
 					end
 					local metaWidth = row.meta and (options.metaWidth or common.pixels(60)) or 0
 					local label = row.button.label
 					label.RichText = options.richLabel ~= nil
 					label.Text = options.richLabel and options.richLabel(item, index) or labelOf(item, index)
 					label.TextColor3 = item.color or theme.color.text
-					label.Position = UDim2.fromOffset(left, row.detail and theme.space.xxs or 0)
+					local textTop = row.detail and math.floor((rowHeight - labelHeight - detailHeight - theme.space.xxs) / 2) or 0
+					label.Position = UDim2.fromOffset(left, textTop)
 					label.Size = UDim2.new(1, -left - theme.space.sm - metaWidth - (row.meta and theme.space.xs or 0) - rightReserve, 0, row.detail and labelHeight or rowHeight)
 					if row.value then
 						label.Size = UDim2.new(0.43, -left - theme.space.xs, 1, 0)
@@ -194,13 +252,13 @@ return function(env)
 					end
 					if row.detail then
 						row.detail.Text = options.detail(item, index) or ""
-						row.detail.Position, row.detail.Size = UDim2.fromOffset(left, rowHeight - detailHeight - theme.space.xxs), UDim2.new(1, -left - theme.space.sm - rightReserve, 0, detailHeight)
+						row.detail.Position, row.detail.Size = UDim2.fromOffset(left, textTop + labelHeight + theme.space.xxs), UDim2.new(1, -left - theme.space.sm - rightReserve, 0, detailHeight)
 					end
 					if row.meta then
 						row.meta.Text = options.meta(item, index) or ""
-						row.meta.Position, row.meta.Size = UDim2.new(1, -metaWidth - theme.space.sm - rightReserve, 0, row.detail and theme.space.xxs or 0), UDim2.fromOffset(metaWidth, row.detail and labelHeight or rowHeight)
+						row.meta.Position, row.meta.Size = UDim2.new(1, -metaWidth - theme.space.sm - rightReserve, 0, textTop), UDim2.fromOffset(metaWidth, row.detail and labelHeight or rowHeight)
 					end
-					paint(row)
+					paint(row, not rebound and row.wasSelected ~= (item.selected == true))
 				end
 			end
 			for slot = count + 1, #list.rows do
@@ -209,6 +267,12 @@ return function(env)
 				if list.rows[slot].closeSlot then list.rows[slot].closeSlot.Visible = false end
 			end
 			rendering = false
+		end
+		-- A sentence in place of rows, on the same text edge.
+		function list.setEmpty(text)
+			if not alive then return end
+			if text and not list.message then list.message = common.empty(list.root, { name = "ListEmpty", y = theme.space.xs }) end
+			if list.message then list.message.Text, list.message.Visible = text or "", text ~= nil end
 		end
 		function list.setVisible(visible)
 			if not alive then return end

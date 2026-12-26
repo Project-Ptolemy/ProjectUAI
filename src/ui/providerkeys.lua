@@ -53,7 +53,8 @@ return function(env)
 		modal.card.Name = "APIKeyManager"
 		local form = P.column(modal.content, { name = "KeyManagerContent", size = UDim2.new(1, 0, 0, 0),
 			auto = "Y", gap = theme.space.md, layoutOrder = 1 })
-		local storage = P.card(form, { name = "KeyStorageNotice", padding = theme.space.md, gap = theme.space.xs, layoutOrder = 0 })
+		local storage = P.column(form, { name = "KeyStorageNotice", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+			gap = theme.space.xs, layoutOrder = 0 })
 		local storageText = P.text(storage, { name = "KeyStorageSummary", text = "", role = "small", wrap = true,
 			auto = "Y", layoutOrder = 1 })
 		P.text(storage, { text = "Change this in Settings / Privacy. Other scripts sharing the executor can still intercept keys while they are in use.",
@@ -80,8 +81,9 @@ return function(env)
 		unsubscribeStorage = config.changed:connect(function(path)
 			if path == nil or path == "security" or path == "security.rememberCredentials" or path == "security.vault" then refreshStorage() end
 		end)
-		local routing = P.card(form, { name = "KeyRouting", padding = theme.space.md, gap = theme.space.sm, layoutOrder = 1 })
-		P.text(routing, { text = "How to use your keys", role = "label", wrap = true, auto = "Y", layoutOrder = 1 })
+		local routing = P.column(form, { name = "KeyRouting", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+			gap = theme.space.sm, padding = { y = theme.space.xs }, layoutOrder = 1 })
+		P.text(routing, { text = "How requests use your keys", role = "bodyStrong", wrap = true, auto = "Y", layoutOrder = 1 })
 		local modeControl, refresh
 		local notice = P.text(form, { name = "KeyManagerNotice", text = "", role = "small", wrap = true,
 			auto = "Y", color = theme.color.warn, layoutOrder = 2 })
@@ -110,11 +112,11 @@ return function(env)
 			role = "caption", color = theme.color.textTertiary, wrap = true, auto = "Y", layoutOrder = 4 })
 		local listHeader = P.row(form, { name = "KeyListHeader", size = UDim2.new(1, 0, 0, 0),
 			auto = "Y", wrap = true, gap = theme.space.sm, alignY = "Center", layoutOrder = 3 })
-		local count = P.text(listHeader, { name = "KeyCount", text = "", role = "label",
-			size = UDim2.fromOffset(0, theme.text.label.height), auto = "X", layoutOrder = 1 })
+		local count = P.text(listHeader, { name = "KeyCount", text = "", role = "bodyStrong",
+			size = UDim2.fromOffset(0, theme.text.bodyStrong.height), auto = "X", layoutOrder = 1 })
 		P.spacer(listHeader, { grow = true, size = UDim2.fromOffset(0, 1), layoutOrder = 2 })
 		local keyFilter, filterRows, cardRows = "", nil, {}
-		P.field(form, { name = "KeyFilter", placeholder = "Search key names or active / paused...", layoutOrder = 4,
+		local filterField = P.field(form, { name = "KeyFilter", placeholder = "Search key names or active / paused…", layoutOrder = 4,
 			onChange = function(text) keyFilter = text; if filterRows then filterRows() end end })
 		local entries = P.column(form, { name = "APIKeyEntries", size = UDim2.new(1, 0, 0, 0),
 			auto = "Y", gap = theme.space.sm, layoutOrder = 5 })
@@ -186,22 +188,20 @@ return function(env)
 				modeHelp.Text = #pool > 0 and active == 0 and "All keys are paused. Resume a key to send requests."
 					or "New requests take turns using active keys. Paused keys stay in this pool until you resume or remove them."
 			end
+			filterField.shell.Visible = #pool > 0
 			usageNodes, cardRows = {}, {}
 			for _, child in ipairs(entries:GetChildren()) do
 				if child:IsA("GuiObject") then child:Destroy() end
 			end
 			if #pool == 0 then
-				local empty = P.card(entries, { name = "NoAPIKeys", padding = theme.space.md, gap = theme.space.xs })
-				P.text(empty, { text = "No API keys yet", role = "label", auto = "Y", wrap = true, layoutOrder = 1 })
-				P.text(empty, { text = "Add a key to get started. You can add more whenever you need them.", role = "small",
-					color = theme.color.textSecondary, auto = "Y", wrap = true, layoutOrder = 2 })
+				P.text(entries, { name = "NoAPIKeys", text = "No API keys yet. Add one to get started.", role = "small",
+					color = theme.color.textSecondary, auto = "Y", wrap = true })
 			end
 			for index, entry in ipairs(pool) do
 				local slot, secret, name, paused = index, entry.key, entry.name, entry.paused
 				local chosen = mode == "single" and selected == slot
 				local card = P.card(entries, { name = "APIKey_" .. slot, padding = theme.space.md, gap = theme.space.sm,
-					bg = chosen and theme.color.accentSurface or theme.color.surfaceRaised,
-					strokeColor = chosen and theme.color.accent or theme.color.borderSubtle, layoutOrder = slot })
+					bg = chosen and theme.color.surfaceActive or theme.color.surfaceRaised, layoutOrder = slot })
 				cardRows[#cardRows + 1] = { card = card, name = label(entry, slot), state = paused and "paused" or "active" }
 				local head = P.row(card, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.sm, layoutOrder = 1 })
 				local identity = P.column(head, { size = UDim2.new(0, 0, 0, 0), auto = "Y", flex = "Fill",

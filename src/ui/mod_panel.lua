@@ -50,7 +50,7 @@ return function(env)
 					entry.label = label(card, "UiModNativeText_" .. controlId, item.value, "small", position)
 				elseif itemKind == "button" then
 					entry.control = P.button(card, { name = "UiModNativeButton_" .. controlId, text = item.value,
-						variant = "secondary", fill = true, size = "sm", layoutOrder = position, enabled = item.enabled,
+						variant = "secondary", size = "sm", layoutOrder = position, enabled = item.enabled,
 						onClick = function() trigger(controlId) end })
 				elseif itemKind == "toggle" then
 					entry.control = R.toggle(card, { name = "UiModNativeToggleRow_" .. controlId, label = item.text,

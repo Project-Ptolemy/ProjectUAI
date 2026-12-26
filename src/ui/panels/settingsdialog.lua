@@ -77,18 +77,19 @@ return function(env)
 			position = narrow and UDim2.new(0, 0, 0, stripHeight + theme.stroke.hair)
 				or UDim2.new(0, navWidth + theme.stroke.hair, 0, 0),
 		})
+		local function bodyInset() return narrow and theme.space.lg or theme.space.xl end
 		local searchHeight = math.max(theme.size.control, responsive.minTarget()) + theme.space.sm * 2
 		local body = P.scroll(bodyHolder, {
 			name = "PaneScroll",
 			size = UDim2.new(1, 0, 1, -searchHeight),
 			position = UDim2.fromOffset(0, searchHeight),
 			gap = theme.space.md,
+			-- The search bar above keeps clear of the close button, so the pane itself
+			-- can use the same inset on both sides.
 			padding = {
-				left = theme.space.lg,
-				-- Wide layouts put the close button over the top of this pane, so the first
-				-- row's right edge has to clear it.
-				right = narrow and theme.space.lg or closeInset,
-				top = theme.space.lg,
+				left = bodyInset(),
+				right = bodyInset(),
+				top = theme.space.sm,
 				bottom = theme.space.xl,
 			},
 		})
@@ -157,7 +158,7 @@ return function(env)
 			active = id
 			for key, row in pairs(rows) do
 				row.setSelected(key == id)
-				row.text.TextColor3 = (key == id) and theme.color.text or theme.color.textSecondary
+				P.animate(row.text, "hover", { TextColor3 = (key == id) and theme.color.text or theme.color.textSecondary })
 			end
 			local drafts, position
 			if cached[id] and cached[id].dirty then
@@ -166,7 +167,7 @@ return function(env)
 			end
 			if not cached[id] then
 				local column = P.column(body.instance, { name = "Pane_" .. id,
-					size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.md, layoutOrder = 1 })
+					size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xl, layoutOrder = 1 })
 				panes.render(id, column)
 				cached[id] = { column = column, position = position or Vector2.new(0, 0) }
 				if drafts then visitFields(column, function(field, key)
@@ -217,7 +218,7 @@ return function(env)
 			if not narrow then
 				P.text(nav.instance, {
 					name = "SettingsTitle", text = "Settings", role = "title",
-					size = UDim2.new(1, 0, 0, theme.text.title.height + theme.space.lg),
+					size = UDim2.new(1, 0, 0, theme.text.title.height + theme.space.sm * 2),
 					padding = { x = theme.space.sm, y = theme.space.sm },
 					layoutOrder = nextOrder(),
 				})
@@ -229,8 +230,8 @@ return function(env)
 					P.text(nav.instance, {
 						name = "Section_" .. section.title, text = section.title, role = "caption",
 						color = theme.color.textTertiary, truncate = true,
-						size = UDim2.new(1, 0, 0, theme.text.caption.height + theme.space.xs),
-						padding = { x = theme.space.xs, top = theme.space.xs }, layoutOrder = nextOrder(),
+						size = UDim2.new(1, 0, 0, theme.text.caption.height + theme.space.md + theme.space.xxs),
+						padding = { x = theme.space.sm, top = theme.space.md, bottom = theme.space.xxs }, layoutOrder = nextOrder(),
 					})
 				end
 				for _, entry in ipairs(section.panes) do
@@ -281,8 +282,11 @@ return function(env)
 				or UDim2.new(1, -(navWidth + theme.stroke.hair), 1, 0)
 			bodyHolder.Position = narrow and UDim2.new(0, 0, 0, stripHeight + theme.stroke.hair)
 				or UDim2.new(0, navWidth + theme.stroke.hair, 0, 0)
-			body.instance:FindFirstChildOfClass("UIPadding").PaddingRight = UDim.new(0, narrow and theme.space.lg or closeInset)
-			search.toolbar:FindFirstChildOfClass("UIPadding").PaddingRight = UDim.new(0, narrow and theme.space.sm or closeInset)
+			local bodyPadding = body.instance:FindFirstChildOfClass("UIPadding")
+			local searchPadding = search.toolbar:FindFirstChildOfClass("UIPadding")
+			bodyPadding.PaddingLeft, bodyPadding.PaddingRight = UDim.new(0, bodyInset()), UDim.new(0, bodyInset())
+			searchPadding.PaddingLeft = UDim.new(0, bodyInset())
+			searchPadding.PaddingRight = UDim.new(0, narrow and bodyInset() or closeInset)
 			if changed then
 				nav.instance.CanvasPosition = Vector2.new(0, 0)
 				renderNav()

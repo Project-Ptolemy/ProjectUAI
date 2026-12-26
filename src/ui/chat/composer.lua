@@ -97,38 +97,51 @@ return function(env)
 					or (composer.field and util.trim(composer.field.get()) ~= "")))
 			end
 		end
-		local providerNotice = P.column(shell, {
+		-- One quiet row: what is missing on the left, the way there on the right. On
+		-- a narrow window the instruction drops below that row and takes the full width.
+		local providerNotice = P.frame(shell, {
 			name = "ProviderSetupNotice", size = UDim2.new(1, -sideInset * 2, 0, 0),
 			position = UDim2.fromOffset(sideInset, topInset), visible = false,
-			bg = theme.color.warnSurface, radius = theme.radius.lg,
-			padding = theme.space.sm, gap = theme.space.xs,
+			bg = theme.color.surfaceRaised, radius = theme.radius.lg,
 		})
-		P.stroke(providerNotice, theme.color.warn)
 		local providerTitle = P.text(providerNotice, {
 			name = "ProviderSetupTitle", text = "Set up a provider to start chatting",
-			role = "bodyStrong", color = theme.color.text, wrap = true, layoutOrder = 1,
+			role = "label", color = theme.color.text, wrap = true,
 		})
 		local providerDescription = P.text(providerNotice, {
-			name = "ProviderSetupDescription", text = "", role = "small",
-			color = theme.color.textSecondary, wrap = true, layoutOrder = 2,
+			name = "ProviderSetupDescription", text = "", role = "caption",
+			color = theme.color.textSecondary, wrap = true,
 		})
 		local providerAction = P.button(providerNotice, {
 			name = "OpenProviderSetup", text = "Open Providers", variant = "primary", size = "sm",
-			fill = true, layoutOrder = 3,
+			width = math.ceil(P.measureText("Open Providers", { role = "small" }).X) + theme.space.md * 2 + theme.space.xxs,
 			onClick = function() env.require("ui/app").show("providers") end,
 		})
 		local function fitProviderNotice()
 			if not providerNotice.Visible then return 0 end
 			local measuredWidth = shell.AbsoluteSize.X > 0 and shell.AbsoluteSize.X or parent.AbsoluteSize.X
 			if measuredWidth <= 0 then measuredWidth = responsive.viewport.X end
-			local width = math.max(1, measuredWidth - sideInset * 2 - theme.space.sm * 2)
-			local titleHeight = math.ceil(P.measureText(providerTitle.Text, { role = "bodyStrong", width = width }).Y)
-			local descriptionHeight = math.ceil(P.measureText(providerDescription.Text, { role = "small", width = width }).Y)
-			providerTitle.Size = UDim2.new(1, 0, 0, titleHeight)
-			providerDescription.Size = UDim2.new(1, 0, 0, descriptionHeight)
-			providerAction.instance.Size = UDim2.new(1, 0, 0, math.max(theme.size.controlSmall, responsive.minTarget()))
-			local height = titleHeight + descriptionHeight + providerAction.instance.Size.Y.Offset
-				+ theme.space.sm * 2 + theme.space.xs * 2
+			local padX, padY, gap = theme.space.md, theme.space.sm, theme.space.md
+			local width = math.max(1, measuredWidth - sideInset * 2 - padX * 2)
+			local actionWidth = providerAction.instance.Size.X.Offset
+			local actionHeight = math.max(theme.size.controlSmall, responsive.minTarget())
+			local beside = math.max(1, width - actionWidth - gap)
+			local stacked = beside < theme.size.promptColumns * 0.75
+			local titleHeight = math.ceil(P.measureText(providerTitle.Text, { role = "label", width = beside }).Y)
+			local descriptionHeight = math.ceil(P.measureText(providerDescription.Text,
+				{ role = "caption", width = stacked and width or beside }).Y)
+			local textHeight = titleHeight + theme.space.hair + descriptionHeight
+			local headHeight = math.max(actionHeight, stacked and titleHeight or textHeight)
+			local top = padY + math.floor((headHeight - (stacked and titleHeight or textHeight)) / 2)
+			providerTitle.Position = UDim2.fromOffset(padX, top)
+			providerTitle.Size = UDim2.new(1, -padX * 2 - actionWidth - gap, 0, titleHeight)
+			providerDescription.Position = UDim2.fromOffset(padX,
+				stacked and padY + headHeight + theme.space.xxs or top + titleHeight + theme.space.hair)
+			providerDescription.Size = UDim2.new(1, -padX * 2 - (stacked and 0 or actionWidth + gap), 0, descriptionHeight)
+			providerAction.instance.Size = UDim2.fromOffset(actionWidth, actionHeight)
+			providerAction.instance.Position = UDim2.new(1, -padX - actionWidth, 0,
+				padY + math.floor((headHeight - actionHeight) / 2))
+			local height = padY * 2 + headHeight + (stacked and theme.space.xxs + descriptionHeight or 0)
 			providerNotice.Size = UDim2.new(1, -sideInset * 2, 0, height)
 			return height + theme.space.sm
 		end
@@ -220,7 +233,7 @@ return function(env)
 			for _, group in ipairs(sessions.groups()) do
 				options[#options + 1] = {
 					label = group.label,
-					value = "place:" .. tostring(group.placeId),
+					value = "folder:" .. tostring(group.id),
 					detail = util.pluralise(#group.sessions, "conversation"),
 					selected = group.current,
 				}
@@ -253,11 +266,18 @@ return function(env)
 								end
 							end,
 						})
-					elseif util.startsWith(tostring(value), "place:") then
-						local wanted = tostring(value):sub(7)
+					elseif util.startsWith(tostring(value), "folder:") then
+						-- By folder id: custom folders and Universal have no place id of their
+						-- own, so matching on that opened the wrong folder's conversation.
+						local wanted = tostring(value):sub(8)
 						for _, group in ipairs(sessions.groups()) do
-							if tostring(group.placeId) == wanted and group.sessions[1] then
-								env.require("ui/app").openSession(group.sessions[1].id)
+							if tostring(group.id) == wanted then
+								if group.sessions[1] then
+									env.require("ui/app").openSession(group.sessions[1].id)
+								else
+									overlay.toast("No conversations in " .. tostring(group.label) .. " yet.", "info", 2)
+								end
+								break
 							end
 						end
 					end
@@ -280,10 +300,10 @@ return function(env)
 		local function paintIsolate()
 			local session = sessions.current()
 			local on = session.ephemeral == true
-			isolateChip.instance.BackgroundColor3 = on and theme.color.accentSurface or theme.color.surface
+			isolateChip.setSelected(on)
 			if isolateChip.text then
 				isolateChip.text.Text = on and "isolated" or "worktree"
-				isolateChip.text.TextColor3 = on and theme.color.accentHot or theme.color.textSecondary
+				P.animate(isolateChip.text, "hover", { TextColor3 = on and theme.color.text or theme.color.textSecondary })
 			end
 		end
 		isolateChip = chip("isolate", "worktree", "worktree", 4, function()
@@ -339,7 +359,7 @@ return function(env)
 						end
 					end,
 				})
-				local leading = handle.icon("document", 1, theme.color.accent, theme.size.icon - theme.space.hair)
+				local leading = handle.icon("document", 1, theme.color.textSecondary, theme.size.icon - theme.space.hair)
 				local label = P.text(handle.row, {
 					text = entry.label,
 					role = "caption",
@@ -640,13 +660,13 @@ return function(env)
 		stopButton.instance.Visible = false
 		-- P.button creates its label from the initial text; queue updates reuse it.
 		--
-		-- The strip is tinted rather than ghosted because it is the one row above the
+		-- The strip is filled rather than ghosted because it is the one row above the
 		-- prompt that is not part of the draft: it belongs to the running turn. The dot
 		-- at the end carries the held state, which used to be a word in the label and
 		-- disappeared the moment the count changed.
 		local pendingButton = P.button(surface, {
 			name = "PendingMessages", text = "Queued messages", variant = "ghost", size = "sm", fill = true,
-			fillColor = theme.color.accentSurface, radius = theme.radius.md, align = "Left", padX = theme.space.sm,
+			fillColor = theme.color.surfaceOverlay, radius = theme.radius.md, align = "Left", padX = theme.space.sm,
 			onClick = function()
 				local session = sessions.threads[draftId]
 				if session then env.require("ui/chat/queue").open(session) end
@@ -707,14 +727,15 @@ return function(env)
 			onClick = function(handle)
 				local options = {
 					{ label = "Find in conversation", detail = "Search messages, replies and errors", value = "search" },
+					{ label = "Conversation outline", detail = "Jump to any prompt in this conversation", value = "outline", icon = "list" },
 					{ label = "Draft details", detail = env.require("runtime/text_metrics").label(composer.field.get()), value = "draft" },
-					{ label = "Chat loops", detail = "Status, quiz scores, and stop controls", value = "loops", icon = "sliders" },
+					{ label = "Chat loops", detail = "Status, quiz scores, and stop controls", value = "loops", icon = "refresh" },
 					{ label = "Prompt library", detail = "Explore, create, or diagnose", value = "prompts", icon = "spark" },
-					{ label = "Model and effort", detail = modelLabel.Text, value = "model", icon = "spark" },
-					{ label = "Permissions", detail = permissionLabel.Text, value = "permissions", icon = "sliders" },
-					{ label = contextRequested and "Hide context details" or "Show context details", value = "context", icon = "folder" },
-					{ label = "Context breakdown", detail = "What is filling the window", value = "context_inspect", icon = "folder" },
-					{ label = composer.expanded and "Compact input" or "Expand input", value = "expand", icon = "code" },
+					{ label = "Model and effort", detail = modelLabel.Text, value = "model", icon = "bot" },
+					{ label = "Permissions", detail = permissionLabel.Text, value = "permissions", icon = "shield" },
+					{ label = contextRequested and "Hide context details" or "Show context details", value = "context", icon = "info" },
+					{ label = "Context breakdown", detail = "What is filling the window", value = "context_inspect", icon = "chart" },
+					{ label = composer.expanded and "Compact input" or "Expand input", value = "expand", icon = "windowMaximize" },
 				}
 				if #composer.attachments > 0 then
 					options[#options + 1] = { label = "Attachments", detail = util.pluralise(#composer.attachments, "attachment"),
@@ -725,7 +746,7 @@ return function(env)
 				end
 				local convo = sessions.current()
 				if props.onRefresh then
-					options[#options + 1] = { label = "Refresh conversation", detail = "Redraw messages and live activity", value = "refresh", icon = "document" }
+					options[#options + 1] = { label = "Refresh conversation", detail = "Redraw messages and live activity", value = "refresh", icon = "refresh" }
 				end
 				if convo and #(convo.ctx.messages or {}) > 0 then
 					local rec = providers.active()
@@ -739,6 +760,7 @@ return function(env)
 				options[#options + 1] = { label = "Clear conversation", value = "clear", icon = "trash", tone = "bad" }
 				overlay.menu({ target = handle.instance, title = "Message options", options = options, onSelect = function(value)
 					if value == "search" then env.require("ui/chat/search").open(sessions.current())
+					elseif value == "outline" then env.require("ui/app").showOutline()
 					elseif value == "draft" then env.require("ui/chat/draft").open(composer, sessions.current())
 					elseif value == "prompts" then promptMenu(handle.instance)
 					elseif value == "attachments" then
@@ -901,7 +923,9 @@ return function(env)
 			providerTitle.Text = providers.count() == 0 and "Set up a provider to start chatting"
 				or (problem and util.startsWith(problem, "Select") and "Select a provider to start chatting"
 					or "Enable a provider to start chatting")
-			providerDescription.Text = problem and ("Sending is disabled. " .. problem) or ""
+			-- The title already says to set one up; the line under it says how.
+			providerDescription.Text = problem and ("Sending is disabled. "
+				.. problem:gsub("^Set up a provider before sending messages%.%s*", "")) or ""
 			composer.field.instance.PlaceholderText = problem and "Set up a provider before sending…"
 				or (composer.busy and "Queue a follow-up…" or props.placeholder or "Message UAI…")
 			if not record then

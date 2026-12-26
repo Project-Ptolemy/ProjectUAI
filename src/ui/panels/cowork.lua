@@ -7,6 +7,7 @@ return function(env)
 	local theme = env.require("ui/theme")
 	local P = env.require("ui/primitives")
 	local C = env.require("ui/controls")
+	local page = env.require("ui/panels/page")
 	local overlay = env.require("ui/overlay")
 	local bridge = env.require("net/bridge")
 	local sessions = env.require("agent/session")
@@ -21,16 +22,14 @@ return function(env)
 			name = "Cowork",
 			size = UDim2.new(1, 0, 1, 0),
 			gap = theme.space.lg,
-			padding = theme.space.lg,
+			padding = page.padding(),
 		})
 
-		P.sectionHeader(scroll.instance, {
+		page.header(scroll.instance, {
 			title = "Cowork",
-			description = mobile
-				and ("Start UAI Relay on this phone and the script pairs with it automatically, so long replies survive the "
-					.. "executor's request limit. Messages, tools, and permissions stay connected to this Roblox session.")
-				or ("Open UAI Bridge on this computer and click Start Cowork. The desktop app connects automatically. "
-					.. "Messages, tools, and permissions stay connected to this Roblox session."),
+			caption = mobile
+				and "Pair with UAI Relay on this phone. Messages, tools and permissions stay in this Roblox session."
+				or "Work from the UAI Bridge desktop app. Messages, tools and permissions stay in this Roblox session.",
 			layoutOrder = 1,
 		})
 
@@ -53,19 +52,23 @@ return function(env)
 		-- The companion relay is the mobile answer to the executor's request limit. It
 		-- is independent of the Cowork link, so it gets its own card, its own mode and
 		-- its own actions rather than sharing the desktop connection's controls.
-		local relayCard = P.card(container, { name = "RelayCompanion", layoutOrder = nextOrder(), gap = theme.space.sm })
-		P.text(relayCard, { text = "Mobile relay (companion app)", role = "label", layoutOrder = 1 })
-		P.text(relayCard, {
-			text = "Start UAI Relay on this phone. The script hands long provider requests to it, so the executor's request limit "
-				.. "cannot cut them off. Pairing is automatic; no token copying.",
-			role = "caption", wrap = true, auto = "Y", layoutOrder = 2 })
+		--
+		-- On a computer it comes last: the desktop app is what that page is about.
+		local relayCard = P.card(container, { name = "RelayCompanion", gap = theme.space.md,
+			layoutOrder = mobile and nextOrder() or order + 3 })
+		local relayIntro = P.column(relayCard, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xxs, layoutOrder = 1 })
+		P.text(relayIntro, { text = "Mobile relay (companion app)", role = "label", wrap = true, auto = "Y", layoutOrder = 1 })
+		P.text(relayIntro, {
+			text = "Start UAI Relay on the phone that runs this script. Long provider requests go through it, so the executor's "
+				.. "request limit cannot cut them off. Pairing is automatic; no token copying.",
+			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y", layoutOrder = 2 })
 		local relayRow = P.row(relayCard, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.sm, layoutOrder = 3 })
 		local relayDot = P.statusDot(relayRow, { diameter = theme.size.dot, color = theme.color.textTertiary, layoutOrder = 1 })
 		local relayText = P.text(relayRow, {
 			name = "RelayStatusText", text = "", role = "small", color = theme.color.text, wrap = true,
 			auto = "Y", size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 2 })
 		local relayDetail = P.text(relayCard, {
-			name = "RelayStatusDetail", text = "", role = "monoSmall", color = theme.color.textSecondary,
+			name = "RelayStatusDetail", text = "", role = "caption", color = theme.color.textTertiary,
 			wrap = true, auto = "Y", layoutOrder = 4 })
 		relayDetail.Size = UDim2.new(1, 0, 0, 0)
 		local function describeRelay()
@@ -85,10 +88,10 @@ return function(env)
 				relayText.Text = status.state == "searching" and "Looking for the companion app…"
 					or "Companion connection failed. Check the details below, then press Scan now."
 			end
-			local parts = { "port " .. tostring(status.port) }
-			if status.server ~= "" then parts[#parts + 1] = "server " .. status.server end
-			if #token > 10 then parts[#parts + 1] = "paired ···" .. token:sub(-4) end
-			if (status.placeId or 0) > 0 then parts[#parts + 1] = "place " .. tostring(status.placeId) end
+			local parts = { "Port " .. tostring(status.port) }
+			if status.server and status.server ~= "" then parts[#parts + 1] = "Server " .. tostring(status.server) end
+			if #token > 10 then parts[#parts + 1] = "Paired ···" .. token:sub(-4) end
+			if (status.placeId or 0) > 0 then parts[#parts + 1] = "Place " .. tostring(status.placeId) end
 			if status.error then parts[#parts + 1] = tostring(status.error) end
 			if status.kilo then parts[#parts + 1] = "Kilo: " .. status.kilo.state .. " - " .. status.kilo.message end
 			relayDetail.Text = table.concat(parts, "  ·  ")
@@ -131,20 +134,26 @@ return function(env)
 			relayCard.Destroying:Connect(function() unsubscribeConfig(); unsubscribeRelay() end)
 			return relayCard
 		end
-		local desktopCard = P.card(container, { name = "DesktopBridge", layoutOrder = nextOrder(), gap = theme.space.sm })
-		P.text(desktopCard, { text = "UAI Bridge desktop app", role = "label", layoutOrder = 1 })
-		P.text(desktopCard, { text = "Click Start Cowork in UAI Bridge.exe. This script connects automatically and reconnects when the app restarts.",
-			role = "caption", wrap = true, auto = "Y", layoutOrder = 2 })
-		local autoRow = P.row(desktopCard, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.sm, layoutOrder = 3 })
-		P.text(autoRow, { text = "Find desktop app automatically", role = "small", flex = "Fill", layoutOrder = 1 })
+		-- One card for the one connection: what it is, how it stands, what to do about
+		-- it, and whether to look for it.
+		local desktopCard = P.card(container, { name = "DesktopBridge", layoutOrder = nextOrder(), gap = theme.space.md })
+		local desktopIntro = P.column(desktopCard, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xxs, layoutOrder = 1 })
+		P.text(desktopIntro, { text = "UAI Bridge desktop app", role = "label", wrap = true, auto = "Y", layoutOrder = 1 })
+		P.text(desktopIntro, { text = "Click Start Cowork in UAI Bridge.exe. This script connects automatically and reconnects when the app restarts.",
+			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y", layoutOrder = 2 })
+		P.divider(desktopCard, { layoutOrder = 5 })
+		local autoRow = P.row(desktopCard, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.sm, layoutOrder = 6 })
+		P.text(autoRow, { text = "Find desktop app automatically", role = "small", size = UDim2.new(0, 0, 0, 0), auto = "Y",
+			wrap = true, flex = "Fill", layoutOrder = 1 })
 		local autoToggle = C.switch(autoRow, { value = config.get("bridge.autoDiscover", true) == true,
 			onChange = function(value) config.set("bridge.autoDiscover", value) end })
 		autoToggle.instance.Name = "AutoDiscoverDesktop"
 		autoToggle.instance.LayoutOrder = 2
 
-		local statusCard = P.card(container, { layoutOrder = nextOrder(), gap = theme.space.sm })
-
-		local statusRow = P.row(statusCard, {
+		local statusCard = desktopCard
+		local statusBlock = P.column(statusCard, { name = "StatusBlock", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+			gap = theme.space.xxs, layoutOrder = 3 })
+		local statusRow = P.row(statusBlock, {
 			name = "Status",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
@@ -168,11 +177,13 @@ return function(env)
 			layoutOrder = 2,
 		})
 
-		local detail = P.text(statusCard, {
+		-- Under the status text rather than under its dot.
+		local detail = P.text(statusBlock, {
 			name = "StatusDetail",
 			text = "",
-			role = "monoSmall",
-			color = theme.color.textSecondary,
+			role = "caption",
+			color = theme.color.textTertiary,
+			padding = { left = theme.size.dot + theme.space.sm },
 			wrap = true,
 			auto = "Y",
 			layoutOrder = 2,
@@ -195,51 +206,40 @@ return function(env)
 					or not caps.has("http") and "This host cannot connect to the desktop app because HTTP is unavailable."
 					or config.get("bridge.autoDiscover", true) ~= true and "Automatic desktop connection is off. Enable Find desktop app automatically to connect."
 					or "Cowork is disconnected. Choose Reconnect to look for the desktop app."
-				detail.Text = string.format("%s\nwould share: %s", status.url, shared.title)
+				detail.Text = string.format("Address: %s\nWill share: %s", status.url, shared.title)
 				return
 			end
 			if status.online then
 				dot.BackgroundColor3 = theme.color.success
 				statusText.Text = "Desktop app connected automatically. Cowork is ready."
-				detail.Text = string.format("%s\nsharing: %s\nqueued: %d", status.url, shared.title, status.queued or 0)
+				detail.Text = string.format("Address: %s\nSharing: %s", status.url, shared.title)
+				if (status.queued or 0) > 0 then detail.Text = detail.Text .. "\nQueued: " .. tostring(status.queued) end
 				if status.kilo then detail.Text = detail.Text .. "\nKilo: " .. status.kilo.state .. " - " .. status.kilo.message end
 				if status.cline then detail.Text = detail.Text .. "\nCline: " .. status.cline.state .. " - " .. status.cline.message end
 				return
 			end
 			dot.BackgroundColor3 = theme.color.warn
 			statusText.Text = "Desktop app found. Connecting to Cowork..."
-			detail.Text = string.format("%s\n%s", status.url, tostring(status.error or "no answer yet"))
+			detail.Text = string.format("Address: %s\n%s", status.url, tostring(status.error or "No answer yet"))
 		end
 
-		if not caps.has("http") then
-			local warning = P.text(statusCard, {
-				text = "This host has no HTTP transport, so the bridge cannot be reached from here at all.",
-				role = "caption",
-				color = theme.color.warn,
-				wrap = true,
-				auto = "Y",
-				layoutOrder = 4,
-			})
-			warning.Size = UDim2.new(1, 0, 0, 0)
-		end
-
-		local runtimeCard = P.card(container, { layoutOrder = nextOrder(), gap = theme.space.sm })
-		P.text(runtimeCard, { text = "Automatic runtime", role = "label", layoutOrder = 1 })
-		P.text(runtimeCard, { text = "Connecting to Cowork automatically selects Web for live replies. Disconnecting returns new requests to Game. Tools and permissions stay in Roblox.",
-			role = "caption", wrap = true, auto = "Y", layoutOrder = 2 })
-		runtimeText = P.text(runtimeCard, { name = "BridgeRuntimeStatus", text = "", role = "small", wrap = true, auto = "Y", layoutOrder = 3 })
-		P.text(runtimeCard, { text = "Bridge replies have no time limit. Use Stop to cancel a reply.", role = "caption", wrap = true, auto = "Y", layoutOrder = 4 })
+		local runtimeCard = P.card(container, { layoutOrder = nextOrder(), gap = theme.space.xxs })
+		P.text(runtimeCard, { text = "Automatic runtime", role = "label", wrap = true, auto = "Y", layoutOrder = 1 })
+		runtimeText = P.text(runtimeCard, { name = "BridgeRuntimeStatus", text = "", role = "small", wrap = true, auto = "Y", layoutOrder = 2 })
+		P.text(runtimeCard, { text = "Connecting to Cowork selects Web for live replies. Disconnecting returns new requests to Game. Tools and permissions stay in Roblox. "
+			.. "Bridge replies have no time limit. Use Stop to cancel a reply.",
+			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y", layoutOrder = 3 })
 		local buttons = P.row(statusCard, {
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
 			wrap = true,
 			gap = theme.space.sm,
-			layoutOrder = 3,
+			layoutOrder = 4,
 		})
 		reconnect = P.button(buttons, {
 			name = "Reconnect",
 			text = "Reconnect",
-			variant = "ghost",
+			variant = "secondary",
 			size = "sm",
 			layoutOrder = 1,
 			onClick = function()

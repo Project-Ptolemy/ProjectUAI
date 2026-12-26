@@ -6,7 +6,6 @@ return function(env)
 	local util = env.require("runtime/util")
 	local theme = env.require("ui/theme")
 	local responsive = env.require("ui/responsive")
-	local icons = env.require("ui/icons")
 	local dispose = env.require("runtime/dispose")
 	local P = env.require("ui/primitives")
 
@@ -184,6 +183,7 @@ return function(env)
 			name = props.name or "Slider",
 			size = UDim2.new(1, 0, 0, height),
 			layoutOrder = props.layoutOrder,
+			flex = props.flex,
 		})
 		local track = P.frame(shell, {
 			name = "Track",
@@ -452,17 +452,18 @@ return function(env)
 		local height = math.max(theme.size.tab,
 			math.max(responsive.minTarget(), theme.text.label.height) + theme.space.hair * 2)
 		local cap = segmentedWidth(props.options)
-		-- An inset well: the container is a step *below* whatever it sits on and has
-		-- no outline of its own, so the selected segment reads as raised out of it
-		-- rather than as one bordered box inside another.
+		-- An inset well: the container is a step *below* whatever it sits on, and the
+		-- selected segment is a plain fill raised out of it. Neither has an outline;
+		-- the only stroke a segment ever shows is keyboard focus. `fill` spreads the
+		-- segments across the parent instead of stopping at their natural width.
 		local row = P.row(parent, {
 			name = props.name or "Segmented",
 			-- An explicit width is an offset, because a scale width contributes
 			-- nothing to a parent that is sizing itself to its contents.
 			size = props.width and UDim2.fromOffset(props.width, height)
 				or UDim2.new(1, 0, 0, height),
-			maxSize = (not props.width) and Vector2.new(cap, math.huge) or nil,
-			bg = theme.color.surface,
+			maxSize = (not props.width and not props.fill) and Vector2.new(cap, math.huge) or nil,
+			bg = theme.color.canvas,
 			radius = theme.radius.md,
 			gap = theme.space.hair,
 			padding = theme.space.hair,
@@ -484,8 +485,7 @@ return function(env)
 					TextColor3 = (selected or active) and theme.color.text or theme.color.textSecondary,
 				})
 				P.animate(entry.outline, "hover", {
-					Color = entry.focused and theme.color.accent or theme.color.borderSubtle,
-					Transparency = (entry.focused or selected) and 0 or 1,
+					Transparency = entry.focused and 0 or 1,
 				})
 			end
 		end
@@ -496,7 +496,7 @@ return function(env)
 			button.Name = "Segment_" .. tostring(value)
 			button.Text = ""
 			button.AutoButtonColor = false
-			button.BackgroundColor3 = theme.color.surface
+			button.BackgroundColor3 = theme.color.surfaceActive
 			button.BackgroundTransparency = 1
 			button.BorderSizePixel = 0
 			button.Size = UDim2.new(0, 0, 1, 0)
@@ -511,12 +511,12 @@ return function(env)
 				truncate = true,
 				padding = { x = theme.space.xs },
 				role = "label",
-				color = theme.color.textTertiary,
+				color = value == props.value and theme.color.text or theme.color.textSecondary,
 				align = "Center",
 				size = UDim2.new(1, 0, 1, 0),
 			})
 
-			local outline = P.stroke(button, theme.color.borderSubtle)
+			local outline = P.stroke(button, theme.color.accent)
 			outline.Transparency = 1
 			local entry = { button = button, label = label, outline = outline }
 			handle.buttons[value] = entry
@@ -616,29 +616,23 @@ return function(env)
 		return row, value
 	end
 
+	-- One quiet sentence, an optional line of help and at most one action. The
+	-- wording carries the state, so there is no emblem and no heading above it.
 	function C.emptyState(parent, props)
 		props = props or {}
 		local column = P.column(parent, {
 			name = "Empty",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			gap = theme.space.sm,
+			gap = theme.space.xxs,
 			alignX = "Center",
 			padding = { y = theme.space.xxl, x = theme.space.lg },
 			layoutOrder = props.layoutOrder,
 		})
-		local emblem = P.frame(column, {
-			name = "Emblem",
-			size = UDim2.fromOffset(theme.size.controlLarge, theme.size.controlLarge),
-			bg = theme.color.surfaceRaised,
-			radius = theme.radius.lg,
-			layoutOrder = 1,
-		})
-		icons.draw(props.icon or "document", emblem, theme.size.iconLarge or theme.size.icon, theme.color.textSecondary)
 		P.text(column, {
 			text = tostring(props.title or ""),
 			layoutOrder = 2,
-			role = "bodyStrong",
+			role = "small",
 			color = theme.color.textSecondary,
 			align = "Center",
 			auto = "Y",

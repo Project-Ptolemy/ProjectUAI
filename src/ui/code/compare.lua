@@ -17,8 +17,8 @@ return function(env)
 		local list = common.virtualList(unified, { name = "UnifiedComparison", role = "mono", bg = theme.color.codeSurface, hoverColor = theme.color.codeBar,
 			label = function(row) return (row.kind == "add" and "+ " or row.kind == "remove" and "− " or "  ") .. row.text end,
 			onSelect = function(row) overlay.code({ title = row.kind .. " · line " .. tostring(row.newLine or row.oldLine), code = row.text, text = row.text }) end })
-		P.text(left, { text = "Before", role = "small", size = UDim2.new(1, 0, 0, theme.text.small.height) })
-		P.text(right, { text = "After", role = "small", size = UDim2.new(1, 0, 0, theme.text.small.height) })
+		P.text(left, { text = "Before", role = "small", color = theme.color.textSecondary, size = UDim2.new(1, 0, 0, theme.text.small.height) })
+		P.text(right, { text = "After", role = "small", color = theme.color.textSecondary, size = UDim2.new(1, 0, 0, theme.text.small.height) })
 		local beforeList = common.virtualList(left, { name = "BeforeComparison", role = "mono", bg = theme.color.codeSurface, hoverColor = theme.color.codeBar,
 			position = UDim2.fromOffset(0, theme.text.small.height), size = UDim2.new(1, 0, 1, -theme.text.small.height), label = function(row) return row.kind == "add" and " " or (row.kind == "remove" and "− " or "  ") .. tostring(row.oldLine) .. "  " .. row.text end,
 			onSelect = function(row) if row.kind ~= "add" then overlay.code({ title = "Before · line " .. tostring(row.oldLine), code = row.text }) end end })
@@ -32,17 +32,17 @@ return function(env)
 		local function layout() local wide = host.AbsoluteSize.X >= theme.size.codeWide - theme.space.lg * 2; unified.Visible, left.Visible, right.Visible = not wide, wide, wide end
 		host:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout); layout()
 		local current = 0
-		local nav = common.toolbar(modal.content); nav.root.LayoutOrder = 2
+		local nav = common.toolbar(modal.content, { divider = false }); nav.root.LayoutOrder = 2
 		local function nextHunk(delta)
 			if #comparison.hunks == 0 then return end
 			current = diff.nextHunk(current, delta, #comparison.hunks)
 			list.selected = comparison.hunks[current].first; list.move(0)
 			beforeList.selected, afterList.selected = list.selected, list.selected; beforeList.move(0); afterList.move(0)
 		end
-		nav.add("Previous", function() nextHunk(-1) end, { icon = "arrowLeft" })
-		nav.add("Next change", function() nextHunk(1) end, { icon = "arrowRight" })
-		nav.add("Copy changes", function() common.copy(diff.describe(comparison)) end, { name = "CopySourceChanges" })
-		nav.add("View", function(button) common.menu(button, "Complete source", { { label = "Before", value = "before" }, { label = "After", value = "after" } }, function(value) overlay.code({ title = value == "before" and "Before" or "After", code = value == "before" and before or after }) end) end, { flex = true })
+		nav.add("Previous", function() nextHunk(-1) end, { tight = true, enabled = #comparison.hunks > 0 })
+		nav.add("Next change", function() nextHunk(1) end, { tight = true, enabled = #comparison.hunks > 0 })
+		nav.add("Copy changes", function() common.copy(diff.describe(comparison)) end, { name = "CopySourceChanges", tight = true })
+		nav.add("View", function(button) common.menu(button, "Complete source", { { label = "Before", value = "before" }, { label = "After", value = "after" } }, function(value) overlay.code({ title = value == "before" and "Before" or "After", code = value == "before" and before or after }) end) end, { dropdown = true, right = true, tight = true })
 		local errorLabel = P.text(modal.content, { text = "", color = theme.color.warn, wrap = true, auto = "Y", layoutOrder = 3 })
 		common.button(modal.footer, { text = "Cancel", size = "sm", variant = "ghost", onClick = function() modal.close() end })
 		local applying = false

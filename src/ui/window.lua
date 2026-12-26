@@ -51,6 +51,7 @@ return function(env)
 		root.ClipsDescendants = true
 		P.corner(root, theme.radius.xl)
 		local outline = P.stroke(root, theme.color.border)
+		env.require("ui/season").outline(outline, theme.color.border)
 
 		-- No entrance scale or delayed group fade: rapid hide/show is synchronous,
 		-- and native text, selection and input geometry stay at their actual size.

@@ -101,7 +101,7 @@ case("setup masks native input, validates confirmation and preserves the exact p
 		check("setup explains verified migration", f.h.byName("VaultDescription").Text:find("existing keys", 1, true)
 			and f.h.byName("VaultDescription").Text:find("encrypted save is verified", 1, true))
 		local warning = assert(f.h.byName("VaultRecoveryWarning"))
-		check("setup prominently warns that the password cannot be recovered", f.h.byName("VaultRecoveryHeading").Text == "NO PASSWORD RECOVERY"
+		check("setup prominently warns that the password cannot be recovered", f.h.byName("VaultRecoveryHeading").Text == "No password recovery"
 			and f.h.byName("VaultRecoveryConsequences").Text:find("cannot recover your password", 1, true))
 		check("setup explains permanent vault key removal and re-entry", f.h.byName("VaultRecoveryConsequences").Text:find("permanently removes every API key saved in this vault", 1, true)
 			and f.h.byName("VaultRecoveryConsequences").Text:find("You must enter them again", 1, true))
@@ -307,7 +307,7 @@ case("unprotected storage requires its red explicit action and a verified save",
 			and f.vault.protection == "unprotected" and f.config.vaultStatus().ready and f.calls[#f.calls].name == "unprotected")
 		modal = picker.open(); f.h.settle(0.3)
 		check("unprotected users can return to password setup", f.h.byName("VaultPassword") ~= nil
-			and f.h.byName("VaultRecoveryHeading").Text == "NO PASSWORD RECOVERY")
+			and f.h.byName("VaultRecoveryHeading").Text == "No password recovery")
 		enter(f, f.password); click(f, "VaultSubmit")
 		check("successful password setup replaces the unprotected choice", modal.closed and f.vault.enabled and f.vault.protection == "password")
 		finish(f)

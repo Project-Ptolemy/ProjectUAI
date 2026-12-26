@@ -26,6 +26,7 @@ return function(env)
 			accent = "claude",
 			theme = "default",
 			seasonalThemes = true,
+			seasonalEffects = true,
 			layout = "auto",
 			panel = "chat",
 			fontScale = 1,

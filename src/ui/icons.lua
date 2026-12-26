@@ -56,7 +56,20 @@ return function(env)
 		signOut = "log-out",
 		ellipsis = "ellipsis",
 		spark = "sparkles",
+		moon = "moon-white",
 	}
+
+	-- Drawn by tools/draw_icons.js, one file per name. Without custom assets a glyph
+	-- borrows the nearest shape above; the seasonal ones have none and stay empty.
+	local DRAWN = {
+		message = "code", monitor = "terminal", plug = "branch", wrench = "worktree", bot = "spark",
+		palette = "sliders", target = "circleHollow", heart = "spark", gift = "spark", keyboard = "bars",
+		command = "search", graduation = "book", info = "circleHollow", shield = "check", eye = "circleHollow",
+		chart = "sliders", pencil = "document", download = "document", refresh = "worktree", list = "bars",
+		star = false, snowflake = false, ghost = false, leaf = false, feather = false, burst = false,
+		rainbow = false, tree = false, moon = false,
+	}
+	for name in pairs(DRAWN) do LUCIDE_MAP[name] = LUCIDE_MAP[name] or name end
 
 	local assetCache = {}
 
@@ -895,6 +908,17 @@ return function(env)
 		sliders = M.sliders, globe = M.globe, book = M.book, signOut = M.signOut,
 		ellipsis = M.ellipsis, brand = M.brand,
 	}
+
+	for name, fallback in pairs(DRAWN) do
+		M.byName[name] = function(parent, size, colour)
+			local tint = colour or theme.color.textSecondary
+			local asset = getCustomIcon(name)
+			if asset then
+				return makeCustom(parent, size, "Icon" .. name:sub(1, 1):upper() .. name:sub(2), asset, tint)
+			end
+			return fallback and M.byName[fallback](parent, size, tint) or nil
+		end
+	end
 
 	function M.draw(name, parent, size, colour, extra)
 		local fn = M.byName[name]

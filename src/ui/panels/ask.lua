@@ -82,16 +82,18 @@ return function(env)
 		-- The concrete options, each a full-width row rather than a menu item: a menu
 		-- hides every answer but the one on top, and a choice the reader has to scroll
 		-- to discover is a choice they did not know they had.
+		local choiceHeight = math.max(theme.size.control, responsive.minTarget())
+		-- Padding makes up the touch height, so a one-line answer sits centred in it.
+		local choiceInset = math.max(theme.space.sm, math.floor((choiceHeight - theme.text.small.height) / 2))
 		for index, option in ipairs(options) do
 			local choice = P.rowButton(modal.content, {
 				name = "AskOption" .. tostring(index),
 				vertical = true,
-				size = UDim2.new(1, 0, 0, math.max(theme.size.control, responsive.minTarget())),
+				size = UDim2.new(1, 0, 0, choiceHeight),
 				auto = "Y",
 				bg = theme.color.surfaceRaised,
-				stroke = true,
 				radius = theme.radius.md,
-				padding = { x = theme.space.md, y = theme.space.sm },
+				padding = { x = theme.space.md, y = choiceInset },
 				layoutOrder = index + 1,
 				onClick = function() reply(option) end,
 			})

@@ -8,6 +8,7 @@ return function(env)
 			{ "ui.seasonalThemes", "Automatic seasonal themes",
 				"Halloween October 30 November 2 Christmas December 20 26 New Year December 31 January 2 "
 					.. "Valentine's Day February 14 Earth Day April 22 Pride June 1 30 Peace September 21 local date schedule holiday" },
+			{ "ui.seasonalEffects", "Seasonal effects", "snow falling hearts leaves confetti fireworks ghosts animation motion theme" },
 			{ "ui.fontScale", "Text scale", "size accessibility zoom" },
 			{ "ui.showReasoning", "Show reasoning", "thinking" },
 			{ "ui.showToolCode", "Show the code a tool was given", "scripts" },
@@ -59,7 +60,7 @@ return function(env)
 		{ "permissions", "Permissions", "tools allow deny approval", {
 			{ "permissions.remember", "Offer to remember", "permissions approvals" },
 		} },
-		{ "desktop_general", "Desktop general", "window sidebar layout", {
+		{ "desktop_general", "Window", "desktop general sidebar layout", {
 			{ "ui.panel", "Open on", "default panel startup" },
 			{ "ui.sidebarCollapsed", "Start with the sidebar collapsed", "navigation collapse" },
 			{ "ui.sidebarExpanded", "Keep the panel list open", "navigation expand sidebar" },
@@ -69,7 +70,7 @@ return function(env)
 			{ "identity.version", "Identity version", "user agent" },
 		} },
 		{ "skills", "Skills", "knowledge memory", {
-			{ "memory.enabled", "Memory enabled", "remember facts" },
+			{ "memory.enabled", "Use memory", "enabled remember facts" },
 		} },
 		{ "connectors", "Connectors", "integration tools external", {} },
 		{ "obsidian", "Obsidian", "vault notes markdown links", {} },

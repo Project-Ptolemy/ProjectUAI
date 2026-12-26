@@ -33,6 +33,7 @@ return function(env)
 	local chat = env.require("provider/chat")
 	local traits = env.require("provider/traits")
 	local icons = env.require("ui/icons")
+	local page = env.require("ui/panels/page")
 	local urls = env.require("net/url")
 	local connectionActions = env.require("provider/connection_actions")
 
@@ -288,24 +289,16 @@ return function(env)
 			name = "PickerHead",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			gap = theme.space.hair,
+			gap = theme.space.xxs,
 			layoutOrder = 1,
 			-- The dialog's close button floats over this corner; the title stops
 			-- short of it rather than running underneath.
 			padding = { right = dialog.closeInset },
 		})
 		P.text(head, {
-			name = "PickerOverline",
-			text = opts.onPick and "CONNECTION PRESET" or "INFERENCE PROVIDERS",
-			role = "overline",
-			color = theme.color.accent,
-			size = UDim2.new(1, 0, 0, theme.text.overline.height),
-			layoutOrder = 1,
-		})
-		P.text(head, {
 			name = "PickerTitle",
-			text = opts.onPick and "Choose a provider" or "Add an inference provider",
-			role = "display",
+			text = opts.onPick and "Choose a provider" or "Add a provider",
+			role = "title",
 			color = theme.color.text,
 			wrap = true,
 			auto = "Y",
@@ -476,7 +469,7 @@ return function(env)
 			for _, card in ipairs(cards) do
 				card.instance.Size = UDim2.new(1 / columns, -theme.space.md * (columns - 1) / columns, 0, 0)
 			end
-			local chrome = math.max(head.AbsoluteSize.Y, theme.text.overline.height + theme.text.title.height + theme.text.small.height * 2 + theme.space.hair * 2)
+			local chrome = math.max(head.AbsoluteSize.Y, theme.text.title.height + theme.text.small.height * 2 + theme.space.xxs)
 				+ math.max(tabsRow.AbsoluteSize.Y, theme.size.tab) + math.max(search.shell.AbsoluteSize.Y, theme.size.control)
 				+ math.max(footer.AbsoluteSize.Y, theme.size.control) + theme.space.lg + theme.space.md * 5
 			local compact = height < chrome + theme.size.control * 3
@@ -1599,46 +1592,21 @@ return function(env)
 	-- or take one of the first recommendations. Each quick pick opens the editor already
 	-- seeded for the chosen service.
 	function M.startCard(parent, onSetup, nextOrder)
-		local card = P.card(parent, {
+		local card = P.column(parent, {
 			name = "StartCard",
-			gap = theme.space.md,
-			padding = theme.space.lg,
-			layoutOrder = type(nextOrder) == "function" and nextOrder() or 1,
-			strokeColor = theme.color.accentBorder,
-		})
-
-		local head = P.column(card, {
-			name = "StartHead",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			gap = theme.space.hair,
+			gap = theme.space.lg,
+			layoutOrder = type(nextOrder) == "function" and nextOrder() or 1,
+		})
+
+		page.header(card, {
+			name = "StartHead",
+			titleName = "StartTitle",
+			title = "Add a provider",
+			captionName = "StartDescription",
+			caption = "Free routes need no card. Paid routes need a key or credit. Local servers run on your machine. Every field stays editable.",
 			layoutOrder = 1,
-		})
-		P.text(head, {
-			name = "StartOverline",
-			text = "START HERE",
-			role = "overline",
-			color = theme.color.accent,
-			size = UDim2.new(1, 0, 0, theme.text.overline.height),
-			layoutOrder = 1,
-		})
-		P.text(head, {
-			name = "StartTitle",
-			text = "Add a provider",
-			role = "display",
-			color = theme.color.text,
-			wrap = true,
-			auto = "Y",
-			layoutOrder = 2,
-		})
-		P.text(head, {
-			name = "StartDescription",
-			text = "Free routes need no card. Paid routes need a key or credit. Local servers run on your machine. Pick any of them and every field stays editable.",
-			role = "small",
-			color = theme.color.textSecondary,
-			wrap = true,
-			auto = "Y",
-			layoutOrder = 3,
 		})
 
 		local actions = P.row(card, {
@@ -1666,28 +1634,27 @@ return function(env)
 			onClick = function() M.editor(registry.blank("custom"), onSetup) end,
 		})
 
-		local picks = P.column(card, {
-			name = "StartPicks",
-			size = UDim2.new(1, 0, 0, 0),
-			auto = "Y",
-			gap = theme.space.hair,
-			layoutOrder = 3,
-		})
-		for index, preset in ipairs(catalog.featured()) do
-			local row = P.rowButton(picks, {
-				name = "Start_" .. tostring(preset.id),
-				height = theme.size.controlLarge,
-				padding = { x = theme.space.sm },
-				radius = theme.radius.md,
-				layoutOrder = index,
-				onClick = function()
-					M.editor(registry.blank(preset.id), onSetup)
-				end,
-			})
+		local picks = page.list(card, { name = "StartPicks", layoutOrder = 3 })
+		for _, preset in ipairs(catalog.featured()) do
+			local row = picks.row(function(host, position)
+				return P.rowButton(host, {
+					name = "Start_" .. tostring(preset.id),
+					height = theme.size.controlLarge,
+					padding = { x = theme.space.md },
+					gap = theme.space.sm,
+					radius = theme.radius.md,
+					layoutOrder = position,
+					onClick = function()
+						M.editor(registry.blank(preset.id), onSetup)
+					end,
+				})
+			end)
 			row.label(preset.label, 1, theme.color.text, "small")
-			local badgeText, tone = catalog.badge(preset)
-			P.badge(row.row, { text = badgeText, tone = tone, layoutOrder = 2 })
-			row.icon("chevron", 3, theme.color.textTertiary, theme.size.icon)
+			local costText, tone = catalog.badge(preset)
+			P.text(row.row, { name = "Cost", text = costText, role = "caption", auto = "X",
+				color = theme.toneColor(tone or "neutral"), layoutOrder = 2 })
+			local slot = P.frame(row.row, { name = "IconSlot", size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 3 })
+			icons.chevron(slot, theme.size.icon, theme.color.textTertiary, "right")
 		end
 		return card
 	end
@@ -1765,7 +1732,7 @@ return function(env)
 			name = "DetailScroll",
 			size = UDim2.fromScale(1, 1),
 			gap = theme.space.lg,
-			padding = { x = theme.space.lg, top = theme.space.lg, bottom = theme.space.xl },
+			padding = page.padding(),
 		})
 
 		-- Rail -----------------------------------------------------------------
@@ -1819,19 +1786,19 @@ return function(env)
 						color = colour, auto = "X", truncate = true,
 						maxSize = Vector2.new(theme.size.menuMin, math.huge), layoutOrder = 2 })
 				end
-				-- A badge, not text appended to the title. It used to be "  (active)"
+				-- Its own label, not text appended to the title. It used to be "  (active)"
 				-- concatenated into a truncating label, so on a narrow rail the one fact
 				-- that says which endpoint is in use was the first thing cut.
 				if isActive then
-					local badge = P.badge(row.row, { text = "Active", tone = "accent", layoutOrder = 3 })
-					badge.LayoutOrder = 3
+					P.text(row.row, { name = "ActiveMark", text = "Active", role = "caption", auto = "X",
+						color = theme.color.textSecondary, layoutOrder = 3 })
 				end
 				railRows[record.id] = { row = row, dot = dot }
 			end
 			if #list == 0 then
 				local empty = P.text(railScroll.instance, {
 					name = "NoProviders",
-					text = "Nothing configured yet.",
+					text = "No providers yet.",
 					role = "caption",
 					color = theme.color.textTertiary,
 					wrap = true,
@@ -1982,7 +1949,7 @@ return function(env)
 			if config.vaultStatus().locked then
 				local locked = R.section(detail.instance, { name = "ProviderVaultLocked", title = "Credential vault locked",
 					description = "Unlock saved credentials before changing providers or making requests.", layoutOrder = order() })
-				P.button(locked, { name = "UnlockProviderVault", text = "Unlock credential vault", fill = true,
+				P.button(locked, { name = "UnlockProviderVault", text = "Unlock credential vault", variant = "primary", size = "sm",
 					onClick = function() env.require("ui/credentialvault").open("unlock") end })
 				return
 			end
@@ -1993,9 +1960,8 @@ return function(env)
 					-- saying "add a provider" one above the other is one too many.
 					M.startCard(detail.instance, function(id) panel.select(id) end, order)
 				else
-					C.emptyState(detail.instance, {
-						title = "Pick a provider from the list",
-						description = "Its endpoint, key, model and health are all edited here.",
+					page.empty(detail.instance, {
+						text = "Pick a provider from the list to edit its endpoint, key and model.",
 						layoutOrder = order(),
 					})
 				end
@@ -2018,13 +1984,13 @@ return function(env)
 				size = UDim2.new(0, 0, 0, 0),
 				auto = "Y",
 				flex = "Fill",
-				gap = theme.space.hair,
+				gap = theme.space.xxs,
 				layoutOrder = 1,
 			})
 			local title = P.text(titleColumn, {
 				name = "ProviderTitle",
 				text = record.label,
-				role = "display",
+				role = "title",
 				color = theme.color.text,
 				wrap = true,
 				auto = "Y",
@@ -2037,12 +2003,13 @@ return function(env)
 				name = "ProviderMeta",
 				size = UDim2.new(1, 0, 0, 0),
 				auto = "Y",
-				gap = theme.space.xs,
+				gap = theme.space.sm,
 			})
 			local presetForRecord = catalog.get(record.preset)
 			if presetForRecord then
 				local badgeText, tone = catalog.badge(presetForRecord)
-				P.badge(subtitleRow, { text = badgeText, tone = tone, layoutOrder = 1 })
+				P.text(subtitleRow, { name = "ProviderCost", text = badgeText, role = "caption", auto = "X",
+					color = theme.toneColor(tone or "neutral"), layoutOrder = 1 })
 			end
 			local subtitle = P.text(subtitleRow, {
 				name = "ProviderEndpoint",
@@ -2085,10 +2052,6 @@ return function(env)
 				{ layoutOrder = 4 })
 
 			local actions = {}
-			actions[#actions + 1] = {
-				name = "ProviderCommunity", text = "Discord community", variant = "ghost",
-				onClick = function() env.require("ui/community").open() end,
-			}
 			if not isActive then
 				actions[#actions + 1] = {
 					name = "UseProvider",
@@ -2106,6 +2069,12 @@ return function(env)
 				variant = "secondary",
 				onClick = function() M.editor(record, function() panel.select(record.id) end) end,
 			}
+			if not registry.isCline(record) then
+				actions[#actions + 1] = {
+					name = "ManageProviderKeys", text = "Manage API keys", variant = "secondary",
+					onClick = function() M.manageKeys(record, function() panel.select(record.id) end) end,
+				}
+			end
 			actions[#actions + 1] = { name = "DuplicateConnection", text = "Duplicate setup", variant = "ghost", onClick = function()
 				local draft, why = connectionActions.duplicate(record)
 				if not draft then overlay.toast(tostring(why), "warn", 3); return end
@@ -2118,12 +2087,6 @@ return function(env)
 					overlay.toast(ok and "Future requests can relearn this connection's parameter and token limits." or tostring(why), ok and "good" or "warn", 4)
 				end }
 			end
-			if not registry.isCline(record) then
-				actions[#actions + 1] = {
-					name = "ManageProviderKeys", text = "Manage API keys", variant = "secondary",
-					onClick = function() M.manageKeys(record, function() panel.select(record.id) end) end,
-				}
-			end
 			if caps.clipboard then
 				actions[#actions + 1] = {
 					name = "CopyEndpoint",
@@ -2135,6 +2098,10 @@ return function(env)
 					end,
 				}
 			end
+			actions[#actions + 1] = {
+				name = "ProviderCommunity", text = "Discord community", variant = "ghost",
+				onClick = function() env.require("ui/community").open() end,
+			}
 			R.actions(status, actions, { name = "StatusActions", layoutOrder = 5 })
 
 			-- Model -------------------------------------------------------------
@@ -2218,7 +2185,7 @@ return function(env)
 					name = "Model_" .. tostring(index),
 					height = modelRowHeight,
 					padding = { x = theme.space.sm },
-					radius = theme.radius.sm,
+					radius = theme.radius.md,
 					stroke = free, strokeColor = free and P.freeModelOutline() or nil,
 					strokeWidth = free and 1 or nil,
 					selected = id == record.model,
@@ -2242,8 +2209,8 @@ return function(env)
 				row.label(id, 2, id == record.model and theme.color.text or theme.color.textSecondary,
 					"monoSmall")
 				if not own[id] then
-					local mark = P.badge(row.row, { text = "fetched", layoutOrder = 3 })
-					mark.LayoutOrder = 3
+					P.text(row.row, { name = "Fetched", text = "fetched", role = "caption", auto = "X",
+						color = theme.color.textTertiary, layoutOrder = 3 })
 				end
 				if own[id] and #known > 1 then
 					local remove = P.iconButton(row.row, {

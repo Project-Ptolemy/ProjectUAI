@@ -1,5 +1,82 @@
 # Changelog
 
+## 4.3.0 - Long conversations and a refined look
+
+December 27, 2026. Roblox client: **4.3.0**. The Cowork bridge stays at **4.2.5**,
+the Windows desktop launcher at **4.2.2** and the Android companion at **3.7.2**
+(version code 9); none of their code changed. UI LIB remains **1.6.0**, embedding
+SDK **1.1.0**, relay protocol `2`.
+
+### Added
+
+- Prompt bar above the transcript: the question being read, its position, reading
+  progress, and previous/next prompt (Ctrl+Up / Ctrl+Down). It hides for a single
+  prompt and in short windows.
+- **Conversation outline**: every retained prompt with its reply, tool calls,
+  failures and status, with a filter and a jump. Open it from the prompt bar,
+  Message options, Find a command or Ctrl+Shift+O.
+- Live formatting for streamed replies. Finished blocks are drawn once and stay
+  where they are when the reply ends; code in progress shows its newest 16 lines
+  and a running line count.
+- A **New** line where replies arrived while you were reading elsewhere, a brief
+  outline on the destination of a jump, and the sent time on prompts.
+- Seasonal effects behind the conversation and sidebar: snow (Christmas), ghosts
+  and embers (Halloween), fireworks (New Year), rising hearts (Valentine's Day),
+  falling leaves (Earth Day), confetti (Pride) and feathers (Peace Day). Each piece
+  is one engine tween with a fixed count, halved on phones. They stop while the
+  window is hidden, with reduced motion, or with **Settings > General > Seasonal
+  effects** (`ui.seasonalEffects`, on by default).
+- 28 new icons, drawn by `tools/draw_icons.js` on the existing 24-unit grid. Chat,
+  Cowork, Code, Subagents, Providers, Tools, UI mods, Micro-goals and most Settings
+  pages have their own, and every profile menu row has one.
+
+### Improved
+
+- Scrolling, viewport passes and reading anchors visit only rows near the screen.
+  In the offline 600-message benchmark a scroll event fell from 2.6 ms to about
+  0.05 ms and a scroll frame from 3.0 ms to about 0.5 ms.
+- Saves during a turn reuse the encoded form of unchanged messages and events
+  (53 ms to about 6 ms in the same benchmark). In-place edits are still detected,
+  and idle conversations keep no extra copy.
+- At the history limit, only expired rows are released instead of rechecking all
+  of them.
+- A cleaner, modern finish on the existing coral identity: matching headers,
+  spacing, corners, buttons and selection across every panel, with less
+  decoration and repeated text.
+- All eight Code tabs share one layout for tabs, toolbars, lists and empty views.
+  Code uses the full width of a large or maximised window; other panels keep the
+  chosen reading width.
+- The naming and script-header rules in the agent prompt say the same in about half
+  the words, which brings standing instructions back under their 12,000-byte budget.
+- Editor search shows its position (`2 of 9`) with **Match case** and **Whole word**
+  buttons. Explorer and Remote spy hide controls that have nothing to act on.
+- Settings, menus and dialogs follow one structure. Hover, press, open and close
+  animations match throughout and respect reduced motion.
+- All seven seasonal themes are rebuilt: cleaner surfaces at the standard
+  look's brightness, stronger accents, a second colour for your messages and
+  selections, a coloured outline that follows the window's rounded corners, and a
+  greeting with drifting icons on the home screen.
+
+### Fixed
+
+- Chat no longer stays hidden behind Code. Panels can wait on files while they
+  build; opening Code again in that time built it twice and left the first copy on
+  screen with nothing able to close it. Each panel now builds once, and the last
+  panel you asked for is the one shown.
+- Changing theme or layout twice in quick succession rebuilds the window once more
+  instead of leaving an extra one running.
+- Dialogs tighten their header and footer in short keyboard space, so the model list
+  keeps more room on a landscape phone.
+- List items that wrap onto a second line keep their spacing instead of crowding the
+  next item.
+- Opening a folder from the composer menu opens a conversation in that folder,
+  including custom folders and Universal.
+- **New file here** starts in the folder you chose, even before that folder has
+  been opened.
+- Explorer returns to an available root when its saved root no longer exists.
+- A closing dialog no longer takes the next click, and quick presses in the
+  tutorial are no longer dropped.
+
 ## 4.2.5 - Protocol, relay and Code workspace fixes
 
 December 26, 2026. Roblox client and Cowork bridge: **4.2.5**. The Windows desktop

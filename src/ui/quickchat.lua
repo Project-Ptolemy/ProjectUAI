@@ -84,7 +84,7 @@ return function(env)
 		})
 		card.Active = true
 		card.GroupTransparency = 1
-		local outline = P.stroke(card, theme.color.borderStrong)
+		local outline = P.stroke(card, theme.color.border)
 		M.card = card
 		local scroll = P.scroll(card, { name = "QuickBody", size = UDim2.fromScale(1, 1), padding = pad, gap = 0 })
 		local content, contentLayout = P.column(scroll.instance, {
@@ -102,7 +102,7 @@ return function(env)
 		})
 		env.require("ui/brand").draw(mark, theme.size.iconLarge)
 		P.text(head, {
-			text = "A thought? A task?",
+			text = "Quick chat",
 			role = "heading",
 			size = UDim2.new(0, 0, 0, theme.text.heading.height),
 			flex = "Fill",
@@ -123,7 +123,7 @@ return function(env)
 			multiline = mobile,
 			layoutOrder = 2,
 			onFocus = function() P.animate(outline, "hover", { Color = theme.color.accent }) end,
-			onBlur = function() P.animate(outline, "hover", { Color = theme.color.borderStrong }) end,
+			onBlur = function() P.animate(outline, "hover", { Color = theme.color.border }) end,
 			onSubmit = function(text) if not mobile then M.submit(text) end end,
 		})
 
@@ -135,20 +135,21 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 0), auto = "Y", wrap = true,
 			layoutOrder = 3,
 		})
-		M.providerSetupButton = P.button(content, {
-			name = "OpenQuickProviders", text = "Open Providers", variant = "primary",
-			size = "sm", fill = true, layoutOrder = 4,
-			onClick = function()
-				M.hide()
-				env.require("ui/app").show("providers")
-			end,
-		})
 		local footer = P.row(content, {
 			name = "QuickFooter",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			gap = theme.space.md,
+			gap = theme.space.sm,
 			alignX = "Right", layoutOrder = 5,
+		})
+		-- Beside Send, which is disabled for as long as this one is showing.
+		M.providerSetupButton = P.button(footer, {
+			name = "OpenQuickProviders", text = "Open Providers", variant = "primary",
+			size = "sm", layoutOrder = 1,
+			onClick = function()
+				M.hide()
+				env.require("ui/app").show("providers")
+			end,
 		})
 		P.iconButton(footer, {
 			name = "OpenFullChat", icon = "windowMaximize", diameter = theme.size.controlSmall, layoutOrder = 2,
@@ -180,9 +181,6 @@ return function(env)
 			local minimum = head.Size.Y.Offset + M.field.shell.Size.Y.Offset + gap
 				+ math.max(theme.size.controlSmall, responsive.minTarget()) + gap
 				+ math.ceil(P.measureText(M.hint.Text, { role = "caption", width = math.max(1, width - pad * 2) }).Y) + gap
-			if M.providerSetupButton.instance.Visible then
-				minimum = minimum + M.providerSetupButton.instance.Size.Y.Offset + gap
-			end
 			local wanted = math.max(minimum, measured and measured.Y or 0)
 			local height = math.max(1, math.min(bounds.height, wanted + pad * 2))
 			card.Size = UDim2.fromOffset(math.max(math.floor(width), 1), math.floor(height))
@@ -247,7 +245,7 @@ return function(env)
 		local problem = providers.admissionProblem()
 		M.sendButton.setEnabled(problem == nil)
 		M.providerSetupButton.instance.Visible = problem ~= nil
-		M.hint.TextColor3 = problem and theme.color.warn or theme.color.textTertiary
+		M.hint.TextColor3 = problem and theme.color.textSecondary or theme.color.textTertiary
 		M.hint.Visible = true
 		M.hint.Text = problem and ("Sending is disabled. " .. problem) or (record
 			and (responsive.isMobile() and string.format("%s  ·  Tap Send to send", tostring(record.label))

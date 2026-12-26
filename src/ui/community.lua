@@ -20,7 +20,7 @@ return function(env)
 		current = modal
 		community.markShown()
 		local card = P.card(modal.content, { name = "CommunityCard", padding = theme.space.md,
-			gap = theme.space.sm, bg = theme.color.surface, layoutOrder = 1 })
+			gap = theme.space.sm, layoutOrder = 1 })
 		P.text(card, { name = "CommunityInviteLabel", text = "Discord invite", role = "label",
 			size = UDim2.new(1, 0, 0, 0), auto = "Y", layoutOrder = 1 })
 		local invite = P.field(card, { name = "CommunityInvite", text = community.invite, readOnly = true,
@@ -43,11 +43,11 @@ return function(env)
 		P.text(modal.content, { name = "CommunityReminderNote", text = "Joining is optional. Reminders appear at most once every two weeks and stop after you copy the invite.",
 			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y",
 			size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
-		P.button(modal.content, { name = "CommunityNever", text = "Don't show again", variant = "ghost",
-			size = "sm", layoutOrder = 3, onClick = function() community.disable(); modal.close() end })
-		P.button(modal.footer, { name = "CommunityLater", text = "Not now", variant = "ghost", layoutOrder = 1,
+		P.button(modal.footer, { name = "CommunityNever", text = "Don't show again", variant = "ghost",
+			size = "sm", layoutOrder = 0, onClick = function() community.disable(); modal.close() end })
+		P.button(modal.footer, { name = "CommunityLater", text = "Not now", variant = "ghost", size = "sm", layoutOrder = 1,
 			onClick = function() modal.close() end })
-		P.button(modal.footer, { name = "CommunityCopy", text = "Copy invite", variant = "primary", layoutOrder = 2,
+		P.button(modal.footer, { name = "CommunityCopy", text = "Copy invite", variant = "primary", size = "sm", layoutOrder = 2,
 			onClick = function()
 				if clipboard.write(community.invite) then
 					community.disable()

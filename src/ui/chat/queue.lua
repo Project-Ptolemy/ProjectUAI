@@ -1,9 +1,9 @@
 -- Review pending messages without interrupting the active conversation worker.
 --
 -- The queue is a list of things the user already decided to send, so the screen is
--- built around the order and the next item rather than around the controls: a numbered
--- medallion per message, the state in the line above it, and the four actions on a
--- quiet row underneath. Nothing here can start, stop or reorder the running turn --
+-- built around the order and the next item rather than around the controls: the place
+-- in line and its state above each message, and the actions on a quiet row underneath.
+-- Nothing here can start, stop or reorder the running turn --
 -- that is the point of the surface -- so every control is either a reorder, an edit,
 -- or a removal.
 return function(env)
@@ -46,14 +46,12 @@ return function(env)
 		local rows = P.column(modal.content, { name = "QueuedItems", auto = "Y", gap = theme.space.sm,
 			size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
 
-		-- Shown instead of the list when nothing is waiting. A modal that opens on an
-		-- empty column reads as a loading failure, not as an empty queue.
+		-- Shown instead of the list when nothing is waiting. The line above says that it
+		-- is empty; this says how something gets here.
 		local empty = P.column(modal.content, { name = "QueueEmpty", size = UDim2.new(1, 0, 0, 0),
-			auto = "Y", gap = theme.space.hair, padding = { y = theme.space.lg }, layoutOrder = 3, visible = false })
-		P.text(empty, { name = "QueueEmptyTitle", text = "Nothing waiting", role = "bodyStrong",
-			color = theme.color.textSecondary, align = "Center", auto = "Y", wrap = true, layoutOrder = 1 })
+			auto = "Y", layoutOrder = 3, visible = false })
 		P.text(empty, { text = "Send a follow-up while UAI is working and it will wait here, in order.",
-			role = "caption", color = theme.color.textTertiary, align = "Center", auto = "Y", wrap = true, layoutOrder = 2 })
+			role = "small", color = theme.color.textSecondary, auto = "Y", wrap = true, layoutOrder = 1 })
 
 		local resume = P.button(modal.footer, { name = "ResumeQueue", text = "Resume queued", variant = "primary", size = "sm",
 			onClick = function()
@@ -103,18 +101,12 @@ return function(env)
 
 		local function makeEntry(item)
 			local entry = {}
-			-- A row, not a column: the medallion, the message and the remove control sit
-			-- on one line, and the actions hang under the message rather than under the
-			-- whole card. The card stays a single object when the list reorders because
-			-- only its LayoutOrder moves.
+			-- A row, not a column: the message and the remove control sit on one line, and
+			-- the actions hang under the message. The card stays a single object when the
+			-- list reorders because only its LayoutOrder moves.
 			entry.frame = P.row(rows, { name = "Queued_" .. item.id, size = UDim2.new(1, 0, 0, 0), auto = "Y",
 				gap = theme.space.sm, bg = theme.color.surfaceRaised, radius = theme.radius.lg,
-				padding = { x = theme.space.md, y = theme.space.sm }, alignY = "Top" })
-			P.stroke(entry.frame, theme.color.borderSubtle)
-			entry.chip = P.frame(entry.frame, { name = "QueuedIndexChip", size = UDim2.fromOffset(theme.size.controlSmall, theme.size.controlSmall),
-				bg = theme.color.surface, radius = theme.radius.sm, layoutOrder = 1 })
-			entry.index = P.text(entry.chip, { name = "QueuedIndex", text = "", role = "caption",
-				color = theme.color.textSecondary, align = "Center", size = UDim2.fromScale(1, 1) })
+				padding = theme.space.md, alignY = "Top" })
 			entry.body = P.column(entry.frame, { name = "QueuedBody", size = UDim2.new(0, 0, 0, 0), auto = "Y",
 				flex = "Fill", gap = theme.space.xs, layoutOrder = 2 })
 			entry.status = P.text(entry.body, { name = "QueuedPosition", text = "", role = "caption",
@@ -179,18 +171,13 @@ return function(env)
 				entry.item, entry.previous, entry.next = item, pending.items[index - 1], pending.items[index + 1]
 				entry.frame.LayoutOrder = index
 				local imageCount, fileCount = #(item.images or {}), #(item.files or {})
-				entry.index.Text = tostring(index)
-				-- The first message is the one the next turn will actually send, so it
-				-- carries the accent; everything behind it is neutral until it moves up.
-				entry.chip.BackgroundColor3 = index == 1 and theme.color.accentSurface or theme.color.surface
-				entry.index.TextColor3 = index == 1 and theme.color.accent or theme.color.textTertiary
 				entry.status.Text = tostring(index) .. " of " .. tostring(pending.count) .. " \194\183 "
 					.. (item.state == "preparing" and "Preparing attachments" or pending.held and "Paused" or index == 1 and "Up next" or "Waiting")
 					.. (fileCount > 0 and (" \194\183 " .. util.pluralise(fileCount, "file")) or "")
 					.. (imageCount > 0 and (" \194\183 " .. util.pluralise(imageCount, "image")) or "")
 				entry.status.TextColor3 = item.state == "preparing" and theme.color.warn
 					or pending.held and theme.color.warn
-					or index == 1 and theme.color.accent or theme.color.textTertiary
+					or index == 1 and theme.color.text or theme.color.textTertiary
 				entry.text.Text = entry.expanded and item.text or util.ellipsis(item.text or "", 320)
 				entry.read.instance.Visible = #(item.text or "") > 320
 				entry.edit.instance.Visible = item.state == "queued" and fileCount == 0

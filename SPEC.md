@@ -1,13 +1,16 @@
 # Project UAI — contract
 
-Release: **Project UAI 4.2.5 — December 26, 2026**.
+Release: **Project UAI 4.3.0 — December 27, 2026**.
+Long conversations gained bounded scrolling, incremental saves, live reply
+formatting, prompt navigation and an outline; every panel and seasonal theme has
+a refined finish on the existing coral identity.
 Micro-goals, Master Vault, Tools and the UI Mods workspace and manager have
 updated native layouts. The standalone UI LIB integration is archived for
 new agent work. The Cowork bridge is at 4.2.5.
 The Windows launcher stays at 4.2.2 because its WPF shell is unchanged; it loads
 the updated client script and updates the bridge to 4.2.5 independently. The
-Android companion stays at 3.7.2 because its runtime is unchanged. Client and
-bridge share 4.2.5; native shells whose runtime code did not change are never
+Android companion stays at 3.7.2 because its runtime is unchanged. The bridge
+has no changes in 4.3.0; bridge and native shells whose runtime code did not change are never
 bumped or released solely to match version numbers.
 Project UAI Free is retired along with community credentials and automatic free
 routing. HCNSEC is available as a personal-key preset in the Free gallery.
@@ -1648,6 +1651,13 @@ also removes its dependent activity. Limits still apply to hosts that never fini
 their calls. Fields are bounded, UTF-8-safe primitives; callbacks and result graphs
 are excluded. Pending progress is coalesced separately and released on completion.
 
+`store.removedSince(revision)` names the events that left during the last 64
+evictions, so a view releases exactly those rows; nil asks it to check everything.
+Saves use `store.encoded()` and `ctx.encoded()`, which keep the encoded JSON of
+unchanged entries for the duration of a turn (`runtime/json_fragments`). Entries
+are compared with a private copy, so in-place edits are always encoded again.
+`util.rawJson` accepts only text produced by `util.encode`.
+
 Persistence writes the same snapshot plus versioned omission/recovery metadata;
 it does not apply a second FIFO that discards the protected dialogue. Legacy files
 recover missing prose still present in saved model context, preserving repeated
@@ -1662,6 +1672,13 @@ GUI rows are released; dialogue uses measured spacers and mounts only nearby
 message/Markdown chunks in batches of up to four, yielding between batches.
 Visible chunks take priority over prefetch. A bounded warm set keeps nearby
 renderers for backtracking; scroll-only passes reuse the sibling geometry index.
+Passes, anchors and remembered positions find rows by offset with a binary search
+and visit only those near the screen. `ui/chat/navigator` shows the prompt that
+owns the top of the page (the last one while following); `view.stepPrompt`,
+`view.jumpToPrompt` and `ui/chat/outline` move between retained prompts.
+A streamed reply is split where `markdown.settle` proves a block is complete.
+Settled blocks are formatted once and remain when the reply finishes; the open
+paragraph is one label, and open code is a 16-line, 4 KiB window.
 An upward scroll releases follow immediately, and reflow preserves the visible
 Markdown chunk inside a long reply when that chunk remains mounted. New replies
 below the reader appear in the Latest control without taking their position.
@@ -1777,13 +1794,24 @@ Seasonal appearance adds `ui.theme` (`default`, `halloween`, `christmas`,
 `newyear`, `valentine`, `earthday`, `pride`, or `peace`) and `ui.seasonalThemes`
 (true by default). The default theme follows
 the same inclusive local-date schedule as UI LIB; a named theme applies
-year-round. Halloween uses plum surfaces and pumpkin orange, Christmas uses
-evergreen and cranberry red, and New Year uses midnight blue and gold. The
+year-round. Each season is a hue and tint applied to the standard ramp at equal
+brightness, plus an accent, a second colour, a colour sequence, a greeting and a set
+of icons. `ui/season` draws the window outline, header rule, sidebar tint, home scene
+and weather as input-free decoration, and nothing outside a season. Weather sits
+behind the sidebar and panel content; each piece is one engine tween, the count is
+fixed (at most 40 per layer, half on handhelds), and `setRunning(false)` cancels all
+of it while the window is hidden. `ui.seasonalEffects` (true by default) and reduced
+motion both remove it. The
 saved accent remains available when the ordinary theme returns. Automatic
 changes use the existing theme-change presentation lifecycle, preserving
 conversation state and drafts. The date watcher is owned by the mounted app
 and released on destruction/unload. General → Appearance exposes the theme
-choice and automatic-seasonal toggle.
+choice, the automatic-seasonal toggle and the seasonal-effects toggle.
+
+Panels build once per window body even when a builder yields. The latest requested
+panel is the one shown, a panel finished for a replaced window is destroyed, and
+rebuilds never overlap. Code fills the window; every other panel is capped at the
+reading width and centred.
 If the host cannot read a local calendar, automatic selection keeps Standard.
 
 Four token groups are settings rather than constants, and each has to change what
@@ -1963,7 +1991,8 @@ mobile launcher is visible only while the main window is minimized.
 `runtime/command_catalog` and `runtime/shortcuts` own search and key policy;
 `ui/commands` presents actions, settings and up to 64 loaded conversation titles.
 Ctrl+K opens commands, Ctrl+Shift+P searches dialogue, Ctrl+, opens settings and
-Ctrl+L focuses the composer. Only a visible, unlocked window with no focused
+Ctrl+L focuses the composer. Ctrl+Shift+O opens the conversation outline and
+Ctrl+Up/Down step between prompts. Only a visible, unlocked window with no focused
 field, handled input or other overlay accepts these shortcuts. Command Up/Down
 and Enter operate on the selected result; touch has the same row actions.
 Window destruction/unload releases its global listener. Conversation search

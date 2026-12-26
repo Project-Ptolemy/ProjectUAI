@@ -70,6 +70,8 @@ return function(env)
 			calibrated = false,
 		}
 		local calibration, promptEstimate, promptKey
+		local fragments = env.require("runtime/json_fragments").new()
+		ctx.fragments = fragments
 		local estimates, estimateMap, estimateTotal, estimateRoles = {}, {}, 0, {}
 		local function unchanged(entry, message)
 			if not entry or entry.message ~= message or entry.mutable or entry.content ~= message.content
@@ -600,6 +602,7 @@ return function(env)
 			ctx.overhead = 0
 			ctx.calibrated = false
 			calibration, promptEstimate, promptKey = nil, nil, nil
+			fragments.release()
 		end
 
 		-- Persistence keeps the fields a reload needs and drops the derived ones.
@@ -637,6 +640,15 @@ return function(env)
 			end
 			return out
 		end
+
+		-- What serialise returns, for a save: only messages that changed since the
+		-- previous checkpoint are encoded.
+		function ctx.encoded()
+			local out = ctx.serialise()
+			out.messages = fragments.array(ctx.messages, out.messages)
+			return out
+		end
+		function ctx.releaseEncoded() fragments.release() end
 
 		function ctx.restore(data)
 			if type(data) ~= "table" then return false end

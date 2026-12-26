@@ -11,6 +11,8 @@ Search results do not run model inference.
 | Ctrl+Shift+P | Search conversation contents |
 | Ctrl+, | Open Settings |
 | Ctrl+L | Open Chat and focus the current message composer |
+| Ctrl+Shift+O | Open the conversation outline |
+| Ctrl+Up / Ctrl+Down | Read the previous / next prompt |
 | Up / Down in command search | Select the previous / next result |
 | Enter in command search | Open the selected result |
 | Escape | Dismiss the current dialog or menu |

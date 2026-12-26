@@ -16,6 +16,8 @@ return function(env)
 				detail = string.format("%d/%d · %s%s", job.completed, job.count, job.session.title or "Chat",
 					#score > 0 and (" · " .. table.concat(score, ", ")) or (job.reason and (" · " .. job.reason) or "")) }
 		end
+		-- Choosing a row stops that loop, which its label alone does not say.
+		if #options > 0 then table.insert(options, 1, { isHeader = true, title = "Chat loops", subtitle = "Select a loop to stop it" }) end
 		if #options == 0 then options[1] = { label = "No chat loops yet", detail = "Ask UAI to start a chat agent, quiz, or auto-chat.", value = "empty" } end
 		overlay.menu({ target = target, width = theme.size.menuWide, options = options, onSelect = function(id)
 			if id ~= "empty" then

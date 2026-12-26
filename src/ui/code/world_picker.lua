@@ -19,9 +19,11 @@ return function(env)
 		if not workspace.CurrentCamera then return nil, "World camera is unavailable" end
 		local layer = overlay.layer or env.root; if not layer then return nil, "Open UAI before starting the picker" end
 		alive, callback = true, onSelected
-		banner = P.frame(layer, { name = "WorldPicker", size = UDim2.new(1, -theme.space.lg * 2, 0, common.barHeight()), position = UDim2.fromOffset(theme.space.lg, theme.space.sm), bg = theme.color.surfaceRaised, zIndex = theme.z.modal })
+		banner = P.frame(layer, { name = "WorldPicker", size = UDim2.new(1, -theme.space.lg * 2, 0, common.barHeight()), bg = theme.color.surfaceRaised, radius = theme.radius.lg, stroke = true, clip = true, zIndex = theme.z.modal })
+		banner.Position = UDim2.fromOffset(theme.space.lg, -common.barHeight())
+		P.animate(banner, "enter", { Position = UDim2.fromOffset(theme.space.lg, theme.space.sm) })
 		local bar = common.toolbar(banner, { divider = false })
-		local label = bar.add("Point at an object · click to select", function() end, { flex = true, trailing = false })
+		local label = bar.add("Point at an object · click to select", nil, { static = true, flex = true })
 		local function choose()
 			if not selected then return end
 			local id, done = refs.id(selected), callback

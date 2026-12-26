@@ -17,6 +17,7 @@ return function(env)
 		{ id = "uiMods", label = "Manage UI mods", detail = "Create, preview, edit, apply, disable, import and export shareable mods", kind = "action" },
 		{ id = "new", label = "New conversation", detail = "Choose a title and folder", kind = "action" },
 		{ id = "search", label = "Search conversations", detail = "Find retained messages and replies", kind = "action" },
+		{ id = "outline", label = "Conversation outline", detail = "Jump to any prompt in the open conversation", kind = "action" },
 		{ id = "folders", label = "Manage conversation folders", detail = "Organize chats without changing their game context", kind = "action" },
 		{ id = "export", label = "Export conversation", detail = "Copy or save retained dialogue as Markdown", kind = "action" },
 		{ id = "focus", label = "Focus message", detail = "Return to your current composer draft", kind = "action" },

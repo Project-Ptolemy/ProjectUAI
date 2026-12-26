@@ -168,7 +168,7 @@ return function(env)
 		local function field(parent, name, label, key, props)
 			props = props or {}
 			local group = P.column(parent, { name = name .. "Group", auto = "Y", size = UDim2.new(1, 0, 0, 0),
-				gap = theme.space.hair, layoutOrder = props.order })
+				gap = theme.space.xs, layoutOrder = props.order })
 			P.text(group, { text = label, role = "label", wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0) })
 			local control = P.field(group, { name = name, text = entry.form[key], placeholder = props.placeholder,
 				multiline = props.multiline, height = props.height, role = props.role, syntax = false, readOnly = locked,
@@ -223,7 +223,7 @@ return function(env)
 			sourceFields = {}
 			for index, source in ipairs(entry.form.sources) do
 				local row = P.column(sourcesRows, { name = "VaultSourceGroup" .. tostring(index), auto = "Y", size = UDim2.new(1, 0, 0, 0),
-					gap = theme.space.hair, layoutOrder = index })
+					gap = theme.space.xs, layoutOrder = index })
 				local item = source
 				local function sourceField(key, caption)
 					local control = P.field(row, { name = "VaultSource" .. caption .. tostring(index), text = item[key] or "",
@@ -249,10 +249,10 @@ return function(env)
 			onClick = function() if not entry.busy and not locked and #entry.form.sources < 8 then entry.form.sources[#entry.form.sources + 1] = { label = "", url = "" }; buildSources(); changed() end end })
 		P.text(details, { text = "Notes read by an agent enter its conversation with the selected model.", role = "small", wrap = true,
 			auto = "Y", size = UDim2.new(1, 0, 0, 0), color = theme.color.textSecondary, layoutOrder = 11 })
-		local actions = P.column(modal.content, { name = "VaultEditorActions", auto = "Y", size = UDim2.new(1, 0, 0, 0),
-			gap = theme.space.xs, layoutOrder = 7 })
-		P.button(actions, { name = "VaultCopyMarkdown", text = "Copy Markdown", variant = "ghost", size = "sm", onClick = function() copyMarkdown(documentOf(entry), report) end })
-		P.button(actions, { name = "VaultCopyBody", text = "Copy text", variant = "ghost", size = "sm", onClick = function()
+		local actions = P.row(modal.content, { name = "VaultEditorActions", auto = "Y", size = UDim2.new(1, 0, 0, 0),
+			wrap = true, gap = theme.space.xs, layoutOrder = 7 })
+		P.button(actions, { name = "VaultCopyMarkdown", text = "Copy Markdown", variant = "ghost", size = "sm", layoutOrder = 2, onClick = function() copyMarkdown(documentOf(entry), report) end })
+		P.button(actions, { name = "VaultCopyBody", text = "Copy text", variant = "ghost", size = "sm", layoutOrder = 3, onClick = function()
 			local ok, why = env.require("runtime/clipboard").write(entry.form.content); report(ok and "Note text copied." or tostring(why))
 		end })
 		if readOnly then
@@ -261,7 +261,7 @@ return function(env)
 				local copy = documentOf(entry); copy.id, copy.status = nil, "draft"; M.open(copy, onSaved)
 			end })
 		else
-			reload = P.button(actions, { name = "VaultReadCurrent", text = "Read current note", variant = "secondary", size = "sm", onClick = function()
+			reload = P.button(actions, { name = "VaultReadCurrent", text = "Read current note", variant = "ghost", size = "sm", layoutOrder = 1, onClick = function()
 				local id = entry.recoveryId or entry.document.id
 				if entry.busy or not id then return end
 				entry.busy = true; sync("Reading current note...")
@@ -282,7 +282,7 @@ return function(env)
 					end)
 				end)
 			end })
-			remove = P.button(actions, { name = "VaultDeleteNote", text = "Delete note", variant = "ghost", size = "sm", onClick = function()
+			remove = P.button(actions, { name = "VaultDeleteNote", text = "Delete note", variant = "ghost", size = "sm", layoutOrder = 4, onClick = function()
 				if not writable or entry.busy or entry.blocked or entry.dirty or not entry.document.id then return end
 				overlay.confirm({ title = "Delete this vault note?", description = "The saved Markdown file will be removed. This cannot be undone.", confirmText = "Delete", danger = true,
 					onConfirm = function()
@@ -297,9 +297,9 @@ return function(env)
 						end)
 					end })
 			end })
-			P.button(modal.footer, { name = "VaultDiscardDraft", text = "Discard draft", variant = "secondary", size = "sm", layoutOrder = 2, onClick = function()
+			P.button(modal.footer, { name = "VaultDiscardDraft", text = "Discard draft", variant = "ghost", size = "sm", layoutOrder = 2, onClick = function()
 				if entry.busy then return end
-				overlay.confirm({ title = "Discard this vault draft?", description = "Your local unsaved text and metadata will be removed.", confirmText = "Discard",
+				overlay.confirm({ title = "Discard this vault draft?", description = "Your local unsaved text and metadata will be removed.", confirmText = "Discard", danger = true,
 					onConfirm = function() if not modal.closed and not entry.busy then forget(entry); modal.close() end end })
 			end })
 			save = P.button(modal.footer, { name = "VaultSaveNote", text = "Save", variant = "primary", size = "sm", layoutOrder = 3, onClick = function()
@@ -383,8 +383,8 @@ return function(env)
 				status.Text = entry.dirty and "Import text is kept for this client run. Review it before saving." or ""
 			end })
 		P.button(modal.footer, { text = "Close", variant = "ghost", size = "sm", layoutOrder = 1, onClick = modal.close })
-		P.button(modal.footer, { name = "VaultDiscardImport", text = "Discard draft", variant = "secondary", size = "sm", layoutOrder = 2, onClick = function()
-			overlay.confirm({ title = "Discard this Markdown import?", description = "Your pasted or typed Markdown will be removed from this client run.", confirmText = "Discard",
+		P.button(modal.footer, { name = "VaultDiscardImport", text = "Discard draft", variant = "ghost", size = "sm", layoutOrder = 2, onClick = function()
+			overlay.confirm({ title = "Discard this Markdown import?", description = "Your pasted or typed Markdown will be removed from this client run.", confirmText = "Discard", danger = true,
 				onConfirm = function() if not modal.closed then forget(entry); modal.close() end end })
 		end })
 		P.button(modal.footer, { name = "VaultReviewImport", text = "Review import", variant = "primary", size = "sm", layoutOrder = 3, onClick = function()

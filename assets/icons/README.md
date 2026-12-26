@@ -1,5 +1,8 @@
 # Project UAI - Custom Icons
 
+The client's own icons (chat, seasons, menus) are drawn from source by
+`node tools/draw_icons.js`. Run `luajit tools/pack_icons.lua` after changing any file here.
+
 Place your custom Lucide icon image files in this directory.
 
 ## Image Format & Guidelines

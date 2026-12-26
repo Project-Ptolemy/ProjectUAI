@@ -14,6 +14,7 @@ return function(env)
 	function M.new(parent, props)
 		props = props or {}
 
+		local navigator, stepPrompt
 		local scroll = P.scroll(parent, {
 			name = "Transcript",
 			size = props.size or UDim2.new(1, 0, 1, 0),
@@ -36,6 +37,9 @@ return function(env)
 			pinned = true,
 			rows = {},
 			runs = {},
+			runRows = {},
+			-- Retained prompts in reading order, for the navigator.
+			prompts = {},
 			generation = 0,
 			lastRenderedId = 0,
 		}
@@ -48,6 +52,24 @@ return function(env)
 		props = util.copy(props); props.viewport = viewport
 		view.viewport = viewport
 		viewport.setVisible(visible)
+
+		-- Rows grouped by the transcript child that holds them. Rebuilt only after
+		-- rows change, so scrolling never walks the whole conversation.
+		local rowsRevision, indexed, indexedRevision = 0, {}, -1
+		local function rowsChanged() rowsRevision = rowsRevision + 1 end
+		local function branchRows()
+			if indexedRevision == rowsRevision then return indexed end
+			indexed, indexedRevision = {}, rowsRevision
+			for id, handle in pairs(view.rows) do
+				local branch = handle.root
+				while branch and branch.Parent ~= scroll.instance do branch = branch.Parent end
+				if branch then
+					indexed[branch] = indexed[branch] or {}
+					table.insert(indexed[branch], { id = id, root = handle.root })
+				end
+			end
+			return indexed
+		end
 
 		local function track(handle, event)
 			if not handle or not handle.root or not event or not event.transcriptId then return handle end
@@ -63,11 +85,13 @@ return function(env)
 					for tracked in pairs(handle.transcriptIds) do
 						if view.rows[tracked] == handle then view.rows[tracked] = nil end
 					end
+					rowsChanged()
 					handle.transcriptIds, handle.thoughtChunks = {}, nil
 				end)
 			end
 			handle.transcriptIds[id] = true
 			view.rows[id] = handle
+			rowsChanged()
 			return handle
 		end
 		local function setThoughtChunks(handle, chunks)
@@ -87,9 +111,9 @@ return function(env)
 			message[name] = function(...)
 				local handle = renderer(...)
 				if rendererName == "toolRun" then
-					view.runs[handle.root] = handle
+					view.runs[handle.root], view.runRows[handle.rows] = handle, handle
 					handle.root.Destroying:Connect(function()
-						view.runs[handle.root] = nil
+						view.runs[handle.root], view.runRows[handle.rows] = nil, nil
 						if view.run == handle then view.run = nil end
 					end)
 				elseif rendererName ~= "working" then track(handle, view.renderingEvent) end
@@ -102,22 +126,38 @@ return function(env)
 			disclosureReading = nil
 			chunkReading = not view.pinned and viewport.anchor() or nil
 			if not view.pinned then
-				local best, bestRoot, distance, firstTop, varied
-				for id, handle in pairs(view.rows) do
-					local root = handle.root
-					local top = root.AbsolutePosition.Y - scroll.instance.AbsolutePosition.Y
-					local visible, ancestor = root.Visible, root.Parent
-					while visible and ancestor and ancestor ~= scroll.instance do
-						if ancestor:IsA("GuiObject") and not ancestor.Visible then visible = false end
-						ancestor = ancestor.Parent
-					end
-					if visible and ancestor == scroll.instance and root.AbsoluteSize.Y > 0 then
-						if firstTop ~= nil and firstTop ~= top then varied = true end
-						firstTop = firstTop or top
-						local gap = math.max(0, top)
-						if top + root.AbsoluteSize.Y > 0 and (not distance or gap < distance
-							or (gap == distance and bestRoot and root:IsDescendantOf(bestRoot))) then
-							best, bestRoot, distance = { id = id, offset = top }, root, gap
+				local best, bestRoot, distance
+				local rows = viewport.rows() or {}
+				local origin = scroll.instance.AbsolutePosition.Y
+				local function topOf(node) return node.AbsolutePosition.Y - origin end
+				local firstTop = rows[1] and topOf(rows[1].node)
+				local varied = firstTop ~= nil and topOf(rows[#rows].node) ~= firstTop
+				-- Rows are in reading order. Find the first one still on screen, then
+				-- look only as far as the closest candidate.
+				local low, high = 1, #rows + 1
+				while low < high do
+					local middle = math.floor((low + high) / 2)
+					local node = rows[middle].node
+					if topOf(node) + node.AbsoluteSize.Y > 0 then high = middle else low = middle + 1 end
+				end
+				local index = branchRows()
+				for position = math.max(1, low - 1), #rows do
+					local branch = rows[position].node
+					if distance and topOf(branch) > distance then break end
+					for _, entry in ipairs(index[branch] or {}) do
+						local root = entry.root
+						local top, shown, ancestor = topOf(root), root.Visible, root.Parent
+						while shown and ancestor and ancestor ~= scroll.instance do
+							if ancestor:IsA("GuiObject") and not ancestor.Visible then shown = false end
+							ancestor = ancestor.Parent
+						end
+						if shown and ancestor == scroll.instance and root.AbsoluteSize.Y > 0 then
+							if top ~= firstTop then varied = true end
+							local gap = math.max(0, top)
+							if top + root.AbsoluteSize.Y > 0 and (not distance or gap < distance
+								or (gap == distance and bestRoot and root:IsDescendantOf(bestRoot))) then
+								best, bestRoot, distance = { id = entry.id, offset = top }, root, gap
+							end
 						end
 					end
 				end
@@ -161,22 +201,67 @@ return function(env)
 			anchor = Vector2.new(0.5, 1),
 			position = UDim2.new(0.5, 0, 1, -theme.space.sm),
 			zIndex = theme.z.raised,
-			onClick = function()
-				view.pinned = true
-				reading, chunkReading, disclosureReading = nil, nil, nil
-				unread, unreadFailures = 0, 0
-				move(math.max(scroll.instance.AbsoluteCanvasSize.Y - scroll.instance.AbsoluteWindowSize.Y, 0))
-				view.repin()
-			end,
+			onClick = function() view.toLatest() end,
 		})
+		function view.toLatest()
+			view.pinned, view.promptFocus = true, nil
+			reading, chunkReading, disclosureReading = nil, nil, nil
+			unread, unreadFailures = 0, 0
+			move(math.max(scroll.instance.AbsoluteCanvasSize.Y - scroll.instance.AbsoluteWindowSize.Y, 0))
+			view.repin()
+		end
 		latest.instance.Visible = false
+		local latestText
 		local function updateLatest()
 			latest.instance.Visible = not view.pinned and not view.welcomeCard
 			local counts = {}
 			if unread > 0 then counts[#counts + 1] = util.pluralise(unread, "new message") end
 			if unreadFailures > 0 then counts[#counts + 1] = util.pluralise(unreadFailures, "failure") end
-			latest.setText(#counts > 0 and (table.concat(counts, ", ") .. " - Jump to latest") or "Jump to latest")
+			local text = #counts > 0 and (table.concat(counts, ", ") .. " - Jump to latest") or "Jump to latest"
+			if text ~= latestText then latestText = text; latest.setText(text) end
 		end
+
+		-- The prompt that owns the top of the page. A step can land near the end,
+		-- where the page cannot scroll far enough; remember what was asked for.
+		local function promptIndex()
+			local prompts = view.prompts
+			-- Following the end always reads the newest prompt, including after a send.
+			if view.pinned then view.promptFocus = nil; return #prompts end
+			if view.promptFocus then
+				for index, prompt in ipairs(prompts) do if prompt.id == view.promptFocus then return index end end
+				view.promptFocus = nil
+			end
+			local edge = scroll.instance.CanvasPosition.Y + theme.space.lg + 1
+			local low, high = 1, #prompts + 1
+			while low < high do
+				local middle = math.floor((low + high) / 2)
+				local top = viewport.top(prompts[middle].root)
+				if top and top <= edge then low = middle + 1 else high = middle end
+			end
+			return math.max(1, low - 1)
+		end
+		local function syncNavigator()
+			local prompts = view.prompts
+			-- Short windows keep every line for the conversation itself.
+			local room = parent.AbsoluteSize.Y
+			local wanted = props.navigator ~= false and #prompts > 1 and not view.welcomeCard
+				and (room <= 0 or room >= navigator.height * 6)
+			if navigator.setVisible(wanted) then
+				local size, taken = props.size or UDim2.new(1, 0, 1, 0), wanted and navigator.height or 0
+				scroll.instance.Position = UDim2.fromOffset(0, taken)
+				scroll.instance.Size = UDim2.new(size.X.Scale, size.X.Offset, size.Y.Scale, size.Y.Offset - taken)
+			end
+			if not wanted then return end
+			local index = promptIndex()
+			local range = scroll.instance.AbsoluteCanvasSize.Y - scroll.instance.AbsoluteWindowSize.Y
+			navigator.set(index, #prompts, prompts[index].text,
+				view.pinned and 1 or range > 0 and scroll.instance.CanvasPosition.Y / range or 0)
+		end
+		navigator = env.require("ui/chat/navigator").new(parent, {
+			onStep = function(direction) stepPrompt(direction) end,
+			onCurrent = function() local prompt = view.prompts[promptIndex()]; if prompt then view.jumpToPrompt(prompt.id) end end,
+			onOutline = function() view.openOutline() end,
+		})
 
 		-- Use the layout's measured height rather than a circular automatic canvas
 		-- calculation through deeply nested automatic-height activity cards.
@@ -218,6 +303,7 @@ return function(env)
 			updateLatest()
 			adjusting = previous
 			viewport.wake()
+			syncNavigator()
 		end
 
 		local function follow(force)
@@ -243,9 +329,11 @@ return function(env)
 
 		scroll.instance:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 			local y = scroll.instance.CanvasPosition.Y
-			local upward = y < previousY - 0.5
+			local upward, moved = y < previousY - 0.5, y ~= previousY
 			previousY = y
-			if destroyed or adjusting or not visible then return end
+			-- With deferred signals, move() has already returned when its own change
+			-- arrives. That echo is not the reader scrolling.
+			if destroyed or adjusting or not visible or not moved then return end
 			-- Even a small upward scroll means read here. A generous bottom threshold
 			-- otherwise grabs the wheel back and snaps the reader down on the next row.
 			-- Replay slices can arrive during a native swipe. Programmatic moves already
@@ -254,12 +342,34 @@ return function(env)
 			view.pinned = view.welcomeCard and y <= theme.space.hair
 				or (not view.welcomeCard and not upward and scroll.atBottom(theme.space.hair))
 			if view.pinned then unread, unreadFailures = 0, 0 end
+			view.promptFocus = nil
 			updateLatest()
 			remember()
+			syncNavigator()
 		end)
 
+		-- Where reading stopped: one line above the first reply that arrived while the
+		-- reader was elsewhere. It stays until the next prompt or a later gap.
+		local unreadMark
+		local function clearUnreadMark()
+			if unreadMark then unreadMark:Destroy(); unreadMark = nil end
+		end
+		local function markUnread(reply)
+			clearUnreadMark()
+			unreadMark = P.row(scroll.instance, { name = "UnreadMark", size = UDim2.new(1, 0, 0, theme.text.caption.height),
+				gap = theme.space.sm, layoutOrder = reply.root.LayoutOrder - 1 })
+			for order = 1, 3, 2 do
+				P.frame(unreadMark, { name = "Line", size = UDim2.new(0, 0, 0, theme.stroke.hair), flex = "Fill",
+					bg = theme.color.accentMuted, layoutOrder = order })
+			end
+			P.text(unreadMark, { name = "UnreadLabel", text = "New", role = "caption", color = theme.color.accent, auto = "X",
+				size = UDim2.new(0, 0, 1, 0), layoutOrder = 2 })
+		end
+
+		-- Every other order stays free, so the unread mark fits above a row that a
+		-- preview created earlier.
 		local function nextOrder()
-			view.order = view.order + 1
+			view.order = view.order + 2
 			return view.order
 		end
 
@@ -398,7 +508,8 @@ return function(env)
 			view.agentHandle = nil
 			view.model = nil
 			view.pinned = true
-			view.rows, view.runs = {}, {}
+			view.rows, view.runs, view.runRows, view.prompts = {}, {}, {}, {}
+			view.promptFocus = nil; rowsChanged(); unreadMark = nil
 			view.historyNotice, view.issue, view.retentionRevision = nil, nil, nil
 			reading, chunkReading, disclosureReading = nil, nil, nil
 			unread, unreadFailures = 0, 0
@@ -427,46 +538,66 @@ return function(env)
 		local function prune()
 			local store = view.session and view.session.transcript
 			if not store or view.retentionRevision == store.revision then return end
+			-- At the history limit every new event releases an old one. Visit only the
+			-- rows that left; a view that fell behind checks everything once.
+			local gone = view.retentionRevision and store.removedSince(view.retentionRevision)
+			local complete = gone == nil
 			view.retentionRevision = store.revision
-			local retainedRoots = {}
-			for id, handle in pairs(view.rows) do if store.get(id) then retainedRoots[handle.root] = true end end
-			for id, handle in pairs(view.rows) do
-				local root = handle.root
-				if not store.get(id) then
-					if root.Parent and not retainedRoots[root] then
-						for _, child in pairs(view.rows) do
-							if retainedRoots[child.root] and child.root:IsDescendantOf(root) then
-								local ancestor, nested = child.root.Parent, false
-								while ancestor and ancestor ~= root do
-									if retainedRoots[ancestor] then nested = true; break end
-									ancestor = ancestor.Parent
+			if complete then
+				gone = {}
+				for id in pairs(view.rows) do if not store.get(id) then gone[#gone + 1] = id end end
+			end
+			local retainedRoots, thoughts, touched = nil, {}, {}
+			local function retained(handle)
+				for id in pairs(handle.transcriptIds or {}) do if store.get(id) then return true end end
+				return false
+			end
+			for _, id in ipairs(gone) do
+				local handle = view.rows[id]
+				if handle then
+					local root = handle.root
+					local run = root.Parent and view.runRows[root.Parent]
+					if run then touched[run.root] = run end
+					if root.Parent and not retained(handle) then
+						-- Only a call or a delegated task can hold another event's row.
+						if handle.nest or handle.say then
+							if not retainedRoots then
+								retainedRoots = {}
+								for other, row in pairs(view.rows) do if store.get(other) then retainedRoots[row.root] = true end end
+							end
+							for _, child in pairs(view.rows) do
+								if retainedRoots[child.root] and child.root:IsDescendantOf(root) then
+									local ancestor, nested = child.root.Parent, false
+									while ancestor and ancestor ~= root do
+										if retainedRoots[ancestor] then nested = true; break end
+										ancestor = ancestor.Parent
+									end
+									if not nested then child.root.LayoutOrder = root.LayoutOrder; child.root.Parent = root.Parent end
 								end
-								if not nested then child.root.LayoutOrder = root.LayoutOrder; child.root.Parent = root.Parent end
 							end
 						end
 						root:Destroy()
-					end
+					elseif handle.thoughtChunks then thoughts[handle] = true end
 					if handle.transcriptIds then handle.transcriptIds[id] = nil end
-					view.rows[id] = nil
+					view.rows[id] = nil; rowsChanged()
 				end
 			end
-			local thoughts = {}
-			for _, handle in pairs(view.rows) do
-				if handle.thoughtChunks and not thoughts[handle] then
-					thoughts[handle] = true
-					local kept = {}
-					for _, chunk in ipairs(handle.thoughtChunks) do
-						if not chunk.id or store.get(chunk.id) then kept[#kept + 1] = chunk end
-					end
-					if #kept ~= #handle.thoughtChunks then setThoughtChunks(handle, kept) end
+			for handle in pairs(thoughts) do
+				local kept = {}
+				for _, chunk in ipairs(handle.thoughtChunks) do
+					if not chunk.id or store.get(chunk.id) then kept[#kept + 1] = chunk end
 				end
+				if #kept ~= #handle.thoughtChunks then setThoughtChunks(handle, kept) end
 			end
-			for root, run in pairs(view.runs) do
+			for root, run in pairs(complete and view.runs or touched) do
 				if not (view.run == run and view.turnAt) and not hasActivity(run) then
 					if view.run == run then view.run = nil end
 					root:Destroy(); view.runs[root] = nil
 				end
 			end
+			local first = 1
+			while view.prompts[first] and not store.get(view.prompts[first].id) do first = first + 1 end
+			if first > 1 then view.prompts = util.slice(view.prompts, first) end
 			for id, handle in pairs(view.tools) do if not handle.root.Parent then view.tools[id] = nil end end
 			for id, handle in pairs(view.agents) do if not handle.root.Parent then view.agents[id] = nil end end
 			if view.run and view.run.thought and not view.run.thought.root.Parent then view.run.thought = nil end
@@ -500,7 +631,15 @@ return function(env)
 					view.welcomeCard = nil
 				end
 				view.agentHandle = nil
-				message.user(scroll.instance, event.text, nextOrder(), props)
+				clearUnreadMark()
+				local outline = env.require("runtime/conversation_outline")
+				local options = util.copy(props)
+				options.sentAt, options.startsTurn = outline.when(event.at), #view.prompts > 0
+				local handle = message.user(scroll.instance, event.text, nextOrder(), options)
+				if event.transcriptId then
+					view.prompts[#view.prompts + 1] = { id = event.transcriptId, root = handle.root,
+						text = outline.line(event.text) }
+				end
 				follow(not view.replaying)
 			elseif event.kind == "turn:start" then
 				view.turnAt = event.at or clock.ms()
@@ -563,7 +702,10 @@ return function(env)
 						view.agentHandle = message.agent(scroll.instance, event.text, nextOrder(), view.model, props)
 						view.agentHandle.setRequestMetrics(event.outputTokens, event.requestMs)
 					end
-					if event.intermediate ~= true and not view.replaying and not view.pinned then unread = unread + 1 end
+					if event.intermediate ~= true and not view.replaying and not view.pinned then
+						if unread == 0 and view.agentHandle then markUnread(view.agentHandle) end
+						unread = unread + 1
+					end
 					follow()
 				end
 			elseif event.kind == "tool:call" then
@@ -848,13 +990,54 @@ return function(env)
 		function view.refresh() view.attach(view.session, true) end
 		function view.jumpTo(id)
 			if destroyed or not view.session or not view.session.transcript.get(id) then return false end
-			view.pinned = false
+			view.pinned, view.promptFocus = false, nil
 			chunkReading, disclosureReading = nil, nil
 			reading = { pinned = false, anchor = id, reveal = true, offset = theme.space.sm, y = scroll.instance.CanvasPosition.Y }
 			view.session.viewState = util.copy(reading)
 			syncLayout()
 			follow()
+			-- Point at the destination briefly; a jump otherwise looks like a cut.
+			local target = view.rows[id] and view.rows[id].root
+			if target and target.Parent then
+				if view.jumpMark then view.jumpMark:Destroy() end
+				local mark = P.stroke(target, theme.color.accent, theme.stroke.focus)
+				mark.Name = "JumpMark"; view.jumpMark = mark
+				clock.delay(0.9, function()
+					if mark.Parent then P.animate(mark, "hover", { Transparency = 1 }) end
+				end)
+				clock.delay(1.4, function()
+					mark:Destroy()
+					if view.jumpMark == mark then view.jumpMark = nil end
+				end)
+			end
 			return true
+		end
+
+		function view.jumpToPrompt(id)
+			if not view.jumpTo(id) then return false end
+			view.promptFocus = id; syncNavigator()
+			return true
+		end
+		-- Back first returns to the start of the answer being read, then leaves it.
+		stepPrompt = function(direction)
+			local prompts, index = view.prompts, promptIndex()
+			if #prompts == 0 or destroyed or not visible then return false end
+			if direction > 0 then
+				if index >= #prompts then view.toLatest(); return true end
+				return view.jumpToPrompt(prompts[index + 1].id)
+			end
+			local top = viewport.top(prompts[index].root)
+			local inside = view.promptFocus == nil and top and scroll.instance.CanvasPosition.Y - top > theme.space.lg
+			return view.jumpToPrompt(prompts[inside and index or math.max(1, index - 1)].id)
+		end
+		view.stepPrompt = stepPrompt
+		function view.openOutline()
+			local session = view.session
+			if not session then return nil end
+			local current = view.prompts[promptIndex()]
+			return env.require("ui/chat/outline").open(session, current and current.id, function(id)
+				if view.session == session then view.jumpToPrompt(id) end
+			end)
 		end
 
 		-- Coming back from a hidden window or another panel keeps the measured
@@ -910,7 +1093,8 @@ return function(env)
 			viewport.destroy()
 			view.rows, view.runs, view.tools, view.agents = {}, {}, {}, {}
 			view.preview, view.working, view.agentHandle, view.run = nil, nil, nil, nil
-			pcall(function() latest.instance:Destroy() end)
+			view.runRows, view.prompts, indexed = {}, {}, {}
+			pcall(function() latest.instance:Destroy(); navigator.root:Destroy() end)
 		end
 		scroll.instance.Destroying:Connect(cleanup)
 		function view.destroy()

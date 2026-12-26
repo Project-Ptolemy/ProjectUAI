@@ -29,7 +29,7 @@ return function(env)
 		if current and not current.closed then current.close() end
 		local extra = {}
 		for _, pane in ipairs(panes.PANES) do
-			extra[#extra + 1] = { id = pane.id, label = "Settings: " .. pane.section .. " / " .. pane.label,
+			extra[#extra + 1] = { id = pane.id, label = pane.label .. " settings",
 				detail = hints[pane.id] or pane.label, kind = "setting" }
 		end
 		for index, session in ipairs(sessions.list()) do
@@ -38,7 +38,7 @@ return function(env)
 				detail = "Conversation · " .. sessions.folderLabel(session), kind = "conversation" }
 		end
 		local modal = overlay.modal({ title = "Find a command", width = theme.size.dialog,
-			description = "Search actions, settings and recent conversation titles. Up/Down selects; Enter opens." })
+			description = "Up and Down select, Enter opens." })
 		if not modal then return nil end
 		current = modal
 		local results = P.column(modal.content, { name = "CommandResults", auto = "Y", gap = theme.space.hair,
@@ -58,6 +58,7 @@ return function(env)
 			elseif entry.id == "folders" then app.manageFolders()
 			elseif entry.id == "export" then app.exportConversation()
 			elseif entry.id == "focus" then app.focusComposer()
+			elseif entry.id == "outline" then app.showOutline()
 			elseif entry.id == "shortcuts" then app.showShortcuts()
 			elseif entry.id == "microGoals" then app.showGoals()
 			elseif entry.id == "uiMods" then app.showUiMods()
@@ -82,7 +83,9 @@ return function(env)
 			local total
 			matches, total = catalog.find(value, extra, 40)
 			rows, selected = {}, 1
-			count.Text = tostring(total) .. " matching destinations" .. (total > #matches and " · refine to see more" or "")
+			count.Text = total == 0 and "" or tostring(total) .. (total == 1 and " result" or " results")
+				.. (total > #matches and " · refine to see more" or "")
+			count.Visible = total > 0
 			for index, entry in ipairs(matches) do
 				local picked = index
 				local row = P.rowButton(results, { name = "Command_" .. entry.kind .. "_" .. entry.id, vertical = true,
@@ -94,7 +97,7 @@ return function(env)
 				rows[index] = row
 			end
 			if #matches == 0 then P.text(results, { name = "CommandEmpty", text = "No matches. Try a setting, panel or conversation title.",
-				role = "small", auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0) }) end
+				role = "small", color = theme.color.textSecondary, auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0) }) end
 			modal.scroll.instance.CanvasPosition = Vector2.new(0, 0)
 		end
 		local field = P.field(modal.content, { name = "CommandSearch", placeholder = "Search commands and settings",

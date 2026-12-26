@@ -55,7 +55,7 @@ return function(env)
 		-- Stable gutters avoid a resize/rewrap loop when a scrollbar appears.
 		scroll.VerticalScrollBarInset = Enum.ScrollBarInset.Always
 		scroll.HorizontalScrollBarInset = Enum.ScrollBarInset.Always
-		P.corner(scroll, theme.radius.sm)
+		P.corner(scroll, theme.radius.md)
 		P.stroke(scroll, theme.color.borderSubtle)
 		local grid = P.frame(scroll, { name = "TableGrid", size = UDim2.fromOffset(0, 0) })
 		local hint = P.text(root, {
@@ -81,7 +81,9 @@ return function(env)
 			local row = { cells = {}, header = header }
 			row.frame = P.frame(grid, {
 				name = header and "TableHeader" or ("TableRow_" .. tostring(#rows)),
-				bg = header and theme.color.surfaceRaised or (#rows % 2 == 0 and theme.color.surface or theme.color.canvas),
+				-- The hairline under each row separates them; a second, striped, signal
+				-- only competed with it.
+				bg = header and theme.color.surfaceRaised or theme.color.canvas,
 				size = UDim2.fromOffset(0, 0),
 			})
 			local roleName = header and "bodyStrong" or "body"

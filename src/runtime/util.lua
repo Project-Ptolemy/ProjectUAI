@@ -463,6 +463,12 @@ return function(env)
 		return type(value) == "table" and value[EMPTY_MARK] == true
 	end
 
+	-- JSON that is already encoded, spliced into the next M.encode unchanged. Only
+	-- text produced by M.encode belongs here; it is never validated again.
+	local RawJson = {}
+	local rawSerial = 0
+	function M.rawJson(text) return setmetatable({ text = text }, RawJson) end
+
 	-- The one place every outbound value passes through, and therefore the one place
 	-- worth scrubbing at.
 	--
@@ -476,7 +482,7 @@ return function(env)
 	--
 	-- Strings are handled *before* the depth bail-out below, or a string nested deeper
 	-- than the limit would slip past unscrubbed.
-	local function prepare(value, depth)
+	local function prepare(value, depth, raw)
 		local kind = type(value)
 		if kind == "string" then return (M.sanitise(value)) end
 		if kind == "number" then
@@ -495,21 +501,31 @@ return function(env)
 		depth = (depth or 0) + 1
 		if depth > 48 or kind ~= "table" then return value end
 		if M.isEmptyObject(value) then return EMPTY_TOKEN end
+		if raw and getmetatable(value) == RawJson then
+			raw[#raw + 1] = value.text
+			return raw.token .. tostring(#raw)
+		end
 		local out = {}
 		for key, item in pairs(value) do
 			local keyKind = type(key)
 			if keyKind == "string" then
-				out[(M.sanitise(key))] = prepare(item, depth)
+				out[(M.sanitise(key))] = prepare(item, depth, raw)
 			elseif keyKind == "number" then
-				out[key] = prepare(item, depth)
+				out[key] = prepare(item, depth, raw)
 			end
 		end
 		return out
 	end
 
 	function M.encode(value)
-		local body = env.hs:JSONEncode(prepare(value))
-		return (body:gsub('"' .. EMPTY_TOKEN .. '"', "{}"))
+		-- Fresh per call, so text in the payload cannot name a splice point.
+		rawSerial = rawSerial + 1
+		local raw = {}
+		raw.token = "uaiRawJson" .. tostring(rawSerial) .. "x" .. tostring(raw):gsub("%W", "") .. "x"
+		local body = env.hs:JSONEncode(prepare(value, 0, raw))
+		body = body:gsub('"' .. EMPTY_TOKEN .. '"', "{}")
+		if #raw == 0 then return body end
+		return (body:gsub('"' .. raw.token .. '(%d+)"', function(index) return raw[tonumber(index)] end))
 	end
 
 	-- Never throws. Callers get nil plus the reason, because a malformed body from

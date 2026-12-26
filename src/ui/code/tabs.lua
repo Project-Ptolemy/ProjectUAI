@@ -24,13 +24,22 @@ return function(env)
 			elseif at + width > left + viewport - padding then left = at + width + padding - viewport end
 			root.CanvasPosition = Vector2.new(math.max(0, math.min(left, root.CanvasSize.X.Offset - viewport)), 0)
 		end
-		local function paint(cell)
-			local active = cell.item and cell.item.id == selected
-			cell.root.BackgroundColor3 = active and theme.color.surfaceSelected or theme.color.surfaceHover
-			cell.root.BackgroundTransparency = (active or cell.hovered) and 0 or 1
-			cell.label.TextColor3 = active and theme.color.text or theme.color.textSecondary
-			cell.line.Visible = active
-			cell.outline.Transparency = active and 0 or 1
+		-- Selection is one signal, a neutral fill with brighter text. Repaint only on a
+		-- real change: the workspace re-sends its tabs on every edit.
+		local function paint(cell, animated)
+			local active = cell.item.id == selected and not cell.item.action
+			local state = active and "active" or cell.hovered and "hover" or "rest"
+			if cell.state == state then return end
+			cell.state = state
+			local fill = { BackgroundColor3 = active and theme.color.surfaceSelected or theme.color.surfaceRaised, BackgroundTransparency = state == "rest" and 1 or 0 }
+			local label = { TextColor3 = state == "rest" and theme.color.textSecondary or theme.color.text }
+			local motion = animated and "hover" or "instant"
+			P.animate(cell.root, motion, fill); P.animate(cell.label, motion, label)
+			P.animate(cell.outline, motion, { Transparency = cell.focused and 0 or 1 })
+		end
+		local function focus(cell, focused)
+			cell.focused, cell.hovered, cell.state = focused, focused, nil
+			paint(cell, true)
 		end
 		local function create(item)
 			local holder = P.frame(root, { name = "Tab", radius = theme.radius.sm })
@@ -39,14 +48,20 @@ return function(env)
 			button.Active, button.Selectable, button.BorderSizePixel = true, true, 0
 			button.Size, button.BackgroundTransparency = UDim2.fromScale(1, 1), 1
 			local cell = { root = holder, button = button, item = item }
-			cell.outline = P.stroke(holder, theme.color.border)
-			cell.label = P.text(button, { name = "TabLabel", text = item.label, role = "small", truncate = true, position = UDim2.fromOffset(theme.space.md, 0) })
+			holder.BackgroundTransparency = 1
+			cell.outline = P.stroke(holder, theme.color.accent)
+			cell.outline.Transparency = 1
+			cell.label = P.text(button, { name = "TabLabel", text = item.label, role = "small", truncate = true, color = theme.color.textSecondary,
+				face = options.primary and theme.text.label.face or nil })
 			cell.label.Active = false
-			cell.line = P.frame(holder, { name = "ActiveTab", size = UDim2.new(1, -theme.space.md * 2, 0, theme.stroke.hair), position = UDim2.new(0, theme.space.md, 1, -theme.stroke.hair), bg = theme.color.accent, visible = false })
-			button.MouseEnter:Connect(function() cell.hovered = true; paint(cell) end)
-			button.MouseLeave:Connect(function() cell.hovered = false; paint(cell) end)
-			button.SelectionGained:Connect(function() cell.hovered = true; paint(cell); reveal(cell, button) end)
-			button.SelectionLost:Connect(function() cell.hovered = false; paint(cell) end)
+			if item.icon then
+				cell.icon = P.frame(button, { name = "TabIcon", size = UDim2.fromOffset(theme.size.icon, theme.size.icon), anchor = Vector2.new(0, 0.5), position = UDim2.new(0, theme.space.sm, 0.5, 0) })
+				icons.draw(item.icon, cell.icon, theme.size.icon, theme.color.textSecondary)
+			end
+			button.MouseEnter:Connect(function() cell.hovered = true; paint(cell, true) end)
+			button.MouseLeave:Connect(function() cell.hovered = false; paint(cell, true) end)
+			button.SelectionGained:Connect(function() focus(cell, true); reveal(cell, button) end)
+			button.SelectionLost:Connect(function() focus(cell, false) end)
 			button.Activated:Connect(function() if options.onSelect then options.onSelect(cell.item.id, cell.item) end end)
 			button.MouseButton2Click:Connect(function() if options.onContextMenu then options.onContextMenu(cell.item.id, cell.item, cell.button) end end)
 			if options.onClose then
@@ -54,11 +69,13 @@ return function(env)
 				close.Name, close.Text, close.AutoButtonColor = "CloseTab", "", false
 				close.BackgroundTransparency, close.BorderSizePixel, close.ZIndex = 1, 0, button.ZIndex + 1
 				close.Active, close.Selectable = true, true
-				P.corner(close, theme.radius.sm)
+				local mark = theme.size.icon + theme.space.xxs
+				local fill = P.frame(close, { name = "CloseFill", size = UDim2.fromOffset(mark, mark), anchor = Vector2.new(0.5, 0.5), position = UDim2.fromScale(0.5, 0.5), radius = theme.radius.xs })
+				fill.BackgroundColor3 = theme.color.surfaceActive
 				local glyph = icons.draw("close", close, theme.size.icon, theme.color.textSecondary)
 				glyph.AnchorPoint, glyph.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 				local function paintClose(hovered)
-					close.BackgroundColor3, close.BackgroundTransparency = theme.color.surfaceHover, hovered and 0 or 1
+					P.animate(fill, "hover", { BackgroundTransparency = hovered and 0 or 1 })
 				end
 				close.MouseEnter:Connect(function() paintClose(true) end)
 				close.MouseLeave:Connect(function() paintClose(false) end)
@@ -79,13 +96,15 @@ return function(env)
 				local cell = cells[item.id]
 				local close = cell.close and item.closable ~= false
 				local target = common.controlHeight()
-				local labelMinimum = math.max(target, common.pixels(60), theme.space.md * 2 + common.pixels(36))
-				local minimum = math.max(options.minWidth or common.pixels(44), close and labelMinimum + target or target)
+				local left = theme.space.sm + (cell.icon and theme.size.icon + theme.space.xxs or 0)
+				local right = close and target or theme.space.sm
+				local minimum = math.max(target, left + common.pixels(36) + right)
 				local maximum = math.max(minimum, math.min(options.maxWidth or common.pixels(200), root.AbsoluteSize.X - padding * 2))
-				local width = math.max(minimum, math.min(maximum, math.ceil(P.measureText(item.label, { role = "small" }).X) + theme.space.md * 2 + theme.space.xs + (close and target or 0)))
+				local width = math.max(minimum, math.min(maximum, math.ceil(P.measureText(item.label, { role = "small" }).X) + left + right + theme.space.xs))
 				cell.root.Position, cell.root.Size = UDim2.fromOffset(x, theme.space.xxs), UDim2.new(0, width, 1, -theme.space.xxs * 2)
 				cell.button.SelectionOrder = index
-				cell.label.Size = UDim2.new(1, -theme.space.md * 2, 1, 0)
+				cell.label.Position, cell.label.Size = UDim2.fromOffset(left, 0), UDim2.new(1, -left - (close and 0 or right), 1, 0)
+				cell.label.TextXAlignment = (close or cell.icon) and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
 				if cell.close then
 					cell.close.Visible = close
 					cell.close.Position, cell.close.Size = UDim2.new(1, -target, 0, 0), UDim2.new(0, target, 1, 0)
@@ -106,9 +125,10 @@ return function(env)
 			handle.items, selected = items, active
 			local present = {}
 			for _, item in ipairs(items) do
-				local cell = cells[item.id]; if not cell then cell = create(item); cells[item.id] = cell end
+				local cell = cells[item.id]; local existed = cell ~= nil
+				if not cell then cell = create(item); cells[item.id] = cell end
 				cell.item, cell.label.Text, present[item.id] = item, item.label, true
-				paint(cell)
+				paint(cell, existed)
 			end
 			for id, cell in pairs(cells) do if not present[id] then cell.root:Destroy(); cells[id] = nil end end
 			layout(selected ~= selectedBefore); selectedBefore = selected

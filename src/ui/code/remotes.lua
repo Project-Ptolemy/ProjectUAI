@@ -34,13 +34,14 @@ return function(env)
 		view.duration = view.duration or 30
 		if view.follow == nil then view.follow = true end
 		local handle = { root = surface, surfaceScroll = surfaceScroll, alive = true, visible = true }
-		local header = common.toolbar(root)
+		local header = common.toolbar(root, { divider = false })
 		local statusButton, startButton, stopButton, menuButton, refresh, refreshDetail, layout, perform
 		local guardedRefresh, showFilter, cataloguePage, search, searchGeneration, paintCapture
-		local info = P.text(root, { name = "CaptureCoverage", text = "Capture is stopped", role = "caption", wrap = true })
+		local info = P.text(root, { name = "CaptureCoverage", text = "Capture is stopped", role = "caption", color = theme.color.textTertiary, wrap = true, alignY = "Top" })
+		local infoRule = P.frame(root, { name = "CaptureRule", bg = theme.color.borderSubtle, size = UDim2.new(1, 0, 0, theme.stroke.hair) })
 		local body = P.frame(root, { name = "CaptureBody" })
 		local listHost, detailHost = P.frame(body, { name = "Calls", clip = true }), P.frame(body, { name = "CallDetail", clip = true })
-		local listBar, detailBar = common.toolbar(listHost), common.toolbar(detailHost)
+		local listBar, detailBar = common.toolbar(listHost, { divider = false }), common.toolbar(detailHost)
 		local list, valueView, newCalls, recordHeader, sectionTabs, listTabs, scopeButton, modeButton, lifetimeButton
 		local catalogue, catalogueGeneration, catalogueBusy, movingList = nil, 0, false, false
 		local selected = view.record
@@ -108,10 +109,10 @@ return function(env)
 		local function review()
 			local args = optionsForRecord(); if not args then return end
 			local plan, why = replay.prepare(args); if not common.message(plan, why) then return end
-			local modal = overlay.modal({ title = "Review replay", description = plan.method .. " · " .. plan.target.name .. " · " .. plan.arguments.count .. " arguments" })
+			local modal = overlay.modal({ title = "Review replay", description = plan.method .. " · " .. plan.target.name .. " · " .. util.pluralise(plan.arguments.count, "argument") })
 			if not modal then return end
 			forms.stopControl(modal)
-			P.text(modal.content, { text = plan.target.displayPath .. "\n" .. plan.remoteId .. "\nPrepared arguments are fixed. Replay sends one call.", role = "caption", auto = "Y", wrap = true, layoutOrder = 1 })
+			P.text(modal.content, { color = theme.color.textSecondary, text = plan.target.displayPath .. "\n" .. plan.remoteId .. "\nPrepared arguments are fixed. Replay sends one call.", role = "caption", auto = "Y", wrap = true, layoutOrder = 1 })
 			local host = P.frame(modal.content, { size = UDim2.new(1, 0, 0, theme.size.codeOutput * 2), layoutOrder = 2 })
 			tree.new(host, { graph = plan.arguments })
 			common.button(modal.footer, { text = "Cancel", size = "sm", onClick = function() modal.close() end })
@@ -246,17 +247,16 @@ return function(env)
 		stopButton = header.add("Stop", function() capture.stop("Stopped by user") end, { name = "StopRemoteCapture", tight = true })
 		header.add("Clear", function() perform("clear") end, { name = "ClearRemoteCalls", tight = true })
 		menuButton = header.add("", more, { icon = "ellipsis", iconOnly = true, name = "RemoteActions" })
-		local configBar = common.toolbar(root, { name = "CaptureControls" })
-		configBar.root.Position = UDim2.fromOffset(0, common.barHeight())
+		local configBar = common.toolbar(root, { name = "CaptureControls", divider = false })
 		local scopeNames = { ["Game subtree"] = "All remotes", ["Selected remote"] = "Selected remote", ["Explorer selection"] = "Explorer selection", ["Selected subtree"] = "Selected subtree" }
 		scopeButton = configBar.add("All remotes", function(button)
 			local choices = { { label = "All game remotes", value = "Game subtree" }, { label = "Selected remote", value = "Selected remote" }, { label = "Explorer selection", value = "Explorer selection" }, { label = "Selected subtree", value = "Selected subtree" } }
 			common.menu(button, "Capture scope", choices, function(value) view.scope = value; refresh() end)
-		end, { flex = true, name = "RemoteCaptureScope" })
+		end, { dropdown = true, shrink = true, name = "RemoteCaptureScope" })
 		modeButton = configBar.add("Both directions", function(button)
 			common.menu(button, "Capture direction", { { label = "Incoming and outgoing", value = "Incoming and outgoing" }, { label = "Outgoing calls", value = "Outgoing calls" }, { label = "Incoming events", value = "Incoming events" }, { label = "UAI calls only", value = "UAI calls" } }, function(value) view.mode = value; refresh() end)
 		end, { dropdown = true, name = "RemoteCaptureMode", tight = true })
-		lifetimeButton = configBar.add("30 seconds", function(button)
+		lifetimeButton = configBar.add("30 s", function(button)
 			common.menu(button, "Capture duration", { { label = "30 seconds", value = 30 }, { label = "60 seconds", value = 60 }, { label = "5 minutes", value = 300 }, { label = "Until stopped", value = "persistent" } }, function(value)
 				view.persistent = value == "persistent"; if not view.persistent then view.duration = value end; refresh()
 			end)
@@ -294,32 +294,39 @@ return function(env)
 		end })
 		newCalls = listBar.add("Latest", function()
 			view.follow, view.before, view.listMode = true, nil, "calls"; refresh()
-		end, { variant = "soft", align = "Left", trailing = false, name = "FollowLatestCalls", tight = true })
+		end, { name = "FollowLatestCalls", tight = true })
 		local function layoutListHeader()
 			local tabsWidth = math.max(common.pixels(100), common.controlHeight() * 2 + common.inset() * 2)
-			local width = math.min(listBar.width(), math.max(common.controlHeight() + common.inset() * 2, listHost.AbsoluteSize.X - tabsWidth))
+			local width = view.listMode == "calls" and math.min(listBar.width(), math.max(common.controlHeight() + common.inset() * 2, listHost.AbsoluteSize.X - tabsWidth)) or 0
+			listBar.root.Visible = width > 0
 			listTabs.root.Size = UDim2.new(1, -width, 0, common.barHeight())
 			listBar.root.Position, listBar.root.Size = UDim2.new(1, -width, 0, 0), UDim2.fromOffset(width, common.barHeight())
 		end
 		listHost:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutListHeader)
 		searchGeneration = 0
-		search = P.field(listHost, { name = "RemoteSearch", placeholder = "Search remote names", role = "small", text = view.filter, onChange = function(text)
+		local filterSize, searchInset, searchTop = common.controlHeight(), common.inset(), common.barHeight() + theme.space.xxs
+		search = common.filter(listHost, { name = "RemoteSearch", placeholder = "Search remote names", text = view.filter, onChange = function(text)
 			view.filter = text; store.workspace.remoteFilter = text; searchGeneration = searchGeneration + 1; local generation = searchGeneration
 			clock.delay(0.15, function()
 				if not handle.alive or not handle.visible or generation ~= searchGeneration then return end
 				view.follow, view.before = true, nil
 				if view.listMode == "remotes" then cataloguePage() else guardedRefresh() end
 			end)
-		end })
-		local filterSize, searchInset = common.controlHeight(), common.inset()
-		search.shell.Position, search.shell.Size = UDim2.fromOffset(searchInset, common.barHeight() + theme.space.xxs), UDim2.new(1, -searchInset * 2 - filterSize - common.gap(), 0, filterSize)
+		end }, searchTop, filterSize + common.gap())
 		local filterButton = common.button(listHost, { name = "FilterRemoteCalls", text = "", icon = "sliders", tight = true, fill = true, variant = "ghost", onClick = showFilter })
-		filterButton.instance.Position, filterButton.instance.Size = UDim2.new(1, -searchInset - filterSize, 0, common.barHeight() + theme.space.xxs), UDim2.fromOffset(filterSize, filterSize)
+		filterButton.instance.Position, filterButton.instance.Size = UDim2.new(1, -searchInset - filterSize, 0, searchTop), UDim2.fromOffset(filterSize, filterSize)
 		local filterBar = common.toolbar(listHost, { name = "RemoteViewFilters", divider = false })
-		filterBar.root.Position = UDim2.fromOffset(0, common.barHeight() * 2 + theme.space.xxs)
+		local filterTop = searchTop + filterSize + theme.space.xxs
+		filterBar.root.Position = UDim2.fromOffset(0, filterTop)
 		local filterSummary = filterBar.add("All retained calls", showFilter, { flex = true, name = "RemoteFilterSummary", tight = true })
 		local resetButton = filterBar.add("Reset", resetFilters, { name = "ResetRemoteFilters", tight = true })
-		local listTop = common.barHeight() * 3 + theme.space.sm
+		-- The filter strip only exists while a filter does.
+		local function placeFilters(active)
+			local height = active and common.barHeight() or 0
+			filterBar.root.Visible, filterBar.root.Size = active, UDim2.new(1, 0, 0, height)
+			local top = filterTop + height + (active and 0 or theme.space.xxs)
+			list.root.Position, list.root.Size = UDim2.fromOffset(0, top), UDim2.new(1, 0, 1, -top)
+		end
 		local function selectRow(row)
 			if row.older then view.follow, view.before = false, row.older; refresh(); return end
 			if row.more then cataloguePage(true); return end
@@ -338,7 +345,7 @@ return function(env)
 			view.section, view.detail, view.follow, view.before = "summary", true, false, view.before or records.sequence + 1
 			refreshDetail(); refresh(); layout()
 		end
-		list = common.virtualList(listHost, { name = "RemoteCallList", position = UDim2.fromOffset(0, listTop), size = UDim2.new(1, 0, 1, -listTop),
+		list = common.virtualList(listHost, { name = "RemoteCallList",
 			label = function(row) return row.label end, detail = function(row) return row.description end,
 			meta = function(row) return row.sequence and ("#" .. row.sequence) or "" end,
 			icon = function(row) return row.className end, onSelect = selectRow,
@@ -349,17 +356,17 @@ return function(env)
 				view.follow, view.before = false, view.before or records.sequence + 1
 			end
 		end)
-		local backButton = detailBar.add("Back", function() view.detail = false; layout() end, { icon = "arrowLeft", tight = true })
+		local backButton = detailBar.add("Back", function() view.detail = false; layout() end, { tight = true })
 		local copyButton = detailBar.add("Copy code", copyCode, { tight = true, name = "CopyRemoteCode" })
 		local openButton = detailBar.add("Open", function() perform("source") end, { tight = true, name = "OpenRemoteCode" })
 		local replayButton = detailBar.add("Replay", review, { tight = true, name = "ReviewRemoteReplay" })
-		detailBar.add("", more, { icon = "ellipsis", iconOnly = true, name = "RemoteDetailActions" })
+		detailBar.add("", more, { icon = "ellipsis", iconOnly = true, right = true, name = "RemoteDetailActions" })
 		sectionTabs = tabs.new(detailHost, { name = "RemoteDetailTabs", position = UDim2.fromOffset(0, common.barHeight()), size = UDim2.new(1, 0, 0, common.barHeight()), onSelect = function(section)
 			view.section = section
 			if section == "draft" and selected then view.argumentDraft = view.argumentDraft or util.deepCopy(selected.arguments) end
 			refreshDetail()
 		end })
-		recordHeader = P.text(detailHost, { name = "RemoteCallIdentity", text = "Select a captured call", role = "caption", truncate = true, position = UDim2.fromOffset(theme.space.sm, common.barHeight() * 2), size = UDim2.new(1, -theme.space.sm * 2, 0, theme.text.caption.height * 2 + theme.space.md) })
+		recordHeader = P.text(detailHost, { name = "RemoteCallIdentity", text = "Select a captured call", role = "caption", truncate = true, position = UDim2.fromOffset(common.textInset(), common.barHeight() * 2), size = UDim2.new(1, -common.textInset() * 2, 0, theme.text.caption.height * 2 + theme.space.md) })
 		local detailTop = common.barHeight() * 2 + theme.text.caption.height * 2 + theme.space.md
 		local valueHost = P.frame(detailHost, { name = "RemoteValues", position = UDim2.fromOffset(0, detailTop), size = UDim2.new(1, 0, 1, -detailTop), clip = true })
 		local function describeSelected()
@@ -376,25 +383,31 @@ return function(env)
 			if outgoing then sections[#sections + 1] = { id = "code", label = "Code" }; sections[#sections + 1] = { id = "draft", label = "Replay draft" } end
 			sectionTabs.set(sections, view.section)
 			copyButton.setText(outgoing and "Copy code" or "Copy record")
-			copyButton.setEnabled(selected ~= nil); openButton.setEnabled(outgoing); replayButton.setEnabled(outgoing)
+			copyButton.instance.Visible, openButton.instance.Visible, replayButton.instance.Visible = selected ~= nil, outgoing, outgoing
+			local object = not selected and view.remoteId and refs.resolve(view.remoteId) or nil
+			-- With nothing selected the pane is one sentence, not a row of dead controls.
+			local context = selected ~= nil or object ~= nil
+			detailBar.root.Visible, recordHeader.Visible, sectionTabs.root.Visible = context, context, selected ~= nil
+			local headerTop = common.barHeight() * (selected and 2 or 1)
+			recordHeader.Position = UDim2.fromOffset(common.textInset(), headerTop)
+			local valueTop = context and headerTop + theme.text.caption.height * 2 + theme.space.md or 0
+			valueHost.Position, valueHost.Size = UDim2.fromOffset(0, valueTop), UDim2.new(1, 0, 1, -valueTop)
 			if not selected then
-				local object = view.remoteId and refs.resolve(view.remoteId)
-				recordHeader.Text = object and (object.Name .. " · " .. object.ClassName .. "\n" .. refs.describe(object).displayPath) or "Select a call to inspect its arguments, code and results."
-				local title = object and "Ready to observe this remote" or "Remote spy"
-				local empty = P.scroll(valueHost, { name = "RemoteEmptyState", padding = theme.space.sm, gap = theme.space.sm })
-				P.text(empty.instance, { text = title, role = "heading", wrap = true, auto = "Y", layoutOrder = 1 })
-				P.text(empty.instance, { text = object and "This remote is selected as the capture scope. Choose the direction and duration above, then start recording." or "Browse the game’s remotes, or choose an Explorer selection or subtree as the capture scope. Incoming observes events; outgoing captures calls made by the client.", role = "small", wrap = true, auto = "Y", layoutOrder = 2, color = theme.color.textSecondary })
+				recordHeader.Text = object and (object.Name .. " · " .. object.ClassName .. "\n" .. refs.describe(object).displayPath) or ""
+				local empty = P.scroll(valueHost, { name = "RemoteEmptyState", padding = { x = common.textInset(), y = theme.space.md }, gap = theme.space.md })
+				P.text(empty.instance, { text = object and "This remote is the capture scope. Start records it with the settings above." or "Select a call to see its arguments, results and code, or browse the game’s remotes to choose one.", role = "small", wrap = true, auto = "Y", layoutOrder = 1, color = theme.color.textSecondary })
 				if object then
-					common.button(empty.instance, { name = "ObserveSelectedRemote", text = "Capture settings", fill = true, layoutOrder = 3, onClick = configure })
-					common.button(empty.instance, { name = "ShowSelectedRemoteCalls", text = "Show retained calls for this remote", fill = true, layoutOrder = 4, onClick = onlyRemote })
+					local row = P.row(empty.instance, { name = "RemoteEmptyActions", size = UDim2.new(1, 0, 0, 0), auto = "Y", wrap = true, gap = theme.space.xs, layoutOrder = 2 })
+					common.button(row, { name = "ObserveSelectedRemote", text = "Capture settings", layoutOrder = 1, onClick = configure })
+					common.button(row, { name = "ShowSelectedRemoteCalls", text = "Show its retained calls", layoutOrder = 2, onClick = onlyRemote })
 				else
-					common.button(empty.instance, { name = "BrowseGameRemotes", text = "Browse game remotes", fill = true, layoutOrder = 3, onClick = function() perform("remotes") end })
+					common.button(empty.instance, { name = "BrowseGameRemotes", text = "Browse game remotes", layoutOrder = 2, onClick = function() perform("remotes") end })
 				end
 				return
 			end
 			describeSelected()
 			if view.section == "summary" then
-				local summary = P.scroll(valueHost, { name = "RemoteCallSummary", padding = theme.space.sm, gap = theme.space.sm })
+				local summary = P.scroll(valueHost, { name = "RemoteCallSummary", padding = { x = common.textInset(), y = theme.space.xs }, gap = theme.space.sm })
 				local order = 0
 				local function line(label, text, color)
 					order = order + 1
@@ -410,9 +423,10 @@ return function(env)
 				if selected.error then line("Error", selected.error, theme.color.danger) end
 				if selected.offline then line("Offline capture", "Rebind the replay draft to a current remote before replaying.") end
 				line("Reference", selected.id .. " · revision " .. selected.revision)
-				common.button(summary.instance, { name = "ShowSelectedRemoteCalls", text = "Only calls to this remote", fill = true, layoutOrder = 20, onClick = onlyRemote })
-				common.button(summary.instance, { name = "RevealCapturedRemote", text = "Reveal remote in Explorer", fill = true, layoutOrder = 21, enabled = not selected.offline, onClick = function() perform("reveal") end })
-				if selected.caller and selected.caller.scriptId then common.button(summary.instance, { name = "OpenCapturedCaller", text = "Open calling script", fill = true, layoutOrder = 22, onClick = function() perform("caller") end }) end
+				local row = P.row(summary.instance, { name = "RemoteSummaryActions", size = UDim2.new(1, 0, 0, 0), auto = "Y", wrap = true, gap = theme.space.xs, layoutOrder = 20 })
+				common.button(row, { name = "ShowSelectedRemoteCalls", text = "Only this remote", layoutOrder = 1, onClick = onlyRemote })
+				common.button(row, { name = "RevealCapturedRemote", text = "Show in Explorer", layoutOrder = 2, enabled = not selected.offline, onClick = function() perform("reveal") end })
+				if selected.caller and selected.caller.scriptId then common.button(row, { name = "OpenCapturedCaller", text = "Open calling script", layoutOrder = 3, onClick = function() perform("caller") end }) end
 				return
 			end
 			if view.section == "code" then
@@ -426,8 +440,8 @@ return function(env)
 			if view.section == "draft" then view.argumentDraft = view.argumentDraft or util.deepCopy(selected.arguments) end
 			local graph = view.section == "draft" and view.argumentDraft or view.section == "results" and selected.results or selected.arguments
 			if view.section == "results" and not selected.results then
-				local notice = P.scroll(valueHost, { name = "RemoteResultNotice", padding = theme.space.sm })
-				P.text(notice.instance, { text = selected.error or (selected.outcome == "pending" and "Waiting for the call to return…" or "Return values were not observed for this call."), role = "small", wrap = true, auto = "Y" }); return
+				local notice = P.scroll(valueHost, { name = "RemoteResultNotice", padding = { x = common.textInset(), y = theme.space.xs } })
+				P.text(notice.instance, { text = selected.error or (selected.outcome == "pending" and "Waiting for the call to return…" or "Return values were not observed for this call."), role = "small", wrap = true, auto = "Y", color = theme.color.textSecondary }); return
 			end
 			valueView = tree.new(valueHost, { graph = graph, expanded = view.expanded, editable = view.section == "draft", key = selected.id, reveal = navigate, onChange = function(value) view.argumentDraft = value; saveDraft() end })
 		end
@@ -436,7 +450,7 @@ return function(env)
 			local active = current.status == "running" or current.status == "paused" or current.status == "starting"
 			local names = { idle = "Stopped", stopped = "Stopped", expired = "Expired", starting = "Starting…", running = "Recording", paused = "Paused", faulted = "Failed", disposed = "Stopped" }
 			local remaining = active and current.expiresAt and math.max(0, math.ceil((current.expiresAt - clock.ms()) / 1000))
-			statusButton.setText((names[current.status] or current.status) .. (remaining and (" · " .. remaining .. "s left") or "") .. (#capture.rules > 0 and (" · " .. #capture.rules .. " rules") or ""))
+			statusButton.setText((names[current.status] or current.status) .. (remaining and (" · " .. remaining .. "s left") or "") .. (#capture.rules > 0 and (" · " .. util.pluralise(#capture.rules, "rule")) or ""))
 			startButton.setText(current.status == "running" and "Pause" or current.status == "paused" and "Resume" or "Start")
 			startButton.setEnabled(current.status ~= "starting")
 			stopButton.setEnabled(active or #capture.rules > 0)
@@ -449,18 +463,19 @@ return function(env)
 				local scoped = current.rootId and refs.resolve(current.rootId) or #current.scopeIds == 1 and refs.resolve(current.scopeIds[1])
 				scopeButton.setText(scoped == game and "All remotes" or scoped and scoped.Name or (#current.scopeIds .. " selected remotes"))
 			end
-			lifetimeButton.setText(active and (remaining and (remaining .. "s left") or "Until stopped") or view.persistent and "Until stopped" or (tostring(view.duration or 30) .. " seconds"))
+			lifetimeButton.setText(active and (remaining and (remaining .. "s left") or "Until stopped") or view.persistent and "Until stopped" or (tostring(view.duration or 30) .. " s"))
 			lifetimeButton.setEnabled(not active)
-			local summary = active and ((modes[current.mode] or current.mode) .. " · " .. current.monitored .. " incoming remotes · " .. current.retained .. " retained calls") or ("Ready · " .. (scopeNames[view.scope] or view.scope) .. " · " .. (modeNames[view.mode] or view.mode) .. " · " .. current.retained .. " retained calls")
+			local summary = active and ((modes[current.mode] or current.mode) .. " · " .. util.pluralise(current.monitored, "incoming remote") .. " · " .. util.pluralise(current.retained, "retained call")) or ("Ready · " .. (scopeNames[view.scope] or view.scope) .. " · " .. (modeNames[view.mode] or view.mode) .. " · " .. util.pluralise(current.retained, "retained call"))
 			if current.status == "paused" then summary = (remaining and "Recording paused; the duration timer continues. " or "Recording paused. Resume to observe new calls. ") .. summary end
-			if current.status == "expired" then summary = "Capture duration ended. " .. current.retained .. " calls retained for inspection." end
+			if current.status == "expired" then summary = "Capture duration ended. " .. util.pluralise(current.retained, "call") .. " retained for inspection." end
 			local filtered = util.count(current.filter.exclude) + util.count(current.filter.include) + (current.filter.method and 1 or 0)
 			if filtered > 0 then summary = summary .. " · admission filters active" end
 			if current.omitted > 0 then summary = summary .. " · " .. current.omitted .. " omitted" end
 			if current.counters.evicted > 0 then summary = summary .. " · " .. current.counters.evicted .. " old calls evicted" end
 			if current.status == "faulted" then summary = tostring(capture.reason or "Capture failed. Open settings to choose another backend.") end
 			if not active and current.coverage.wrapperStatus:find("retained", 1, true) then summary = summary .. " · Forwarding wrappers retained; recording/rules off" end
-			info.Text = summary
+			-- The strip is as tall as its text, so new text has to be measured again.
+			if info.Text ~= summary then info.Text = summary; if layout then layout() end end
 		end
 		refresh = function()
 			if not handle.alive or not handle.visible then return end
@@ -470,7 +485,7 @@ return function(env)
 			local filterCount = (view.filter ~= "" and 1 or 0) + util.count(view.filters)
 			local filterLabel = view.filters.remote_id and "This remote" or view.filters.outcome and (outcomeNames[view.filters.outcome] or view.filters.outcome) or view.filters.direction and (view.filters.direction == "incoming" and "Incoming" or "Outgoing") or "Filtered calls"
 			filterSummary.setText(view.listMode == "remotes" and (view.filter == "" and "All game remotes" or "Filtered remotes") or filterCount > 0 and (filterLabel .. " · " .. filterCount .. " filter" .. (filterCount == 1 and "" or "s")) or "All retained calls")
-			filterSummary.setEnabled(view.listMode == "calls"); resetButton.instance.Visible = filterCount > 0
+			filterSummary.setEnabled(view.listMode == "calls"); placeFilters(filterCount > 0)
 			listTabs.set({ { id = "calls", label = "Calls" }, { id = "remotes", label = "Remotes" } }, view.listMode)
 			local items, why = {}, nil
 			if view.listMode == "remotes" then
@@ -479,7 +494,7 @@ return function(env)
 				end
 				if catalogue and catalogue.nextCursor then items[#items + 1] = { id = "more-remotes", more = true, label = "Load more remotes…" } end
 				why = catalogue and catalogue.error
-				if #items == 0 then items[1] = { id = "empty-remotes", label = catalogueBusy and "Finding remotes…" or why or "No matching remotes found", description = "Available RemoteEvents and RemoteFunctions" } end
+				if #items == 0 then items[1] = { id = "empty-remotes", label = catalogueBusy and "Finding remotes…" or why or "No matching remotes found", description = "RemoteEvents and RemoteFunctions appear here.", inert = true, flat = true } end
 			else
 				local query = util.copy(view.filters); query.name, query.limit = view.filter, 100
 				if not view.follow then view.before = view.before or current.newest + 1; query.before_sequence = view.before end
@@ -489,12 +504,12 @@ return function(env)
 					if page.hasOlder then items[#items + 1] = { id = "older:" .. page.first, older = page.first, label = "Load older calls…", description = "Earlier matching calls" } end
 					for _, row in ipairs(page.items) do
 						row.label = row.name or "Remote"
-						row.description = (row.direction == "incoming" and "Incoming · " or "Outgoing · ") .. row.method .. " · " .. row.argumentCount .. " args · " .. (outcomeNames[row.outcome] or row.outcome) .. (row.complete == false and " · partial" or "")
+						row.description = (row.direction == "incoming" and "Incoming · " or "Outgoing · ") .. row.method .. " · " .. util.pluralise(row.argumentCount, "argument") .. " · " .. (outcomeNames[row.outcome] or row.outcome) .. (row.complete == false and " · partial" or "")
 						row.selected = selected and row.id == selected.id; items[#items + 1] = row
 					end
 				end
 				if #items == 0 then
-					items[1] = { id = "empty-calls", label = why or (current.retained > 0 and "No calls match this filter" or active and "Waiting for remote calls…" or "No captured calls yet"), description = active and "Use the game while recording to see calls here." or "Choose a scope above, then press Start." }
+					items[1] = { id = "empty-calls", label = why or (current.retained > 0 and "No calls match this filter" or active and "Waiting for remote calls…" or "No captured calls yet"), description = active and "Use the game while recording to see calls here." or "Choose a scope above, then press Start.", inert = true, flat = true }
 				end
 			end
 			movingList = true; list.set(items, true)
@@ -520,17 +535,27 @@ return function(env)
 			view.listWidth = math.max(common.pixels(240), math.min(body.AbsoluteSize.X - common.pixels(280), position.X - body.AbsolutePosition.X)); layout()
 		end)
 		layout = function()
-			local top = common.barHeight() * 2 + theme.text.caption.height * 2 + theme.space.sm
-			info.Position, info.Size = UDim2.fromOffset(common.pixels(10), common.barHeight() * 2 + theme.space.xxs), UDim2.new(1, -theme.space.xl, 0, theme.text.caption.height * 2 + theme.space.xxs)
+			-- Room allows one strip: scope and direction on the left, the recording actions
+			-- on the right. A narrow host stacks the same two groups.
+			local bar, width = common.barHeight(), root.AbsoluteSize.X
+			local together = width >= common.pixels(760)
+			local actionsWidth = together and math.min(width * 0.5, header.width()) or width
+			header.root.Position, header.root.Size = UDim2.fromOffset(width - actionsWidth, 0), UDim2.fromOffset(actionsWidth, bar)
+			configBar.root.Position, configBar.root.Size = UDim2.fromOffset(0, together and 0 or bar), UDim2.fromOffset(together and width - actionsWidth or width, bar)
+			local infoTop, infoWidth = bar * (together and 1 or 2) + theme.space.xxs, math.max(1, width - common.textInset() * 2)
+			local infoHeight = math.max(theme.text.caption.height, math.min(theme.text.caption.height * 2, P.measureText(info.Text, { role = "caption", width = infoWidth }).Y))
+			local top = infoTop + infoHeight + theme.space.sm
+			info.Position, info.Size = UDim2.fromOffset(common.textInset(), infoTop), UDim2.fromOffset(infoWidth, infoHeight)
+			infoRule.Position = UDim2.fromOffset(0, top - theme.stroke.hair)
 			body.Position, body.Size = UDim2.fromOffset(0, top), UDim2.new(1, 0, 1, -top)
 			local wide = root.AbsoluteSize.X >= common.pixels(620)
-			local width = math.max(common.pixels(240), math.min(root.AbsoluteSize.X - common.pixels(280), view.listWidth or root.AbsoluteSize.X * 0.4))
+			local listWidth = math.max(common.pixels(240), math.min(root.AbsoluteSize.X - common.pixels(280), view.listWidth or root.AbsoluteSize.X * 0.4))
 			listHost.Visible, detailHost.Visible = wide or not view.detail, wide or view.detail == true
-			listHost.Size = wide and UDim2.new(0, width, 1, 0) or UDim2.fromScale(1, 1)
+			listHost.Size = wide and UDim2.new(0, listWidth, 1, 0) or UDim2.fromScale(1, 1)
 			layoutListHeader()
-			detailHost.Position, detailHost.Size = UDim2.fromOffset(wide and width + theme.space.xs or 0, 0), UDim2.new(1, wide and -width - theme.space.xs or 0, 1, 0)
+			detailHost.Position, detailHost.Size = UDim2.fromOffset(wide and listWidth + theme.stroke.hair or 0, 0), UDim2.new(1, wide and -listWidth - theme.stroke.hair or 0, 1, 0)
 			backButton.instance.Visible, divider.root.Visible = not wide, wide and handle.visible
-			divider.root.Position, divider.root.Size = UDim2.fromOffset(width, 0), UDim2.new(0, theme.space.xs, 1, 0)
+			divider.root.Position, divider.root.Size = UDim2.fromOffset(listWidth, 0), UDim2.new(0, theme.space.xs, 1, 0)
 		end
 		-- A refresh that throws must not take the capture view down with it. It is
 		-- driven from the engine's own scheduled threads, where a host that drops

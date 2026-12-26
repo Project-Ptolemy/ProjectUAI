@@ -9,8 +9,12 @@ return function(env)
 	local M = {}
 	-- Legacy workspace geometry follows the same density ramp as its size tokens.
 	function M.pixels(value) return math.floor(value * theme.size.codeWide / 800 + 0.5) end
+	-- Strips, fields, rows and captions share two left edges: a control's box starts
+	-- at `inset` and its text at `textInset`.
 	function M.inset() return theme.space.sm end
-	function M.gap() return theme.space.xs end
+	function M.textInset() return theme.space.sm * 2 end
+	function M.gap() return theme.space.xxs end
+	function M.captionHeight() return theme.text.caption.height + theme.space.xs * 2 end
 	function M.controlHeight() return math.max(theme.size.controlSmall, responsive.minTarget(), theme.text.small.height + theme.space.xs * 2, theme.size.icon + theme.space.sm * 2) end
 	function M.barHeight() return math.max(theme.size.codeToolbar, M.controlHeight() + theme.space.xxs * 2) end
 	-- Preserve the desktop composition in a short host; its surrounding canvas
@@ -71,8 +75,7 @@ return function(env)
 				position = UDim2.new(0, 0, 1, -theme.stroke.hair), bg = theme.color.borderSubtle })
 		end
 		local buttons = {}
-		local gap = math.max(theme.space.xxs, options.gap and M.pixels(options.gap) or M.gap())
-		local padX = math.max(theme.space.sm, options.padding and M.pixels(options.padding) or M.inset())
+		local gap, padX = M.gap(), M.inset()
 		local function widthOf(item) return M.buttonWidth(item.label, item) end
 		local function place(item, x, w)
 			local height = M.controlHeight()
@@ -94,7 +97,7 @@ return function(env)
 			end
 			natural = natural + math.max(0, #visibleButtons - 1) * gap
 			for index, item in ipairs(visibleButtons) do
-				if item.flex and natural > width then
+				if (item.flex or item.shrink) and natural > width then
 					local minimum = buttonPadding(item) * 2 + M.pixels(36) + (item.icon and theme.size.icon + theme.space.xs or 0) + (item.trailing and theme.size.icon + theme.space.xs or 0)
 					local reduction = math.min(natural - width, math.max(0, widths[index] - minimum))
 					widths[index], natural = widths[index] - reduction, natural - reduction
@@ -102,7 +105,11 @@ return function(env)
 			end
 			local canvasWidth = math.max(width, natural)
 			local split = #visibleButtons
-			if natural <= width then for i, item in ipairs(visibleButtons) do if item.flex then split = i; break end end end
+			if natural <= width then
+				for i, item in ipairs(visibleButtons) do
+					if item.right then split = i - 1; break elseif item.flex then split = i; break end
+				end
+			end
 			local x = padX
 			for i = 1, split do
 				local item = visibleButtons[i]
@@ -136,15 +143,23 @@ return function(env)
 			if isDrop and trailing == nil then trailing = "chevron" end
 			local iconOnly = props.iconOnly or (props.icon and (label == "" or label == nil))
 			local buttonText = iconOnly and "" or label
-			local button = M.button(controls.instance, { text = buttonText, fill = true, size = "sm",
+			local padX = props.padX or theme.space.sm
+			local button
+			if props.static then
+				-- A title is a label, so it gets no hover fill, press state or focus stop.
+				local label = P.text(controls.instance, { name = props.name or "ToolbarTitle", text = label, role = "small", truncate = true })
+				P.pad(label, { x = padX })
+				button = { instance = label, label = label, setEnabled = function() end, setText = function(text) label.Text = tostring(text) end }
+				trailing = nil
+			else button = M.button(controls.instance, { text = buttonText, fill = true, size = "sm",
 				variant = props.variant or (isDrop and "soft" or "ghost"),
 				onClick = callback, name = props.name, enabled = props.enabled,
-				icon = props.icon, padX = props.padX, align = isDrop and "Left" or props.align, trailing = trailing,
+				icon = props.icon, padX = padX, align = isDrop and "Left" or props.align or (#buttons == 0 and not props.icon and not props.variant and "Left") or nil, trailing = trailing,
 				trailingColor = isDrop and theme.color.textTertiary or props.trailingColor,
-				tight = props.tight or iconOnly })
-			local item = { button = button, label = buttonText, flex = props.flex, icon = props.icon,
+				tight = props.tight or iconOnly }) end
+			local item = { button = button, label = buttonText, flex = props.flex, shrink = props.shrink, right = props.right, icon = props.icon,
 				trailing = trailing, minWidth = props.minWidth, iconOnly = iconOnly, tight = props.tight,
-				padX = buttonPadding(props) }
+				padX = padX }
 			buttons[#buttons + 1] = item
 			local setText = button.setText
 			button.setText = function(text)
@@ -152,17 +167,33 @@ return function(env)
 				layout()
 			end
 			button.instance:GetPropertyChangedSignal("Visible"):Connect(layout)
-			button.instance.SelectionGained:Connect(function()
+			if not props.static then button.instance.SelectionGained:Connect(function()
 				local at, width = button.instance.Position.X.Offset, button.instance.Size.X.Offset
 				local left, viewport = controls.instance.CanvasPosition.X, root.AbsoluteSize.X
 				if at < left + padX then left = math.max(0, at - padX)
 				elseif at + width > left + viewport - padX then left = math.max(0, at + width + padX - viewport) end
 				controls.instance.CanvasPosition = Vector2.new(left, 0)
-			end)
+			end) end
 			layout(); return button
 		end
 		root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 		return bar
+	end
+	-- A filter field on the shared edges. Its text lines up with toolbar labels above
+	-- and row labels below.
+	function M.filter(parent, props, y, rightReserve)
+		props = util.copy(props); props.role, props.padX = "small", theme.space.sm
+		local field = P.field(parent, props)
+		field.shell.Position = UDim2.fromOffset(M.inset(), y)
+		field.shell.Size = UDim2.new(1, -M.inset() * 2 - (rightReserve or 0), 0, M.controlHeight())
+		return field
+	end
+	-- One plain sentence where content will be.
+	function M.empty(parent, props)
+		return P.text(parent, { name = props.name, text = props.text or "", role = "small", wrap = true, alignY = "Top",
+			color = props.color or theme.color.textSecondary, visible = props.visible,
+			position = UDim2.fromOffset(M.textInset(), props.y or 0),
+			size = UDim2.new(1, -M.textInset() * 2, 0, theme.text.small.height * 4) })
 	end
 	function M.clear(parent)
 		for _, child in ipairs(parent:GetChildren()) do if not child:IsA("UIComponent") then child:Destroy() end end
@@ -192,7 +223,7 @@ return function(env)
 	end
 	function M.choice(parent, label, choices, value, onChange, order)
 		local button
-		button = M.button(parent, { text = label .. ": " .. tostring(value), fill = true, size = "sm", layoutOrder = order, onClick = function()
+		button = M.button(parent, { text = label .. ": " .. tostring(value), fill = true, size = "sm", layoutOrder = order, align = "Left", trailing = "chevron", trailingColor = theme.color.textTertiary, onClick = function()
 			local options = {}; for _, item in ipairs(choices) do options[#options + 1] = { label = tostring(item), value = item, selected = item == value } end
 			M.menu(button, label, options, function(selected) value = selected; button.setText(label .. ": " .. tostring(value)); onChange(value) end)
 		end })

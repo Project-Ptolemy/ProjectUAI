@@ -35,11 +35,13 @@ return function(env)
 			startButton.setEnabled(not value or value.status == "complete")
 			if not value then P.text(body, { text = "Create a goal here or ask the agent to build a script. The agent can retain its stages, checks and acceptance criteria in this view.", auto = "Y", wrap = true }); return end
 			P.text(body, { name = "ScriptGoalTitle", text = value.goal, role = "heading", auto = "Y", wrap = true, layoutOrder = 1 })
-			P.text(body, { text = "Status: " .. value.status .. (value.blocker and (" · " .. value.blocker) or ""), role = "caption", auto = "Y", wrap = true, layoutOrder = 2 })
+			P.text(body, { text = "Status: " .. value.status .. (value.blocker and (" · " .. value.blocker) or ""), role = "caption", color = theme.color.textSecondary, auto = "Y", wrap = true, layoutOrder = 2 })
 			for index, stage in ipairs(workflow.stages) do
-				local card = P.card(body, { name = "Workflow_" .. stage.id, layoutOrder = 2 + index, padding = theme.space.sm, gap = theme.space.xs })
-				P.text(card, { text = index .. ". " .. stage.label .. (index == value.stage and " · current" or value.notes[index] and " · reviewed" or ""), role = "label", auto = "Y", wrap = true, layoutOrder = 1 })
-				P.text(card, { text = value.notes[index] or stage.hint, role = "caption", auto = "Y", wrap = true, layoutOrder = 2 })
+				-- Plain rows: the modal is already the card around them.
+				local active = index == value.stage
+				local card = P.column(body, { name = "Workflow_" .. stage.id, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 + index, gap = theme.space.hair })
+				P.text(card, { text = index .. ". " .. stage.label .. (active and " · current" or value.notes[index] and " · reviewed" or ""), role = "small", color = active and theme.color.text or theme.color.textSecondary, auto = "Y", wrap = true, layoutOrder = 1 })
+				P.text(card, { text = value.notes[index] or stage.hint, role = "caption", color = active and theme.color.textSecondary or theme.color.textTertiary, auto = "Y", wrap = true, layoutOrder = 2 })
 			end
 			for index, item in ipairs(value.criteria) do
 				P.text(body, { text = (item.done and "Done: " or "Open: ") .. item.text .. (item.note and ("\n" .. item.note) or ""), role = "small", auto = "Y", wrap = true, layoutOrder = 20 + index })

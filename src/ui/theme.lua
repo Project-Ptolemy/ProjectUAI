@@ -77,67 +77,63 @@ return function(env)
 
 	M.ACCENTS = ACCENTS
 
-	-- Seasonal ramps retain the same surface hierarchy and readable text roles.
-	-- The saved standard accent remains separate from the effective holiday accent.
+	-- Seasonal themes. Each one is the same interface in a different light:
+	-- `hue` and `tint` colour the dark surfaces and leave the text almost white, the
+	-- accent stays as strong as a standard one. `ui/season` draws the outline, signs and
+	-- home scene; `second` tints your own messages beside the accent.
 	local SEASONAL = {
-		valentine = {
-			accent = { base = rgb(246, 144, 168), hot = rgb(255, 178, 194) },
-			neutral = {
-				[0] = rgb(28, 18, 24), rgb(35, 24, 30), rgb(42, 29, 36), rgb(49, 35, 43),
-				rgb(57, 42, 51), rgb(70, 53, 63), rgb(83, 66, 77), rgb(102, 84, 96),
-				rgb(120, 103, 115), rgb(185, 163, 175), rgb(221, 197, 207), rgb(253, 239, 235),
-			},
-		},
-		earthday = {
-			accent = { base = rgb(147, 205, 118), hot = rgb(180, 228, 155) },
-			neutral = {
-				[0] = rgb(16, 25, 27), rgb(22, 32, 34), rgb(28, 38, 40), rgb(34, 45, 47),
-				rgb(41, 53, 55), rgb(52, 66, 68), rgb(64, 79, 81), rgb(81, 97, 99),
-				rgb(99, 116, 117), rgb(163, 184, 179), rgb(195, 216, 205), rgb(243, 247, 230),
-			},
-		},
-		pride = {
-			accent = { base = rgb(231, 142, 216), hot = rgb(248, 182, 237) },
-			activityBlue = rgb(83, 204, 232), activityBlueLight = rgb(133, 231, 250), activityBlueDark = rgb(59, 155, 178),
-			neutral = {
-				[0] = rgb(23, 18, 33), rgb(30, 24, 42), rgb(37, 29, 50), rgb(44, 35, 58),
-				rgb(52, 43, 67), rgb(65, 54, 80), rgb(77, 66, 93), rgb(96, 83, 112),
-				rgb(114, 102, 129), rgb(183, 166, 199), rgb(218, 201, 232), rgb(250, 240, 254),
-			},
-		},
-		peace = {
-			accent = { base = rgb(129, 196, 232), hot = rgb(169, 223, 250) },
-			neutral = {
-				[0] = rgb(19, 26, 29), rgb(26, 33, 37), rgb(32, 40, 44), rgb(39, 47, 52),
-				rgb(46, 55, 60), rgb(58, 68, 74), rgb(70, 82, 88), rgb(88, 100, 106),
-				rgb(105, 118, 124), rgb(170, 187, 195), rgb(203, 222, 226), rgb(239, 247, 246),
-			},
-		},
-		halloween = {
-			accent = { base = rgb(242, 153, 74), hot = rgb(255, 184, 112) },
-			neutral = {
-				[0] = rgb(23, 17, 28), rgb(30, 22, 35), rgb(35, 27, 40), rgb(43, 32, 47),
-				rgb(50, 39, 55), rgb(64, 50, 68), rgb(77, 63, 82), rgb(96, 81, 99),
-				rgb(115, 100, 115), rgb(181, 161, 178), rgb(217, 196, 210), rgb(250, 241, 226),
-			},
-		},
-		christmas = {
-			accent = { base = rgb(242, 124, 134), hot = rgb(255, 156, 158) },
-			neutral = {
-				[0] = rgb(17, 25, 23), rgb(24, 32, 28), rgb(29, 38, 33), rgb(36, 45, 39),
-				rgb(43, 53, 46), rgb(55, 66, 57), rgb(67, 78, 69), rgb(85, 95, 84),
-				rgb(102, 113, 102), rgb(163, 181, 165), rgb(196, 212, 194), rgb(246, 244, 226),
-			},
-		},
-		newyear = {
-			accent = { base = rgb(235, 191, 87), hot = rgb(250, 212, 124) },
-			neutral = {
-				[0] = rgb(18, 22, 32), rgb(25, 29, 41), rgb(31, 35, 48), rgb(38, 42, 56),
-				rgb(46, 50, 64), rgb(58, 62, 76), rgb(70, 75, 90), rgb(88, 92, 109),
-				rgb(105, 110, 128), rgb(170, 178, 199), rgb(204, 211, 227), rgb(245, 243, 230),
-			},
-		},
+		valentine = { hue = 336, tint = 0.34, motif = "heart", greeting = "Happy Valentine's Day", icons = { "heart" }, second = rgb(255, 140, 120),
+			accent = { base = rgb(255, 104, 142), hot = rgb(255, 150, 178) },
+			ribbon = { rgb(255, 72, 118), rgb(255, 140, 190), rgb(255, 186, 140), rgb(255, 72, 118) } },
+		earthday = { hue = 176, tint = 0.40, motif = "leaf", greeting = "Happy Earth Day", icons = { "leaf", "globe", "tree" }, second = rgb(72, 180, 230),
+			accent = { base = rgb(126, 226, 112), hot = rgb(166, 240, 154) },
+			ribbon = { rgb(64, 190, 108), rgb(170, 236, 104), rgb(72, 200, 220), rgb(64, 128, 240) } },
+		pride = { hue = 268, tint = 0.44, motif = "rainbow", greeting = "Happy Pride", icons = { "rainbow", "heart", "star" }, second = rgb(84, 156, 255),
+			accent = { base = rgb(236, 134, 255), hot = rgb(244, 176, 255) },
+			ribbon = { rgb(255, 84, 92), rgb(255, 160, 64), rgb(255, 226, 84), rgb(84, 214, 120), rgb(84, 156, 255), rgb(188, 108, 255) } },
+		peace = { hue = 206, tint = 0.50, motif = "feather", greeting = "Happy Peace Day", icons = { "feather", "leaf" }, second = rgb(150, 160, 255),
+			accent = { base = rgb(122, 204, 255), hot = rgb(168, 224, 255) },
+			ribbon = { rgb(84, 164, 255), rgb(168, 224, 255), rgb(250, 252, 255), rgb(168, 224, 255) } },
+		halloween = { hue = 276, tint = 0.40, motif = "ghost", greeting = "Happy Halloween", icons = { "ghost", "moon", "star" }, second = rgb(176, 88, 255),
+			accent = { base = rgb(255, 146, 48), hot = rgb(255, 180, 104) },
+			ribbon = { rgb(255, 128, 32), rgb(255, 186, 72), rgb(176, 88, 255), rgb(255, 128, 32) } },
+		christmas = { hue = 158, tint = 0.40, motif = "snow", greeting = "Merry Christmas", icons = { "snowflake", "tree", "gift" }, second = rgb(64, 200, 116),
+			accent = { base = rgb(255, 98, 98), hot = rgb(255, 146, 142) },
+			ribbon = { rgb(240, 60, 72), rgb(255, 250, 244), rgb(48, 184, 104), rgb(255, 250, 244), rgb(240, 60, 72) } },
+		newyear = { hue = 230, tint = 0.46, motif = "burst", greeting = "Happy New Year", icons = { "burst", "star", "spark" }, second = rgb(150, 176, 255),
+			accent = { base = rgb(255, 210, 98), hot = rgb(255, 226, 148) },
+			ribbon = { rgb(255, 196, 64), rgb(255, 244, 206), rgb(150, 176, 255), rgb(255, 196, 64) } },
 	}
+
+	local function hsv(hue, saturation, value)
+		local sector = (hue % 360) / 60
+		local index = math.floor(sector)
+		local fraction = sector - index
+		local low = value * (1 - saturation)
+		local falling, rising = value * (1 - saturation * fraction), value * (1 - saturation * (1 - fraction))
+		local channels = ({ [0] = { value, rising, low }, { falling, value, low }, { low, value, rising },
+			{ low, falling, value }, { rising, low, value }, { value, low, falling } })[index]
+		return Color3.new(channels[1], channels[2], channels[3])
+	end
+
+	local function brightness(colour)
+		return 0.2126 * colour.R ^ 2.2 + 0.7152 * colour.G ^ 2.2 + 0.0722 * colour.B ^ 2.2
+	end
+
+	-- How much of the season's tint each step takes: all of it in the dark surfaces,
+	-- a trace of it in the text.
+	local TINT = { [0] = 1, 1, 0.98, 0.94, 0.90, 0.80, 0.70, 0.56, 0.46, 0.28, 0.16, 0.04 }
+	for _, season in pairs(SEASONAL) do
+		season.neutral = {}
+		for index = 0, 11 do
+			local step = NEUTRAL[index]
+			-- Hold each step at the standard ramp's brightness, whatever the hue, so
+			-- every contrast tuned for the default look carries over.
+			local shade = hsv(season.hue, season.tint * TINT[index], 1)
+			local value = (brightness(step) / brightness(shade)) ^ (1 / 2.2)
+			season.neutral[index] = hsv(season.hue, season.tint * TINT[index], math.min(1, value))
+		end
+	end
 
 	-- Type resolution, in two layers.
 	--
@@ -346,8 +342,8 @@ return function(env)
 	-- the family is a setting: the interface font and the code font are both pickable,
 	-- and a resolved Enum.Font baked in here could not follow them.
 	local BASE_TEXT = {
-		display = { size = 22, weight = "strong", line = M.line.tight },
-		title = { size = 17, weight = "strong", line = M.line.tight },
+		display = { size = 26, weight = "strong", line = M.line.tight },
+		title = { size = 18, weight = "strong", line = M.line.tight },
 		heading = { size = 15, weight = "medium", line = M.line.snug },
 		body = { size = 15, weight = "regular", line = M.line.reading },
 		bodyStrong = { size = 15, weight = "medium", line = M.line.reading },
@@ -469,9 +465,9 @@ return function(env)
 		dialogNav = 190,
 	}
 
-	-- Corners are tighter than they were. A 16px radius on a card reads as a mobile
-	-- widget; 6 to 10 reads as a document panel, which is what this is.
-	local BASE_RADIUS = { none = 0, xs = 2, sm = 6, md = 8, lg = 12, xl = 16, pill = 999 }
+	-- Soft but not round: controls at 10, cards at 14, the window at 20. Each step is
+	-- roughly its parent's radius less the inset, so nested corners run parallel.
+	local BASE_RADIUS = { none = 0, xs = 3, sm = 8, md = 10, lg = 14, xl = 20, pill = 999 }
 	M.radius = {}
 	M.stroke = { hair = 1, focus = 2 }
 
@@ -550,6 +546,9 @@ return function(env)
 		end
 
 		M.accentName = accentName
+		M.greeting = holiday and holiday.greeting or nil
+		M.motif, M.ribbon = holiday and holiday.motif or nil, holiday and holiday.ribbon or nil
+		M.seasonIcons, M.seasonSecond = holiday and holiday.icons or nil, holiday and holiday.second or nil
 		M.density = density
 
 		-- Families. Both layers resolve here: `enum` is what gets assigned to Font and
@@ -618,12 +617,13 @@ return function(env)
 			-- Selected list rows. A few percent toward the accent rather than a plain
 			-- grey step, so a selection reads as chosen rather than merely hovered -- the
 			-- one place a list earns a touch of colour.
-			surfaceSelected = M.mix(neutral[4], accent.base, 0.20),
+			surfaceSelected = holiday and M.mix(neutral[4], holiday.second, 0.14) or M.mix(neutral[4], accent.base, 0.05),
 			scrim = neutral[0],
 
-			activityBlue = holiday and holiday.activityBlue or rgb(59, 130, 246),
-			activityBlueLight = holiday and holiday.activityBlueLight or rgb(96, 165, 250),
-			activityBlueDark = holiday and holiday.activityBlueDark or rgb(37, 99, 235),
+			-- The activity grid climbs from a trace of the accent to all of it.
+			activityBlue = M.mix(neutral[2], accent.base, 0.72),
+			activityBlueLight = M.mix(neutral[2], accent.base, 0.46),
+			activityBlueDark = accent.base,
 			activityCell = neutral[2],
 
 			-- Lines.
@@ -658,8 +658,8 @@ return function(env)
 			-- Accent and its quiet variants.
 			accent = accent.base,
 			accentHot = accent.hot,
-			accentMuted = M.mix(neutral[2], accent.base, 0.4),
-			accentSurface = M.mix(neutral[3], accent.base, 0.14),
+			accentMuted = M.mix(neutral[2], accent.base, 0.26),
+			accentSurface = M.mix(neutral[2], accent.base, 0.13),
 			accentBorder = M.mix(neutral[5], accent.base, 0.5),
 
 			-- Status. Saturated enough to read at caption size against a warm dark
@@ -691,7 +691,7 @@ return function(env)
 			-- and the composer below it were the same colour with the same corner radius
 			-- -- which is why a sent question read as an input box someone had typed into
 			-- and not submitted.
-			bubbleUser = M.mix(neutral[3], accent.base, 0.045),
+			bubbleUser = holiday and M.mix(neutral[2], holiday.second, 0.10) or M.mix(neutral[2], accent.base, 0.06),
 			bubbleUserBorder = M.mix(neutral[5], accent.base, 0.18),
 			-- The code palette, which is a setting: a fenced block in the transcript,
 			-- the diff preview in the appearance pane and the identity readout all draw
@@ -793,7 +793,7 @@ return function(env)
 	function M.toneColor(tone)
 		if tone == "good" then return M.color.success end
 		if tone == "warn" then return M.color.warn end
-		if tone == "bad" then return M.color.danger end
+		if tone == "bad" or tone == "danger" then return M.color.danger end
 		if tone == "accent" then return M.color.accent end
 		-- "neutral" is a fact rather than a status -- a model id, an auth style -- and
 		-- it is the default, because most chips in here are labels that happened to be
@@ -805,7 +805,7 @@ return function(env)
 	function M.toneSurface(tone)
 		if tone == "good" then return M.color.successSurface end
 		if tone == "warn" then return M.color.warnSurface end
-		if tone == "bad" then return M.color.dangerSurface end
+		if tone == "bad" or tone == "danger" then return M.color.dangerSurface end
 		if tone == "accent" then return M.color.accentSurface end
 		if tone == "neutral" then return M.color.surfaceOverlay end
 		return M.color.infoSurface
@@ -850,6 +850,7 @@ return function(env)
 		["ui.accent"] = true,
 		["ui.theme"] = true,
 		["ui.seasonalThemes"] = true,
+		["ui.seasonalEffects"] = true,
 		["ui.density"] = true,
 		["ui.fontScale"] = true,
 		["ui.interfaceFont"] = true,

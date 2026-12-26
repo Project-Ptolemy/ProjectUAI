@@ -299,8 +299,8 @@ return function(env)
 				color = theme.color.textSecondary, layoutOrder = 2 })
 			if currentMode == "setup" or currentMode == "change" then
 				local warning = P.card(modal.content, { name = "VaultRecoveryWarning", bg = theme.color.warnSurface,
-					strokeColor = theme.color.warn, padding = theme.space.md, gap = theme.space.sm, layoutOrder = 2 })
-				P.text(warning, { name = "VaultRecoveryHeading", text = "NO PASSWORD RECOVERY", role = "label",
+					stroke = false, padding = theme.space.md, gap = theme.space.sm, layoutOrder = 2 })
+				P.text(warning, { name = "VaultRecoveryHeading", text = "No password recovery", role = "label",
 					color = theme.color.warn, auto = "Y", wrap = true, layoutOrder = 1 })
 				P.text(warning, { name = "VaultRecoveryConsequences", role = "small", auto = "Y", wrap = true, layoutOrder = 2,
 					text = "Project UAI cannot recover your password. If you forget it, you cannot unlock your saved API keys. Resetting the vault permanently removes every API key saved in this vault from UAI. You must enter them again." })
@@ -322,7 +322,7 @@ return function(env)
 						role = "small", color = theme.color.textTertiary, auto = "Y", wrap = true, layoutOrder = 4 })
 				end
 				if currentMode == "unlock" then
-					action(modal.content, { name = "VaultReset", text = "Forgot password? Remove saved credentials", variant = "ghost", fill = true, layoutOrder = 5,
+					action(modal.content, { name = "VaultReset", text = "Forgot password? Remove saved credentials", variant = "ghost", size = "sm", layoutOrder = 5,
 						onClick = function()
 							local confirmation = overlay.confirm({ title = "Remove saved credentials?", confirmText = "Remove saved credentials", danger = true,
 								description = "This permanently removes every API key and credential saved in this vault from UAI's active configuration. You must choose storage protection and enter your keys again. Your other settings remain. Keys at your providers and existing backups are not revoked or erased. There is no undo.",
@@ -332,17 +332,19 @@ return function(env)
 						end })
 				end
 			else
-				action(modal.content, { name = "VaultChangePassword", text = "Change master password", fill = true, layoutOrder = 3,
+				local manage = P.row(modal.content, { name = "VaultActions", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+					wrap = true, gap = theme.space.sm, layoutOrder = 3 })
+				action(manage, { name = "VaultChangePassword", text = "Change master password", variant = "secondary", size = "sm", layoutOrder = 2,
 					onClick = function() render("change") end })
-				action(modal.content, { name = "VaultLock", text = "Lock now", fill = true, layoutOrder = 4,
+				action(manage, { name = "VaultLock", text = "Lock now", variant = "secondary", size = "sm", layoutOrder = 1,
 					onClick = function() run(config.lockVault, nil, "Locking credentials...", "Credential vault locked") end })
 			end
 			if currentMode == "setup" or currentMode == "manage" then
 				local choice = P.column(modal.content, { name = "VaultUnprotectedChoice", auto = "Y", size = UDim2.new(1, 0, 0, 0),
-					gap = theme.space.xs, layoutOrder = 5 })
+					gap = theme.space.sm, padding = { top = theme.space.sm }, layoutOrder = 5 })
 				P.text(choice, { name = "VaultUnprotectedWarning", text = "Without encryption, saved API keys are unprotected. Anyone who can read UAI's files can recover them. Your existing keys and key-pool settings will carry over.",
-					role = "small", color = theme.color.danger, auto = "Y", wrap = true, layoutOrder = 1 })
-				action(choice, { name = "VaultContinueUnprotected", text = "Continue without encryption", variant = "danger", fill = true, layoutOrder = 2,
+					role = "small", color = theme.color.warn, auto = "Y", wrap = true, layoutOrder = 1 })
+				action(choice, { name = "VaultContinueUnprotected", text = "Continue without encryption", variant = "danger", size = "sm", layoutOrder = 2,
 					onClick = function()
 						run(config.continueWithoutEncryption, nil, "Saving storage choice...",
 							"Continuing without encryption. Saved API keys are unprotected.", "warn")
@@ -350,7 +352,10 @@ return function(env)
 			end
 			status = P.text(modal.content, { name = "VaultOperationStatus", text = vault.busy and "Another vault operation is in progress." or vault.error or "",
 				role = "small", color = theme.color.warn, auto = "Y", wrap = true, layoutOrder = 6 })
-			P.button(modal.footer, { name = "VaultCancel", text = currentMode == "manage" and "Done" or "Cancel", variant = "ghost", size = "sm", layoutOrder = 1,
+			local operationStatus = status
+			operationStatus.Visible = operationStatus.Text ~= ""
+			operationStatus:GetPropertyChangedSignal("Text"):Connect(function() operationStatus.Visible = operationStatus.Text ~= "" end)
+			P.button(modal.footer, { name = "VaultCancel", text = currentMode == "manage" and "Close" or "Cancel", variant = "ghost", size = "sm", layoutOrder = 1,
 				onClick = cancelOperation })
 			if required then
 				P.button(modal.footer, { name = "VaultExit", text = "Exit", variant = "ghost", size = "sm", layoutOrder = 2,

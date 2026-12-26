@@ -541,6 +541,8 @@ return function(env)
 				M.persist(session)
 				running = math.max(0, running - 1)
 				session.busy = false
+				-- Only an active turn saves repeatedly. Idle chats keep no second copy.
+				session.ctx.releaseEncoded(); session.transcript.releaseEncoded()
 				M.listChanged:fire()
 				for _, callback in ipairs(completed) do
 					if not session.removed then pcall(callback.fn, reply, { messageId = callback.id,
@@ -608,6 +610,7 @@ return function(env)
 				end)
 				running = math.max(0, running - 1)
 				session.busy = false
+				session.ctx.releaseEncoded(); session.transcript.releaseEncoded()
 				if session.removed or not alive then return end
 				session.emit("status", { text = "Ready" })
 				if not ok then log.error("session", "manual compaction crashed", summary) end
@@ -1042,7 +1045,7 @@ return function(env)
 		local policy, why = validateOptions(savedPolicy)
 		if not policy then return false, "invalid session policy: " .. tostring(why) end
 		policy.version = 1
-		return env.require("agent/checkpoint").write(session, function()
+		local saved, saveError = env.require("agent/checkpoint").write(session, function()
 			local snapshot = {
 				id = session.id,
 				title = session.title,
@@ -1060,8 +1063,8 @@ return function(env)
 				workflow = workflow.snapshot(session.workflow),
 				goals = goals.snapshot(session.goals),
 				todos = env.require("runtime/todo_snapshot").snapshot(session.todos),
-				context = session.ctx.serialise(),
-				transcript = session.transcript.snapshot(),
+				context = session.ctx.encoded(),
+				transcript = session.transcript.encoded(),
 				transcriptState = session.transcript.metadata(),
 			}
 			return historyIO(session.id, function()
@@ -1080,6 +1083,8 @@ return function(env)
 		end, function()
 			clock.delay(0, function() if alive and not session.removed then session.persist() end end)
 		end)
+		if not session.busy then session.ctx.releaseEncoded(); session.transcript.releaseEncoded() end
+		return saved, saveError
 	end
 
 	function M.restore()

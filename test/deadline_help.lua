@@ -29,7 +29,7 @@ local view = app.app.chatPanel.view
 local action = assert(h.byName("DeadlineHelp", view.scroll.instance))
 local label = h.byName("DeadlineHelpTitle", action)
 check("deadline transcript includes highlighted clickable tutorial guidance", action:IsA("TextButton") and action.Active and action.Selectable
-	and action.BackgroundColor3 == app.env.require("ui/theme").color.warnSurface
+	and action.BackgroundColor3 == app.env.require("ui/theme").color.surfaceRaised
 	and label.Text == "Join our Discord for a tutorial on fixing this")
 check("the complete guidance wraps on a narrow mobile row", label.TextWrapped and label.AutomaticSize == h.sandbox.Enum.AutomaticSize.Y
 	and label.TextTruncate ~= h.sandbox.Enum.TextTruncate.AtEnd and label.Size.X.Scale == 1)

@@ -41,7 +41,7 @@ return function(env)
 
 		local providerButton = P.rowButton(root, { name = "Section_Endpoint", height = providerHeight,
 			size = UDim2.new(1, 0, 0, providerHeight), padding = { x = theme.space.md }, gap = theme.space.sm,
-			bg = theme.color.surface, stroke = true, strokeColor = theme.color.borderSubtle, radius = theme.radius.md,
+			bg = theme.color.surfaceRaised, radius = theme.radius.md,
 			onClick = function() providerPicker.open(modal, notify) end })
 		local providerText = P.column(providerButton.row, { size = UDim2.new(0, 0, 0, providerHeight - theme.space.md * 2),
 			flex = "Fill", gap = theme.space.hair, layoutOrder = 1 })
@@ -61,7 +61,7 @@ return function(env)
 			math.ceil(P.measureText("Free only", { role = "small" }).X) + theme.space.md * 2 + theme.space.sm)
 		local searchRow = P.frame(root, { name = "FilterRow", position = UDim2.fromOffset(0, searchTop),
 			size = UDim2.new(1, 0, 0, control) })
-		local search = P.field(searchRow, { name = "ModelFilter", placeholder = "Search models...", role = "small",
+		local search = P.field(searchRow, { name = "ModelFilter", placeholder = "Search models…", role = "small",
 			size = UDim2.new(1, -(filterWidth + theme.space.sm), 0, control),
 			onChange = function(text) filter = text; if filterRows then filterRows() end end })
 		local freeButton = P.button(searchRow, { name = "FreeOnly", text = "Free only", width = filterWidth,
@@ -259,7 +259,7 @@ return function(env)
 					local badge = traits.badge(id, record)
 					local meta = P.text(copy, { name = "ModelMetadata", text = badge or "", role = "caption", color = theme.color.textTertiary,
 						size = UDim2.new(1, 0, 0, theme.text.caption.height), truncate = true, layoutOrder = 2 })
-					local mark = button.icon("check", 3, theme.color.accentHot)
+					local mark = button.icon("check", 3, theme.color.textSecondary)
 					mark.Visible = selected
 					rows[#rows + 1] = { id = id, free = free, button = button, label = label, mark = mark, meta = meta }
 				end

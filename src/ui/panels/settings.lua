@@ -20,8 +20,8 @@ return function(env)
 			name = "Settings",
 			size = UDim2.new(1, 0, 1, -searchHeight),
 			position = UDim2.fromOffset(0, searchHeight),
-			gap = theme.space.lg,
-			padding = theme.space.lg,
+			gap = theme.space.xxl,
+			padding = { x = theme.space.lg, top = theme.space.sm, bottom = theme.space.xl },
 		})
 
 		local columns = {}
@@ -30,7 +30,7 @@ return function(env)
 				name = "Pane_" .. entry.id,
 				size = UDim2.new(1, 0, 0, 0),
 				auto = "Y",
-				gap = theme.space.md,
+				gap = theme.space.xl,
 				layoutOrder = index,
 			})
 			panes.render(entry.id, column)
@@ -57,6 +57,9 @@ return function(env)
 			end,
 			onChoose = function(item) panel.reveal(item.category, item.path) end,
 		})
+
+		local searchPadding = search.toolbar:FindFirstChildOfClass("UIPadding")
+		searchPadding.PaddingLeft, searchPadding.PaddingRight = UDim.new(0, theme.space.lg), UDim.new(0, theme.space.lg)
 
 		panel.scroll = scroll
 		panel.search = search

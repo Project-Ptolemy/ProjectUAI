@@ -94,10 +94,10 @@ return function(env)
 				else sources.release(store.workspace); store.workspace.sourceId = nil; navigate("Editor") end
 			end)
 		end, { flex = true })
-		previous = bar.add("Previous", function() common.message(read(table.remove(history) or 1)) end, { icon = "arrowLeft" })
+		previous = bar.add("Previous", function() common.message(read(table.remove(history) or 1)) end, { tight = true })
 		nextButton = bar.add("Next", function()
 			if page and page.nextOffset then remember(page.offset); common.message(read(page.nextOffset)) end
-		end, { icon = "arrowRight" })
+		end, { tight = true })
 		function handle.setVisible(visible)
 			if handle.visible == visible then return end
 			handle.visible = visible

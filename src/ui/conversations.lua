@@ -53,7 +53,7 @@ return function(env)
 		if not moving then
 			title = P.field(modal.content, { name = "ConversationName", placeholder = "Conversation title (optional)", layoutOrder = 1 })
 		end
-		P.text(modal.content, { text = "Folder", role = "label", layoutOrder = 2 })
+		P.text(modal.content, { text = "Folder", role = "small", layoutOrder = 2 })
 		local picker, selectionLabel, menu, nameField
 		local function refreshSelection()
 			local fallback, found
@@ -66,8 +66,8 @@ return function(env)
 			if not found and selected ~= "__new" then selected = "universal" end
 			nameField.shell.Visible = selected == "__new"
 		end
-		picker = P.rowButton(modal.content, { name = "ConversationFolder", stroke = true,
-			bg = theme.color.surfaceRaised, layoutOrder = 3, onClick = function()
+		picker = P.rowButton(modal.content, { name = "ConversationFolder", stroke = true, height = theme.size.control,
+			radius = theme.radius.md, padding = { x = theme.space.sm }, layoutOrder = 3, onClick = function()
 				if menu and not menu.closed then menu.close(); return end
 				local options = {}
 				for _, folder in ipairs(sessions.folders()) do
@@ -83,7 +83,7 @@ return function(env)
 						if value == "__new" then nameField.focus() end
 					end })
 			end })
-		selectionLabel = picker.label("", 1)
+		selectionLabel = picker.label("", 1, theme.color.text, "small")
 		local caret = P.frame(picker.row, { name = "FolderCaret",
 			size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 2 })
 		env.require("ui/icons").chevron(caret, theme.size.icon, theme.color.textTertiary, "down")
@@ -130,13 +130,13 @@ return function(env)
 			for index, folder in ipairs(sessions.folders()) do
 				local row = P.rowButton(modal.content, { name = "Folder_" .. folder.id, layoutOrder = index,
 					vertical = true, auto = "Y", size = UDim2.new(1, 0, 0, 0),
-					bg = theme.color.surfaceRaised, stroke = true, radius = theme.radius.md,
-					padding = { x = theme.space.md, y = theme.space.sm }, gap = theme.space.xxs,
+					radius = theme.radius.md,
+					padding = theme.space.sm, gap = theme.space.hair,
 					onClick = function(button)
 						local options = { { label = "New conversation", value = "new" } }
 						if folder.kind == "custom" then
 							options[#options + 1] = { label = "Rename folder", value = "rename" }
-							options[#options + 1] = { label = "Remove folder", value = "remove" }
+							options[#options + 1] = { label = "Remove folder", value = "remove", tone = "bad" }
 						end
 						menu = overlay.menu({ target = button.instance, title = folder.label, options = options,
 							onSelect = function(value)
@@ -146,7 +146,7 @@ return function(env)
 								elseif value == "remove" then
 									overlay.confirm({ title = "Remove folder?",
 										description = "Conversations in this folder will move to Universal. Their messages will be kept.",
-										confirmText = "Remove", onConfirm = function()
+										confirmText = "Remove", danger = true, onConfirm = function()
 											local ok, why = sessions.removeFolder(folder.id)
 											if not ok then overlay.toast(tostring(why), "warn") end
 											M.manage(app)
@@ -154,7 +154,7 @@ return function(env)
 								end
 							end })
 					end })
-				P.text(row.row, { name = "Label", text = folder.label, role = "label",
+				P.text(row.row, { name = "Label", text = folder.label, role = "small",
 					auto = "Y", wrap = true, layoutOrder = 1 })
 				P.text(row.row, { name = "FolderKind",
 					text = folder.current and "Current game" or (folder.kind == "custom" and "Custom folder"
@@ -162,7 +162,7 @@ return function(env)
 					role = "caption", color = theme.color.textTertiary, auto = "Y", wrap = true, layoutOrder = 2 })
 			end
 		end
-		P.button(modal.footer, { text = "Done", variant = "ghost", size = "sm", layoutOrder = 1,
+		P.button(modal.footer, { text = "Close", variant = "ghost", size = "sm", layoutOrder = 1,
 			onClick = function() modal.close() end })
 		P.button(modal.footer, { name = "NewFolder", text = "New folder", variant = "primary", size = "sm", layoutOrder = 2,
 			onClick = function() modal.close(); M.editFolder(nil, function() M.manage(app) end) end })

@@ -15,6 +15,7 @@ return function(env)
 	local caps = env.require("runtime/caps")
 	local clock = env.require("runtime/clock")
 	local log = env.require("runtime/log")
+	local util = env.require("runtime/util")
 	local M = {}
 	local destinations = {
 		{ id = "Editor", label = "Editor" }, { id = "Files", label = "Files" },
@@ -36,21 +37,32 @@ return function(env)
 		local viewErrors, viewBlocked, setVisibleErrors = {}, {}, {}
 		local fallbackNotice, initializing, lastLayoutError = nil, true, nil
 		local navigate, layout, sync
-		local navigation = tabs.new(root, { name = "CodeDestinations", size = UDim2.new(1, 0, 0, common.barHeight()), onSelect = function(id) navigate(id) end })
+		local navigation = tabs.new(root, { name = "CodeDestinations", primary = true, size = UDim2.new(1, 0, 0, common.barHeight()), onSelect = function(id) navigate(id) end })
 		local chooseDocument
 		local body = P.frame(root, { name = "WorkspaceContent", clip = true, bg = theme.color.canvas })
+		P.frame(root, { name = "CodeDestinationRule", size = UDim2.new(1, 0, 0, theme.stroke.hair), position = UDim2.fromOffset(0, common.barHeight() - theme.stroke.hair), bg = theme.color.borderSubtle })
 		local status = P.text(root, { name = "CodeStatus", text = "", role = "caption", truncate = true, color = theme.color.textSecondary })
 		local positionStatus = P.text(root, { name = "CodePosition", text = "", role = "caption", align = "Right", truncate = true, color = theme.color.textSecondary })
-		local statusRule = P.frame(root, { name = "CodeStatusRule", size = UDim2.new(1, 0, 0, 1), bg = theme.color.borderSubtle })
+		local statusRule = P.frame(root, { name = "CodeStatusRule", size = UDim2.new(1, 0, 0, theme.stroke.hair), bg = theme.color.borderSubtle })
 		local function placeStatus()
+			local edge = common.textInset()
 			local width = positionStatus.Visible and math.min(root.AbsoluteSize.X * 0.45, math.max(common.pixels(100), P.measureText(positionStatus.Text, { role = "caption" }).X + theme.space.md)) or 0
-			status.Position, status.Size = UDim2.new(0, theme.space.md, 1, -theme.size.codeStatus), UDim2.new(1, -theme.space.md * 2 - width, 0, theme.size.codeStatus)
-			positionStatus.Position, positionStatus.Size = UDim2.new(1, -theme.space.md - width, 1, -theme.size.codeStatus), UDim2.fromOffset(width, theme.size.codeStatus)
+			status.Position, status.Size = UDim2.new(0, edge, 1, -theme.size.codeStatus), UDim2.new(1, -edge * 2 - width, 0, theme.size.codeStatus)
+			positionStatus.Position, positionStatus.Size = UDim2.new(1, -edge - width, 1, -theme.size.codeStatus), UDim2.fromOffset(width, theme.size.codeStatus)
 		end
-		local filePath = P.text(root, { name = "CodeFilePath", text = "", role = "caption", color = theme.color.textSecondary, truncate = true })
-		local actionBar = common.toolbar(root, { name = "EditorActions", gap = 4, padding = 4 })
+		-- The path belongs to the source below it, so it shares the editor's surface.
+		local pathBar = P.frame(root, { name = "CodePathBar", bg = theme.color.codeSurface, clip = true })
+		local filePath = P.text(pathBar, { name = "CodeFilePath", text = "", role = "caption", color = theme.color.codeGutter, truncate = true,
+			position = UDim2.fromOffset(common.textInset(), 0), size = UDim2.new(1, -common.textInset() * 2, 1, 0) })
+		local actionBar = common.toolbar(root, { name = "EditorActions", divider = false })
 		local documentTabs, runButton, saveButton, stopButton, moreButton
 		local function editor() return views.Editor end
+		-- The document strip and path sit inside the body, above the source only, so the
+		-- file pane can run the full height beside them.
+		local function editorChrome()
+			return common.barHeight() + (root.AbsoluteSize.Y < common.pixels(360) and 0 or math.max(theme.text.caption.height, common.pixels(24)))
+		end
+		local function editorRoom() return body.AbsoluteSize.Y - (store.workspace.destination == "Editor" and editorChrome() or 0) end
 		local function newDocument()
 			local doc, why = store.create("Untitled " .. (#store.list() + 1) .. ".lua", "", { select = true })
 			if common.message(doc, why) then store.workspace.sourceId = nil; navigate("Editor"); if editor() then editor().gotoLine(1) end end
@@ -106,7 +118,7 @@ return function(env)
 			local id, why = runner.start(store.activeId())
 			if common.message(id, why) then
 				store.workspace.outputVisible = true
-				if root.AbsoluteSize.X < common.pixels(620) or body.AbsoluteSize.Y < common.pixels(250) then navigate("Output") else layout(); sync() end
+				if root.AbsoluteSize.X < common.pixels(620) or editorRoom() < common.pixels(250) then navigate("Output") else layout(); sync() end
 			end
 		end
 		local function more(button)
@@ -145,7 +157,7 @@ return function(env)
 				elseif action == "file" then navigate("Files")
 				elseif action == "filesPane" then store.workspace.filesVisible = store.workspace.filesVisible == false; layout()
 				elseif action == "outputPane" then
-					if root.AbsoluteSize.X < common.pixels(620) or body.AbsoluteSize.Y < common.pixels(250) then navigate("Output")
+					if root.AbsoluteSize.X < common.pixels(620) or editorRoom() < common.pixels(250) then navigate("Output")
 					else store.workspace.outputVisible = not store.workspace.outputVisible; layout() end
 				elseif action == "workspaceSave" then local ok, why = store.saveNow(); if common.message(ok, why) then overlay.toast("Workspace saved", "good") end
 				elseif action == "storageDetails" then overlay.code({ title = "Workspace storage", code = store.storage.message or store.storage.state })
@@ -259,7 +271,7 @@ return function(env)
 			store.workspace.filePaneWidth = math.max(common.pixels(200), math.min(root.AbsoluteSize.X * 0.45, position.X - body.AbsolutePosition.X)); layout()
 		end)
 		local outputDivider = env.require("ui/code/splitter").new(body, function(position)
-			store.workspace.outputHeight = math.max(common.pixels(100), math.min(body.AbsoluteSize.Y * 0.65, body.AbsolutePosition.Y + body.AbsoluteSize.Y - position.Y)); layout()
+			store.workspace.outputHeight = math.max(common.pixels(100), math.min(editorRoom() * 0.65, body.AbsolutePosition.Y + body.AbsoluteSize.Y - position.Y)); layout()
 		end, true)
 		local function placeFallbackNotice(show, inset)
 			if show then
@@ -286,19 +298,14 @@ return function(env)
 			status.Visible, statusRule.Visible = statusHeight > 0, statusHeight > 0
 			positionStatus.Visible = statusHeight > 0 and editing and root.AbsoluteSize.X >= common.pixels(300)
 			saveButton.instance.Visible = root.AbsoluteSize.X >= common.pixels(380)
-			local actionsWidth = math.min(actionBar.width(), root.AbsoluteSize.X * 0.62)
-			documentTabs.root.Visible, actionBar.root.Visible, filePath.Visible = editing, editing, editing and not compact
-			documentTabs.root.Size = UDim2.new(1, -actionsWidth, 0, barHeight)
-			actionBar.root.Position, actionBar.root.Size = UDim2.new(1, -actionsWidth, 0, barHeight), UDim2.fromOffset(actionsWidth, barHeight)
-			local pathHeight = math.max(theme.text.caption.height, common.pixels(24))
-			filePath.Position, filePath.Size = UDim2.fromOffset(theme.space.md, barHeight * 2), UDim2.new(1, -theme.space.md * 2, 0, pathHeight)
-			local top = editing and barHeight * 2 + (compact and 0 or pathHeight) or barHeight
-			body.Position, body.Size = UDim2.fromOffset(0, top), UDim2.new(1, 0, 1, -top - statusHeight)
+			documentTabs.root.Visible, actionBar.root.Visible, pathBar.Visible = editing, editing, editing and not compact
+			local chrome = editing and editorChrome() or 0
+			body.Position, body.Size = UDim2.fromOffset(0, barHeight), UDim2.new(1, 0, 1, -barHeight - statusHeight)
 			placeStatus()
 			statusRule.Position = UDim2.new(0, 0, 1, -theme.size.codeStatus)
 			local actual = editing and store.workspace.sourceId and "Large source" or id
 			local dockFiles = editing and root.AbsoluteSize.X >= common.pixels(640) and not compact and store.workspace.filesVisible ~= false
-			local dockOutput = editing and root.AbsoluteSize.X >= common.pixels(620) and body.AbsoluteSize.Y >= common.pixels(250) and store.workspace.outputVisible == true
+			local dockOutput = editing and root.AbsoluteSize.X >= common.pixels(620) and editorRoom() >= common.pixels(250) and store.workspace.outputVisible == true
 			local actualView = getView(actual)
 			if initializing and not actualView and viewErrors[actual] then error(viewErrors[actual], 0) end
 			if dockFiles then getView("Files") end
@@ -333,9 +340,13 @@ return function(env)
 				local width = math.max(common.pixels(200), math.min(root.AbsoluteSize.X * 0.4, store.workspace.filePaneWidth or common.pixels(240)))
 				containers.Files.Position = UDim2.fromOffset(0, 0)
 				containers.Files.Size = UDim2.new(0, width, 1, 0)
-				inset = width + theme.space.xs
+				inset = width + theme.stroke.hair
 				fileDivider.root.Position, fileDivider.root.Size = UDim2.fromOffset(width, 0), UDim2.new(0, theme.space.xs, 1, 0)
 			end
+			local actionsWidth = math.min(actionBar.width(), (root.AbsoluteSize.X - inset) * 0.62)
+			actionBar.root.Position, actionBar.root.Size = UDim2.new(1, -actionsWidth, 0, barHeight), UDim2.fromOffset(actionsWidth, barHeight)
+			documentTabs.root.Position, documentTabs.root.Size = UDim2.fromOffset(inset, barHeight), UDim2.new(1, -inset - actionsWidth, 0, barHeight)
+			pathBar.Position, pathBar.Size = UDim2.fromOffset(inset, barHeight * 2), UDim2.new(1, -inset, 0, math.max(0, chrome - barHeight))
 			for key, host in pairs(containers) do
 				if host and host.Parent then
 					host.Visible = wanted[key] == true
@@ -346,12 +357,12 @@ return function(env)
 			end
 			if editing and wanted[actual] and containers[actual] then
 				local mainHost = containers[actual]
-				mainHost.Position, mainHost.Size = UDim2.fromOffset(inset, 0), UDim2.new(1, -inset, 1, 0)
+				mainHost.Position, mainHost.Size = UDim2.fromOffset(inset, chrome), UDim2.new(1, -inset, 1, -chrome)
 				if wantOutput and containers.Output then
-					local height = math.max(common.pixels(100), math.min(body.AbsoluteSize.Y * 0.55, store.workspace.outputHeight or common.pixels(160)))
-					mainHost.Size = UDim2.new(1, -inset, 1, -height - theme.space.xs)
+					local height = math.max(common.pixels(100), math.min(editorRoom() * 0.55, store.workspace.outputHeight or common.pixels(160)))
+					mainHost.Size = UDim2.new(1, -inset, 1, -chrome - height)
 					containers.Output.Position, containers.Output.Size = UDim2.new(0, inset, 1, -height), UDim2.new(1, -inset, 0, height)
-					outputDivider.root.Position, outputDivider.root.Size = UDim2.new(0, inset, 1, -height - theme.space.xs), UDim2.new(1, -inset, 0, theme.space.xs)
+					outputDivider.root.Position, outputDivider.root.Size = UDim2.new(0, inset, 1, -height), UDim2.new(1, -inset, 0, theme.space.xs)
 				end
 			end
 			placeFallbackNotice(wanted[actual] ~= true, wantFiles and inset or 0)
@@ -363,7 +374,8 @@ return function(env)
 				if host and host.Parent then
 					local show = key == activeKey and views[key] ~= nil
 					host.Visible = show
-					if show then host.Position, host.Size = UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1) end
+					local chrome = show and id == "Editor" and editorChrome() or 0
+					if show then host.Position, host.Size = UDim2.fromOffset(0, chrome), UDim2.new(1, 0, 1, -chrome) end
 				end
 			end
 		end
@@ -393,14 +405,14 @@ return function(env)
 				local item = store.resolve(id)
 				if item then documents[#documents + 1] = { id = id, label = item.name .. (files.dirty(id) and " •" or "") } end
 			end
-			documents[#documents + 1] = { id = "new", label = "New", closable = false }
+			documents[#documents + 1] = { id = "new", label = "New", icon = "plus", action = true, closable = false }
 			documentTabs.set(documents, store.activeId())
 			runButton.setEnabled(caps.exec and doc ~= nil and not store.workspace.sourceId and not doc.readOnly and not runner.busy())
 			stopButton.setEnabled(runner.busy())
 			local stopping = runner.busy()
 			if stopButton.instance.Visible ~= stopping then stopButton.instance.Visible = stopping; layout() end
 			local binding = doc and files.binding(doc.id)
-			filePath.Text = store.workspace.sourceId and "Read-only source · extract a selection to edit" or binding and (files.root .. " / " .. binding.path:gsub("/", " / ")) or doc and (doc.provenance or ("Workspace draft / " .. doc.name)) or "No script open"
+			filePath.Text = store.workspace.sourceId and "Read-only source · extract a selection to edit" or binding and (files.root .. " › " .. binding.path:gsub("/", " › ")) or doc and (doc.provenance or ("Workspace draft › " .. doc.name)) or "No script open"
 			local states = { saved = "Workspace saved", dirty = "Autosave pending", saving = "Saving workspace…", session_only = "Session only", failed = "Retry required", conflict = "Conflict · external workspace change", protected = "Workspace protected" }
 			local text = states[store.storage.state] or store.storage.state
 			positionStatus.Text = ""
@@ -408,9 +420,9 @@ return function(env)
 				local line, column = 1, 1; if editor() then line, column = editor().position() end
 				positionStatus.Text = "Ln " .. line .. ", Col " .. column
 				text = files.dirty(doc.id) and "File has unsaved changes" or text
-				if not caps.exec then text = text .. "   ·   Run unavailable" elseif editor() then text = text .. "   ·   " .. editor().syntax end
+				if not caps.exec then text = text .. "  ·  Run unavailable" elseif editor() then text = text .. "  ·  " .. editor().syntax end
 			elseif store.workspace.destination == "Remotes" then
-				local state = capture.state(); text = state.retained .. " calls retained   ·   " .. state.status .. (#capture.rules > 0 and ("   ·   " .. #capture.rules .. " traffic rules") or "")
+				local state = capture.state(); text = util.pluralise(state.retained, "retained call") .. "  ·  " .. (state.status == "idle" and "stopped" or state.status) .. (#capture.rules > 0 and ("  ·  " .. util.pluralise(#capture.rules, "traffic rule")) or "")
 			end
 			status.Text = text
 			placeStatus()

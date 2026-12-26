@@ -108,13 +108,13 @@ check("width changes refresh cached title wrapping once", measurements == before
 
 action.Size = U.fromOffset(80, 64)
 h.sched.advance(0.1)
-check("resized actions grow the footer", modal.footer.Size.Y.Offset == 64 + theme.space.sm * 2)
+check("resized actions grow the footer", modal.footer.Size.Y.Offset == 64 + theme.space.md * 2)
 action.Visible = false
 h.sched.advance(0.1)
 check("hidden actions release the footer band", not modal.footer.Visible and modal.footer.Size.Y.Offset == 0)
 action.Visible = true
 h.sched.advance(0.1)
-check("a collapsed footer still observes returning actions", modal.footer.Visible and modal.footer.Size.Y.Offset == 64 + theme.space.sm * 2)
+check("a collapsed footer still observes returning actions", modal.footer.Visible and modal.footer.Size.Y.Offset == 64 + theme.space.md * 2)
 root.Size = U.fromOffset(350, 120)
 responsive.viewport = V.new(350, 156)
 modal.relayout(); h.sched.advance(0.1)

@@ -273,14 +273,14 @@ return function(env)
 			width = theme.size.modalWide, scroll = true, fitContent = true, onClose = cleanup })
 		if not modal then return nil end
 		opened = modal; modal.card.Name = "UiModsManager"
-		local creation = P.card(modal.content, { name = "UiModsCreation", bg = theme.color.surface,
-			padding = theme.space.md, gap = theme.space.sm, layoutOrder = 1 })
-		label(creation, "UiModsCreationTitle", "Create or import", 1, "heading")
+		local creation = P.column(modal.content, { name = "UiModsCreation", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+			gap = theme.space.sm, padding = { bottom = theme.space.sm }, layoutOrder = 1 })
+		label(creation, "UiModsCreationTitle", "Create or import", 1, "bodyStrong")
 		local actions = P.row(creation, { name = "UiModsActions", wrap = true, auto = "Y",
 			size = UDim2.new(1, 0, 0, 0), gap = theme.space.xs, layoutOrder = 2 })
 		local saved = P.column(modal.content, { name = "UiModsCatalog", auto = "Y",
 			size = UDim2.new(1, 0, 0, 0), gap = theme.space.xs, layoutOrder = 2 })
-		label(saved, "UiModsSavedTitle", "Saved mods", 1, "heading")
+		label(saved, "UiModsSavedTitle", "Saved mods", 1, "bodyStrong")
 		queryField = P.field(saved, { name = "UiModsSearch", placeholder = "Search names, IDs or descriptions",
 			bg = theme.color.surface, layoutOrder = 2,
 			onChange = function(value, control)
@@ -398,24 +398,24 @@ return function(env)
 			local searching = util.trim(query) ~= ""
 			summary.Text = util.pluralise(page.total, searching and "result" or "saved mod")
 			if #page.items == 0 then
-				local empty = P.card(rows, { name = "UiModsEmptyCard", bg = theme.color.surface,
-					padding = theme.space.md, gap = theme.space.xs, layoutOrder = 1 })
-				label(empty, "UiModsEmpty", searching and "No matching mods" or "No saved mods yet", 1, "bodyStrong")
+				local empty = P.column(rows, { name = "UiModsEmptyState", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+					gap = theme.space.sm, padding = { y = theme.space.xs }, layoutOrder = 1 })
+				label(empty, "UiModsEmpty", searching and "No matching mods." or "No saved mods yet. They appear here after you save a draft.",
+					1, "small").TextColor3 = theme.color.textSecondary
 				if searching then
 					P.button(empty, { text = "Clear search", variant = "secondary", size = "sm", layoutOrder = 2, onClick = queryField.clear })
-				else
-					label(empty, "UiModsEmptyHint", "New mods appear here after you save their drafts.", 2, "small").TextColor3 = theme.color.textSecondary
 				end
 			end
 			for index, item in ipairs(page.items) do
 				local record = item
-				local card = P.card(rows, { name = "UiModRecord_" .. record.id, bg = theme.color.surface, layoutOrder = index,
+				local card = P.card(rows, { name = "UiModRecord_" .. record.id, layoutOrder = index,
 					padding = theme.space.md, gap = theme.space.xs })
 				label(card, "UiModName_" .. record.id, record.name, 1, "bodyStrong")
 				local meta = P.row(card, { name = "UiModMetadata_" .. record.id, auto = "Y", wrap = true,
 					size = UDim2.new(1, 0, 0, 0), gap = theme.space.xs, layoutOrder = 2 })
-				P.badge(meta, { text = record.active and "Active" or record.selected and "Previously selected" or "Disabled",
-					tone = record.active and "good" or "neutral", layoutOrder = 1 })
+				P.text(meta, { name = "UiModState_" .. record.id, text = record.active and "Active" or record.selected and "Previously selected" or "Disabled",
+					role = "caption", color = record.active and theme.toneColor("good") or theme.color.textSecondary,
+					auto = "XY", size = UDim2.fromOffset(0, 0), layoutOrder = 1 })
 				P.text(meta, { text = (record.kind == "script" and "Script mod" or "Visual mod") .. " · version " .. tostring(record.version),
 					role = "caption", color = theme.color.textSecondary, auto = "XY", size = UDim2.fromOffset(0, 0), layoutOrder = 2 })
 				label(card, "UiModId_" .. record.id, record.id, 3, "monoSmall").TextColor3 = theme.color.textSecondary
@@ -427,7 +427,7 @@ return function(env)
 						function(value, why) if value then finish(value) else report(why); schedule() end end)
 				end
 				rowAction(row, "UiModApply_" .. record.id, "Apply", "secondary", true, function() apply(record) end)
-				rowAction(row, "UiModRead_" .. record.id, "Details", "soft", false, function() read(showDetails) end)
+				rowAction(row, "UiModRead_" .. record.id, "Details", "ghost", false, function() read(showDetails) end)
 				rowAction(row, "UiModEdit_" .. record.id, "Edit", "ghost", false, function() read(function(value) begin("edit", value, value.spec, report) end) end)
 				rowAction(row, "UiModExport_" .. record.id, "Export", "ghost", false, function()
 					read(function(value) if exported and not exported.closed then exported.close() end; exported = copySpec(value.spec, report) end)
@@ -473,7 +473,7 @@ return function(env)
 		buttons.resume = action("UiModsResume", "Resume draft", "secondary", function() if draft then openEditor(draft, report) end end)
 		buttons[#buttons + 1] = P.button(toolbar, { name = "UiModsRefresh", text = "Refresh", variant = "ghost", size = "sm",
 			layoutOrder = 2, onClick = function() refresh(true) end })
-		disableButton = P.button(modal.footer, { name = "UiModsDisable", text = "Disable mods", variant = "secondary", size = "sm", layoutOrder = 1,
+		disableButton = P.button(modal.footer, { name = "UiModsDisable", text = "Disable mods", variant = "secondary", size = "sm", layoutOrder = 2,
 			onClick = function()
 				if pending or controllerBusy or modal.closed then return end
 				local session = currentSession()
@@ -485,7 +485,7 @@ return function(env)
 				end, true)
 			end })
 		buttons[#buttons + 1] = disableButton
-		P.button(modal.footer, { name = "UiModsClose", text = "Close", variant = "ghost", size = "sm", layoutOrder = 2, onClick = modal.close })
+		P.button(modal.footer, { name = "UiModsClose", text = "Close", variant = "ghost", size = "sm", layoutOrder = 1, onClick = modal.close })
 		refreshOpen = schedule
 		local unsubscribe = dispose.add(mods.changed:connect(function() if not modal.closed then schedule() end end), "UI mod manager")
 		modal.scrim.Destroying:Connect(unsubscribe)

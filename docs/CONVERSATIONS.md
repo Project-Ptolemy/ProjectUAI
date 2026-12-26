@@ -42,6 +42,19 @@ is still personal text: review it before sharing. Exports stop between whole
 messages at 1 MiB and disclose omissions; the preview itself shows at most 12,000 bytes.
 Exports are readable Markdown, independent of credential-vault encryption.
 
+## Move through a long conversation
+
+With two or more prompts, a bar above the chat names the question being read and
+its position. Its arrows, or Ctrl+Up / Ctrl+Down, step between prompts: back first
+returns to the start of the current one, and forward from the last returns to the
+latest reply. Select the question itself to go to its start. The bar hides in short
+windows.
+
+**Conversation outline** (the list button, Message options, Find a command or
+Ctrl+Shift+O) shows every retained prompt, newest first, with its reply, tool
+calls, failures and status. Filter by words in the prompt or reply, then choose
+one to read from there. Prompts removed by the history limit are not listed.
+
 ## Reading and follow-ups
 
 Scrolling upward releases automatic following. The **Latest** control returns to

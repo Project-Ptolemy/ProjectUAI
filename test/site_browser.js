@@ -162,6 +162,8 @@ async function copyAndDownloads(page) {
   const links = await page.locator('a[href*="/releases/"]').evaluateAll(nodes => nodes.map(node => ({ href: node.href, name: node.textContent.trim(),
     card: node.closest('.download-card')?.textContent || '' })));
   assert.ok(links.length, 'official release links are present');
+  assert.ok((await page.locator('a.release-link').getAttribute('href')).endsWith('/docs/RELEASE_' + version.replaceAll('.', '_') + '.md'),
+    'release notes match the published client version');
   for (const link of links) {
     const url = new URL(link.href);
     assert.equal(url.origin, 'https://github.com');

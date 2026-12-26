@@ -93,7 +93,7 @@ return function(env)
 			layoutOrder = order,
 			onClick = onClick,
 		})
-		P.text(handle.row, {
+		handle.text = P.text(handle.row, {
 			text = label,
 			role = "caption",
 			color = selected and theme.color.text or theme.color.textTertiary,
@@ -132,7 +132,6 @@ return function(env)
 			radius = theme.radius.md,
 			layoutOrder = 1,
 		})
-		P.stroke(box, theme.color.borderSubtle)
 
 		local specs = overviewTiles(window)
 		local tiles, minWidth = {}, 0
@@ -169,7 +168,6 @@ return function(env)
 			padding = theme.space.hair,
 			layoutOrder = 1,
 		})
-		P.stroke(box, theme.color.borderSubtle)
 
 		if #window.models == 0 then
 			local empty = P.text(box, {
@@ -215,7 +213,7 @@ return function(env)
 				name = "Share",
 				text = string.format("%d%%", math.floor((row.share or 0) * 100 + 0.5)),
 				role = "monoSmall",
-				color = theme.color.accent,
+				color = theme.color.textSecondary,
 				align = "Right",
 				auto = "X",
 				layoutOrder = 2,
@@ -267,7 +265,6 @@ return function(env)
 			gap = theme.space.hair,
 			layoutOrder = order,
 		})
-		P.stroke(holder, theme.color.borderSubtle)
 
 		-- Rows are weekdays and columns are weeks, which is the arrangement that makes
 		-- a habit visible: a column is a week of work, a row is "every Tuesday".
@@ -328,8 +325,8 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
 			alignX = "Center",
-			gap = theme.space.lg,
-			padding = { top = theme.space.lg, bottom = theme.space.md },
+			gap = theme.space.xl,
+			padding = { top = theme.space.xl, bottom = theme.space.lg },
 			layoutOrder = order,
 		})
 
@@ -342,12 +339,26 @@ return function(env)
 			layoutOrder = 1,
 		})
 		env.require("ui/conversation_resume").build(holder, 4)
-		local brandSlot = P.frame(greeting, {
+		local hero = P.frame(greeting, { name = "HomeHero", layoutOrder = 1, maxSize = Vector2.new(theme.size.statCard, math.huge),
+			size = UDim2.new(1, 0, 0, theme.size.controlLarge * (theme.motif and 2.6 or 1)) })
+		env.require("ui/season").motif(hero)
+		local brandSlot = P.frame(hero, {
 			name = "HomeBrand",
 			size = UDim2.fromOffset(theme.size.controlLarge, theme.size.controlLarge),
-			layoutOrder = 1,
+			anchor = Vector2.new(0.5, 0.5), position = UDim2.fromScale(0.5, 0.5), zIndex = 2,
 		})
 		icons.brand(brandSlot, theme.size.controlLarge)
+		if theme.greeting then
+			local season = env.require("ui/season")
+			local line = P.row(greeting, { name = "SeasonLine", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+				alignX = "Center", gap = theme.space.xs, layoutOrder = 3 })
+			for side = 1, 3, 2 do
+				season.sign(P.frame(line, { name = "SeasonSign", size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
+					layoutOrder = side }), theme.size.icon)
+			end
+			P.text(line, { name = "SeasonGreeting", text = theme.greeting, role = "label", color = theme.color.accent,
+				auto = "X", size = UDim2.fromOffset(0, theme.text.label.height), layoutOrder = 2 })
+		end
 		P.text(greeting, {
 			name = "GreetingText",
 			text = string.format("What will we create, %s?", name),
@@ -358,12 +369,8 @@ return function(env)
 			auto = "Y",
 			layoutOrder = 2,
 		})
-
-		P.text(greeting, {
-			name = "GreetingSubtitle", text = "Your ideas. Your game. An agent to help make it happen.",
-			role = "small", color = theme.color.textTertiary, align = "Center", wrap = true,
-			auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 3,
-		})
+		-- The composer below already says when no provider is set up, and holds the one
+		-- button that fixes it, so this page does not repeat it.
 		if props.onInsert then
 			local grid = P.frame(holder, {
 				name = "PromptStarters", size = UDim2.new(1, 0, 0, 0),
@@ -376,10 +383,10 @@ return function(env)
 					+ theme.size.icon + theme.space.sm + theme.space.md * 2)
 				local card = P.rowButton(grid, {
 					name = "Starter_" .. entry.id, vertical = true, size = UDim2.fromOffset(0, theme.size.promptCard),
-					bg = theme.color.surface, stroke = true,
-					radius = theme.radius.lg, gap = theme.space.xs,
+					bg = theme.color.surfaceRaised,
+					radius = theme.radius.lg, gap = theme.space.xxs,
 					padding = theme.space.md,
-					alignX = "Left", alignY = "Top",
+					alignX = "Left", alignY = "Center",
 					onClick = function() props.onInsert(entry.text) end,
 				})
 				local head = P.row(card.row, {
@@ -387,10 +394,10 @@ return function(env)
 					gap = theme.space.sm, layoutOrder = 1,
 				})
 				local icon = P.frame(head, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 })
-				icons.draw(entry.icon, icon, theme.size.icon, theme.color.accentHot)
+				icons.draw(entry.icon, icon, theme.size.icon, theme.color.textSecondary)
 				P.text(head, { text = entry.label, role = "label", layoutOrder = 2,
 					size = UDim2.new(0, 0, 0, theme.text.label.height), flex = "Fill", truncate = true })
-				P.text(card.row, { text = entry.detail, role = "caption", color = theme.color.textTertiary,
+				P.text(card.row, { text = entry.detail, role = "caption", color = theme.color.textSecondary,
 					layoutOrder = 2, size = UDim2.new(1, 0, 0, 0), auto = "Y", wrap = true })
 				cards[index] = { instance = card.instance, detail = entry.detail }
 			end
@@ -402,8 +409,9 @@ return function(env)
 				for _, card in ipairs(cards) do
 					detailHeight = math.max(detailHeight, P.measureText(card.detail, { role = "caption", width = width }).Y)
 				end
-				local height = math.max(theme.size.promptCard,
-					math.max(theme.size.icon, theme.text.label.height) + detailHeight + theme.space.md * 2 + theme.space.xs)
+				-- As tall as its two lines of type and no taller.
+				local height = math.max(responsive.minTarget(),
+					math.max(theme.size.icon, theme.text.label.height) + detailHeight + theme.space.md * 2 + theme.space.xxs)
 				for index, card in ipairs(cards) do
 					local col = (index - 1) % columns
 					local row = math.floor((index - 1) / columns)
@@ -416,19 +424,6 @@ return function(env)
 			fitStarters()
 		end
 
-		if not env.require("provider/registry").active() then
-			local setup = P.column(holder, { name = "ProviderIntroduction", size = UDim2.new(1, 0, 0, 0),
-				maxSize = Vector2.new(theme.size.statCard, math.huge), auto = "Y", gap = theme.space.sm,
-				padding = theme.space.md, bg = theme.color.surface, radius = theme.radius.lg, layoutOrder = 3 })
-			P.text(setup, { text = "Choose a provider to start", role = "label", auto = "Y", wrap = true,
-				size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
-			P.text(setup, { text = "Browse free routes, paid services and local servers. Choose a connection and follow its setup guide before sending.",
-				role = "caption", color = theme.color.textSecondary, auto = "Y", wrap = true,
-				size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
-			P.button(setup, { name = "ChooseProvider", text = "Open Providers", variant = "primary", size = "sm", layoutOrder = 3,
-				onClick = function() env.require("ui/app").show("providers") end })
-		end
-
 		if config.get("ui.showActivity", true) ~= true then return holder end
 
 		local card = P.column(holder, {
@@ -439,19 +434,20 @@ return function(env)
 			maxSize = Vector2.new(theme.size.statCard, math.huge),
 			auto = "Y",
 			bg = theme.color.surfaceRaised,
-			radius = theme.radius.xl,
+			radius = theme.radius.lg,
 			gap = theme.space.md,
 			padding = theme.space.lg,
-			layoutOrder = 5,
+			layoutOrder = 6,
 		})
-		P.stroke(card, theme.color.borderSubtle)
 		card.Visible = false
 		P.button(holder, {
 			name = "ToggleActivity", text = "Your activity", icon = "chevron", iconDirection = "down",
-			variant = "ghost", size = "sm", layoutOrder = 4,
+			variant = "ghost", size = "sm", layoutOrder = 5,
 			onClick = function(button)
 				card.Visible = not card.Visible
 				button.setText(card.Visible and "Hide activity" or "Your activity")
+				local chevron = button.instance:FindFirstChild("IconSlot", true)
+				if chevron then P.animate(chevron, "slide", { Rotation = card.Visible and 180 or 0 }) end
 			end,
 		})
 
@@ -515,11 +511,11 @@ return function(env)
 		local function repaint()
 			for value, handle in pairs(tabs) do
 				handle.setSelected(value == state.tab)
-				handle.text.TextColor3 = (value == state.tab) and theme.color.text or theme.color.textTertiary
+				P.animate(handle.text, "hover", { TextColor3 = (value == state.tab) and theme.color.text or theme.color.textTertiary })
 			end
 			for value, handle in pairs(ranges) do
 				handle.setSelected(value == state.range)
-				handle.text.TextColor3 = (value == state.range) and theme.color.text or theme.color.textTertiary
+				P.animate(handle.text, "hover", { TextColor3 = (value == state.range) and theme.color.text or theme.color.textTertiary })
 			end
 		end
 
@@ -536,7 +532,6 @@ return function(env)
 				repaint()
 				render()
 			end)
-			handle.text = handle.row:FindFirstChildOfClass("TextLabel")
 			tabs[entry.value] = handle
 		end
 
@@ -556,7 +551,6 @@ return function(env)
 				repaint()
 				render()
 			end)
-			handle.text = handle.row:FindFirstChildOfClass("TextLabel")
 			ranges[entry.value] = handle
 		end
 

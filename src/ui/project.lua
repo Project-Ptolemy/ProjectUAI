@@ -6,32 +6,28 @@ return function(env)
 	local overlay = env.require("ui/overlay")
 	local P = env.require("ui/primitives")
 	local R = env.require("ui/settingsrows")
-	local icons = env.require("ui/icons")
 	local M = {}
 	local REPOSITORY = "https://github.com/Project-Ptolemy/ProjectUAI"
 	local current
 
 	function M.open()
 		if current and not current.closed then return current end
-		local modal = overlay.modal({ title = "ProjectUAI",
+		local modal = overlay.modal({ title = "Project UAI",
 			description = "An open-source AI agent for Roblox. Explore your game, build scripts, and work with your own models and tools.",
 			width = theme.size.modalWide, onClose = function() current = nil end })
 		if not modal then return nil end
 		current = modal
-		local identity = P.row(modal.content, { name = "ProjectIdentity", gap = theme.space.sm,
-			size = UDim2.new(1, 0, 0, theme.size.avatar), alignY = "Center", layoutOrder = 0 })
-		local mark = P.frame(identity, { size = UDim2.fromOffset(theme.size.avatar, theme.size.avatar), layoutOrder = 1 })
-		icons.brand(mark, theme.size.avatar)
-		P.text(identity, { text = "Project UAI", role = "strong", auto = "X", layoutOrder = 2 })
-		local support = R.section(modal.content, { name = "ProjectSupport", title = "Enjoying ProjectUAI?", layoutOrder = 1 })
-		R.paragraph(support, "A star on GitHub helps others discover the project. Browse the source, follow development, or share an issue there.",
-			{ color = theme.color.textSecondary, layoutOrder = 1 })
+		local support = R.section(modal.content, { name = "ProjectSupport", flat = true, layoutOrder = 1 })
+		R.paragraph(support, "Browse the source, follow development or report an issue on GitHub. A star helps others find the project.",
+			{ role = "small", color = theme.color.textSecondary, layoutOrder = 1 })
 		local link = P.field(support, { name = "ProjectRepository", text = REPOSITORY,
 			role = "small", multiline = true,
 			height = math.max(responsive.minTarget(), theme.text.small.height * 2 + theme.space.sm * 2), layoutOrder = 2 })
 		link.instance.TextEditable = false
-		local status = R.paragraph(support, "Open the repository, then choose Star on GitHub if you'd like to support it.",
+		local status = R.paragraph(support, "",
 			{ name = "ProjectLinkStatus", color = theme.color.textSecondary, layoutOrder = 3 })
+		status.Visible = false
+		status:GetPropertyChangedSignal("Text"):Connect(function() status.Visible = status.Text ~= "" end)
 		local function copyLink()
 			local ok, result = false, nil
 			if caps.fn.clipboard then ok, result = pcall(caps.fn.clipboard, REPOSITORY) end
@@ -41,7 +37,8 @@ return function(env)
 				status.Text = "Select and copy the repository link above, then open it in your browser."
 			end
 		end
-		P.button(support, { name = "ProjectGitHub", text = "Star us on GitHub", variant = "primary", fill = true, layoutOrder = 4,
+		P.button(support, { name = "ProjectGitHub", text = "Star us on GitHub", variant = "primary",
+			size = not responsive.isMobile() and "sm" or nil, fill = responsive.isMobile(), layoutOrder = 4,
 			onClick = function()
 				-- Roblox hosts may deny browser access. Keep a usable link in that case.
 				local ok, result = pcall(function() return env.guisvc:OpenBrowserWindow(REPOSITORY) end)
@@ -51,8 +48,8 @@ return function(env)
 					copyLink()
 				end
 			end })
-		P.button(modal.footer, { name = "ProjectCopy", text = "Copy link", variant = "secondary", layoutOrder = 1, onClick = copyLink })
-		P.button(modal.footer, { name = "ProjectClose", text = "Close", variant = "ghost", layoutOrder = 2,
+		P.button(modal.footer, { name = "ProjectCopy", text = "Copy link", variant = "secondary", size = "sm", layoutOrder = 2, onClick = copyLink })
+		P.button(modal.footer, { name = "ProjectClose", text = "Close", variant = "ghost", size = "sm", layoutOrder = 1,
 			onClick = function() modal.close() end })
 		return modal
 	end

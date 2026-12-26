@@ -19,7 +19,7 @@ return function(env)
 	function M.new(scroll, options)
 		options = options or {}
 		local frame = scroll.instance
-		local items, alive, enabled, queued = {}, true, true, false
+		local items, live, alive, enabled, queued = {}, {}, true, true, false
 		local previousWidth, previousY
 		local connections = {}
 		local manager = { mounted = 0, created = 0, warm = 0 }
@@ -35,7 +35,7 @@ return function(env)
 		local function unmount(item)
 			local handle = item.handle
 			if not handle then return end
-			item.handle = nil
+			item.handle = nil; live[item] = nil
 			manager.mounted = math.max(0, manager.mounted - 1)
 			if item.measure then item.measure:Disconnect(); item.measure = nil end
 			item.remeasure = nil
@@ -52,7 +52,7 @@ return function(env)
 		-- publishes AbsolutePosition after a hidden window returns.
 		local function top(node, cache)
 			if not cache then
-				if not geometry then geometry = { positions = {}, tops = { [frame] = 0 } } end
+				if not geometry then geometry = { positions = {}, lists = {}, tops = { [frame] = 0 } } end
 				cache = geometry
 			end
 			-- Native geometry reads can deliver layout callbacks that invalidate the
@@ -70,26 +70,119 @@ return function(env)
 				offsets = {}; positions[parent] = offsets
 				local layout = parent:FindFirstChildOfClass("UIListLayout")
 				if layout and layout.FillDirection == Enum.FillDirection.Vertical then
-					local children = {}
+					-- Rows are created in reading order, so one pass usually proves the
+					-- order. Read each native property once instead of per comparison.
+					local children, previous, sorted = {}, nil, true
 					for index, child in ipairs(parent:GetChildren()) do
-						if child:IsA("GuiObject") and child.Visible then children[#children + 1] = { node = child, index = index } end
+						if child:IsA("GuiObject") and child.Visible then
+							local order = child.LayoutOrder
+							if previous and order < previous then sorted = false end
+							previous = order
+							children[#children + 1] = { node = child, index = index, order = order }
+						end
 					end
-					table.sort(children, function(a, b)
-						if a.node.LayoutOrder == b.node.LayoutOrder then return a.index < b.index end
-						return a.node.LayoutOrder < b.node.LayoutOrder
-					end)
+					if not sorted then
+						table.sort(children, function(a, b)
+							if a.order == b.order then return a.index < b.index end
+							return a.order < b.order
+						end)
+					end
 					local padding = parent:FindFirstChildOfClass("UIPadding")
-					local offset = padding and padding.PaddingTop.Offset or 0
+					local offset, gap = padding and padding.PaddingTop.Offset or 0, layout.Padding.Offset
 					for _, child in ipairs(children) do
 						offsets[child.node] = offset
-						offset = offset + heightOf(child.node) + layout.Padding.Offset
+						child.top, child.bottom = offset, offset + heightOf(child.node)
+						offset = child.bottom + gap
 					end
+					cache.lists[parent] = children
 				end
 			end
 			local offset = offsets[node]
 			if offset == nil then offset = node.Position.Y.Offset + node.Position.Y.Scale * parent.AbsoluteSize.Y - node.AnchorPoint.Y * heightOf(node) end
 			tops[node] = parentTop + offset
 			return tops[node]
+		end
+		-- Only transcript rows overlapping a range can hold visible chunks. Finding
+		-- them by offset keeps scrolling independent of the conversation's length.
+		local function branches()
+			if not geometry then geometry = { positions = {}, lists = {}, tops = { [frame] = 0 } } end
+			local cache = geometry
+			if not cache.groups then
+				local first = next(items)
+				if first then top(first, cache) end
+				-- The first item can be inside a hidden row; any direct child will do.
+				if not cache.lists[frame] then
+					for _, child in ipairs(frame:GetChildren()) do
+						if child:IsA("GuiObject") and child.Visible then top(child, cache); break end
+					end
+				end
+				local groups = {}
+				for root, item in pairs(items) do
+					local branch = root
+					while branch and branch.Parent ~= frame do branch = branch.Parent end
+					if branch then
+						local group = groups[branch]
+						if not group then group = {}; groups[branch] = group end
+						group[#group + 1] = item
+					end
+				end
+				cache.groups = groups
+			end
+			return cache.lists[frame], cache.groups, cache
+		end
+		-- Index of the first row whose bottom is below `y`.
+		local function firstBelow(rows, y)
+			local low, high = 1, #rows + 1
+			while low < high do
+				local middle = math.floor((low + high) / 2)
+				if rows[middle].bottom > y then high = middle else low = middle + 1 end
+			end
+			return low
+		end
+		-- Calls visit(root, item, offset) for each laid-out item touching the range.
+		local function within(low, high, visit)
+			local rows, groups, cache = branches()
+			if not rows then
+				for root, item in pairs(items) do visit(root, item, top(root)) end
+				return
+			end
+			-- A nested renderer can outgrow its row until the next measurement.
+			for index = math.max(1, firstBelow(rows, low) - 1), #rows do
+				local row = rows[index]
+				if row.top > high then break end
+				for _, item in ipairs(groups[row.node] or {}) do
+					if items[item.root] == item then visit(item.root, item, top(item.root, cache)) end
+				end
+			end
+		end
+		local function mount(item)
+			local ok, handle = pcall(item.build, item.root)
+			if not ok or not handle or not handle.root then
+				for _, child in ipairs(item.root:GetChildren()) do child:Destroy() end
+				handle = { root = P.text(item.root, { text = item.fallback or "This content could not be displayed. Refresh the conversation to retry.",
+					role = "body", wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0) }) }
+				env.require("runtime/log").warn("ui", "Transcript chunk could not be rendered")
+			end
+			if not alive or not item.root.Parent then handle.root:Destroy(); return false end
+			handle.root.Name = "Content"
+			item.handle = handle; live[item] = true
+			manager.mounted, manager.created = manager.mounted + 1, manager.created + 1
+			local function measure()
+				if item.handle ~= handle or not enabled then return end
+				local height = math.ceil(handle.root.AbsoluteSize.Y)
+				if height > 0 and height ~= item.height then
+					local previous = item.height
+					if options.beforeMeasure then options.beforeMeasure(item.root, previous, height) end
+					item.height = height; item.root.Size = UDim2.new(1, 0, 0, height)
+					invalidate()
+					if options.afterMeasure then options.afterMeasure(item.root, previous, height) end
+					queue()
+				end
+			end
+			item.measure = handle.root:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure)
+			item.remeasure = measure
+			measure()
+			return true
 		end
 		local function pass()
 			queued = false
@@ -111,15 +204,20 @@ return function(env)
 			local candidates, warm, releases = {}, {}, {}
 			local focused = env.uis and env.uis:GetFocusedTextBox()
 			local selected = env.guisvc and env.guisvc.SelectedObject
-			for root, item in pairs(items) do
-				local offset = top(root)
-				local wanted = offset ~= nil and offset + item.height >= low and offset <= high
-				local held = item.handle and ((focused and focused:IsDescendantOf(root)) or (selected and selected:IsDescendantOf(root)))
-				if wanted then
+			local wantedItems = {}
+			within(low, high, function(_, item, offset)
+				if offset ~= nil and offset + item.height >= low and offset <= high then
+					wantedItems[item] = true
 					item.distance = math.max(offset - (y + size.Y), y - offset - item.height, 0)
 					item.visible = offset < y + size.Y and offset + item.height > y
 					if not item.handle then candidates[#candidates + 1] = item end
-				elseif item.handle and not held then
+				end
+			end)
+			for item in pairs(live) do
+				local root = item.root
+				if not wantedItems[item] and not ((focused and focused:IsDescendantOf(root))
+					or (selected and selected:IsDescendantOf(root))) then
+					local offset = top(root)
 					if offset and offset + item.height >= warmLow and offset <= warmHigh then
 						item.distance = math.max(offset - (y + size.Y), y - offset - item.height, 0)
 						warm[#warm + 1] = item
@@ -141,32 +239,8 @@ return function(env)
 			for _, item in ipairs(candidates) do
 				if count >= 4 or (count > 0 and clock.since(started) >= 6) then queue(); break end
 				if items[item.root] == item and item.root.Parent then
-					local ok, handle = pcall(item.build, item.root)
-					if not ok or not handle or not handle.root then
-						for _, child in ipairs(item.root:GetChildren()) do child:Destroy() end
-						handle = { root = P.text(item.root, { text = item.fallback or "This content could not be displayed. Refresh the conversation to retry.",
-							role = "body", wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0) }) }
-						env.require("runtime/log").warn("ui", "Transcript chunk could not be rendered")
-					end
-					if not alive or not item.root.Parent then handle.root:Destroy(); return end
-					handle.root.Name = "Content"
-					item.handle = handle
-					manager.mounted, manager.created = manager.mounted + 1, manager.created + 1
-					local function measure()
-						if item.handle ~= handle or not enabled then return end
-						local height = math.ceil(handle.root.AbsoluteSize.Y)
-						if height > 0 and height ~= item.height then
-							local previous = item.height
-							if options.beforeMeasure then options.beforeMeasure(item.root, previous, height) end
-							item.height = height; item.root.Size = UDim2.new(1, 0, 0, height)
-							invalidate()
-							if options.afterMeasure then options.afterMeasure(item.root, previous, height) end
-							queue()
-						end
-					end
-					item.measure = handle.root:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure)
-					item.remeasure = measure
-					measure(); count = count + 1
+					if not mount(item) then return end
+					count = count + 1
 				end
 			end
 		end
@@ -196,6 +270,9 @@ return function(env)
 				invalidate()
 				queue()
 			end
+			-- Text that was already on screen moves into this chunk; drawing it now
+			-- avoids an empty frame between the two.
+			if spec.immediate and enabled and alive then mount(item) end
 			queue()
 			return item
 		end
@@ -205,15 +282,14 @@ return function(env)
 			if not alive or not enabled then return nil end
 			local y, height = frame.CanvasPosition.Y, scroll.viewportSize().Y
 			local best, distance
-			for root, item in pairs(items) do
-				local offset = top(root)
+			within(y, y + height, function(root, item, offset)
 				if offset and offset < y + height and offset + item.height > y then
 					local gap = math.max(0, offset - y)
 					if not best or gap < distance or (gap == distance and root:IsDescendantOf(best.root)) then
 						best, distance = { root = root, offset = offset - y }, gap
 					end
 				end
-			end
+			end)
 			return best
 		end
 		function manager.restoreAnchor(anchor)
@@ -226,6 +302,13 @@ return function(env)
 			invalidate()
 			return top(root)
 		end
+		-- The same offset from the shared index, for reads on every scroll tick.
+		function manager.top(root)
+			if not alive or not root or not root.Parent then return nil end
+			return top(root)
+		end
+		-- Transcript rows in reading order, for a caller's own range lookup.
+		function manager.rows() return alive and branches() or nil end
 		function manager.wake() invalidate(); queue() end
 		function manager.setVisible(value)
 			enabled = value == true
@@ -243,7 +326,7 @@ return function(env)
 			alive = false
 			for _, connection in ipairs(connections) do connection:Disconnect() end
 			for _, item in pairs(items) do unmount(item) end
-			items = {}; manager.warm = 0; invalidate()
+			items, live = {}, {}; manager.warm = 0; invalidate()
 		end
 		connect(frame:GetPropertyChangedSignal("CanvasPosition"), queue)
 		connect(frame:GetPropertyChangedSignal("AbsoluteSize"), manager.wake)

@@ -24,7 +24,40 @@ return function(env)
 		return row
 	end
 
+	-- One control column for every row: a slider, a menu and a set of segments all
+	-- start and end on the same two lines.
+	local function controlWidth() return theme.size.menu + theme.space.xxl end
+
+	-- Flat sections separate their rows with a hairline instead of sitting in a card.
+	-- The line belongs to the row below it, so the first row has none and a row that
+	-- is hidden takes its line with it.
+	local flatSections = setmetatable({}, { __mode = "k" })
+	local function lineAbove(parent, layoutOrder)
+		if not flatSections[parent] then return nil end
+		for _, child in ipairs(parent:GetChildren()) do
+			if child:IsA("GuiObject") then
+				return P.divider(parent, { color = theme.color.borderSubtle, layoutOrder = layoutOrder })
+			end
+		end
+		return nil
+	end
+	local function follow(line, row)
+		if not line then return row end
+		row:GetPropertyChangedSignal("Visible"):Connect(function() line.Visible = row.Visible end)
+		row.Destroying:Connect(function() line:Destroy() end)
+		return row
+	end
+
+	-- The label and its help, in the one arrangement every row uses.
+	local function describe(parent, label, hint)
+		P.text(parent, { text = label, role = "small", color = theme.color.text, wrap = true, auto = "Y", layoutOrder = 1 })
+		if hint then
+			P.text(parent, { text = hint, role = "caption", color = theme.color.textTertiary, wrap = true, auto = "Y", layoutOrder = 2 })
+		end
+	end
+
 	-- A heading with an optional description, followed by the card its rows go in.
+	-- `flat = true` drops the card: the rows sit directly on the page.
 	--
 	-- Both go inside one wrapper with a tight gap between them, so the heading is
 	-- visibly closer to the card it labels than to whatever is above it. As two loose
@@ -39,6 +72,21 @@ return function(env)
 			gap = theme.space.xs,
 			layoutOrder = props.layoutOrder,
 		})
+		if props.flat then
+			local headed = props.title or props.description
+			if headed then
+				local heading = P.column(group, { name = "SectionHeading", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+					gap = theme.space.hair, padding = { bottom = theme.space.xs }, layoutOrder = 1 })
+				if props.title then
+					P.text(heading, { text = props.title, role = "bodyStrong", wrap = true, auto = "Y", layoutOrder = 1 })
+				end
+				if props.description then R.paragraph(heading, props.description, { layoutOrder = 2 }) end
+			end
+			local rows = P.column(group, { name = props.name or "Rows", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+				gap = theme.space.md, layoutOrder = 2 })
+			flatSections[rows] = true
+			return rows
+		end
 		P.sectionHeader(group, {
 			title = props.title,
 			description = props.description,
@@ -70,27 +118,19 @@ return function(env)
 	function R.toggle(parent, props)
 		local initial = props.value
 		if initial == nil then initial = config.get(props.path, false) == true end
-		local row = P.row(parent, {
+		local line = lineAbove(parent, props.layoutOrder)
+		local row = follow(line, P.row(parent, {
 			name = props.name,
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			gap = theme.space.sm,
+			gap = theme.space.lg,
 			layoutOrder = props.layoutOrder,
-		})
+		}))
 		local text = P.column(row, {
-			size = UDim2.new(0, 0, 0, 0), auto = "Y", flex = "Fill", gap = theme.space.xxs, layoutOrder = 1,
+			size = UDim2.new(0, 0, 0, 0), auto = "Y", flex = "Fill", gap = theme.space.hair, layoutOrder = 1,
 		})
 		identify(row, props.path, props.label)
-		P.text(text, { text = props.label, role = "label", wrap = true, auto = "Y" })
-		if props.hint then
-			P.text(text, {
-				text = props.hint,
-				role = "caption",
-				color = theme.color.textTertiary,
-				wrap = true,
-				auto = "Y",
-			})
-		end
+		describe(text, props.label, props.hint)
 		local switch = C.switch(row, {
 			value = initial,
 			onChange = function(value)
@@ -116,6 +156,27 @@ return function(env)
 
 	R.formatCount = formatCount
 
+	-- A slider with its reading beside it. The reading reserves the widest value it
+	-- can show, so the track keeps its length while it is being dragged.
+	local function scale(slot, samples)
+		local widest = 0
+		for _, sample in ipairs(samples) do
+			widest = math.max(widest, math.ceil(P.measureText(sample, { role = "small" }).X))
+		end
+		local row = P.row(slot, { name = "Scale", size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.sm })
+		local track = P.frame(row, { name = "ScaleTrack", size = UDim2.new(1, -(widest + theme.space.sm), 0, 0), auto = "Y", layoutOrder = 1 })
+		local value = P.text(row, {
+			name = "Reading",
+			text = "",
+			role = "small",
+			color = theme.color.textSecondary,
+			align = "Right",
+			size = UDim2.fromOffset(widest, theme.text.small.height),
+			layoutOrder = 2,
+		})
+		return track, value
+	end
+
 	-- `min` may be a list of allowed values rather than a bound. Every row that
 	-- counts tokens uses one: the range those rows have to cover is three orders of
 	-- magnitude, and a linear track across it cannot resolve the low end where the
@@ -128,29 +189,10 @@ return function(env)
 		local function display(number)
 			return (step and step < 1) and string.format("%.2f", number) or formatCount(number)
 		end
-		local column = P.column(parent, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xxs })
-		identify(column, path, label)
-		local head = P.row(column, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xs })
-		P.text(head, {
-			text = label,
-			role = "small",
-			-- Fills rather than reserving 70 for a 66px value plus a 6px gap, which
-			-- overlapped it by two pixels.
-			size = UDim2.new(0, 0, 0, 0),
-			wrap = true,
-			auto = "Y",
-			flex = "Fill",
-			layoutOrder = 1,
-		})
-		local value = P.text(head, {
-			text = display(tonumber(config.get(path, min)) or min),
-			role = "monoSmall",
-			color = theme.color.accent,
-			align = "Right",
-			auto = "X",
-			layoutOrder = 2,
-		})
-		C.slider(column, {
+		local slot, row = R.setting(parent, { label = label, hint = hint, path = path })
+		local track, value = scale(slot, { display(min), display(max), "0000" })
+		value.Text = display(tonumber(config.get(path, min)) or min)
+		C.slider(track, {
 			-- Named after the setting it writes, so the tree says which slider is
 			-- which -- eight of them called "Slider" is unreadable from a dump and
 			-- unreachable from a test.
@@ -167,21 +209,15 @@ return function(env)
 				config.set(path, (step and step < 1) and util.round(number, 2) or math.floor(number))
 			end,
 		})
-		if hint then
-			P.text(column, { text = hint, role = "caption", color = theme.color.textTertiary, wrap = true, auto = "Y" })
-		end
-		return column
+		return row
 	end
 
 	-- A row whose stops are words rather than numbers.
 	--
 	-- A track is still the right control when the values are not numeric: the stops
 	-- are ordered and the reader is picking a position on a scale, which a row of
-	-- buttons states less clearly. The value reads in the label's own type rather
-	-- than numberRow's monospace, because a word set in code font looks like an
-	-- identifier, and both ends are named above the track -- what the scale *means*
-	-- is the part neither the numbers nor the level names carry.
-	function R.choice(parent, label, hint, path, values, labels, ends)
+	-- buttons states less clearly. What the two ends mean belongs in the hint.
+	function R.choice(parent, label, hint, path, values, labels)
 		local index, stored = 1, tostring(config.get(path, values[1]))
 		for position, value in ipairs(values) do
 			if value == stored then index = position end
@@ -189,45 +225,10 @@ return function(env)
 		local stops = {}
 		for position = 1, #values do stops[position] = position end
 
-		local column = P.column(parent, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xxs })
-		identify(column, path, label)
-		local head = P.row(column, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xs })
-		P.text(head, {
-			text = label,
-			role = "small",
-			size = UDim2.new(0, 0, 0, 0),
-			wrap = true,
-			auto = "Y",
-			flex = "Fill",
-			layoutOrder = 1,
-		})
-		local value = P.text(head, {
-			text = labels[index],
-			role = "label",
-			color = theme.color.accent,
-			align = "Right",
-			auto = "X",
-			layoutOrder = 2,
-		})
-
-		local feet = P.row(column, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xs })
-		P.text(feet, {
-			text = ends[1],
-			role = "caption",
-			color = theme.color.textTertiary,
-			size = UDim2.new(0, 0, 0, theme.text.caption.height),
-			flex = "Fill",
-			layoutOrder = 1,
-		})
-		P.text(feet, {
-			text = ends[2],
-			role = "caption",
-			color = theme.color.textTertiary,
-			align = "Right",
-			auto = "X",
-			layoutOrder = 2,
-		})
-		C.slider(column, {
+		local slot, row = R.setting(parent, { label = label, hint = hint, path = path })
+		local track, value = scale(slot, labels)
+		value.Text = labels[index]
+		C.slider(track, {
 			name = "Slider_" .. tostring(path),
 			stops = stops,
 			value = index,
@@ -240,10 +241,7 @@ return function(env)
 				config.set(path, values[position])
 			end,
 		})
-		if hint then
-			P.text(column, { text = hint, role = "caption", color = theme.color.textTertiary, wrap = true, auto = "Y" })
-		end
-		return column
+		return row
 	end
 
 	-- Label and description on the left, one control on the right. The dialog's
@@ -254,57 +252,43 @@ return function(env)
 	-- one -- resolved to zero: three controls in that pane were invisible and
 	-- unclickable, and nothing about the props said so.
 	function R.setting(parent, props)
+		-- Controls keep their preferred width until the label needs its own line.
+		local width = props.width or controlWidth()
+		local gap = theme.space.lg
+		local line = lineAbove(parent, props.layoutOrder)
 		local row, layout = P.row(parent, {
 			name = props.name,
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
 			alignY = "Center",
-			gap = theme.space.md,
+			gap = gap,
 			layoutOrder = props.layoutOrder,
 		})
+		follow(line, row)
 		local left = P.column(row, {
-			size = UDim2.new(1, -(props.width or theme.size.menu) - theme.space.md, 0, 0),
+			size = UDim2.new(1, -(width + gap), 0, 0),
 			auto = "Y",
 			gap = theme.space.hair,
 			layoutOrder = 1,
 		})
 		identify(row, props.path, props.label)
-		P.text(left, {
-			text = props.label,
-			role = "bodyStrong",
-			color = theme.color.text,
-			auto = "Y",
-			wrap = true,
-			layoutOrder = 1,
-		})
-		if props.hint then
-			P.text(left, {
-				text = props.hint,
-				role = "caption",
-				color = theme.color.textTertiary,
-				wrap = true,
-				auto = "Y",
-				layoutOrder = 2,
-			})
-		end
+		describe(left, props.label, props.hint)
 		local right = P.frame(row, {
 			name = "Control",
-			size = UDim2.fromOffset(props.width or theme.size.menu, 0),
+			size = UDim2.fromOffset(width, 0),
 			auto = "Y",
 			layoutOrder = 2,
 		})
 		-- Reflow from the actual pane width, including a resized desktop window.
-		-- Controls keep their preferred width until the label needs its own line.
-		local controlWidth = props.width or theme.size.menu
 		local function reflow()
-			local width = row.AbsoluteSize.X
-			if width <= 0 then return end
-			local stacked = width < controlWidth + theme.size.menuMin + theme.space.md
+			local room = row.AbsoluteSize.X
+			if room <= 0 then return end
+			local stacked = room < width + theme.size.menuMin + gap
 			layout.FillDirection = stacked and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
 			layout.VerticalAlignment = stacked and Enum.VerticalAlignment.Top or Enum.VerticalAlignment.Center
-			layout.Padding = UDim.new(0, stacked and theme.space.xs or theme.space.md)
-			left.Size = UDim2.new(1, stacked and 0 or -(controlWidth + theme.space.md), 0, 0)
-			right.Size = UDim2.new(stacked and 1 or 0, stacked and 0 or math.min(controlWidth, width), 0, 0)
+			layout.Padding = UDim.new(0, stacked and theme.space.xs or gap)
+			left.Size = UDim2.new(1, stacked and 0 or -(width + gap), 0, 0)
+			right.Size = UDim2.new(stacked and 1 or 0, stacked and 0 or math.min(width, room), 0, 0)
 		end
 		row:GetPropertyChangedSignal("AbsoluteSize"):Connect(reflow)
 		reflow()
@@ -313,7 +297,7 @@ return function(env)
 
 	-- A setting row whose control is a segmented picker over a config path.
 	function R.segmented(parent, props)
-		local width = C.segmentedWidth(props.options)
+		local width = math.max(controlWidth(), C.segmentedWidth(props.options))
 		local slot = R.setting(parent, {
 			name = props.name,
 			path = props.path,
@@ -325,6 +309,7 @@ return function(env)
 		local control = C.segmented(slot, {
 			name = props.name and ("Segmented_" .. props.name) or nil,
 			options = props.options,
+			fill = true,
 			value = (props.value ~= nil) and props.value or config.get(props.path, props.options[1].value),
 			onChange = function(value)
 				if props.path then config.set(props.path, value) end
@@ -358,7 +343,7 @@ return function(env)
 			path = props.path,
 			label = props.label,
 			hint = props.hint,
-			width = props.width or theme.size.menu,
+			width = props.width,
 			layoutOrder = props.layoutOrder,
 		})
 
@@ -418,13 +403,14 @@ return function(env)
 
 	-- Keep a field's label and help together inside the surrounding row rhythm.
 	local function fieldGroup(parent, props)
-		local group = P.column(parent, {
+		local line = lineAbove(parent, props.layoutOrder)
+		local group = follow(line, P.column(parent, {
 			name = props.name and (props.name .. "Group") or "FieldGroup",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
 			gap = theme.space.xs,
 			layoutOrder = props.layoutOrder,
-		})
+		}))
 		if props.label then
 			P.text(group, { text = props.label, role = "small", wrap = true, auto = "Y", layoutOrder = 1 })
 		end
@@ -555,16 +541,12 @@ return function(env)
 			name = props.name or "Facts",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			bg = theme.color.canvas,
-			radius = theme.radius.md,
-			padding = theme.space.sm,
 			layoutOrder = props.layoutOrder,
 		})
-		P.stroke(box, theme.color.borderSubtle)
 		local column = P.column(box, {
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			gap = theme.space.hair,
+			gap = theme.space.xxs,
 		})
 		for index, entry in ipairs(list) do
 			C.keyValue(column, {

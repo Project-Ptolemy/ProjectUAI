@@ -6,6 +6,7 @@ return function(env)
 	local responsive = env.require("ui/responsive")
 	local P = env.require("ui/primitives")
 	local C = env.require("ui/controls")
+	local page = env.require("ui/panels/page")
 	local icons = env.require("ui/icons")
 	local registry = env.require("agent/registry")
 	local permissions = env.require("agent/permissions")
@@ -21,7 +22,7 @@ return function(env)
 		{ value = "deny", label = "Deny" },
 	}
 
-	local RISK_TONES = { read = "info", write = "warn", danger = "bad" }
+	local RISK_TONES = { read = "neutral", write = "warn", danger = "bad" }
 	local GROUP_LABELS = registry.GROUP_LABELS
 
 	local function disclosure(parent, order)
@@ -35,13 +36,12 @@ return function(env)
 	local function toolRow(parent, tool, order, expanded)
 		local missing = registry.missingCapability(tool)
 		local description = tostring(tool.description)
-		local card = P.card(parent, {
+		local card = P.column(parent, {
 			name = tool.name,
+			size = UDim2.new(1, 0, 0, 0),
+			auto = "Y",
 			layoutOrder = order,
-			gap = 0,
-			padding = 0,
-			bg = theme.color.surface,
-			radius = theme.radius.md,
+			gap = theme.space.none,
 		})
 		local setOpen
 		local button = P.rowButton(card, {
@@ -50,14 +50,15 @@ return function(env)
 			auto = "Y",
 			size = UDim2.new(1, 0, 0, responsive.minTarget()),
 			gap = theme.space.xxs,
-			padding = { x = theme.space.md, y = theme.space.sm },
+			padding = { x = theme.space.sm, y = theme.space.sm },
+			radius = theme.radius.md,
 			layoutOrder = 1,
 			onClick = function() setOpen(not expanded[tool.name], true) end,
 		})
 		local top = P.row(button.row, {
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			gap = theme.space.xs,
+			gap = theme.space.sm,
 			layoutOrder = 1,
 		})
 		P.text(top, {
@@ -70,8 +71,12 @@ return function(env)
 			flex = "Fill",
 			layoutOrder = 1,
 		})
-		P.badge(top, { text = tool.risk, tone = RISK_TONES[tool.risk] or "warn", layoutOrder = 2 })
-		if missing then P.badge(top, { text = "Unavailable", tone = "warn", layoutOrder = 3 }) end
+		P.text(top, { name = "ToolRisk", text = tool.risk, role = "caption", auto = "X",
+			color = theme.toneColor(RISK_TONES[tool.risk] or "warn"), layoutOrder = 2 })
+		if missing then
+			P.text(top, { name = "ToolUnavailable", text = "unavailable", role = "caption", auto = "X",
+				color = theme.color.textTertiary, layoutOrder = 3 })
+		end
 		local chevron = disclosure(top, 4)
 		local preview = P.text(button.row, {
 			text = description:match("^[^\r\n]+") or "",
@@ -88,11 +93,10 @@ return function(env)
 				name = "ToolDetails",
 				size = UDim2.new(1, 0, 0, 0),
 				auto = "Y",
-				padding = { x = theme.space.md, bottom = theme.space.md },
+				padding = { x = theme.space.sm, top = theme.space.xxs, bottom = theme.space.lg },
 				gap = theme.space.sm,
 				layoutOrder = 2,
 			})
-			P.divider(details, { layoutOrder = 1 })
 			P.text(details, { text = description, role = "small", color = theme.color.textSecondary,
 				auto = "Y", wrap = true, layoutOrder = 2 })
 			P.text(details, { name = "ParametersTitle", text = "Parameters", role = "label", layoutOrder = 3 })
@@ -101,8 +105,8 @@ return function(env)
 				size = UDim2.new(1, 0, 0, 0),
 				auto = "Y",
 				bg = theme.color.canvas,
-				radius = theme.radius.sm,
-				padding = theme.space.sm,
+				radius = theme.radius.md,
+				padding = theme.space.md,
 				layoutOrder = 4,
 			})
 			P.text(parameters, { text = schema.describe(tool.parameters), role = "caption",
@@ -149,28 +153,22 @@ return function(env)
 			name = "ToolCatalogHeader",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			gap = theme.space.xs,
-			padding = { x = theme.space.lg, top = theme.space.lg, bottom = theme.space.md },
+			gap = theme.space.md,
+			padding = { x = page.padding(), top = page.padding(), bottom = theme.space.sm },
 			layoutOrder = 1,
 		})
-		P.text(head, { text = "Tool catalog", role = "display", auto = "Y", wrap = true, layoutOrder = 1 })
-		local stats = registry.stats()
-		if #stats.unavailable > 0 then
-			P.text(head, {
-				text = string.format("%d unavailable on this host · %s", #stats.unavailable, caps.summary()),
-				role = "caption", color = theme.color.textTertiary, wrap = true, auto = "Y", layoutOrder = 2,
-			})
-		end
+		page.header(head, { title = "Tool catalog", caption = "What the agent can call. Switch a group off to keep the agent out of it.",
+			layoutOrder = 1 })
+		local unavailable = #registry.stats().unavailable
 		local scroll, results
 
-		local function drawGroup(group, tools, order, states, defaultOpen)
-			local card = P.card(scroll.instance, {
+		local function drawGroup(host, group, tools, order, states, defaultOpen)
+			local card = P.column(host, {
 				name = "Group_" .. group,
+				size = UDim2.new(1, 0, 0, 0),
+				auto = "Y",
 				layoutOrder = order,
-				gap = 0,
-				padding = 0,
-				bg = theme.color.surfaceRaised,
-				radius = theme.radius.md,
+				gap = theme.space.none,
 			})
 			local header = P.row(card, { auto = "Y", size = UDim2.new(1, 0, 0, 0),
 				gap = theme.space.xs, padding = { right = theme.space.sm }, layoutOrder = 1 })
@@ -184,13 +182,14 @@ return function(env)
 				flex = "Fill",
 				padding = { x = theme.space.sm, y = theme.space.sm },
 				gap = theme.space.sm,
+				radius = theme.radius.md,
 				layoutOrder = 1,
 				onClick = function() states[group] = not open; setOpen(states[group], true) end,
 			})
 			local chevron = disclosure(button.row, 1)
 			local labels = P.column(button.row, { size = UDim2.new(0, 0, 0, 0), auto = "Y",
 				flex = "Fill", gap = 0, layoutOrder = 2 })
-			P.text(labels, { text = GROUP_LABELS[group] or group, role = "bodyStrong",
+			P.text(labels, { text = GROUP_LABELS[group] or group, role = "label",
 				wrap = true, auto = "Y", layoutOrder = 1 })
 			local note = P.text(labels, { role = "caption", color = theme.color.textTertiary,
 				wrap = true, auto = "Y", layoutOrder = 2 })
@@ -211,7 +210,9 @@ return function(env)
 				open = value
 				if open and not list then
 					list = P.column(card, { size = UDim2.new(1, 0, 0, 0), auto = "Y", layoutOrder = 2,
-						gap = theme.space.xs, padding = { x = theme.space.sm, top = theme.space.xs, bottom = theme.space.sm } })
+						-- In line with the group's own name, so the nesting shows without a frame.
+						gap = theme.space.none, padding = { left = theme.space.sm + theme.size.icon, right = theme.space.sm,
+							bottom = theme.space.sm } })
 					for index, tool in ipairs(tools) do toolRow(list, tool, index, expanded) end
 				end
 				if list then list.Visible = open end
@@ -241,19 +242,20 @@ return function(env)
 			local label = filter == "" and "tool" or "matching tool"
 			results.Text = util.pluralise(matched, label)
 			if #order > 0 then results.Text = results.Text .. " · " .. util.pluralise(#order, "group") end
+			if filter == "" and unavailable > 0 then
+				results.Text = results.Text .. " · " .. tostring(unavailable) .. " unavailable"
+			end
 			if #order == 0 then
-				C.emptyState(scroll.instance, {
-					icon = "search",
-					title = "No matching tools",
-					description = "Search by tool name, group or capability.",
-					layoutOrder = 1,
-				})
+				page.empty(scroll.instance, { text = "No matching tools. Search by tool name, group or capability.", layoutOrder = 1 })
 				return
 			end
 			local searching = filter ~= ""
 			local states = searching and searchExpanded or groupExpanded
-			for index, group in ipairs(order) do
-				drawGroup(group, grouped[group], index, states, searching or #order == 1)
+			local list = page.list(scroll.instance, { name = "ToolGroups", layoutOrder = 1 })
+			for _, group in ipairs(order) do
+				list.row(function(host, position)
+					drawGroup(host, group, grouped[group], position, states, searching or #order == 1)
+				end)
 			end
 			scroll.instance.CanvasPosition = scrollPosition
 		end
@@ -275,17 +277,16 @@ return function(env)
 		results = P.text(toolbar, { name = "ToolSearchCount", text = "", role = "small",
 			color = theme.color.textSecondary, auto = "X", layoutOrder = 1 })
 		P.spacer(toolbar, { grow = true, layoutOrder = 2 })
-		P.button(toolbar, { name = "ManageChatLoops", text = "Chat loops & quiz scores", variant = "ghost", size = "sm",
+		P.button(toolbar, { name = "ManageChatLoops", text = "Chat loops and quiz scores", variant = "ghost", size = "sm",
 			layoutOrder = 3, onClick = function(button) env.require("ui/chat/loops").open(button.instance) end })
 
-		P.divider(column, { layoutOrder = 2 })
 		local holder = P.frame(column, { name = "ToolListHolder", size = UDim2.new(1, 0, 0, 0),
 			flex = "Fill", layoutOrder = 3 })
 		scroll = P.scroll(holder, {
 			name = "ToolList",
 			size = UDim2.fromScale(1, 1),
 			gap = theme.space.sm,
-			padding = { x = theme.space.lg, top = theme.space.md, bottom = theme.space.xl },
+			padding = { x = page.padding(), bottom = page.padding() },
 		})
 
 		rebuild()

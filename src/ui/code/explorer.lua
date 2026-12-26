@@ -20,7 +20,23 @@ return function(env)
 			function() return common.barHeight() * 4 + theme.text.caption.height * 2 + theme.space.sm * 2 + common.controlHeight() * 3 end)
 		local view = explorer.view
 		view.pages, view.section = view.pages or {}, view.section or "properties"
-		view.root = view.root or refs.id(game)
+		-- A stored root can outlive its object. Fall back to the default root rather than
+		-- showing an unusable tree.
+		local function ensureRoot()
+			local current = view.root
+			if current == "nil" or current == "bookmarks" or (current and refs.resolve(current)) then return false end
+			local id = refs.id(game)
+			view.root = id and refs.resolve(id) and id or refs.id(workspace)
+			if view.searchRoot == current then view.searchRoot = nil end
+			view.notice = current ~= nil and "That root is no longer available, so the view was reset." or nil
+			return view.root ~= current
+		end
+		ensureRoot()
+		-- Runtime errors lead with a machine code; people only need the sentence.
+		local function plain(why)
+			local text = tostring(why or "Objects could not be read"):gsub("^[%l_]+: ", "")
+			return text:sub(1, 1):upper() .. text:sub(2)
+		end
 		local handle = { root = surface, surfaceScroll = surfaceScroll, alive = true, visible = true }
 		local treeHost = P.frame(root, { name = "Hierarchy", clip = true })
 		local detailHost = P.frame(root, { name = "Inspector", clip = true })
@@ -52,13 +68,17 @@ return function(env)
 			local ok, down = pcall(function() return env.uis:IsKeyDown(Enum.KeyCode[name]) end)
 			return ok and down
 		end
-		local status = P.text(treeHost, { text = "", color = theme.color.textSecondary, role = "caption", truncate = true })
+		local status = P.text(treeHost, { name = "ExplorerStatus", text = "", color = theme.color.textTertiary, role = "caption", truncate = true })
 		local function page(key, more, focusId)
+			if key ~= view.root and key ~= "nil" and key ~= "bookmarks" and not refs.resolve(key) then
+				-- An expanded branch was destroyed; its parent row goes with the next page.
+				explorer.expanded[key], view.pages[key] = nil, nil; return
+			end
 			local old = view.pages[key]
 			local result, why = explorer.children((key ~= "nil" and key ~= "bookmarks") and key or nil, more and old and old.nextCursor or nil, 50, (key == "nil" or key == "bookmarks") and key or nil, focusId)
-			if not result then view.error = tostring(why); status.Text = view.error; return end
+			if not result then view.error = plain(why); status.Text = view.error; return end
 			local merged, mergeWhy = explorer.mergePage(more and old or nil, result, 4000)
-			if not merged then view.error = mergeWhy; return end
+			if not merged then view.error = plain(mergeWhy); return end
 			view.pages[key], view.error = merged, nil
 			view.pages[key].at = clock.ms()
 			local count = util.count(view.pages)
@@ -91,7 +111,7 @@ return function(env)
 			end))
 		end
 		local function navigateRoot(key)
-			view.root, view.detail = key, false
+			view.root, view.detail, view.notice = key, false, nil
 			clearSearch(); page(key); refresh(); layout()
 		end
 		local function searchOptions(id)
@@ -211,27 +231,24 @@ return function(env)
 		treeBar.add("Pick", pick, { name = "PickWorldObject", tight = true })
 		treeBar.add("Refresh", function() view.pages = {}; if view.query then handle.search(store.workspace.explorerQuery) else page(view.root); refresh() end end, { tight = true })
 		menuButton = treeBar.add("", actionsMenu, { icon = "ellipsis", iconOnly = true, name = "ExplorerActions" })
-		search = P.field(treeHost, { name = "ExplorerSearch", placeholder = "Search name", text = store.workspace.explorerQuery or "", onChange = function(text)
+		local searchTop = common.barHeight() + theme.space.sm
+		search = common.filter(treeHost, { name = "ExplorerSearch", placeholder = "Search name", text = store.workspace.explorerQuery or "", onChange = function(text)
 			if changingSearch then return end
 			store.workspace.explorerQuery = text; debounceGeneration = debounceGeneration + 1; local generation = debounceGeneration
 			clock.delay(0.3, function() if handle.alive and handle.visible and generation == debounceGeneration and handle.search then handle.search(text) end end)
-		end, onSubmit = function(text) debounceGeneration = debounceGeneration + 1; handle.search(text) end })
-		search.shell.Position, search.shell.Size = UDim2.fromOffset(theme.space.sm, common.barHeight() + theme.space.xs), UDim2.new(1, -theme.space.sm * 2, 0, common.barHeight())
-		local top = common.barHeight() * 2 + theme.space.sm
+		end, onSubmit = function(text) debounceGeneration = debounceGeneration + 1; handle.search(text) end }, searchTop)
 		local searchBar = common.toolbar(treeHost, { name = "ExplorerSearchActions", divider = false })
-		searchBar.root.Position = UDim2.fromOffset(0, top)
+		searchBar.root.Position = UDim2.fromOffset(0, searchTop + common.controlHeight())
 		filterButton = searchBar.add("Filters", function() searchOptions(explorer.primaryId) end, { name = "ExplorerFilters", tight = true })
 		clearSearchButton = searchBar.add("Clear search", function() clearSearch(); page(view.root); refresh() end, { name = "ExplorerClearSearch", tight = true })
 		multiButton = searchBar.add("Select multiple", function() explorer.setSelectionMode(explorer.selectionMode == "multiple" and "replace" or "multiple") end, { name = "ExplorerSelectMultiple", tight = true })
 		clearSelectionButton = searchBar.add("Clear selection", function() common.message(explorer.select({}, "clear")) end, { name = "ExplorerClearSelection", tight = true })
 		subtreeButton = searchBar.add("Focus subtree", function() if explorer.primaryId then navigateRoot(explorer.primaryId) end end, { name = "ExplorerFocusSubtree", tight = true })
-		top = top + common.barHeight()
-		local inspectWidth = common.buttonWidth("Inspect", { tight = true })
-		status.Position, status.Size = UDim2.fromOffset(common.inset(), top), UDim2.new(1, -common.inset() * 2 - inspectWidth - common.gap(), 0, common.barHeight())
-		local inspectButton = common.button(treeHost, { name = "InspectSelection", text = "Inspect", fill = true, tight = true, onClick = function() view.detail = true; refreshProperties(); layout() end })
-		inspectButton.instance.Position, inspectButton.instance.Size = UDim2.new(1, -common.inset() - inspectWidth, 0, top + theme.space.xxs), UDim2.fromOffset(inspectWidth, common.controlHeight())
-		top = top + common.barHeight()
-		treeList = common.virtualList(treeHost, { name = "InstanceTree", dense = true, position = UDim2.fromOffset(0, top), size = UDim2.new(1, 0, 1, -top),
+		-- Only the narrow layout hides the inspector, so only it needs a way in.
+		local inspectButton = searchBar.add("Inspect", function() view.detail = true; refreshProperties(); layout() end, { name = "InspectSelection", tight = true })
+		local top, footerHeight = searchTop + common.controlHeight() + common.barHeight(), common.captionHeight()
+		status.Position, status.Size = UDim2.new(0, common.textInset(), 1, -footerHeight), UDim2.new(1, -common.textInset() * 2, 0, footerHeight)
+		treeList = common.virtualList(treeHost, { name = "InstanceTree", dense = true, position = UDim2.fromOffset(0, top), size = UDim2.new(1, 0, 1, -top - footerHeight),
 			label = function(row) return row.label end,
 			onFocus = function(row) if row.instanceId then explorer.focus(row.instanceId) end end,
 			icon = function(row) return row.instanceId and row.className or nil end,
@@ -293,22 +310,23 @@ return function(env)
 				end
 				refresh(); refreshProperties(); layout()
 		end })
-		local backButton = detailBar.add("Back", function() view.detail = false; layout() end, { icon = "arrowLeft" })
-		local sectionButton = detailBar.add("Inspector", function() end, { flex = true, trailing = false })
+		local backButton = detailBar.add("Back", function() view.detail = false; layout() end, { tight = true })
+		local sectionButton = detailBar.add("Inspector", nil, { static = true, flex = true, name = "InspectorTitle" })
 		local sourceButton = detailBar.add("Source", function() if explorer.primaryId then chooseSource(explorer.primaryId) end end, { name = "OpenInstanceSource", tight = true })
 		detailBar.add("", actionsMenu, { icon = "ellipsis", iconOnly = true, name = "DetailActions" })
 		local sectionTabs = env.require("ui/code/tabs").new(detailHost, { name = "InspectorSections", position = UDim2.fromOffset(0, common.barHeight()), size = UDim2.new(1, 0, 0, common.barHeight()), onSelect = function(section) view.section = section; refreshProperties() end })
 		local identityIcon = Instance.new("ImageLabel", detailHost)
 		identityIcon.Name, identityIcon.BackgroundTransparency, identityIcon.BorderSizePixel = "DetailIcon", 1, 0
 		identityIcon.Size = UDim2.fromOffset(theme.size.iconLarge, theme.size.iconLarge)
-		identityIcon.Position = UDim2.fromOffset(theme.space.sm, common.barHeight() * 2 + theme.space.xs)
+		local identityTop, identityHeight = common.barHeight() * 2 + theme.space.xs, theme.text.caption.height * 2 + theme.space.xs
+		identityIcon.Position = UDim2.fromOffset(common.textInset(), identityTop + math.floor((identityHeight - theme.size.iconLarge) / 2))
 		identityIcon.ScaleType, identityIcon.Visible = Enum.ScaleType.Fit, false
-		local identityInset = theme.size.iconLarge + theme.space.sm * 2
-		local identity = P.text(detailHost, { text = "Select an object", role = "caption", truncate = true, position = UDim2.fromOffset(identityInset, common.barHeight() * 2), size = UDim2.new(1, -identityInset - theme.space.sm, 0, theme.text.caption.height * 2 + theme.space.sm) })
-		local detailTop = common.barHeight() * 2 + theme.text.caption.height * 2 + theme.space.sm
-		local propertySearch = P.field(detailHost, { name = "PropertySearch", placeholder = "Filter field names or values", role = "small", text = view.propertyQuery or "", onChange = function(text) view.propertyQuery = text; refreshProperties() end })
-		propertySearch.shell.Position, propertySearch.shell.Size = UDim2.fromOffset(theme.space.sm, detailTop), UDim2.new(1, -theme.space.sm * 2, 0, common.barHeight())
-		detailTop = detailTop + common.barHeight() + theme.space.sm
+		local identityInset = common.textInset() + theme.size.iconLarge + theme.space.sm
+		local identity = P.text(detailHost, { name = "InspectorIdentity", text = "", role = "caption", truncate = true, position = UDim2.fromOffset(identityInset, identityTop), size = UDim2.new(1, -identityInset - common.textInset(), 0, identityHeight) })
+		local detailEmpty = common.empty(detailHost, { name = "InspectorEmpty", text = "Select an object to see its fields.", y = common.barHeight() * 2 + theme.space.md, visible = false })
+		local propertyTop = identityTop + identityHeight + theme.space.xs
+		local propertySearch = common.filter(detailHost, { name = "PropertySearch", placeholder = "Filter field names or values", text = view.propertyQuery or "", onChange = function(text) view.propertyQuery = text; refreshProperties() end }, propertyTop)
+		local detailTop = propertyTop + common.controlHeight() + theme.space.xs
 		propertyList = common.virtualList(detailHost, { name = "InstanceProperties", dense = true, position = UDim2.fromOffset(0, detailTop), size = UDim2.new(1, 0, 1, -detailTop), label = function(row) return row.key or row.label end, value = function(row) return row.valueText end, onSelect = function(row, _, button)
 			if not row.key then return end
 			local snapshot, ids = detailSnapshot, util.copy(selectedCopy)
@@ -349,9 +367,11 @@ return function(env)
 			end
 			sectionButton.setText("Inspector" .. (#selectedCopy > 1 and (" · " .. #selectedCopy) or ""))
 			sectionTabs.set({ { id = "properties", label = "Properties" }, { id = "attributes", label = "Attributes" }, { id = "tags", label = "Tags" } }, view.section)
-			inspectButton.setEnabled(#selectedCopy > 0)
+			inspectButton.instance.Visible = #selectedCopy > 0 and not detailHost.Visible
 			sourceButton.instance.Visible = false
-			if #selectedCopy == 0 then propertyList.set({}); identity.Text = "Select an object"; identityIcon.Visible = false; return end
+			local empty = #selectedCopy == 0
+			detailEmpty.Visible, propertySearch.shell.Visible, identity.Visible = empty, not empty, not empty
+			if empty then propertyList.set({}); identityIcon.Visible = false; return end
 			local object = refs.resolve(explorer.primaryId); local info = object and refs.describe(object)
 			local capability = object and sources.capabilities(explorer.primaryId)
 			sourceButton.instance.Visible = capability ~= nil and capability.supported
@@ -360,7 +380,7 @@ return function(env)
 			if info then instanceIcons.paint(identityIcon, info.className) end
 			identity.Text = info and (info.name .. " · " .. info.className .. "\n" .. util.ellipsis(info.displayPath, 180)) or "Selected object is no longer available"
 			local result, why = explorer.properties(selectedCopy, view.section)
-			if not result then propertyList.set({ { label = tostring(why) } }); return end
+			if not result then propertyList.set({ { label = plain(why), inert = true } }); return end
 			detailSnapshot = result.snapshotId
 			local items, needle = {}, (view.propertyQuery or ""):lower()
 			for _, row in ipairs(result.items) do
@@ -370,12 +390,13 @@ return function(env)
 					items[#items + 1] = row
 				end
 			end
-			if #items == 0 then items[1] = { label = needle ~= "" and "No matching fields" or "No " .. view.section .. ". Use More to add fields." } end
+			if #items == 0 then items[1] = { label = needle ~= "" and "No matching fields" or "No " .. view.section .. (view.section == "properties" and " can be read." or ". Add one from the menu above."), inert = true } end
 			propertyList.set(items, true)
 		end
 		refresh = function()
 			if not handle.alive or not handle.visible then return end
 			local rows, selected, seen, rowLimit = {}, {}, {}, false
+			if ensureRoot() then page(view.root) end
 			view.selectMode = explorer.selectionMode == "multiple"
 			for _, id in ipairs(explorer.selectedIds) do selected[id] = true end
 			local function append(items, depth)
@@ -406,17 +427,28 @@ return function(env)
 				end
 			end
 			if result and result.uiTruncated then rowLimit = "4,000-row display limit reached; narrow the search or choose a nearer root" end
-			if rowLimit then rows[#rows + 1] = { label = rowLimit, limited = true } end
-			if #rows == 0 then rows[1] = { label = busy and "Searching…" or "No objects found" } end
-			status.Text = (busy and "Searching… · " or view.selectMode and "Select mode · " or "") .. #explorer.selectedIds .. " selected" .. (view.query and (" · " .. (result.scanned or 0) .. " scanned · " .. (result.reason or "complete")) or result and result.complete == false and " · Partial results" or "")
-			if view.error then status.Text = view.error .. " · Refresh to retry"
-			elseif view.query then
-				status.Text = status.Text .. " · " .. #(result.items or {}) .. "/" .. tostring(result.total or "?") .. (result.totalKnown and " returned" or "+ found (partial)") .. " · " .. (result.unreadable or 0) .. " unreadable"
+			if rowLimit then rows[#rows + 1] = { label = rowLimit, limited = true, inert = true, flat = true } end
+			if #rows == 0 then rows[1] = { label = busy and "Searching…" or view.query and "Nothing matches this search." or "No objects here.", inert = true, flat = true } end
+			-- Counts that are zero say nothing, so the line only grows when something is off.
+			local parts = {}
+			if busy then parts[#parts + 1] = "Searching…" elseif view.selectMode then parts[#parts + 1] = "Selecting several" end
+			local function count(value, text) if (value or 0) > 0 then parts[#parts + 1] = value .. " " .. text end end
+			count(#explorer.selectedIds, "selected")
+			if view.query then
+				parts[#parts + 1] = #(result.items or {}) .. " of " .. tostring(result.total or "?") .. (result.totalKnown and " found" or "+ found (partial)")
+				parts[#parts + 1] = (result.scanned or 0) .. " scanned"
+				if result.reason and result.reason ~= "complete" then parts[#parts + 1] = result.reason end
+				count(result.unreadable, "unreadable")
 			elseif result then
-				status.Text = status.Text .. " · " .. #(result.items or {}) .. "/" .. result.total .. " children · " .. (result.filtered or 0) .. " filtered · " .. (result.unreadable or 0) .. " unreadable"
-				if (result.limited or 0) > 0 then status.Text = status.Text .. " · " .. result.limited .. " omitted (20,000-child limit)" end
-				if (result.omittedBefore or 0) > 0 then status.Text = status.Text .. " · " .. result.omittedBefore .. " earlier children omitted around the revealed object" end
+				local shown = #(result.items or {})
+				parts[#parts + 1] = shown < (result.total or shown) and (shown .. " of " .. result.total .. " children") or (shown == 1 and "1 child" or shown .. " children")
+				if result.complete == false then parts[#parts + 1] = "Partial results" end
+				count(result.filtered, "filtered"); count(result.unreadable, "unreadable")
+				count(result.limited, "omitted (20,000-child limit)")
+				count(result.omittedBefore, "earlier children omitted around the revealed object")
 			end
+			if view.notice then table.insert(parts, 1, view.notice) end
+			status.Text = view.error and (view.error .. " · Refresh to retry") or table.concat(parts, " · ")
 			if rowLimit then status.Text = status.Text .. " · " .. rowLimit end
 			local filters = {}
 			if view.class and view.class ~= "" then filters[#filters + 1] = "[class: " .. view.class .. "]" end
@@ -425,7 +457,7 @@ return function(env)
 			if #filters > 0 then status.Text = status.Text .. " " .. table.concat(filters, " ") end
 			local currentRoot = view.searchRoot or view.root
 			local object = refs.resolve(currentRoot)
-			local rootName = currentRoot == "nil" and "Nil objects" or currentRoot == "bookmarks" and "Bookmarks" or object == game and "Game" or object and object.Name or "Unavailable root"
+			local rootName = currentRoot == "nil" and "Nil objects" or currentRoot == "bookmarks" and "Bookmarks" or object == game and "Game" or object and object.Name or "Choose a root"
 			primary.setText((view.query and "Search: " or "") .. rootName)
 			parentButton.setEnabled(object ~= nil and object.Parent ~= nil)
 			clearSearchButton.instance.Visible = busy or view.query ~= nil or (store.workspace.explorerQuery or "") ~= "" or #filters > 0
@@ -440,6 +472,8 @@ return function(env)
 			searchGeneration = searchGeneration + 1; local generation = searchGeneration; busy = true
 			if not more then if view.query then explorer.cancelQuery(view.query.queryId) end; view.error = nil; setSearchText(text or ""); store.preference("explorerQuery", text or ""); view.query = nil end
 			if not more and not searchRequested() then busy, view.searchRoot = false, nil; page(view.root); refresh(); return end
+			ensureRoot()
+			if view.searchRoot and not refs.resolve(view.searchRoot) then view.searchRoot = nil end
 			local queryRoot = view.searchRoot or view.root
 			if queryRoot == "nil" or queryRoot == "bookmarks" then queryRoot = refs.id(game) end
 			view.searchRoot = queryRoot
@@ -447,9 +481,9 @@ return function(env)
 			clock.spawn(function()
 				local result, why = explorer.query(query, { aborted = function() return not handle.alive or not handle.visible or generation ~= searchGeneration end })
 				if not handle.alive or generation ~= searchGeneration then return end; busy = false
-				if not result then view.error = tostring(why); refresh(); return end
+				if not result then view.error = plain(why); refresh(); return end
 				local merged, mergeWhy = explorer.mergePage(more and view.query or nil, result, 4000)
-				view.query, view.error = merged, mergeWhy
+				view.query, view.error = merged, not merged and plain(mergeWhy) or nil
 				refresh()
 			end)
 		end
@@ -461,7 +495,8 @@ return function(env)
 			local width = math.max(common.pixels(240), math.min(root.AbsoluteSize.X - common.pixels(280), view.treeWidth or root.AbsoluteSize.X * 0.42))
 			treeHost.Visible, detailHost.Visible = wide or not view.detail, wide or view.detail == true
 			treeHost.Size = wide and UDim2.new(0, width, 1, 0) or UDim2.fromScale(1, 1)
-			detailHost.Position, detailHost.Size = UDim2.fromOffset(wide and width + theme.space.xs or 0, 0), UDim2.new(1, wide and -width - theme.space.xs or 0, 1, 0)
+			detailHost.Position, detailHost.Size = UDim2.fromOffset(wide and width + theme.stroke.hair or 0, 0), UDim2.new(1, wide and -width - theme.stroke.hair or 0, 1, 0)
+			inspectButton.instance.Visible = not wide and #explorer.selectedIds > 0
 			backButton.instance.Visible, divider.root.Visible = not wide, wide and handle.visible
 			divider.root.Position, divider.root.Size = UDim2.fromOffset(width, 0), UDim2.new(0, theme.space.xs, 1, 0)
 		end
@@ -495,7 +530,7 @@ return function(env)
 		function handle.setVisible(visible)
 			if visible == handle.visible then return end
 			handle.visible = visible; treeList.visible, propertyList.visible = visible, visible; observe()
-			if visible then explorer.reconcileSelection(); page(view.root); if searchRequested() then handle.search(store.workspace.explorerQuery) end; queue(); refresh(); refreshProperties(); layout()
+			if visible then explorer.reconcileSelection(); ensureRoot(); page(view.root); if searchRequested() then handle.search(store.workspace.explorerQuery) end; queue(); refresh(); refreshProperties(); layout()
 			else searchGeneration = searchGeneration + 1; sourceGeneration = sourceGeneration + 1; sources.cancel(handle); busy = false; env.require("ui/code/world_picker").stop() end
 			divider.root.Visible = visible and root.AbsoluteSize.X >= common.pixels(620)
 		end

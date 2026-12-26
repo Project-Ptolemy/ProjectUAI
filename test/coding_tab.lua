@@ -40,7 +40,8 @@ case("live refresh preserves clicks; recycled rows cannot retarget a press", fun
 	list.set({ { id = "b", label = "Beta", selected = true } }, true)
 	row.button.instance.Activated:Fire(); check("recycling during a press never selects a different object", #selected == 1)
 	row.button.instance.MouseEnter:Fire(); row.button.instance.MouseLeave:Fire()
-	check("selection remains visible after hover leaves", row.button.instance.BackgroundTransparency == 0 and row.mark.Visible)
+	check("selection remains visible after hover leaves", row.button.instance.BackgroundTransparency == 0
+		and row.button.instance.BackgroundColor3 == f.env.require("ui/theme").color.surfaceSelected)
 	row.chevronSlot.Activated:Fire()
 	check("the expander is a separate hit target", toggles == 1 and #selected == 1 and row.chevronSlot.Parent == list.root)
 	f.healthy(); list.root:Destroy(); f.close()

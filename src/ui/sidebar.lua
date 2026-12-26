@@ -27,10 +27,10 @@ return function(env)
 	-- The panels the "More" row reveals. Chat is not in it: the mode switch above is
 	-- what selects between the conversation and the shared session.
 	local MORE_PANELS = {
-		{ id = "agents", label = "Subagents", icon = "spark" },
-		{ id = "providers", label = "Providers", icon = "sliders" },
-		{ id = "tools", label = "Tools", icon = "worktree" },
-		{ id = "logs", label = "Logs & traces", icon = "document" },
+		{ id = "agents", label = "Subagents", icon = "bot" },
+		{ id = "providers", label = "Providers", icon = "plug" },
+		{ id = "tools", label = "Tools", icon = "wrench" },
+		{ id = "logs", label = "Logs", icon = "document" },
 	}
 
 	function M.new(parent, host)
@@ -105,6 +105,12 @@ return function(env)
 		handle.forward = navButton("Nav_forward", "arrowRight", 5, function()
 			host.forward()
 		end, host.canForward())
+		-- The season's sign, in the space the arrows leave. Handheld rows have none.
+		if theme.motif and not theme.handheld then
+			P.spacer(topNav, { grow = true, layoutOrder = 6 })
+			env.require("ui/season").sign(P.frame(topNav, { name = "SeasonSign", layoutOrder = 7,
+				size = UDim2.fromOffset(theme.size.controlSmall, theme.size.controlSmall) }), theme.size.icon)
+		end
 
 		-- Shared conversation and Code workspace destinations.
 		local modeRow = P.row(sidebar, {
@@ -118,6 +124,20 @@ return function(env)
 			layoutOrder = 2,
 			stretch = true,
 		})
+
+		-- Recolours a drawn icon in place, so a row's glyph follows its label when the
+		-- selection moves instead of keeping the colour it was first drawn with.
+		local function tint(slot, colour)
+			for _, child in ipairs(slot:GetDescendants()) do
+				if child:IsA("ImageLabel") then
+					P.animate(child, "hover", { ImageColor3 = colour })
+				elseif child:IsA("UIStroke") then
+					P.animate(child, "hover", { Color = colour })
+				elseif child:IsA("Frame") and child.BackgroundTransparency < 1 then
+					P.animate(child, "hover", { BackgroundColor3 = colour })
+				end
+			end
+		end
 
 		local modes = {}
 		local function modeButton(id, label, icon, order)
@@ -138,7 +158,7 @@ return function(env)
 					host.show(id)
 				end,
 			})
-			button.icon(icon, 1, selected and theme.color.text or theme.color.textTertiary,
+			local slot = button.icon(icon, 1, selected and theme.color.text or theme.color.textTertiary,
 				theme.size.icon - theme.space.xxs)
 			local label2 = P.text(button.row, {
 				text = label,
@@ -150,12 +170,12 @@ return function(env)
 				truncate = true,
 				layoutOrder = 2,
 			})
-			modes[id] = { button = button, label = label2 }
+			modes[id] = { button = button, label = label2, icon = slot, selected = selected }
 			return button
 		end
-		modeButton("cowork", "Cowork", "terminal", 1)
-		modeButton("chat", "Chat", "spark", 2)
-		modeButton("code", "Code", "terminal", 3)
+		modeButton("cowork", "Cowork", "monitor", 1)
+		modeButton("chat", "Chat", "message", 2)
+		modeButton("code", "Code", "code", 3)
 
 		-- New conversation. A real thread rather than a wipe of the current one: the
 		-- list below is what makes the difference visible, and clearing in place is what
@@ -163,11 +183,14 @@ return function(env)
 		local newButton = P.button(sidebar, {
 			name = "NewChat",
 			text = "New conversation",
-			role = theme.handheld and STRONG_ROLE or nil,
+			role = STRONG_ROLE,
 			icon = "plus",
 			variant = "secondary",
 			size = "md",
 			fill = true,
+			-- Its plus stands in the same column as every icon below it.
+			align = "Left",
+			padX = ROW_INSET,
 			layoutOrder = 3,
 			onClick = function()
 				host.newConversation()
@@ -185,16 +208,18 @@ return function(env)
 
 		local vaultButton = P.rowButton(actions, { name = "MasterVault", padding = { x = ROW_INSET },
 			selected = host.panel == "vault", layoutOrder = 1, onClick = function() host.show("vault") end })
-		vaultButton.icon("book", 1, theme.color.textSecondary, ROW_ICON)
+		local vaultIcon = vaultButton.icon("book", 1,
+			host.panel == "vault" and theme.color.text or theme.color.textSecondary, ROW_ICON)
 		local vaultLabel = vaultButton.label("Master Vault", 2,
 			host.panel == "vault" and theme.color.text or theme.color.textSecondary, ROW_ROLE)
 		local goalsButton = P.rowButton(actions, { name = "MicroGoals", padding = { x = ROW_INSET },
 			layoutOrder = 2, onClick = function() host.showGoals() end })
-		goalsButton.icon("check", 1, theme.color.textSecondary, ROW_ICON)
+		goalsButton.icon("target", 1, theme.color.textSecondary, ROW_ICON)
 		goalsButton.label("Micro-goals", 2, theme.color.textSecondary, ROW_ROLE)
 		local modsButton = P.rowButton(actions, { name = "UiMods", padding = { x = ROW_INSET },
 			selected = host.panel == "mods", layoutOrder = 3, onClick = function() host.show("mods") end })
-		modsButton.icon("sliders", 1, theme.color.textSecondary, ROW_ICON)
+		local modsIcon = modsButton.icon("palette", 1,
+			host.panel == "mods" and theme.color.text or theme.color.textSecondary, ROW_ICON)
 		local modsLabel = modsButton.label("UI mods", 2,
 			host.panel == "mods" and theme.color.text or theme.color.textSecondary, ROW_ROLE)
 		-- Settings is the modal, not the stacked panel: the panel is a page you have to
@@ -214,6 +239,7 @@ return function(env)
 		settings.label("Settings", 2, theme.color.textSecondary, ROW_ROLE)
 
 		local expanded = config.get("ui.sidebarExpanded", false) == true
+		local moreIcon
 		local more = P.rowButton(actions, {
 			name = "More",
 			padding = { x = ROW_INSET },
@@ -221,10 +247,13 @@ return function(env)
 			onClick = function()
 				expanded = not expanded
 				config.set("ui.sidebarExpanded", expanded, { quiet = true })
-				handle.renderMore()
+				-- The chevron points at what pressing it will do.
+				P.animate(moreIcon, "slide", { Rotation = expanded and 180 or 0 })
+				handle.syncMore()
 			end,
 		})
-		local moreIcon = more.icon("chevron", 1, theme.color.textSecondary, ROW_ICON)
+		moreIcon = more.icon("chevron", 1, theme.color.textSecondary, ROW_ICON)
+		moreIcon.Rotation = expanded and 180 or 0
 		more.label("More", 2, theme.color.textSecondary, ROW_ROLE)
 
 		local moreList = P.column(actions, {
@@ -244,10 +273,6 @@ return function(env)
 			for _, child in ipairs(moreList:GetChildren()) do
 				if child:IsA("GuiObject") then child:Destroy() end
 			end
-			-- The chevron points at what pressing it will do.
-			for _, child in ipairs(moreIcon:GetChildren()) do child:Destroy() end
-			icons.chevron(moreIcon, ROW_ICON, theme.color.textSecondary,
-				expanded and "up" or "down")
 			if not expanded then return end
 			for index, entry in ipairs(MORE_PANELS) do
 				local selected = host.panel == entry.id
@@ -260,7 +285,7 @@ return function(env)
 						host.show(entry.id)
 					end,
 				})
-				row.icon(entry.icon, 1, selected and theme.color.text or theme.color.textTertiary, ROW_ICON)
+				row.icon(entry.icon, 1, selected and theme.color.text or theme.color.textSecondary, ROW_ICON)
 				-- How many subagents are working, on the row that leads to them. A
 				-- dispatch runs for minutes with nothing on screen once its card has
 				-- scrolled away, so the count is the only standing sign of it.
@@ -353,9 +378,9 @@ return function(env)
 					{ label = session.metadata.pinned and "Unpin conversation" or "Pin conversation", value = "pin" },
 					{ label = "Mark read", value = "read" },
 					{ label = "Conversation details", value = "details" },
-					{ label = "Rename", value = "rename", icon = "document" },
+					{ label = "Rename", value = "rename", icon = "pencil" },
 					{ label = "Move to folder", value = "move" },
-					{ label = "Export Markdown", value = "export" },
+					{ label = "Export Markdown", value = "export", icon = "download" },
 					{ label = "Delete", value = "delete", icon = "trash", tone = "bad" },
 				},
 				onSelect = function(value)
@@ -600,8 +625,7 @@ return function(env)
 				identityHeight + theme.space.hair * 2),
 			bg = theme.color.surface,
 			radius = theme.radius.lg,
-			stroke = true,
-			gap = theme.space.md,
+			gap = theme.space.sm,
 			padding = { x = ROW_INSET },
 			layoutOrder = 7,
 			onClick = function()
@@ -609,11 +633,11 @@ return function(env)
 				profileMenu = host.showProfileMenu(profile.instance, function()
 					if not profile.instance.Parent then return end
 					profile.setSelected(false)
-					chevron.Rotation = 0
+					P.animate(chevron, "slide", { Rotation = 0 })
 				end)
 				if profileMenu and not profileMenu.closed then
 					profile.setSelected(true)
-					chevron.Rotation = 180
+					P.animate(chevron, "slide", { Rotation = 180 })
 				end
 			end,
 		})
@@ -669,9 +693,10 @@ return function(env)
 		local function listSignature()
 			local parts = { tostring(sessions.activeId) }
 			for _, group in ipairs(sessions.groups()) do
-				parts[#parts + 1] = string.format("%s|%s|%s",
+				-- `current` decides whether the header offers a new conversation here.
+				parts[#parts + 1] = string.format("%s|%s|%s|%s",
 					tostring(group.id), tostring(group.label),
-					isCollapsed(group) and "-" or "+")
+					isCollapsed(group) and "-" or "+", group.current and "here" or "-")
 				for _, session in ipairs(group.sessions) do
 					parts[#parts + 1] = string.format("%s\1%s\1%s\1%s\1%s",
 						tostring(session.id), tostring(session.title),
@@ -704,13 +729,24 @@ return function(env)
 			profileDetail.Text = profileUI.providerLabel()
 			for id, entry in pairs(modes) do
 				local selected = host.panel == id
-				entry.button.setSelected(selected)
-				entry.label.TextColor3 = selected and theme.color.text or theme.color.textTertiary
+				-- refresh runs on every status event of a turn; only a change repaints.
+				if selected ~= entry.selected then
+					entry.selected = selected
+					local colour = selected and theme.color.text or theme.color.textTertiary
+					entry.button.setSelected(selected)
+					P.animate(entry.label, "hover", { TextColor3 = colour })
+					tint(entry.icon, colour)
+				end
 			end
-			vaultButton.setSelected(host.panel == "vault")
-			vaultLabel.TextColor3 = host.panel == "vault" and theme.color.text or theme.color.textSecondary
-			modsButton.setSelected(host.panel == "mods")
-			modsLabel.TextColor3 = host.panel == "mods" and theme.color.text or theme.color.textSecondary
+			for _, entry in ipairs({ { "vault", vaultButton, vaultLabel, vaultIcon }, { "mods", modsButton, modsLabel, modsIcon } }) do
+				local selected = host.panel == entry[1]
+				if entry[2].selected ~= selected then
+					local colour = selected and theme.color.text or theme.color.textSecondary
+					entry[2].setSelected(selected)
+					P.animate(entry[3], "hover", { TextColor3 = colour })
+					tint(entry[4], colour)
+				end
+			end
 			handle.back.setEnabled(host.canBack())
 			handle.forward.setEnabled(host.canForward())
 			handle.syncMore()

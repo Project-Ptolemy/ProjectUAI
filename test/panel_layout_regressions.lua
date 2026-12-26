@@ -22,7 +22,7 @@ end
 local signal = env.require("runtime/signal")
 local util = env.require("runtime/util")
 local values = {}
-local config = { changed = signal.new("config"),
+local config = { changed = signal.new("config"), accessProblem = function() return nil end,
 	vaultStatus = function() return { enabled = false, locked = false, ready = true } end }
 function config.get(path, default)
 	local value = values[path]
@@ -39,7 +39,7 @@ local responsive = { mode = "panel", reduceMotion = true, changed = signal.new("
 	minTarget = function() return target end, isMobile = function() return false end,
 	describe = function() return "test viewport" end }
 cache["ui/responsive"] = responsive
-cache["ui/icons"] = { draw = function() end, chevron = function() end, check = function() end }
+cache["ui/icons"] = { draw = function() end, chevron = function() return h.Instance.new("Frame") end, check = function() end }
 local warnings = {}
 cache["runtime/log"] = { entries = {}, changed = signal.new("log"),
 	warn = function(...) warnings[#warnings + 1] = { ... } end,

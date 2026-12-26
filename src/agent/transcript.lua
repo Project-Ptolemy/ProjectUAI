@@ -60,6 +60,10 @@ return function(env)
 
 	function M.new(owner)
 		local store = { revision = 0, recovered = 0 }
+		local fragments = env.require("runtime/json_fragments").new()
+		-- Which events left at each recent revision. A view that is only a few
+		-- revisions behind releases those rows without checking every other one.
+		local removals, REMOVALS = {}, 64
 		local sequence, entries, pending, agents, lanes = 0, {}, {}, {}, {}
 		function store.reset()
 			owner.log, owner.logBytes = {}, 0
@@ -67,6 +71,17 @@ return function(env)
 			store.omitted, store.recovered = {}, 0
 			for name in pairs(BUDGETS) do lanes[name] = { events = 0, bytes = 0 }; store.omitted[name] = 0 end
 			store.revision = store.revision + 1
+			removals = {}; fragments.release()
+		end
+		-- Ids removed after `revision`, or nil when the caller must check everything.
+		function store.removedSince(revision)
+			local out = {}
+			for index = (revision or -1) + 1, store.revision do
+				local ids = removals[index]
+				if not ids then return nil end
+				for _, id in ipairs(ids) do out[#out + 1] = id end
+			end
+			return out
 		end
 		store.reset()
 
@@ -105,7 +120,7 @@ return function(env)
 		end
 
 		local function evict(group)
-			local kept, removed = {}, {}
+			local kept, removed, ids = {}, {}, {}
 			for _, event in ipairs(owner.log) do
 				local entry = entries[event.transcriptId]
 				if entry.group == group or entry.group.parent == group then
@@ -114,6 +129,7 @@ return function(env)
 					owner.logBytes = owner.logBytes - event.retainedBytes
 					store.omitted[entry.lane] = store.omitted[entry.lane] + 1
 					entries[event.transcriptId] = nil; removed[entry.group] = true
+					ids[#ids + 1] = event.transcriptId
 				else kept[#kept + 1] = event end
 			end
 			for item in pairs(removed) do
@@ -122,6 +138,7 @@ return function(env)
 				item.live = nil
 			end
 			owner.log = kept; store.revision = store.revision + 1
+			removals[store.revision], removals[store.revision - REMOVALS] = ids, nil
 		end
 
 		local function trim(name)
@@ -167,6 +184,11 @@ return function(env)
 			for _, event in ipairs(owner.log) do out[#out + 1] = util.copy(event) end
 			return out
 		end
+		-- The same list as snapshot, for a save: unchanged events are not copied or
+		-- encoded again. Released when the turn ends, so idle chats hold one copy.
+		function store.encoded() return fragments.array(owner.log, owner.log) end
+		function store.releaseEncoded() fragments.release() end
+		store.fragments = fragments
 		function store.live()
 			local out = {}
 			for _, group in pairs(pending) do if group.live then out[#out + 1] = util.copy(group.live) end end

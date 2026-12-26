@@ -9,7 +9,7 @@ case("release search filters cards and latest copy stays complete", function()
 	local modal = assert(f.env.require("ui/changelog").show())
 	f.h.settle(0.3)
 	local search = f.h.byName("ReleaseSearch"):FindFirstChildWhichIsA("TextBox")
-	search.Text = "no-such-release-phrase"
+	search.Text = "no-such-release-phrase"; f.h.settle(0.2)
 	check("empty search is visible", f.h.byName("ReleaseSearchCount").Text == "No matching releases.")
 	f.h.click(f.h.byName("CopyLatestRelease"))
 	local latest = f.env.require("runtime/changelog").latest()

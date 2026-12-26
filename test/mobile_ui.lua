@@ -187,7 +187,7 @@ for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 844, 390 }, { 1280, 720 } 
 		local starter = h.byName("Starter_explore", window.root)
 		local content = starter:FindFirstChild("Content")
 		local padding = content:FindFirstChildOfClass("UIPadding")
-		check("the shared starter card fits its readable content", starter.Size.Y.Offset >= theme.size.promptCard
+		check("the shared starter card fits its readable content", starter.Size.Y.Offset >= app.env.require("ui/responsive").minTarget()
 			and content.AbsoluteSize.Y + 1 >= content:FindFirstChildOfClass("UIListLayout").AbsoluteContentSize.Y
 				+ padding.PaddingTop.Offset + padding.PaddingBottom.Offset)
 		h.click(h.byName("Starter_explore", window.root))
@@ -220,7 +220,7 @@ scenario("handheld keeps compact desktop geometry with readable text and icons",
 		and app.app.chatPanel.composer.field.instance.TextSize >= 10)
 	check("native header height follows the desktop proportion", math.abs(app.app.window.headerHeight - desktop.app.window.headerHeight * 0.55) <= 1)
 	check("native composer height follows the desktop proportion", math.abs(app.app.chatPanel.composer.shell.Size.Y.Offset - desktop.app.chatPanel.composer.shell.Size.Y.Offset * 0.55) <= 3)
-	for _, name in ipairs({ "HeaderBrand", "TitleDetail", "Minimize", "Maximise", "Close", "HomeBrand", "GreetingSubtitle", "AddContext", "ComposerOptions" }) do
+	for _, name in ipairs({ "HeaderBrand", "TitleDetail", "Minimize", "Maximise", "Close", "HomeBrand", "GreetingText", "AddContext", "ComposerOptions" }) do
 		local small, original = assert(h.byName(name, app.app.window.root)), assert(desktopHarness.byName(name, desktop.app.window.root))
 		check(name .. " retains desktop ownership", small.ClassName == original.ClassName and small.Parent.Name == original.Parent.Name)
 	end
@@ -291,7 +291,7 @@ scenario("desktop appearance stays unchanged", function()
 			return table.concat({ tostring(node.Size), tostring(node.Position), tostring(node.AnchorPoint), tostring(node.Visible) }, "|")
 		end
 		for _, name in ipairs({ "UAI_Window", "Header", "HeaderBrand", "TitleDetail", "Composer", "ComposerSurface", "Home",
-			"HomeBrand", "GreetingText", "GreetingSubtitle", "Starter_explore", "ResizeGrip", "Minimize", "Maximise", "Close" }) do
+			"HomeBrand", "GreetingText", "Starter_explore", "ResizeGrip", "Minimize", "Maximise", "Close" }) do
 			check("desktop geometry matches the previous bundle: " .. name,
 				geometry(assert(h.byName(name))) == geometry(assert(oldH.byName(name))))
 		end

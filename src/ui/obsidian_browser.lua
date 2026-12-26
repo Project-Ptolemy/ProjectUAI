@@ -14,8 +14,8 @@ return function(env)
 		local backStack = {}
 		local loadedQuery, loadedFolder
 		local load, previous, more, refresh, create
-		local folder = P.field(modal.content, { name = "ObsidianFolder", placeholder = "Folder (optional)", layoutOrder = 1 })
-		local query = P.field(modal.content, { name = "ObsidianSearch", placeholder = "Search note paths and text", layoutOrder = 2,
+		local folder = P.field(modal.content, { name = "ObsidianFolder", placeholder = "Folder (optional)", layoutOrder = 0 })
+		local query = P.field(modal.content, { name = "ObsidianSearch", placeholder = "Search note paths and text", layoutOrder = 1,
 			onSubmit = function() if load then offset, backStack = 1, {}; load() end end })
 		local status = P.text(modal.content, { name = "ObsidianBrowseStatus", text = "Loading notes...", role = "small", wrap = true,
 			auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 3 })
@@ -62,11 +62,11 @@ return function(env)
 				if not page then busy(false); status.Text = tostring(why); return end
 				for _, child in ipairs(rows:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
 				nextOffset = page.nextOffset
-				status.Text = tostring(page.total) .. " notes" .. (page.total > 0 and " / showing from " .. tostring(offset) or "")
+				status.Text = env.require("runtime/util").pluralise(page.total, "note") .. (page.total > 0 and ", showing from " .. tostring(offset) or "")
 					.. (page.incomplete and ". Coverage is incomplete; narrow the folder or search." or ".")
 				for index, entry in ipairs(page.rows) do
 					local row = P.rowButton(rows, { name = "ObsidianNote_" .. tostring(index), vertical = true, auto = "Y",
-						size = UDim2.new(1, 0, 0, 0), padding = theme.space.sm, bg = theme.color.surfaceRaised,
+						size = UDim2.new(1, 0, 0, 0), padding = theme.space.sm,
 						radius = theme.radius.md, gap = theme.space.xxs, layoutOrder = index, onClick = function() openNote(entry.path) end })
 					P.text(row.row, { text = entry.path, role = "label", auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
 					if entry.detail ~= "" then P.text(row.row, { text = entry.detail, role = "small", color = theme.color.textSecondary,
@@ -75,9 +75,10 @@ return function(env)
 				busy(false)
 			end)
 		end
-		local actions = P.column(modal.content, { auto = "Y", gap = theme.space.xs, layoutOrder = 5 })
-		refresh = P.button(actions, { name = "ObsidianSearchNotes", text = "Search or refresh", variant = "secondary", size = "sm", onClick = function() offset, backStack = 1, {}; load() end })
-		create = P.button(actions, { name = "ObsidianNewNote", text = "New note", variant = "secondary", size = "sm", onClick = function()
+		local actions = P.row(modal.content, { name = "ObsidianBrowseActions", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+			wrap = true, gap = theme.space.xs, layoutOrder = 2 })
+		refresh = P.button(actions, { name = "ObsidianSearchNotes", text = "Search or refresh", variant = "secondary", size = "sm", layoutOrder = 1, onClick = function() offset, backStack = 1, {}; load() end })
+		create = P.button(actions, { name = "ObsidianNewNote", text = "New note", variant = "secondary", size = "sm", layoutOrder = 2, onClick = function()
 			if vault.readOnly or loading then return end
 			overlay.prompt({ title = "New Markdown note", description = "Use a vault-relative path ending in .md. Existing files cannot be overwritten.",
 				placeholder = "Folder/Note.md", confirmText = "Create draft", onConfirm = function(value)
@@ -86,7 +87,7 @@ return function(env)
 					env.require("ui/obsidian_editor").open(vault, { vault = vault.id, path = path, content = "", bytes = 0 }, load)
 				end })
 		end })
-		P.button(actions, { name = "ObsidianDrafts", text = "Recover note drafts", variant = "ghost", size = "sm", onClick = function(button)
+		P.button(actions, { name = "ObsidianDrafts", text = "Recover note drafts", variant = "ghost", size = "sm", layoutOrder = 3, onClick = function(button)
 			local options = {}
 			for _, entry in ipairs(env.require("runtime/obsidian_drafts").list(vault.id)) do options[#options + 1] = { label = entry.document.path, value = entry.document.path } end
 			if #options == 0 then status.Text = "No unsaved note drafts in this client run."; return end

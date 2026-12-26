@@ -42,7 +42,7 @@ return function(env)
 			end
 			local searching = handle.query:match("%S") ~= nil
 			results.Visible = searching
-			if clear then clear.setEnabled(query ~= "") end
+			if clear then clear.instance.Visible = query ~= "" end
 			if props.onQuery then props.onQuery(searching) end
 			local matches, total = catalog.search(handle.query)
 			handle.matches = matches
@@ -55,7 +55,7 @@ return function(env)
 				local row = P.rowButton(results, { name = "SettingResult_" .. (item.path or item.category),
 					vertical = true, size = UDim2.new(1, 0, 0, 0), auto = "Y", padding = theme.space.sm,
 					layoutOrder = index, onClick = function() choose(item) end })
-				P.text(row.row, { text = item.label, role = "label", auto = "Y", wrap = true,
+				P.text(row.row, { text = item.label, role = "small", auto = "Y", wrap = true,
 					size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
 				P.text(row.row, { text = item.categoryLabel, role = "caption", color = theme.color.textTertiary,
 					auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
@@ -65,8 +65,9 @@ return function(env)
 			size = UDim2.new(0, 0, 0, math.max(theme.size.control, responsive.minTarget())),
 			flex = "Fill", layoutOrder = 1, onChange = render,
 			onSubmit = function() if handle.matches[1] then choose(handle.matches[1]) end end })
-		clear = P.button(toolbar, { name = "ClearSettingsSearch", text = "Clear", size = "sm",
-			layoutOrder = 2, enabled = false, onClick = function() handle.setQuery(""); handle.field.focus() end })
+		clear = P.button(toolbar, { name = "ClearSettingsSearch", text = "Clear", variant = "ghost", size = "sm",
+			layoutOrder = 2, onClick = function() handle.setQuery(""); handle.field.focus() end })
+		clear.instance.Visible = false
 		function handle.setQuery(query)
 			query = type(query) == "string" and query:sub(1, 160) or ""
 			if handle.field.get() == query then render(query) else handle.field.set(query) end
