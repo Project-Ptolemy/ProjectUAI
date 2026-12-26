@@ -29,6 +29,7 @@ local MATRIX = {
 	{ "kilo", "https://api.kilo.ai/api/gateway", "openai", "none" },
 	{ "vercel", "https://ai-gateway.vercel.sh/v1", "openai", "bearer" },
 	{ "perplexity", "https://api.perplexity.ai/orchestrator/v1", "openai", "bearer" },
+	{ "hcnsec-personal", "https://api.hcnsec.cn/v1", "openai", "bearer" },
 	{ "friendli", "https://api.friendli.ai/serverless/v1", "openai", "bearer" },
 	{ "venice", "https://api.venice.ai/api/v1", "openai", "bearer" },
 	{ "nscale", "https://inference.api.nscale.com/v1", "openai", "bearer" },
@@ -912,16 +913,41 @@ case("Responses rotates quota keys without recovering through the retired proxy"
 	f.healthy(); f.close()
 end)
 
-case("Responses refuses incomplete and failed output even when it contains partial text", function()
+case("Responses preserves partial text on output limits and refuses other incomplete or failed output", function()
 	local f = F.new(); local responses = f.env.require("provider/responses")
-	for _, status in ipairs({ "incomplete", "failed", "cancelled" }) do
-		local value = { object = "response", status = status, incomplete_details = { reason = "max_output_tokens" }, output = {
-			{ type = "message", content = { { type = "output_text", text = "partial" } } },
-		} }
-		check(status .. " JSON is not a completion", responses.fromResponse(value).streamError ~= nil)
-		local stream = "data: " .. f.h.json.encode({ type = "response." .. status, response = value }) .. "\n\n"
-		stream = stream .. "data: " .. f.h.json.encode({ type = "response.completed", response = { status = "completed" } }) .. "\n\n"
-		check(status .. " stream cannot become successful later", responses.parse(stream).streamError ~= nil)
+	local partialCall = { type = "function_call", call_id = "call_partial", name = "fixture_tool", arguments = '{"value":' }
+	local partialMessage = { type = "message", content = { { type = "output_text", text = "partial" } } }
+	local limitedValue = { object = "response", status = "incomplete", incomplete_details = { reason = "max_output_tokens" },
+		output = { partialMessage, partialCall } }
+	local whole = responses.fromResponse(limitedValue)
+	check("output-limit JSON is not a stream error", whole.streamError == nil)
+	check("output-limit JSON reports length and keeps partial prose", whole.finish == "length" and whole.content == "partial")
+	check("output-limit JSON excludes unfinished calls and replay state", #whole.toolCalls == 0 and whole.responsesOutput == nil)
+
+	local stream = "data: " .. f.h.json.encode({ type = "response.output_text.delta", delta = "partial" }) .. "\n\n"
+		.. "data: " .. f.h.json.encode({ type = "response.output_item.done", item = partialCall }) .. "\n\n"
+		.. "data: " .. f.h.json.encode({ type = "response.incomplete", response = limitedValue }) .. "\n\n"
+		.. "data: " .. f.h.json.encode({ type = "response.completed", response = { status = "completed" } }) .. "\n\n"
+	local parsedLimited = responses.parse(stream)
+	check("output-limit stream is not a stream error", parsedLimited.streamError == nil)
+	check("output-limit stream reports length and keeps partial prose", parsedLimited.finish == "length" and parsedLimited.content == "partial")
+	check("output-limit stream excludes unfinished calls and replay state", #parsedLimited.toolCalls == 0 and parsedLimited.responsesOutput == nil)
+
+	for _, spec in ipairs({
+		{ status = "incomplete", incomplete_details = { reason = "content_filter" } },
+		{ status = "incomplete", incomplete_details = { reason = "other" } },
+		{ status = "failed", incomplete_details = { reason = "max_output_tokens" }, error = { message = "upstream failed" } },
+		{ status = "cancelled", incomplete_details = { reason = "max_output_tokens" } },
+	}) do
+		local label = spec.status .. ":" .. spec.incomplete_details.reason
+		local value = { object = "response", status = spec.status, incomplete_details = spec.incomplete_details,
+			error = spec.error, output = { partialMessage } }
+		local failedWhole = responses.fromResponse(value)
+		check(label .. " JSON is a failure despite partial text", failedWhole.streamError ~= nil and failedWhole.finish ~= "length")
+		local failedStream = "data: " .. f.h.json.encode({ type = "response.output_text.delta", delta = "partial" }) .. "\n\n"
+			.. "data: " .. f.h.json.encode({ type = "response." .. spec.status, response = value }) .. "\n\n"
+			.. "data: " .. f.h.json.encode({ type = "response.completed", response = { status = "completed" } }) .. "\n\n"
+		check(label .. " stream stays a failure even if completed follows", responses.parse(failedStream).streamError ~= nil)
 	end
 	f.healthy(); f.close()
 end)

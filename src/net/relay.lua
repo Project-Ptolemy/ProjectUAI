@@ -10,6 +10,7 @@ return function(env)
 	local transport = env.require("net/transport")
 	local relayLink = env.require("net/relay_link")
 	local rate = env.require("runtime/inference_rate")
+	local log = env.require("runtime/log")
 	local alive, pending = true, {}
 	local M = {}
 
@@ -51,6 +52,7 @@ return function(env)
 		deadline = rate.deadline(spec.inference, deadline)
 		local nativeOwner = {}
 		local ended, counted, prepareSubmission, admissionProblem
+		local lastPostDispatched = false
 		local function short(method, path, body, exchangeDeadline)
 			local requestHeaders = { Authorization = "Bearer " .. token }
 			if method == "GET" then requestHeaders["Cache-Control"] = "no-cache, no-store" end
@@ -75,6 +77,7 @@ return function(env)
 						-- recovery belongs to the already accepted job and stays visible.
 						requiresAccess = not counted,
 						onDispatch = method == "POST" and path == "/api/inference" and function()
+							lastPostDispatched = true
 							if counted then return end
 							counted = true
 							if spec.onDispatch then pcall(spec.onDispatch) end
@@ -220,8 +223,12 @@ return function(env)
 				local acceptsUnlimited = type(inference) == "table" and inference.schema == 1 and inference.unlimited == true
 				-- Only the local network exchange starts its short timeout after rate
 				-- admission. The provider still receives the original remaining budget.
-				input.timeout = unlimited and deadline == math.huge and acceptsUnlimited and 0
+				local nextTimeout = unlimited and deadline == math.huge and acceptsUnlimited and 0
 					or math.max(1, math.ceil(math.min(timeout, (deadline - clock.ms()) / 1000)))
+				if payload and input.timeout == nextTimeout then return payload end
+				input.timeout = nextTimeout
+			elseif payload then
+				return payload
 			end
 			payload = util.encode(input)
 			return payload
@@ -248,12 +255,127 @@ return function(env)
 			if not response or response.status ~= 404 then cancel() end
 			return nil, nil, missingResult
 		end
+		local tokenPattern = token:gsub("([^%w])", "%%%1")
+		local appName = target == "companion" and "UAI Relay app" or "UAI Bridge"
+		local function cleanDetail(value, limit)
+			if type(value) ~= "string" or value == "" then return nil end
+			local text = value:gsub(tokenPattern, "[redacted]")
+			text = util.ellipsis(log.redact(text), limit or 360)
+			if text == "" then return nil end
+			return text
+		end
+		local function serverReason(body)
+			if type(body) ~= "string" or body == "" then return nil end
+			local decoded = util.decode(body)
+			if type(decoded) == "table" then
+				local raw
+				if type(decoded.error) == "string" then raw = decoded.error
+				elseif type(decoded.error) == "table" and type(decoded.error.message) == "string" then raw = decoded.error.message
+				elseif type(decoded.message) == "string" then raw = decoded.message end
+				local text = cleanDetail(raw, 360)
+				if text and text:sub(1, 1) ~= "<" then return text end
+				return nil
+			elseif type(decoded) == "string" then
+				return cleanDetail(decoded, 360)
+			end
+			if body:find("^%s*<") then return nil end
+			return cleanDetail(body, 360)
+		end
+		local function serverCode(body)
+			local decoded = type(body) == "string" and util.decode(body) or nil
+			if type(decoded) ~= "table" then return nil end
+			if type(decoded.code) == "string" then return decoded.code end
+			if type(decoded.error) == "table" and type(decoded.error.code) == "string" then return decoded.error.code end
+			return nil
+		end
+		local function refused(response)
+			cancel()
+			local reason = serverReason(response.body) or "Check the bridge token and restart state."
+			if target == "companion" and reason == "invalid executor request" then
+				reason = "The companion could not read the executor's message. Update UAI Relay and reload the UAI script. Resetting pairing will not fix request encoding."
+			end
+			return failure("Relay rejected the request (" .. response.status .. "): " .. reason .. " Inference was not resubmitted.")
+		end
+		local function causeSummary(problem)
+			local text = tostring(problem or ""):lower()
+			if text:find("capacity:", 1, true) then return "local HTTP connections stayed busy" end
+			if text:find("deadline:", 1, true) or text:find("timed out", 1, true) or text:find("timeout", 1, true) then
+				return "no reply arrived within the local exchange time limit"
+			end
+			if text:find("refused", 1, true) or text:find("connectfail", 1, true) or text:find("failed to connect", 1, true) then
+				return "the local relay refused the connection"
+			end
+			return cleanDetail(problem, 120) or "local transport failure"
+		end
+		local function sleepStep(seconds, limitMs)
+			local stop = math.min(deadline, limitMs or deadline, clock.ms() + seconds * 1000)
+			while clock.ms() < stop do
+				if ended() then return false end
+				clock.wait(math.min(0.1, (stop - clock.ms()) / 1000))
+			end
+			return not ended()
+		end
 		local submitted, attempts = false, 0
+		local submissionStart = clock.ms()
+		-- Pre-admission capacity refusals ("at capacity; retry shortly" from the
+		-- companion, or HTTP 503 capacity from the bridge) never created a job.
+		-- Give them a bounded backoff window so a busy companion can finish a
+		-- slot instead of failing after three blind seconds.
+		local capacityWindowStop = math.min(deadline, submissionStart + 25000)
+		local localAdmissionStop = math.min(deadline, submissionStart + 20000)
+		local maxDispatchedAttempts = 6
+		local failedSubmissionAttempts = 0
+		local failureMode, failureDetail, failureStatus, failureCode = nil, nil, nil, nil
+		local receiptMissing, capacityNotices, recoveryNotified = 0, 0, false
+		local function isCapacityRefusal(status, detail, code)
+			if status ~= 503 then return false end
+			if code == "inference_capacity" then return true end
+			local lower = tostring(detail or ""):lower()
+			return lower:find("at capacity", 1, true) ~= nil or lower:find("inference capacity reached", 1, true) ~= nil
+		end
+		local function submissionFailureMessage()
+			if failureMode == "local_capacity" then
+				return "The local relay request could not be sent because local HTTP connections stayed busy. "
+					.. "No inference was sent to the " .. appName .. " or provider. Stop other busy tasks or close hung requests, then retry."
+			elseif failureMode == "companion_stopped" then
+				return "The UAI Relay app has stopped or closed its relay service. Open the UAI Relay app on this device, "
+					.. "make sure the relay is running, then retry. The companion refused this request before starting inference (HTTP 503: "
+					.. tostring(failureDetail or "relay stopped") .. ")."
+			elseif failureMode == "companion_update" then
+				return "The UAI Relay app is installing an update and paused new requests. Wait for the update to finish in the companion app, "
+					.. "then retry. No new inference was started (HTTP 503: " .. tostring(failureDetail or "update installation is open") .. ")."
+			elseif failureMode == "http_capacity" then
+				return "The " .. appName .. " is still at its active job limit after waiting for a slot (HTTP "
+					.. tostring(failureStatus or 503) .. ": " .. tostring(failureDetail or "at capacity") .. "). "
+					.. "Let running requests or subagent tasks finish (or stop unused ones in UAI), then retry. No new inference was started."
+			elseif failureMode == "bridge_http" then
+				local status = tostring(failureStatus or 0)
+				local detail = failureDetail or "No error detail was returned"
+				local stop = (detail:sub(-1) == "." or detail:sub(-1) == "!") and "" or "."
+				local reasonText = detail:lower()
+				if failureCode == "inference_history_full" or reasonText:find("history is full", 1, true) then
+					return "The local relay refused to start this request (HTTP " .. status .. "): " .. detail .. stop
+						.. " Restart UAI Bridge while idle, then retry. No new inference was started."
+				end
+				return "The " .. appName .. " returned an error starting this request (HTTP " .. status .. "): " .. detail .. stop
+					.. " Retry after other requests finish, or check " .. appName .. " if the error persists. Submission stopped retrying."
+			elseif failureMode == "undispatched" then
+				return "The relay request was never sent to the " .. appName .. " (" .. (failureDetail or "local transport error")
+					.. "). No inference was submitted to the relay or provider. Check that the " .. appName .. " is running and reachable, then retry."
+			end
+			return "Could not confirm whether the local relay accepted this request (" .. (failureDetail or "local transport failure")
+				.. "). Stopped without resubmitting inference. Check the " .. appName .. " for a stuck job, then retry."
+		end
+		local function boundedNotice(notice)
+			if type(spec.onRetry) == "function" then pcall(spec.onRetry, notice) end
+		end
 		while clock.ms() < deadline do
 			if ended() then cancel(); pending[id] = nil; return nil, "aborted" end
 			local response, problem, receiptProblem
+			local sleepSeconds, sleepLimit = 1, deadline
 			if not submitted then
 				attempts = attempts + 1
+				lastPostDispatched = false
 				response, problem = short("POST", "/api/inference", payload)
 			else
 				response, problem, receiptProblem = poll("/api/inference/" .. id .. (previews and not frozen and ("?after=" .. cursor) or ""))
@@ -264,11 +386,44 @@ return function(env)
 			if not counted and tostring(problem or ""):find("capacity: request rate", 1, true) then pending[id] = nil; return nil, problem end
 			local access = not counted and config.accessProblem()
 			if access then pending[id] = nil; return nil, "vault_required: " .. access end
-			-- Unknown deadlines/capacity can recover behind the original native
-			-- owner. A received response that cannot fit or be decoded cannot improve
-			-- by fetching the same completed body again, especially with no deadline.
 			local rejected = not response and unusableResponse(problem)
 			if rejected then cancel(); return failure(rejected) end
+
+			-- Only when this POST reached native dispatch and lost its HTTP reply
+			-- can a job already exist under our id. Confirm that receipt on the
+			-- same serialized native owner before re-POSTing the same id.
+			if not submitted and not response and lastPostDispatched and clock.ms() < deadline then
+				if not recoveryNotified then
+					recoveryNotified = true
+					boundedNotice({ attempt = attempts, attempts = maxDispatchedAttempts, wait = 0,
+						reason = "Confirming an unacknowledged relay request", status = 0 })
+				end
+				local receipt, receiptErr = short("GET", "/api/inference/" .. id, nil, math.min(deadline, clock.ms() + 5000))
+				if ended() then cancel(); pending[id] = nil; return nil, "aborted" end
+				local receiptRejected = not receipt and unusableResponse(receiptErr)
+				if receiptRejected then cancel(); return failure(receiptRejected) end
+				if receipt and receipt.ok then
+					response = receipt
+					receiptMissing = 0
+				elseif receipt and receipt.status == 404 then
+					receiptMissing = receiptMissing + 1
+					if receiptMissing >= 2 then
+						local latest = readHello(short("GET", "/api/hello", nil, math.min(deadline, clock.ms() + 5000)))
+						if ended() then cancel(); pending[id] = nil; return nil, "aborted" end
+						if latest and latest.instance ~= info.instance then
+							cancel()
+							return failure("The local relay restarted before confirming submission. Inference was not resubmitted.")
+						end
+					end
+				elseif receipt and receipt.status >= 400 and receipt.status < 500 then
+					return refused(receipt)
+				else
+					receiptMissing = 0
+				end
+			elseif not response then
+				receiptMissing = 0
+			end
+
 			if response and response.ok then
 				local job = util.decode(response.body)
 				if type(job) ~= "table" or job.id ~= id then cancel(); return failure("Invalid relay response; inference was not resubmitted.") end
@@ -281,21 +436,71 @@ return function(env)
 				elseif job.state ~= "running" then
 					return failure(job.error or ("Relay job " .. tostring(job.state) .. "; inference was not resubmitted."))
 				end
-			elseif response and response.status >= 400 and response.status < 500 then
-				cancel()
-				local decoded = util.decode(response.body or "")
-				local reason = type(decoded) == "table" and type(decoded.error) == "string" and util.truncate(decoded.error, 400) or "Check the bridge token and restart state."
-				if target == "companion" and reason == "invalid executor request" then
-					reason = "The companion could not read the executor's message. Update UAI Relay and reload the UAI script. Resetting pairing will not fix request encoding."
+			elseif not submitted and response and response.status >= 400 and response.status < 500 then
+				return refused(response)
+			elseif not submitted then
+				failedSubmissionAttempts = failedSubmissionAttempts + 1
+				local canRetry = false
+				if response then
+					failureDetail, failureStatus, failureCode = serverReason(response.body), response.status, serverCode(response.body)
+					if target == "companion" and response.status == 503 and failureDetail then
+						local lower = failureDetail:lower()
+						if lower:find("relay stopped", 1, true) then failureMode = "companion_stopped"
+						elseif lower:find("update installation is open", 1, true) then failureMode = "companion_update" end
+					end
+					if failureMode == "companion_stopped" or failureMode == "companion_update" then
+						cancel()
+						return failure(submissionFailureMessage())
+					end
+					if isCapacityRefusal(response.status, failureDetail, failureCode) then
+						failureMode = "http_capacity"
+						canRetry = clock.ms() < capacityWindowStop
+						sleepSeconds = math.min(2, 0.5 + failedSubmissionAttempts * 0.25)
+						sleepLimit = capacityWindowStop
+						local waitedMs = clock.ms() - submissionStart
+						local nextNotice = (capacityNotices == 0 and waitedMs >= 2000)
+							or (capacityNotices == 1 and waitedMs >= 11000)
+						if canRetry and capacityNotices < 2 and nextNotice then
+							capacityNotices = capacityNotices + 1
+							boundedNotice({ attempt = attempts, attempts = maxDispatchedAttempts, wait = sleepSeconds,
+								reason = appName .. " is at its active job limit; waiting for a free slot", status = response.status })
+						end
+					else
+						failureMode = "bridge_http"
+						canRetry = failedSubmissionAttempts < maxDispatchedAttempts
+						sleepSeconds = 0.75
+					end
+				elseif not lastPostDispatched then
+					local localCapacity = tostring(problem or ""):find("capacity:", 1, true) ~= nil
+					if localCapacity then
+						failureMode = "local_capacity"
+						canRetry = clock.ms() < localAdmissionStop
+						sleepSeconds, sleepLimit = 0.3, localAdmissionStop
+						local waitedMs = clock.ms() - submissionStart
+						local nextNotice = (capacityNotices == 0 and waitedMs >= 4000)
+							or (capacityNotices == 1 and waitedMs >= 11000)
+						if canRetry and capacityNotices < 2 and nextNotice then
+							capacityNotices = capacityNotices + 1
+							boundedNotice({ attempt = math.max(1, attempts), attempts = maxDispatchedAttempts, wait = sleepSeconds,
+								reason = "Waiting for local HTTP capacity to send the relay request", status = 0 })
+						end
+					else
+						failureMode, failureDetail = "undispatched", causeSummary(problem)
+						canRetry = failedSubmissionAttempts < maxDispatchedAttempts
+						sleepSeconds = 0.5
+					end
+				else
+					failureMode, failureDetail = "uncertain", causeSummary(problem)
+					canRetry = failedSubmissionAttempts < maxDispatchedAttempts
+					sleepSeconds = 0.75
 				end
-				return failure("Relay rejected the request (" .. response.status .. "): " .. reason .. " Inference was not resubmitted.")
-			elseif not submitted and attempts >= 3 then
-				cancel(); return failure("Could not confirm relay submission; stopped without resubmitting inference.")
+				canRetry = canRetry and clock.ms() < deadline
+				if not canRetry then
+					cancel(); return failure(submissionFailureMessage())
+				end
 			end
-			local slept = 0
-			while slept < 1 and clock.ms() < deadline do
-				if ended() then cancel(); pending[id] = nil; return nil, "aborted" end
-				slept = slept + (clock.wait(0.1) or 0.1)
+			if not sleepStep(sleepSeconds, sleepLimit) then
+				cancel(); pending[id] = nil; return nil, "aborted"
 			end
 		end
 		cancel()

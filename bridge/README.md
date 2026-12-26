@@ -153,7 +153,7 @@ update state before any restart it causes. The cache keeps the active version
 and recent entries, and prunes stale predecessors and quarantine folders.
 
 Publish `dist/bridge-release.json` and `dist/uai-bridge-package.json` on the same
-official `v4.2.2` GitHub release. Bridge-only releases may use a matching
+official `v4.2.5` GitHub release. Bridge-only releases may use a matching
 `bridge-v<version>` tag. The 4.2.2 Windows launcher and earlier compatible
 launchers install the updated bridge independently. Generate the bundles with
 `node tools/build_bridge.js` after reviewing final bridge/web inputs, inspect
@@ -168,6 +168,7 @@ Existing compatible installs receive bridge and web updates while idle.
 Refresh an open browser page to load changed web assets. The desktop's **Copy
 client script** uses the client bundled inside the installed executable. Use
 the published script for the current client. See the
+[4.2.5 release guide](../docs/RELEASE_4_2_5.md),
 [4.2.2 release guide](../docs/RELEASE_4_2_2.md),
 [4.2.0 release guide](../docs/RELEASE_4_2_0.md),
 [3.8.0 verification record](../docs/POLISH_2026_10.md),

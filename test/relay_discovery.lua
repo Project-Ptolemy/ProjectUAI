@@ -34,6 +34,7 @@ local function fixture(options)
 		return { ok = true, server = "uai-relay", protocol = 2, instance = f.instance,
 			capabilities = { inference = { schema = 1, unlimited = true } } }
 	end
+	local acceptedJobs = {}
 	f.h.http.relay = function(request)
 		local step = request.url:match("/api/(.+)$")
 		f.calls[#f.calls + 1] = step
@@ -49,10 +50,13 @@ local function fixture(options)
 		if step == "inference" and request.method == "POST" then
 			local body = f.h.json.decode(request.body)
 			f.submissions[#f.submissions + 1] = body
+			acceptedJobs[body.id] = true
 			return f.reply({ id = body.id, state = "running" }, 202)
 		end
 		local id = step:match("^inference/(.+)$")
 		if id and request.method == "DELETE" then return f.reply({ cancelled = true }) end
+		-- A real relay 404s an ID whose POST never reached acceptance; it never invents a result.
+		if id and not acceptedJobs[id] then return f.reply({ error = "Unknown inference ID; do not resubmit" }, 404) end
 		if id then return f.reply({ id = id, state = "completed", status = 200, headers = {}, body = "companion result" }) end
 		error("unexpected companion route")
 	end

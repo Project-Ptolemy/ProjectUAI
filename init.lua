@@ -20,7 +20,7 @@ end
 local hostContext = ...
 local replacementConfig, replacementVault
 
-local VERSION = "4.2.2"
+local VERSION = "4.2.5"
 local FOLDER = "UAI"
 local BUILD = type(__UAI_BUILD) == "string" and __UAI_BUILD or VERSION
 

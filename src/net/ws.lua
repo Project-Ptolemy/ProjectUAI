@@ -90,6 +90,10 @@ return function(env)
 			if socket then local old = socket; socket = nil; pcall(function() old:Close() end) end
 		end
 		if aborted() then return nil, "aborted" end
+		-- Fail fast before rate admission when all four socket workers are held:
+		-- otherwise rate.acquire's ready gate queues a fifth socket for a slot that
+		-- HTTP fallback could use immediately instead of waiting on worker release.
+		if workers >= 4 or connections >= 4 then return nil, "native socket worker limit reached before dispatch" end
 		if spec.inference then
 			local problem
 			permit, problem = rate.acquire(spec.inference, { deadlineMs = deadline,

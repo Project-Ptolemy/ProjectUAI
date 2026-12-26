@@ -94,17 +94,43 @@ return function(env)
 			P.pad(rows, { left = theme.space.md })
 			local handle = { root = holder, rows = rows, calls = 0, settled = 0, failures = 0 }
 			local failedCalls = {}
-			local showFailures = P.button(card, { name = "ShowFailures", text = "Show failures", variant = "ghost", size = "sm", layoutOrder = 3,
+			local showFailures
+			local function failuresOpen()
+				if not (handle.isOpen and handle.isOpen()) then return false end
+				for call in pairs(failedCalls) do
+					if call.root.Parent and (call.isOpen == nil or not call.isOpen()) then return false end
+				end
+				return true
+			end
+			local function updateFailureButton()
+				local count = 0
+				for call in pairs(failedCalls) do if call.root.Parent then count = count + 1 end end
+				showFailures.instance.Visible = count > 0
+				if count > 0 then
+					if failuresOpen() then
+						showFailures.setText("Hide failures")
+					else
+						showFailures.setText(string.format("Show %d failed %s", count, count == 1 and "call" or "calls"))
+					end
+				end
+			end
+			showFailures = P.button(card, { name = "ShowFailures", text = "Show failures", variant = "secondary", size = "sm",
+				layoutOrder = 3, icon = "chevron",
 				onClick = function(button)
 					if opts and opts.beforeToggle then opts.beforeToggle(button.instance) end
-					handle.setOpen(true)
-					for call in pairs(failedCalls) do if call.root.Parent then call.setOpen(true) end end
+					if failuresOpen() then
+						handle.setOpen(false)
+					else
+						handle.setOpen(true)
+						for call in pairs(failedCalls) do if call.root.Parent then call.setOpen(true) end end
+					end
+					updateFailureButton()
 				end })
 			showFailures.instance.Visible = false
 			local started = tonumber(startedAt) or clock.ms()
 			local slot, stop = 0, nil
 			local finished, finishedClock, status, stopped
-			handle.setOpen, handle.isOpen = bindToggle(head, rows, opts)
+			handle.setOpen, handle.isOpen = bindToggle(head, rows, opts, function() updateFailureButton() end)
 			function handle.slot() slot = slot + 1; return slot end
 			local function paint()
 				local pending = math.max(0, handle.calls - handle.settled)
@@ -121,6 +147,7 @@ return function(env)
 				end
 				head.state.Text = state
 				head.state.TextColor3 = handle.failures > 0 and theme.color.danger or (status and theme.color.accent or theme.color.textTertiary)
+				updateFailureButton()
 			end
 			function handle.pause()
 				if stop then stop(); stop = nil end
@@ -148,8 +175,8 @@ return function(env)
 					handle.failures = handle.failures + 1
 					if call then
 						failedCalls[call] = true
-						call.root.Destroying:Connect(function() failedCalls[call] = nil; showFailures.instance.Visible = next(failedCalls) ~= nil end)
-						showFailures.instance.Visible = true
+						call.onToggle = function() updateFailureButton() end
+						call.root.Destroying:Connect(function() call.onToggle = nil; failedCalls[call] = nil; updateFailureButton() end)
 					end
 				end
 				handle.settled = handle.settled + 1
@@ -221,7 +248,10 @@ return function(env)
 				end
 				paintResult()
 			end
-			handle.setOpen, handle.isOpen = bindToggle(head, detail, opts, function(open) if open then build() end end)
+			handle.setOpen, handle.isOpen = bindToggle(head, detail, opts, function(open)
+				if open then build() end
+				if handle.onToggle then handle.onToggle(open) end
+			end)
 			-- Delegated tasks have their own disclosure. Inspecting a child never needs
 			-- the dispatch JSON or the duplicate tool result to be expanded first.
 			function handle.nest()

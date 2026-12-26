@@ -255,7 +255,8 @@ function createInference({ publish = () => {}, maxBytes = 16 * 1024 * 1024,
   function start(input) {
     if (!input || typeof input.id !== 'string' || !/^[\w-]{8,100}$/.test(input.id)) throw new Error('Invalid request ID');
     if (input.instance !== instance) throw new Error('Bridge restarted; request was not resubmitted');
-    if (typeof input.body !== 'string' || Buffer.byteLength(input.body) > maxBytes) throw new Error('Invalid inference body');
+    if (typeof input.body !== 'string') throw new Error('Invalid inference body');
+    if (Buffer.byteLength(input.body) > maxBytes) { const e = new Error('Invalid inference body'); e.status = 413; throw e; }
     const url = new URL(input.url);
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Use an HTTP(S) provider URL');
     // This reserved address is an internal route, never an outbound HTTP host.
@@ -288,8 +289,8 @@ function createInference({ publish = () => {}, maxBytes = 16 * 1024 * 1024,
     }
     // An ID that was evicted after being seen must never run again.
     if (horizon.has(input.id)) return { id: input.id, state: 'expired', error: 'Request expired and was evicted; do not resubmit' };
-    if (horizon.size >= 50000) { const e = new Error('Bridge request history is full; restart the bridge while idle'); e.status = 503; throw e; }
-    if (jobs.size >= maxJobs || [...jobs.values()].filter(j => j.state === 'running').length >= maxActive) { const e = new Error('Inference capacity reached'); e.status = 503; throw e; }
+    if (horizon.size >= 50000) { const e = new Error('Bridge request history is full; restart the bridge while idle'); e.status = 503; e.code = 'inference_history_full'; throw e; }
+    if (jobs.size >= maxJobs || [...jobs.values()].filter(j => j.state === 'running').length >= maxActive) { const e = new Error('Inference capacity reached'); e.status = 503; e.code = 'inference_capacity'; throw e; }
     // Check idempotency before reading image bytes: retries still return the
     // original job after its attachments expire, without another provider call.
     const providerBody = prepareBody(input.body, input.sessionId);

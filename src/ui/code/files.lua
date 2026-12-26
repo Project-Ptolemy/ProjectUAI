@@ -22,10 +22,11 @@ return function(env)
 		forms.form("Save source file", { { key = "path", label = "File under " .. files.root, required = true, default = binding and binding.path or "files/" .. doc.name } }, function(data) return save(data.path) end, { key = "code-save-file:" .. doc.id, submit = "Save" })
 	end
 	function M.new(parent, navigate)
-		local root = P.frame(parent, { name = "WorkspaceFiles", size = UDim2.fromScale(1, 1), clip = true })
+		local root = P.frame(parent, { name = "WorkspaceFiles", size = UDim2.fromScale(1, 1), bg = theme.color.surface, clip = true })
 		local view = files.view
 		local handle = { root = root, alive = true, visible = true }
-		local bar = common.toolbar(root)
+		local bar = common.toolbar(root, { gap = 2, padding = 4 })
+		bar.root.BackgroundColor3, bar.root.BackgroundTransparency = theme.color.surface, 0
 		local list, refresh
 		local function fileMenu(button)
 			common.menu(button, "Workspace files", { { label = "New file", value = "new" }, { label = "New folder", value = "folder" },
@@ -40,15 +41,16 @@ return function(env)
 				else forms.form("Open workspace file", { { key = "path", label = "File under " .. files.root, required = true, default = "files/" } }, function(data) return handle.open(data.path) end, { submit = "Open" }) end
 			end)
 		end
-		bar.add("Workspace", fileMenu, { flex = true })
+		bar.add("", fileMenu, { icon = "bars", iconOnly = true, name = "WorkspaceFilesMenu" })
 		bar.add("", function() handle.create(false) end, { icon = "plus", iconOnly = true, name = "NewWorkspaceFile" })
 		bar.add("", function() handle.deleteSelected() end, { icon = "trash", iconOnly = true, name = "DeleteWorkspaceEntry" })
 		bar.add("Refresh", function() view.pages = {}; refresh() end, { tight = true, name = "RefreshWorkspaceFiles" })
-		local filter = P.field(root, { name = "WorkspaceFileSearch", placeholder = "Filter loaded files", text = view.query or "", role = "small", onChange = function(text) view.query = text; if refresh then refresh() end end })
+		local filter = P.field(root, { name = "WorkspaceFileSearch", placeholder = "Filter files", text = view.query or "", role = "small", onChange = function(text) view.query = text; if refresh then refresh() end end })
 		filter.shell.Position, filter.shell.Size = UDim2.fromOffset(theme.space.sm, common.barHeight() + theme.space.xs), UDim2.new(1, -theme.space.sm * 2, 0, common.barHeight())
 		local top = common.barHeight() * 2 + theme.space.md
-		local footerHeight = math.max(common.pixels(24), theme.text.caption.height + theme.space.xxs * 2)
-		local hint = P.text(root, { name = "WorkspaceFileStatus", text = "Click a folder to expand · click a file to open", role = "caption", color = theme.color.textSecondary, truncate = true, position = UDim2.new(0, theme.space.sm, 1, -footerHeight), size = UDim2.new(1, -theme.space.sm * 2, 0, footerHeight) })
+		local footerGap = theme.space.xs
+		local footerHeight = math.max(common.pixels(30), theme.text.caption.height + theme.space.xxs * 2 + footerGap)
+		local hint = P.text(root, { name = "WorkspaceFileStatus", text = "Select a file to open", role = "caption", color = theme.color.textSecondary, truncate = true, position = UDim2.new(0, theme.space.sm, 1, -footerHeight), size = UDim2.new(1, -theme.space.sm * 2, 0, footerHeight - footerGap) })
 		local function load(path)
 			local result, why = files.children(path)
 			view.pages[path] = { items = result or {}, error = why, limit = 200 }
@@ -73,8 +75,9 @@ return function(env)
 				return true
 			end, { key = "workspace-new", submit = "Create" })
 		end
-		-- One delete path for the context menu, the toolbar and the row's ×, so the
-		-- confirmation and the refresh after it cannot drift apart.
+		-- One confirmed delete path for the toolbar, Workspace menu and context menu.
+		-- Directory rows never render a close glyph: × on a folder reads as closing a
+		-- tab, not deleting a directory from disk.
 		local function deleteEntry(path, name, isDir)
 			if not path or path == "" then
 				env.require("ui/overlay").toast("Choose a file or folder to delete", "info", 2)
@@ -99,8 +102,6 @@ return function(env)
 			deleteEntry(view.selected, view.selected and view.selected:match("[^/]+$"), view.selected and files.isDir(view.selected))
 		end
 		list = common.virtualList(root, { name = "WorkspaceFileTree", position = UDim2.fromOffset(0, top), size = UDim2.new(1, 0, 1, -top - footerHeight), dense = true,
-			onClose = function(row) if row.path and row.path ~= "" then deleteEntry(row.path, row.name, row.isDir) end end,
-			closable = function(row) return row.path ~= nil and row.path ~= "" end,
 			icon = function(row) return row.path ~= nil and (row.isDir and "Folder" or row.name:lower():match("%.lua[u]?$") and "ModuleScript" or "Document") or nil end,
 			indent = function(row) return row.depth or 0 end,
 			chevron = function(row) if row.isDir then return view.expanded[row.path] and "open" or "closed" end end,
@@ -149,16 +150,29 @@ return function(env)
 			append({ id = "file:", path = "", name = files.root, isDir = true }, 0)
 			list.set(rows, true)
 			local binding = files.binding(store.activeId())
-			hint.Text = binding and (files.root .. "/" .. binding.path .. (files.dirty(store.activeId()) and " · unsaved changes" or "")) or "Click folders to expand · click files to open"
+			hint.Text = binding and (files.root .. "/" .. binding.path .. (files.dirty(store.activeId()) and " · unsaved changes" or "")) or "Select a file to open"
 		end
 		local off = store.changed:connect(function(event) if event.kind ~= "source" then refresh() end end)
 		function handle.setVisible(visible)
-			if handle.visible == visible then return end
-			handle.visible, list.visible = visible, visible
-			if visible then view.pages = {}; refresh() else view.y = list.root.CanvasPosition.Y end
+			visible = visible == true
+			local wasVisible = handle.visible
+			handle.visible = visible
+			root.Visible = visible
+			bar.root.Visible = visible
+			filter.shell.Visible = visible
+			hint.Visible = visible
+			if not visible then
+				if wasVisible then view.y = list.root.CanvasPosition.Y end
+				if list.setVisible then list.setVisible(false) else list.visible = false end
+				return
+			end
+			if list.setVisible then list.setVisible(true) else list.visible = true end
+			view.pages = {}
+			refresh()
+			if view.y then pcall(function() list.root.CanvasPosition = Vector2.new(0, view.y) end) end
 		end
 		function handle.destroy() handle.alive = false; view.y = list.root.CanvasPosition.Y; off(); root:Destroy() end
-		handle.list, handle.refresh = list, refresh
+		handle.list, handle.refresh, handle.toolbar = list, refresh, bar
 		refresh(); list.root.CanvasPosition = Vector2.new(0, view.y or 0)
 		return handle
 	end

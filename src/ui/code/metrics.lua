@@ -42,7 +42,11 @@ return function(env)
 		return metric
 	end
 	function M.at(metric, value, offset)
-		offset = text.clamp(value, offset)
+		value = type(value) == "string" and value or ""
+		offset = text.clamp(value, tonumber(offset) or 1)
+		if type(metric) ~= "table" or type(metric.chunks) ~= "table" or #metric.chunks == 0 then
+			return P.measureText(value:sub(1, math.max(0, offset - 1)), { role = "mono" }).X
+		end
 		local low, high = 1, #metric.chunks
 		while low < high do local mid = math.ceil((low + high) / 2); if metric.chunks[mid].first <= offset then low = mid else high = mid - 1 end end
 		local chunk = metric.chunks[low]
@@ -51,7 +55,10 @@ return function(env)
 		return chunk.x + P.measureText(value:sub(chunk.first, offset - 1), { role = "mono" }).X
 	end
 	function M.window(metric, value, left, width)
-		if #value <= 2048 then return 0, 1, #value + 1 end
+		value = type(value) == "string" and value or ""
+		if #value <= 2048 or type(metric) ~= "table" or type(metric.chunks) ~= "table" or #metric.chunks == 0 then
+			return 0, 1, #value + 1
+		end
 		local low, high = 1, #metric.chunks
 		while low < high do local mid = math.ceil((low + high) / 2); if metric.chunks[mid].x <= left then low = mid else high = mid - 1 end end
 		local first = metric.chunks[low]

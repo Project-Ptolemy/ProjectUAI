@@ -1,11 +1,14 @@
 # Project UAI — contract
 
-Release: **Project UAI 4.2.2 — December 8, 2026**.
+Release: **Project UAI 4.2.5 — December 26, 2026**.
 Micro-goals, Master Vault, Tools and the UI Mods workspace and manager have
 updated native layouts. The standalone UI LIB integration is archived for
-new agent work. The Cowork bridge is at 4.2.2.
-The Windows launcher at 4.2.2 embeds the matching client and bridge and uses
-its existing independent bridge updater.
+new agent work. The Cowork bridge is at 4.2.5.
+The Windows launcher stays at 4.2.2 because its WPF shell is unchanged; it loads
+the updated client script and updates the bridge to 4.2.5 independently. The
+Android companion stays at 3.7.2 because its runtime is unchanged. Client and
+bridge share 4.2.5; native shells whose runtime code did not change are never
+bumped or released solely to match version numbers.
 Project UAI Free is retired along with community credentials and automatic free
 routing. HCNSEC is available as a personal-key preset in the Free gallery.
 Legacy personal HCNSEC connections migrate to custom endpoints with their
@@ -25,7 +28,7 @@ address after a failed connection without replaying a sent inference request.
 Its existing protocol and Kilo quota recovery remain compatible.
 
 Bridge/web 3.8.1 added the November 2 OpenCode API-key transport fix, retained in
-4.2.2. The bridge and Windows launcher use verified automatic GitHub updates.
+4.2.5. The bridge and Windows launcher use verified automatic GitHub updates.
 Bridge worker replacement waits for idle work and retains its session token;
 desktop app updates stage for restart with a retained fallback. Desktop detects
 Node.js 18+ or downloads a verified LTS runtime per user instead of bundling Node.
@@ -313,8 +316,19 @@ credentials or raw error bodies. Runtime modules do not depend on `net/*`.
   discovery and unload do not. Executor globals retain ownership across client
   replacement where available. Relay `always` mode requires a relay even after a
   failed health check. Oversized or malformed relay replies stop polling once;
-  the companion checks complete JSON envelope bytes before expanding provider
+  the   companion checks complete JSON envelope bytes before expanding provider
   bodies, returning a small terminal 413 when the wire response would exceed 8 MiB.
+* Relay submission distinguishes proven pre-dispatch local refusals (no native
+  call dispatched) from unacknowledged native POSTs. When a native POST loses its
+  reply, the client reads `GET /api/inference/<id>` on the same serialized native
+  owner before re-POSTing the same id, and re-POSTs only after 404 or a definitive
+  relay refusal. Pre-admission 503 capacity refusals (`at capacity; retry shortly`
+  from the companion, `inference_capacity` from the bridge) retry with backoff
+  within a bounded 25 s window; local undispatched HTTP slot contention gets up to
+  20 s. Companion stopped and update-paused 503s fail immediately with specific
+  guidance. Terminal submission failures redact tokens and name the concrete HTTP
+  status or local cause rather than replacing explicit relay reasons with a bare
+  confirmation error.
 * Both adapters parse context-length refusals separately from output-token limits.
   A named window of at least 512 tokens is saved under the lowercased model id in
   `agent.forceContext`, only lowering an existing value. Like `record.maxTokensCap`,
@@ -842,6 +856,17 @@ reasoning in the transcript. An explicit output limit preserves any partial answ
 and reports the limit separately. A Responses `max_output_tokens` interruption
 keeps available prose and reasoning, and excludes unfinished calls and opaque
 replay state. Other provider errors and missing completion markers remain failures.
+
+An OpenAI-compatible Chat HTTP 400 stating that function tools conflict with the
+default `reasoning_effort` in Chat Completions is a protocol-lane refusal, never a
+field-drop repair: `reasoning_effort` is not removed or remembered for it and
+Responses bodies strip any raw `reasoning_effort` override. Responses-eligible
+connections retry on the Responses lane and remember it only after a successful
+reply. Other OpenAI-style gateways (excluding Cline, non-OpenAI API styles, custom
+websocket URLs, public Chat-only credentials and models whose catalog declares
+`responses` unsupported) receive one bounded `<baseUrl>/responses` probe on this
+exact refusal only; a remembered generic lane is used on later turns only because
+that probe already succeeded. Free-usage refusals never switch lanes.
 
 Generation settings live in `runtime/config` and are persisted in `UAI/config.json`:
 
@@ -2022,6 +2047,18 @@ and workspace observers; the visible Logs entry includes the bounded, redacted
 failing operation. Cursor-follow
 scrolling yields to pointer selection. Source
 remains raw and unwrapped. Enter inserts a newline; Run is explicit.
+
+Code lazy view construction and visibility callbacks are contained inside
+layout; in-progress state is always released and container visibility and
+rectangles are re-asserted after callbacks so docked Files and Editor panes never
+overlap full-size, and failed docked view builds show a bounded fallback notice
+without blocking sibling panes. App panel switching writes all holder visibility
+flags before callbacks, publishes the active panel id first and contains callback
+errors, so two `Panel_*` holders never stay visible together. The workspace
+directory tree omits per-row close/delete glyphs (deletion stays in confirmed
+toolbar, menu and context-menu actions), keeps its toolbar natural width within
+the minimum docked pane, and toggles visibility of all of its chrome and pooled
+rows together.
 
 Documents have stable IDs, monotonic revisions and distinct open-view state. They
 are loaded once and shared immediately with tools before delayed disk saves.

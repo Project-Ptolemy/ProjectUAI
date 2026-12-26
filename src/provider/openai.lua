@@ -745,7 +745,10 @@ return function(env)
 			-- Not every gateway that relays to a reasoning model forwards the field
 			-- that asks for a depth. Dropping it costs the setting, not the turn.
 			match = "reasoning_effort",
-			apply = function(body)
+			apply = function(body, message)
+				-- A default-effort conflict with tools is not an unsupported field:
+				-- dropping and remembering the override cannot fix the server default.
+				if message and responses.isToolEffortMessage(message) then return nil end
 				if body.reasoning_effort ~= nil then
 					body.reasoning_effort = nil
 					return "dropped reasoning_effort"
@@ -942,6 +945,9 @@ return function(env)
 		-- A context error often mentions max_tokens too. It needs shorter history,
 		-- not output-ceiling repairs that would learn the wrong limit.
 		if M.isContextError(message) then return nil end
+		-- Default reasoning_effort/tool conflicts switch lanes or fail once; no
+		-- Chat body edit can satisfy a server-side default.
+		if responses.isToolEffortMessage(message) then return nil end
 		-- Gateways spell fields the way their host language does: a gateway validator
 		-- answers "field MaxTokens invalid" where the wire says `max_tokens`, and a
 		-- plain lowercase compare reads that as "maxtokens" -- no underscore -- so the
@@ -1050,7 +1056,7 @@ return function(env)
 		end
 		-- Choose a known native Responses route before building and limiting a
 		-- second, unused Chat Completions payload for the same tool catalog.
-		if responses.eligible(record) and (responses.remembered(record) or responses.wantsResponses(record)) then
+		if responses.canRoute(record) and (responses.remembered(record) or responses.wantsResponses(record)) then
 			return responses.complete(record, request, { deadlineMs = deadline, relayUnlimited = relayUnlimited, owns = owns })
 		end
 		local wantStream = request.stream
@@ -1195,11 +1201,15 @@ return function(env)
 
 		local res, err = fireWithRotation(body)
 		if not owns() or registry.compatibilityKey(record) ~= requestScope or (request.aborted and request.aborted()) then return nil, "aborted" end
-		-- Some Zen models only speak the Responses protocol: /chat/completions
-		-- answers ModelProtocolUnsupported for them. Switch lanes and retry there.
-		-- Preserve the direct desktop workaround when the bridge is absent.
+		-- Some models only speak the Responses protocol or reject function tools
+		-- beside Chat Completions' default reasoning_effort. Switch lanes and retry
+		-- there when the connection can route Responses (or an OpenAI-compatible
+		-- gateway that can host /responses after this exact refusal).
 		-- Mobile free-tier refusals are terminal; the retired proxy is never tried.
-		if res and not res.terminal and not http.terminal(err) and registry.compatibilityKey(record) == requestScope and responses.eligible(record)
+		local toolEffortConflict = res ~= nil and responses.isToolEffortConflict(res)
+		local canSwitchLane = responses.eligible(record) or (toolEffortConflict and responses.canTryToolEffortRoute(record))
+		local conflictOverride
+		if res and not res.terminal and not http.terminal(err) and registry.compatibilityKey(record) == requestScope and canSwitchLane
 			and (responses.isProtocolRefusal(res) or (not registry.isOpencodeGo(record) and responses.canRetryFreeTier(res))) then
 			log.info("provider", record.label .. ": chat route refused, retrying on the Responses lane")
 			if request.onRetry then
@@ -1207,7 +1217,8 @@ return function(env)
 			end
 			if not owns() or registry.compatibilityKey(record) ~= requestScope or (request.aborted and request.aborted()) then return nil, "aborted" end
 			local switched, switchErr, switchRes = responses.complete(record, request,
-				{ deadlineMs = deadline, relayUnlimited = relayUnlimited, key = currentKey, rotationsLeft = rotationsLeft, owns = owns })
+				{ deadlineMs = deadline, relayUnlimited = relayUnlimited, key = currentKey, rotationsLeft = rotationsLeft, owns = owns,
+					toolEffortFallback = toolEffortConflict })
 			if switched then
 				remember(record, responses.key())
 				return switched, nil, switchRes
@@ -1215,6 +1226,22 @@ return function(env)
 			-- The original refusal does not erase an unknown outcome or a failed
 			-- stream on the fallback lane. Keep those terminal across providers.
 			if http.terminal(switchErr) or (switchRes and switchRes.terminal) then return nil, switchErr, switchRes end
+			if not owns() or registry.compatibilityKey(record) ~= requestScope or (request.aborted and request.aborted()) then return nil, "aborted" end
+			if toolEffortConflict and res and not res.terminal and not http.terminal(err) then
+				conflictOverride = "This model rejects function tools with its default reasoning_effort in Chat Completions. "
+					.. "It was retried on /v1/responses, but Responses also failed: " .. tostring(switchErr or "no error detail returned")
+			end
+		end
+		if toolEffortConflict and not conflictOverride and res and not res.terminal and not http.terminal(err) then
+			if public.credentials(record) then
+				conflictOverride = "This model rejects function tools with its default reasoning_effort in Chat Completions, "
+					.. "and /v1/responses is unavailable for this connection: the public free Chat credential cannot authorize /v1/responses. "
+					.. "Add a personal OpenCode Zen API key to enable Responses routes if the model supports it, or choose another free Chat model."
+			else
+				conflictOverride = "This model rejects function tools with its default reasoning_effort in Chat Completions, "
+					.. "and /v1/responses is not available for this model and connection. "
+					.. "Choose a model or protocol route that supports /v1/responses, or a model that accepts function tools on Chat Completions."
+			end
 		end
 		-- A gateway names a bad field in a 400, and a NewAPI gateway names a bad
 		-- content variant in a 422. Both are repairable, and both can chain: a
@@ -1282,7 +1309,7 @@ return function(env)
 				end
 			end
 			if registry.compatibilityKey(record) == requestScope then M.learnContextWindow(record, res) end
-			local message = M.errorText(res, err)
+			local message = conflictOverride or M.errorText(res, err)
 			registry.markFail(record, message)
 			return nil, message, res
 		end

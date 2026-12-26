@@ -994,6 +994,7 @@ return function(env)
 		M.body = P.frame(host, {
 			name = "Panels",
 			size = UDim2.new(1, 0, 1, -headerHeight),
+			bg = theme.color.canvas,
 			maxSize = Vector2.new(theme.size.reading, math.huge),
 			anchor = Vector2.new(0.5, 0),
 			position = UDim2.new(0.5, 0, 0, headerHeight),
@@ -1010,6 +1011,7 @@ return function(env)
 		local column = P.frame(parent, {
 			name = "Chat",
 			size = UDim2.fromScale(1, 1),
+			bg = theme.color.canvas,
 		})
 
 		panel.todos = env.require("ui/chat/todo").new(column, {
@@ -1114,6 +1116,7 @@ return function(env)
 			local holder = P.frame(M.body, {
 				name = "Panel_" .. id,
 				size = UDim2.fromScale(1, 1),
+				bg = theme.color.canvas,
 				visible = false,
 			})
 			local ok, panel = pcall(BUILDERS[id], holder)
@@ -1127,15 +1130,33 @@ return function(env)
 			M.panels[id] = panel
 			if id == "chat" then M.chatPanel = panel end
 		end
+		-- Flip every holder first (pure property writes) so two panels can never stay
+		-- drawn on top of each other, then publish M.panel before callbacks read it.
 		for key, panel in pairs(M.panels or {}) do
-			if panel.root then panel.root.Visible = key == id end
-			if panel.setVisible then panel.setVisible(key == id) end
+			if panel.root then panel.root.Visible = (key == id) end
 		end
 		M.panel = id
+		local failedTarget = false
+		for key, panel in pairs(M.panels or {}) do
+			if panel.setVisible then
+				local ok, err = pcall(panel.setVisible, key == id)
+				if not ok then
+					log.warn("app", "panel '" .. tostring(key) .. "' visibility callback failed: " .. tostring(err), err)
+					if key == id then failedTarget = true end
+				end
+			end
+		end
+		-- Re-assert after callbacks in case one touched another holder's Visible flag.
+		for key, panel in pairs(M.panels or {}) do
+			if panel.root then panel.root.Visible = (key == id) end
+		end
 		config.set("ui.panel", id, { quiet = true })
 		if id == "chat" then M.attachSession() end
 		M.record()
 		M.syncNav()
+		if failedTarget then
+			overlay.toast("Could not update " .. M.panelLabel(id) .. " view. Reopen the panel to retry.", "warn")
+		end
 	end
 
 	function M.show(id)

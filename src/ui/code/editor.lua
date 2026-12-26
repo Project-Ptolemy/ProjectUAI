@@ -86,8 +86,8 @@ return function(env)
 			return codeText.lineAt(cache.starts, codeText.clamp(box.Text, offset))
 		end
 		local function advance(index, offset)
-			local line = cache.lines[index]
-			return metrics.at(measurements[line], line, offset - cache.starts[index] + 1)
+			local line = cache.lines[index] or ""
+			return metrics.at(measurements[line], line, offset - (cache.starts[index] or 1) + 1)
 		end
 		local function blinkCaret()
 			local offset = box.CursorPosition
@@ -303,7 +303,7 @@ return function(env)
 			pinSource()
 			local view = doc and util.copy(store.view(doc.id))
 			ignore = true; box.Text = doc and doc.source or ""; ignore = false
-			box.TextEditable = doc ~= nil and not doc.readOnly; box.PlaceholderText = doc and (doc.readOnly and "-- Empty read-only source" or "-- Write Luau here") or "Open a file from Files or select New to create a script"
+			box.TextEditable = doc ~= nil and not doc.readOnly; box.PlaceholderText = doc and (doc.readOnly and "-- Empty read-only source" or "-- Write Luau here") or "Open a file or click New to start a script"
 			layout()
 			if view then
 				box.CursorPosition, box.SelectionStart = view.cursor or -1, view.selection or -1
@@ -451,6 +451,7 @@ return function(env)
 			if not handle.alive or handle.visible == visible then return end
 			selectionPointer = nil
 			handle.visible = visible
+			root.Visible = visible
 			pinSource()
 			if visible then handle.needsLayout = nil; layout(); checkSyntax()
 			else syntaxGeneration = syntaxGeneration + 1; saveView(); caret.Visible, currentLine.Visible = false, false; if focused then pcall(function() box:ReleaseFocus() end) end end

@@ -14,6 +14,7 @@ return function(env)
 	local sources = env.require("runtime/script_sources")
 	local caps = env.require("runtime/caps")
 	local clock = env.require("runtime/clock")
+	local log = env.require("runtime/log")
 	local M = {}
 	local destinations = {
 		{ id = "Editor", label = "Editor" }, { id = "Files", label = "Files" },
@@ -23,7 +24,7 @@ return function(env)
 	}
 	function M.new(parent)
 		store.init()
-		local root, surface, surfaceScroll = common.surface(parent, { name = "CodeWorkspace", size = UDim2.fromScale(1, 1), clip = true },
+		local root, surface, surfaceScroll = common.surface(parent, { name = "CodeWorkspace", size = UDim2.fromScale(1, 1), bg = theme.color.canvas, clip = true },
 			function() return math.max(common.pixels(360), common.barHeight() * 2 + theme.size.codeStatus + common.controlHeight() * 3) end)
 		local panel = { root = surface, surfaceScroll = surfaceScroll, alive = true, visible = true }
 		local sourceGeneration = 0
@@ -32,10 +33,12 @@ return function(env)
 			sourceGeneration = sourceGeneration + 1; sources.cancel(panel)
 		end
 		local views, containers, constructing, layingOut = {}, {}, {}, false
+		local viewErrors, viewBlocked, setVisibleErrors = {}, {}, {}
+		local fallbackNotice, initializing, lastLayoutError = nil, true, nil
 		local navigate, layout, sync
 		local navigation = tabs.new(root, { name = "CodeDestinations", size = UDim2.new(1, 0, 0, common.barHeight()), onSelect = function(id) navigate(id) end })
 		local chooseDocument
-		local body = P.frame(root, { name = "WorkspaceContent", clip = true })
+		local body = P.frame(root, { name = "WorkspaceContent", clip = true, bg = theme.color.canvas })
 		local status = P.text(root, { name = "CodeStatus", text = "", role = "caption", truncate = true, color = theme.color.textSecondary })
 		local positionStatus = P.text(root, { name = "CodePosition", text = "", role = "caption", align = "Right", truncate = true, color = theme.color.textSecondary })
 		local statusRule = P.frame(root, { name = "CodeStatusRule", size = UDim2.new(1, 0, 0, 1), bg = theme.color.borderSubtle })
@@ -210,28 +213,70 @@ return function(env)
 		stopButton = actionBar.add("", function() runner.stop() end, { icon = "stop", iconOnly = true, name = "StopCode" })
 		stopButton.instance.Visible = false
 		moreButton = actionBar.add("", more, { icon = "ellipsis", iconOnly = true, name = "CodeActions" })
+		local function destroyView(id)
+			local view = views[id]
+			views[id] = nil
+			if view and view.destroy then pcall(function() view.destroy() end) end
+			local host = containers[id]
+			containers[id] = nil
+			if host then pcall(function() host:Destroy() end) end
+		end
+		local function clearBlockedViews()
+			for key in pairs(viewBlocked) do viewBlocked[key] = nil end
+		end
 		local function getView(id)
 			if views[id] then return views[id] end
-			if constructing[id] then return nil end
+			if constructing[id] or viewBlocked[id] then return nil end
 			constructing[id] = true
-			local host = P.frame(body, { name = id, size = UDim2.fromScale(1, 1), clip = true }); containers[id] = host
-			if id == "Editor" then views[id] = env.require("ui/code/editor").new(host, { onStatus = function() if sync then sync() end end })
-			elseif id == "Large source" then views[id] = env.require("ui/code/large_source").new(host, navigate)
-			elseif id == "Output" then views[id] = env.require("ui/code/output").new(host)
-			elseif id == "History" or id == "Game changes" then views[id] = env.require("ui/code/history").new(host, id == "Game changes", navigate)
-			else views[id] = env.require("ui/code/" .. id:lower()).new(host, navigate) end
-			constructing[id] = nil; return views[id]
+			local ok, created = pcall(function()
+				local host = P.frame(body, { name = id, size = UDim2.fromScale(1, 1), bg = theme.color.surface, clip = true, visible = false })
+				containers[id] = host
+				if id == "Editor" then return env.require("ui/code/editor").new(host, { onStatus = function() if sync then sync() end end }) end
+				if id == "Large source" then return env.require("ui/code/large_source").new(host, navigate) end
+				if id == "Output" then return env.require("ui/code/output").new(host) end
+				if id == "History" or id == "Game changes" then return env.require("ui/code/history").new(host, id == "Game changes", navigate) end
+				return env.require("ui/code/" .. id:lower()).new(host, navigate)
+			end)
+			constructing[id] = nil
+			if not ok or type(created) ~= "table" then
+				local message = ok and "view constructor returned no handle" or tostring(created)
+				if viewErrors[id] ~= message then
+					viewErrors[id] = message
+					log.warn("code", "view '" .. tostring(id) .. "' failed to build: " .. message)
+				end
+				viewBlocked[id] = true
+				views[id] = nil
+				local host = containers[id]
+				containers[id] = nil
+				if host then pcall(function() host:Destroy() end) end
+				return nil
+			end
+			viewErrors[id], viewBlocked[id] = nil, nil
+			views[id] = created
+			return created
 		end
 		local fileDivider = env.require("ui/code/splitter").new(body, function(position)
-			store.workspace.filePaneWidth = math.max(common.pixels(180), math.min(root.AbsoluteSize.X * 0.45, position.X - body.AbsolutePosition.X)); layout()
+			store.workspace.filePaneWidth = math.max(common.pixels(200), math.min(root.AbsoluteSize.X * 0.45, position.X - body.AbsolutePosition.X)); layout()
 		end)
 		local outputDivider = env.require("ui/code/splitter").new(body, function(position)
 			store.workspace.outputHeight = math.max(common.pixels(100), math.min(body.AbsoluteSize.Y * 0.65, body.AbsolutePosition.Y + body.AbsoluteSize.Y - position.Y)); layout()
 		end, true)
-		layout = function()
-			if not panel.alive or layingOut then return end; layingOut = true
+		local function placeFallbackNotice(show, inset)
+			if show then
+				if not fallbackNotice then
+					fallbackNotice = P.text(body, { name = "CodeViewFallback", text = "This view could not be displayed. Switch tabs or reopen Code to retry.", role = "small", color = theme.color.textSecondary, bg = theme.color.surface, align = "Center", wrap = true, visible = false, zIndex = 20 })
+				end
+				local left = (inset or 0) + theme.space.lg
+				fallbackNotice.Position = UDim2.fromOffset(left, math.max(theme.space.lg, math.floor(body.AbsoluteSize.Y * 0.3)))
+				fallbackNotice.Size = UDim2.new(1, -left - theme.space.lg, 0, math.max(common.pixels(72), theme.text.small.height * 3))
+				fallbackNotice.Visible = true
+			elseif fallbackNotice then
+				fallbackNotice.Visible = false
+			end
+		end
+		local function layoutBody()
 			if views["Large source"] and views["Large source"].sourceId ~= store.workspace.sourceId then
-				views["Large source"].destroy(); containers["Large source"]:Destroy(); views["Large source"], containers["Large source"] = nil, nil
+				destroyView("Large source")
 			end
 			local id = store.workspace.destination
 			local editing = id == "Editor"
@@ -254,30 +299,90 @@ return function(env)
 			local actual = editing and store.workspace.sourceId and "Large source" or id
 			local dockFiles = editing and root.AbsoluteSize.X >= common.pixels(640) and not compact and store.workspace.filesVisible ~= false
 			local dockOutput = editing and root.AbsoluteSize.X >= common.pixels(620) and body.AbsoluteSize.Y >= common.pixels(250) and store.workspace.outputVisible == true
-			getView(actual); if dockFiles then getView("Files") end; if dockOutput then getView("Output") end
+			local actualView = getView(actual)
+			if initializing and not actualView and viewErrors[actual] then error(viewErrors[actual], 0) end
+			if dockFiles then getView("Files") end
+			if dockOutput then getView("Output") end
+			local wantFiles = dockFiles and views.Files ~= nil and containers.Files ~= nil
+			local wantOutput = dockOutput and views.Output ~= nil and containers.Output ~= nil
+			local wanted = {}
+			if actualView and containers[actual] then wanted[actual] = true end
+			if wantFiles then wanted.Files = true end
+			if wantOutput then wanted.Output = true end
 			for key, view in pairs(views) do
-				local visible = key == actual or (dockFiles and key == "Files") or (dockOutput and key == "Output")
-				containers[key].Visible = visible
-				containers[key].Position, containers[key].Size = UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1)
-				if view.setVisible then view.setVisible(visible and panel.visible) else view.visible = visible and panel.visible end
+				local target = wanted[key] == true and panel.visible
+				if view.setVisible then
+					local ok, err = pcall(view.setVisible, target)
+					if not ok then
+						if not setVisibleErrors[key] then
+							setVisibleErrors[key] = true
+							log.warn("code", "view '" .. tostring(key) .. "' visibility callback failed: " .. tostring(err))
+						end
+					else
+						setVisibleErrors[key] = nil
+					end
+				else
+					view.visible = target
+				end
 			end
+			-- Re-assert every container's visibility and rect after view callbacks so
+			-- a side effect in setVisible can never leave overlapping full-size panes.
 			local inset = 0
-			fileDivider.root.Visible, outputDivider.root.Visible = dockFiles and panel.visible, dockOutput and panel.visible
-			if dockFiles then
-				local width = math.max(common.pixels(180), math.min(root.AbsoluteSize.X * 0.4, store.workspace.filePaneWidth or common.pixels(230)))
-				containers.Files.Size = UDim2.new(0, width, 1, 0); inset = width + theme.space.xs
+			fileDivider.root.Visible, outputDivider.root.Visible = wantFiles and panel.visible, wantOutput and panel.visible
+			if wantFiles then
+				local width = math.max(common.pixels(200), math.min(root.AbsoluteSize.X * 0.4, store.workspace.filePaneWidth or common.pixels(240)))
+				containers.Files.Position = UDim2.fromOffset(0, 0)
+				containers.Files.Size = UDim2.new(0, width, 1, 0)
+				inset = width + theme.space.xs
 				fileDivider.root.Position, fileDivider.root.Size = UDim2.fromOffset(width, 0), UDim2.new(0, theme.space.xs, 1, 0)
 			end
-			if editing then
-				containers[actual].Position, containers[actual].Size = UDim2.fromOffset(inset, 0), UDim2.new(1, -inset, 1, 0)
-				if dockOutput then
+			for key, host in pairs(containers) do
+				if host and host.Parent then
+					host.Visible = wanted[key] == true
+					if not (wantFiles and key == "Files") then
+						host.Position, host.Size = UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1)
+					end
+				end
+			end
+			if editing and wanted[actual] and containers[actual] then
+				local mainHost = containers[actual]
+				mainHost.Position, mainHost.Size = UDim2.fromOffset(inset, 0), UDim2.new(1, -inset, 1, 0)
+				if wantOutput and containers.Output then
 					local height = math.max(common.pixels(100), math.min(body.AbsoluteSize.Y * 0.55, store.workspace.outputHeight or common.pixels(160)))
-					containers[actual].Size = UDim2.new(1, -inset, 1, -height - theme.space.xs)
+					mainHost.Size = UDim2.new(1, -inset, 1, -height - theme.space.xs)
 					containers.Output.Position, containers.Output.Size = UDim2.new(0, inset, 1, -height), UDim2.new(1, -inset, 0, height)
 					outputDivider.root.Position, outputDivider.root.Size = UDim2.new(0, inset, 1, -height - theme.space.xs), UDim2.new(1, -inset, 0, theme.space.xs)
 				end
 			end
+			placeFallbackNotice(wanted[actual] ~= true, wantFiles and inset or 0)
+		end
+		local function safeFallbackLayout()
+			local id = store.workspace.destination
+			local activeKey = (id == "Editor" and store.workspace.sourceId and "Large source") or id
+			for key, host in pairs(containers) do
+				if host and host.Parent then
+					local show = key == activeKey and views[key] ~= nil
+					host.Visible = show
+					if show then host.Position, host.Size = UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1) end
+				end
+			end
+		end
+		layout = function()
+			if not panel.alive or layingOut then return end
+			layingOut = true
+			local ok, err = pcall(layoutBody)
 			layingOut = false
+			if not ok then
+				local text = tostring(err)
+				if lastLayoutError ~= text then
+					lastLayoutError = text
+					log.warn("code", "Code layout failed: " .. text)
+				end
+				pcall(safeFallbackLayout)
+				if initializing then error(err, 0) end
+			else
+				lastLayoutError = nil
+			end
 		end
 		sync = function()
 			if not panel.alive then return end
@@ -295,7 +400,7 @@ return function(env)
 			local stopping = runner.busy()
 			if stopButton.instance.Visible ~= stopping then stopButton.instance.Visible = stopping; layout() end
 			local binding = doc and files.binding(doc.id)
-			filePath.Text = store.workspace.sourceId and "Read-only source · extract a selection to edit" or binding and (files.root .. " / " .. binding.path:gsub("/", " / ")) or doc and (doc.provenance or ("Workspace draft / " .. doc.name)) or "Open a file or select New to create a script"
+			filePath.Text = store.workspace.sourceId and "Read-only source · extract a selection to edit" or binding and (files.root .. " / " .. binding.path:gsub("/", " / ")) or doc and (doc.provenance or ("Workspace draft / " .. doc.name)) or "No script open"
 			local states = { saved = "Workspace saved", dirty = "Autosave pending", saving = "Saving workspace…", session_only = "Session only", failed = "Retry required", conflict = "Conflict · external workspace change", protected = "Workspace protected" }
 			local text = states[store.storage.state] or store.storage.state
 			positionStatus.Text = ""
@@ -314,8 +419,9 @@ return function(env)
 			local known = false; for _, item in ipairs(destinations) do if item.id == id then known = true; break end end
 			if not known then return end
 			store.preference("destination", id)
+			clearBlockedViews()
 			if views["Large source"] and (not store.workspace.sourceId or views["Large source"].sourceId ~= store.workspace.sourceId) then
-				views["Large source"].destroy(); containers["Large source"]:Destroy(); views["Large source"], containers["Large source"] = nil, nil
+				destroyView("Large source")
 			end
 			layout(); sync()
 		end
@@ -369,16 +475,22 @@ return function(env)
 		root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 		local offResponsive = responsive.changed:connect(layout)
 		local rootDestroying = false
-		function panel.setVisible(visible) panel.visible = visible; if not visible then cancelSource() end; layout(); sync() end
+		function panel.setVisible(visible)
+			panel.visible = visible
+			if not visible then cancelSource() else clearBlockedViews() end
+			layout()
+			local ok, err = pcall(sync)
+			if not ok then log.warn("code", "Code sync failed: " .. tostring(err)) end
+		end
 		function panel.destroy()
 			if not panel.alive then return end; panel.alive = false
 			input:Disconnect(); offStore(); offStorage(); offRun(); offCapture(); offResponsive(); fileDivider.destroy(); outputDivider.destroy()
-			for _, view in pairs(views) do if view.destroy then view.destroy() end end
+			for _, view in pairs(views) do if view.destroy then pcall(function() view.destroy() end) end end
 			cancelSource(); store.saveNow(); if not rootDestroying then surface:Destroy() end
 		end
 		surface.Destroying:Connect(function() rootDestroying = true; panel.destroy() end)
 		panel.navigate, panel.views = navigate, views
-		layout(); sync(); return panel
+		layout(); sync(); initializing = false; return panel
 	end
 	return M
 end

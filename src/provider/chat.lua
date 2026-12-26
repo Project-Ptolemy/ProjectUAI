@@ -40,7 +40,7 @@ return function(env)
 	function M.protocolOf(record)
 		local style = M.styleOf(record)
 		local responses = env.require("provider/responses")
-		if style == "openai" and responses.eligible(record) and (responses.wantsResponses(record) or responses.remembered(record)) then return "responses" end
+		if style == "openai" and responses.canRoute(record) and (responses.wantsResponses(record) or responses.remembered(record)) then return "responses" end
 		return style
 	end
 	function M.supportsSocket(record)
@@ -74,9 +74,9 @@ return function(env)
 	-- The path a record's completions go to, for the Providers panel to show.
 	function M.endpointOf(record)
 		local responses = env.require("provider/responses")
-		if M.styleOf(record) == "openai" and responses.eligible(record)
+		if M.styleOf(record) == "openai" and responses.canRoute(record)
 			and (responses.wantsResponses(record) or responses.remembered(record)) then
-			return responses.endpointFor(record)
+			return responses.endpointFor(record) or env.require("provider/registry").endpoint(record, "/responses")
 		end
 		local adapter = M.adapterFor(record)
 		if adapter.endpoint then return adapter.endpoint(record) end

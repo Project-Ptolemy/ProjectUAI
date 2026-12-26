@@ -97,6 +97,28 @@ return function(env)
 		return directOpenai(record) or registry.isOpencodeZen(record) or registry.isOpencodeGo(record) or agentrouter.matches(record)
 	end
 
+	-- OpenAI-compatible gateways outside the reviewed list can also reject tools
+	-- with Chat Completions' default reasoning_effort while offering /responses.
+	-- Never probe that lane by default: only after the exact conflict refusal or
+	-- a previously proven switch, never with public Chat-only credentials, and
+	-- never against an explicit catalog fact or route that forbids Responses.
+	function M.canTryToolEffortRoute(record)
+		if type(record) ~= "table" then return false end
+		if record.api ~= nil and record.api ~= "openai" then return false end
+		if util.trim(record.wsUrl or "") ~= "" then return false end
+		if registry.isCline(record) then return false end
+		local public = env.require("provider/opencode_public")
+		if public.credentials(record) then return false end
+		local catalog = public.info(record)
+		if catalog and not catalog.responses then return false end
+		local ok, url = pcall(registry.endpoint, record, "/responses")
+		return ok and type(url) == "string" and url:match("^https?://") ~= nil
+	end
+
+	function M.canRoute(record)
+		return M.eligible(record) or M.canTryToolEffortRoute(record)
+	end
+
 	-- Advertised native protocols select the lane without guessing model names.
 	function M.wantsResponses(record)
 		if not M.eligible(record) then return false end
@@ -108,9 +130,36 @@ return function(env)
 		return false
 	end
 
+	-- Some Chat models apply a server-side default reasoning_effort that
+	-- conflicts with function tools. Omitting the field cannot lift a server
+	-- default, so this refusal calls for another lane, never a field-drop repair.
+	local function toolEffortConflictText(text)
+		local lower = tostring(text or ""):lower()
+		if lower:find("reasoning_effort", 1, true) == nil then return false end
+		if lower:find("chat completion", 1, true) == nil and lower:find("/v1/responses", 1, true) == nil then return false end
+		if lower:find("tool", 1, true) == nil then return false end
+		return lower:find("conflict", 1, true) ~= nil or lower:find("default", 1, true) ~= nil
+	end
+
+	function M.isToolEffortMessage(text)
+		return toolEffortConflictText(text)
+	end
+
+	function M.isToolEffortConflict(res)
+		if not res or tonumber(res.status) ~= 400 then return false end
+		if http.isOpencodeFreeUsageRefusal(res) then return false end
+		local decoded = util.decode(tostring(res.body or ""))
+		if type(decoded) ~= "table" then return false end
+		local failure = decoded.error
+		if type(failure) == "string" then return toolEffortConflictText(failure) end
+		if type(failure) == "table" then return toolEffortConflictText(failure.message) end
+		return toolEffortConflictText(decoded.message)
+	end
+
 	function M.isProtocolRefusal(res)
 		if not res or tonumber(res.status) ~= 400 then return false end
 		if http.isOpencodeFreeUsageRefusal(res) then return false end
+		if M.isToolEffortConflict(res) then return true end
 		local decoded = util.decode(tostring(res.body or ""))
 		if type(decoded) ~= "table" then return false end
 		local failure = decoded.error
@@ -345,6 +394,8 @@ return function(env)
 		agentrouter.responsesDefaults(record, request, body)
 		for key, value in pairs(record.params or {}) do body[key] = value end
 		for key, value in pairs(request.extra or {}) do body[key] = value end
+		-- Raw parameter overrides cannot smuggle the Chat-only field back in.
+		body.reasoning_effort = nil
 		if direct and body.model ~= record.model then error("Direct Responses model override must match the selected model", 0) end
 		local toolCeiling = openai.toolCeiling(record)
 		if type(body.tools) == "table" and #body.tools > toolCeiling then
@@ -618,7 +669,9 @@ return function(env)
 		local owns = handoff and handoff.owns or env.require("provider/sampling").owner(record)
 		local problem = registry.protocolProblem(record)
 		if problem then return nil, problem end
-		if not M.eligible(record) then return nil, "Responses is unavailable for this endpoint and model" end
+		local genericRoute = not M.eligible(record) and M.canTryToolEffortRoute(record)
+			and ((handoff and handoff.toolEffortFallback == true) or M.remembered(record))
+		if not M.eligible(record) and not genericRoute then return nil, "Responses is unavailable for this endpoint and model" end
 		request = util.copy(request or {})
 		handoff = handoff or {}
 		if request.onRetry then
@@ -627,7 +680,8 @@ return function(env)
 		end
 		local prepared, body = pcall(M.buildBody, record, request)
 		if not prepared then return nil, "Unable to prepare Responses request: " .. tostring(body) end
-		local url = M.endpointFor(record)
+		local function laneUrl() return M.endpointFor(record) or (genericRoute and registry.endpoint(record, "/responses") or nil) end
+		local url = laneUrl()
 		-- Share the live-verified desktop fingerprint with Chat, including stable
 		-- conversation affinity and explicit saved compatibility overrides.
 		local pool = registry.requestKeys(record)
@@ -667,7 +721,7 @@ return function(env)
 			})
 			if request.aborted and request.aborted() then return nil, "aborted" end
 			if not (res and res.terminal) and not http.terminal(err) and recovery.recover(res, err) then
-				scope, url = registry.compatibilityKey(record), M.endpointFor(record)
+				scope, url = registry.compatibilityKey(record), laneUrl()
 				return fire()
 			end
 			return res, err

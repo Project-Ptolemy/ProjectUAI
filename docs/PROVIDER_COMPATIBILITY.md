@@ -389,7 +389,7 @@ service does not expose it or the key cannot list models, manual ids remain usab
 | Google Gemini | `generativelanguage.googleapis.com/v1beta` | Native generateContent / streamGenerateContent | x-goog-api-key |
 | Azure AI Foundry | `<resource>.openai.azure.com/openai/v1` | Chat Completions | api-key |
 | Azure OpenAI (deployment path) | `<resource>.openai.azure.com/openai/deployments/<deployment>` | Chat Completions plus `api-version` | api-key |
-| OpenCode Zen | `opencode.ai/zen/v1` | Chat Completions; dedicated Responses lane when required | Bearer |
+| OpenCode Zen | `opencode.ai/zen/v1` | Chat Completions; Responses lane on protocol or tool/default-effort refusal when supported | Bearer |
 | OpenCode Go | `opencode.ai/inference/go/v1` | Model-specific Chat, Responses, Messages or Gemini | Bearer |
 
 The remaining presets cover OpenRouter, DeepSeek, Groq, Cerebras, Mistral,
@@ -457,6 +457,22 @@ whose HTTP implementation cannot offer that profile may still receive HTTP 429
 device transports. Current free Chat IDs stay on Chat even if older learned
 settings selected Responses. Historical Responses models retain their appropriate
 protocol; unsupported decision models are not claimed as Chat assistants.
+
+On any OpenAI-compatible Chat route, a model can answer HTTP 400 because function
+tools conflict with its default `reasoning_effort` (for example `hy4-flash-free`),
+which happens even when the client omitted `reasoning_effort`. Omitting the field
+cannot lift a server-side default, so UAI never applies or remembers a
+`reasoning_effort` field-drop repair for that refusal. When Responses is eligible
+for the connection and model (personal key or catalog-advertised Responses
+support, never public Chat-only authentication), UAI retries on the Responses
+lane and remembers the lane only after a successful reply. Other OpenAI-style
+gateways (not Cline or websocket sockets, and not models whose catalog declares
+`responses` unsupported) get one bounded probe to `<baseUrl>/responses` on this
+exact refusal only; ordinary Chat 400s never probe `/responses`, and the lane is
+pinned for later turns only if that Responses call succeeds. If Responses is
+ineligible or its fallback also fails, UAI returns one clear explanation instead
+of repeating doomed Chat Completions requests. Free-usage refusals remain
+terminal and never switch lanes.
 
 A complete explicit free-usage refusal preserves its status and detail and ends
 that attempt without same-route backoff, key rotation or a protocol retry.

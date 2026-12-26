@@ -210,6 +210,20 @@ return function(env)
 			end
 			rendering = false
 		end
+		function list.setVisible(visible)
+			if not alive then return end
+			list.visible = visible == true
+			list.root.Visible = list.visible
+			if not list.visible then
+				for _, row in ipairs(list.rows) do
+					row.button.instance.Visible = false
+					if row.chevronSlot then row.chevronSlot.Visible = false end
+					if row.closeSlot then row.closeSlot.Visible = false end
+				end
+			else
+				render()
+			end
+		end
 		function list.set(items, preserve)
 			if not alive then return end
 			list.items = items or {}

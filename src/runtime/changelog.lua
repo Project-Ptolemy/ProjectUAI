@@ -19,6 +19,34 @@ return function(env)
 	local CATEGORY_ORDER = { "added", "improved", "fixed" }
 	local ENTRIES = {
 		{
+			version = "4.2.5",
+			revision = "2026-12-26-relay-protocol-code-stability",
+			date = "December 26, 2026",
+			title = "Protocol, relay and Code workspace fixes",
+			highlights = "Fixes Chat Completions tool/reasoning_effort refusals, UAI Relay companion 599 submission errors, and Code workspace pane and file tree layout. Client and bridge update to 4.2.5.",
+			sections = {
+				{ category = "added", label = "Protocol and relay diagnostics", items = {
+					"The desktop bridge now includes a machine-readable inference_capacity code on 503 capacity refusals, and reports oversized request bodies as HTTP 413.",
+					"Relay submission shows bounded retry notices while waiting for local HTTP capacity or confirming an unacknowledged request instead of failing silently.",
+				} },
+				{ category = "fixed", label = "Provider and relay recovery", items = {
+					"Models or gateways that reject function tools with Chat Completions' default reasoning_effort now switch or probe the /v1/responses lane instead of failing with HTTP 400, and never drop or permanently disable reasoning_effort for it.",
+					"Fix repeated 599 submission errors from the UAI Relay companion app, which refuses new jobs when four are active. Capacity refusals now retry with backoff instead of failing after about two seconds, and this works with already-installed companion apps.",
+					"Relay submission checks for an accepted job by ID before re-POSTing an unacknowledged request and reports specific causes (companion capacity, update pause, stopped service or transport) instead of an unexplained 599.",
+					"When all four native WebSocket workers are busy, new requests return to HTTP fallback immediately instead of waiting on a busy socket slot.",
+				} },
+				{ category = "fixed", label = "Code workspace and chat activity", items = {
+					"Code panel layout recovers cleanly if a view fails to update instead of leaving overlapping full-size panes, and switching panels never shows Chat and Code at the same time.",
+					"The workspace file tree removes per-row delete buttons and keeps deletion in the toolbar, context menu and menu with confirmation. Toolbar buttons and hints fit without truncation.",
+					"Show failures in tool runs is now a bordered control with a failure count and open/hide state.",
+				} },
+				{ category = "improved", label = "Model catalog and release versions", items = {
+					"Refreshed bundled model lists and pricing from December 25 catalogs, including GPT-6.3 Astra, Claude Opus/Sonnet 5.6 and Gemini Helium traits, plus script header and Luau naming prompt rules, ship in their first client release since 4.2.2.",
+					"Client and Cowork bridge ship at 4.2.5. The Windows desktop launcher stays at 4.2.2 and Android companion at 3.7.2 because their native code is unchanged — no version-number-only app releases.",
+				} },
+			},
+		},
+		{
 			version = "4.2.2",
 			revision = "2026-12-08-workspace-refresh",
 			date = "December 8, 2026",

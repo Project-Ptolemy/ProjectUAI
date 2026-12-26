@@ -1,5 +1,48 @@
 # Changelog
 
+## 4.2.5 - Protocol, relay and Code workspace fixes
+
+December 26, 2026. Roblox client and Cowork bridge: **4.2.5**. The Windows desktop
+launcher stays at **4.2.2** (WPF shell unchanged; it loads the updated client
+script and updates the bridge independently) and the Android companion stays at
+**3.7.2** (version code 9, runtime unchanged). UI LIB remains **1.6.0**,
+embedding SDK **1.1.0**, relay protocol `2`.
+
+- Models and gateways that reject function tools alongside Chat Completions'
+  default `reasoning_effort` now retry on `/v1/responses` instead of failing
+  with HTTP 400: automatically on Responses-capable routes (OpenAI Responses
+  models, AgentRouter, OpenCode Zen/Go) and as a bounded probe on other
+  OpenAI-compatible gateways exposing `/responses` beside `/chat/completions`,
+  pinned for future turns only after a Responses reply succeeds. Dropping or
+  remembering `reasoning_effort` is never used for this refusal (the server
+  default cannot be removed that way).
+- Fix repeated 599 `Could not confirm relay submission` failures from the UAI
+  Relay companion app, which declines new jobs with HTTP 503 `at capacity; retry
+  shortly` once four jobs are active. Capacity refusals now retry with backoff
+  (up to 25s) instead of failing after about two seconds. Works over protocol `2`
+  with already-installed 3.7.2 companion apps. Also check whether the relay
+  already accepted an unacknowledged POST by ID before re-POSTing, handle local
+  HTTP slot contention patiently, and report specific companion or bridge causes
+  (capacity limit, update pause, stopped service, transport) instead of an
+  unexplained 599.
+- Surface nested relay error messages on 4xx refusals; the bridge reports
+  oversized request bodies as HTTP 413 and returns a machine-readable
+  `inference_capacity` code on 503 refusals.
+- Return to HTTP fallback immediately when all four native WebSocket workers
+  are busy instead of queueing the fifth socket request inside rate admission.
+- Recover Code panel layout cleanly when a view update fails and never show Chat
+  and Code at the same time when switching panels. Remove per-row delete buttons
+  from the workspace file tree (keeping confirmed deletion in the toolbar,
+  context menu and menu), fit toolbar buttons and hints without truncation, and
+  make **Show failures** in tool runs a bordered control with a failure count
+  and open/hide state.
+- Ship the refreshed December 25 model lists and pricing (including GPT-6.3
+  Astra, Claude Opus/Sonnet 5.6 and Gemini Helium traits) and script header /
+  Luau naming prompt rules from commits `6c2ef24` and `7234cdc` in their first
+  client release since 4.2.2.
+
+See [release notes](docs/RELEASE_4_2_5.md).
+
 ## 4.2.2 - Workspace refresh
 
 December 8, 2026. Client, bridge package and Windows desktop: **4.2.2**.
