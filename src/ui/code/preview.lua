@@ -5,8 +5,14 @@ return function(env)
 	local common = env.require("ui/code/common")
 	local metrics = env.require("ui/code/metrics")
 	local lexer = env.require("ui/code/highlight")
+	local limits = env.require("runtime/code_limits")
+	local codeText = env.require("runtime/code_text")
 	local M = {}
 	function M.new(parent, source, name)
+		if #source > limits.nativeText then
+			local notice = "-- Preview shortened: this source exceeds Roblox's text limit.\n"
+			source = notice .. source:sub(1, codeText.clamp(source, limits.nativeText - #notice + 1) - 1)
+		end
 		local scroll = P.scroll(parent, { name = name or "SourcePreview", bg = theme.color.codeSurface })
 		scroll.layout:Destroy(); scroll.instance.AutomaticCanvasSize = Enum.AutomaticSize.None; scroll.instance.ScrollingDirection = Enum.ScrollingDirection.XY
 		local field = P.field(scroll.instance, { name = "PreviewText", role = "mono", multiline = true, bare = true, text = source, padX = common.textInset() })

@@ -13,6 +13,7 @@ return function(env)
 	local caps = env.require("runtime/caps")
 	local clock = env.require("runtime/clock")
 	local util = env.require("runtime/util")
+	local limits = env.require("runtime/code_limits")
 	local common = env.require("ui/code/common")
 	local M = {}
 	function M.new(parent, options)
@@ -79,6 +80,21 @@ return function(env)
 				local item = sources.pin(document.sourceId, handle)
 				document.snapshotState = item and item.status or "expired"
 			end
+		end
+		-- Roblox rejects Text of 200,000 bytes or more. Show a read-only prefix of
+		-- longer scripts; the store keeps, runs and saves the complete source.
+		local truncated = false
+		local function showSource()
+			local source = document and document.source or ""
+			truncated = #source > limits.nativeText
+			ignore = true
+			box.TextEditable = document ~= nil and not document.readOnly and not truncated
+			box.Text = truncated and source:sub(1, codeText.clamp(source, limits.nativeText + 1) - 1) or source
+			ignore = false
+		end
+		local function replaceText(value)
+			if #value > limits.nativeText then env.require("ui/overlay").toast("This edit would exceed the editor's 199,999 byte limit", "warn"); return false end
+			box.Text = value; return true
 		end
 		local function colorHex(color) return string.format("#%02x%02x%02x", math.floor(color.R * 255 + 0.5), math.floor(color.G * 255 + 0.5), math.floor(color.B * 255 + 0.5)) end
 		local palette = {}; for _, key in ipairs({ "keyword", "string", "number", "comment", "call" }) do palette[key] = colorHex(theme.code[key]) end
@@ -244,6 +260,11 @@ return function(env)
 		local function checkSyntax()
 			if not handle.alive then return end
 			syntaxGeneration = syntaxGeneration + 1; local generation = syntaxGeneration
+			if truncated then
+				handle.syntax = "Read only · showing the first " .. #box.Text .. " of " .. #document.source .. " bytes"
+				if options.onStatus then options.onStatus(handle.syntax) end
+				return
+			end
 			if not handle.visible or not caps.exec then handle.syntax = "Syntax checking unavailable"; return end
 			handle.syntax = caps.exec and "Checking…" or "Syntax checking unavailable"
 			if options.onStatus then options.onStatus(handle.syntax) end
@@ -264,9 +285,10 @@ return function(env)
 			box.TextTransparency = #box.Text == 0 and 0 or 1
 			layer.Visible = #box.Text > 0
 			caretMovedAt = clock.ms()
-			if ignore or not document then return end
+			-- Signals can arrive after ignore clears; a prefix must never be saved.
+			if ignore or truncated or not document then return end
 			local updated, why = store.update(document.id, box.Text, { origin = "typing" })
-			if not updated then ignore = true; box.Text = document.source; ignore = false; env.require("ui/overlay").toast(why, "warn"); return end
+			if not updated then showSource(); env.require("ui/overlay").toast(why, "warn"); return end
 			queue(); checkSyntax()
 		end)
 		box.Focused:Connect(function() focused = true; caretMovedAt = clock.ms(); draw() end)
@@ -307,8 +329,8 @@ return function(env)
 			restoring = true; document = doc
 			pinSource()
 			local view = doc and util.copy(store.view(doc.id))
-			ignore = true; box.Text = doc and doc.source or ""; ignore = false
-			box.TextEditable = doc ~= nil and not doc.readOnly; box.PlaceholderText = doc and (doc.readOnly and "-- Empty read-only source" or "-- Write Luau here") or "Open a file or click New to start a script"
+			showSource()
+			box.PlaceholderText = doc and (doc.readOnly and "-- Empty read-only source" or "-- Write Luau here") or "Open a file or click New to start a script"
 			layout()
 			if view then
 				box.CursorPosition, box.SelectionStart = view.cursor or -1, view.selection or -1
@@ -334,6 +356,7 @@ return function(env)
 		end
 		function handle.transform(action)
 			if not document or document.readOnly then return nil, "Open an editable script first" end
+			if truncated then return nil, "This script is too large to edit here" end
 			local target = document
 			local source, cursor, anchor = env.require("runtime/code_transform").apply(document.source, action, box.CursorPosition, box.SelectionStart)
 			if not source then return nil, cursor end
@@ -347,7 +370,7 @@ return function(env)
 			if not document or type(query) ~= "string" or query == "" then return nil, "Enter a search" end
 			layout()
 			searchState.options, searchState.query = options or searchState.options, query
-			local result, why = codeText.search(document.source, query, searchState.options); if not result then return nil, why end
+			local result, why = codeText.search(box.Text, query, searchState.options); if not result then return nil, why end
 			searchState.items, searchState.total, searchState.complete = result.items, result.total, result.complete
 			local cursor = codeText.clamp(box.Text, box.CursorPosition > 0 and box.CursorPosition or store.view(document.id).cursor)
 			local current = backwards and #result.items or 1
@@ -363,10 +386,10 @@ return function(env)
 		end
 		function handle.matches() return { current = searchState.current, total = searchState.total, complete = searchState.complete ~= false } end
 		function handle.indent(outdent)
-			if not document or document.readOnly then return end
+			if not document or document.readOnly or truncated then return end
 			local cursor, selection = math.max(1, box.CursorPosition), box.SelectionStart
 			if not outdent and (selection < 1 or selection == cursor) then
-				box.Text = box.Text:sub(1, cursor - 1) .. "\t" .. box.Text:sub(cursor)
+				if not replaceText(box.Text:sub(1, cursor - 1) .. "\t" .. box.Text:sub(cursor)) then return end
 				box.CursorPosition, box.SelectionStart = cursor + 1, -1
 				queue(); return
 			end
@@ -382,7 +405,8 @@ return function(env)
 				if starts[i] <= cursor then cursorDelta = cursorDelta + delta end
 				if selection > 0 and starts[i] <= selection then selectionDelta = selectionDelta + delta end
 			end
-			box.Text = table.concat(lines, "\n"); box.CursorPosition = math.max(1, cursor + cursorDelta); box.SelectionStart = selection > 0 and math.max(1, selection + selectionDelta) or -1; queue()
+			if not replaceText(table.concat(lines, "\n")) then return end
+			box.CursorPosition = math.max(1, cursor + cursorDelta); box.SelectionStart = selection > 0 and math.max(1, selection + selectionDelta) or -1; queue()
 		end
 		function handle.position()
 			local offset, line = math.max(1, box.CursorPosition), 1
@@ -452,10 +476,10 @@ return function(env)
 			if not handle.alive then return end
 			local active = store.active()
 			if event.kind == "source_navigation" and active and event.documentId == active.id then handle.select(active, true); return end
-			if document and event.documentId == document.id and event.kind == "metadata" then pinSource(); box.TextEditable = not document.readOnly end
+			if document and event.documentId == document.id and event.kind == "metadata" then pinSource(); box.TextEditable = not document.readOnly and not truncated end
 			if not document or not active or document.id ~= active.id then handle.select(active)
-			elseif event.documentId == document.id and event.kind == "source" and event.origin ~= "typing" and box.Text ~= document.source then
-				local cursor, selection = box.CursorPosition, box.SelectionStart; ignore = true; box.Text = document.source; ignore = false
+			elseif event.documentId == document.id and event.kind == "source" and event.origin ~= "typing" and (truncated or box.Text ~= document.source) then
+				local cursor, selection = box.CursorPosition, box.SelectionStart; showSource()
 				box.CursorPosition, box.SelectionStart = math.min(cursor, #box.Text + 1), math.min(selection, #box.Text + 1); queue(); checkSyntax()
 			end
 		end)
