@@ -496,7 +496,8 @@
       const right = block ? left + block.offsetWidth : 0;
       stop.box = { left, right, top: stop.top, bottom: stop.bottom };
       const room = Math.max(left, eye.width - right);
-      const beside = room > eye.width * 0.3;
+      // Matches the stylesheet: narrower pages stack every scene above its slab.
+      const beside = !block || (window.innerWidth > 1023 && room > eye.width * 0.3);
       stop.beside = beside;
       if (beside) {
         const from = left > eye.width - right ? 0 : right;
