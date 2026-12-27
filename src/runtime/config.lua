@@ -55,6 +55,8 @@ return function(env)
 			sidebarCollapsed = false,
 			sidebarExpanded = false,
 			showActivity = true,
+			-- One-tap answers under a reply that ends by asking for one.
+			suggestReplies = true,
 			activityRange = "all",
 			-- Whether a minimized client still gets toasts when a turn finishes, fails
 			-- or is stopped. The launcher badge happens either way; this is only the
@@ -79,6 +81,8 @@ return function(env)
 			-- fresh install sees it once; the profile menu's Tutorial entry opens
 			-- it again whether the flag is set or not.
 			tutorial = { seen = false },
+			-- Which host the weak-host notice was shown for, and muted for.
+			hostNotice = { seen = "", muted = "" },
 		},
 		agent = {
 			maxTurns = 60,

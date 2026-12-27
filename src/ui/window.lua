@@ -53,8 +53,8 @@ return function(env)
 		local outline = P.stroke(root, theme.color.border)
 		env.require("ui/season").outline(outline, theme.color.border)
 
-		-- No entrance scale or delayed group fade: rapid hide/show is synchronous,
-		-- and native text, selection and input geometry stay at their actual size.
+		-- Showing and hiding slide past the bottom edge. There is no scale or group
+		-- fade, so native text, selection and input geometry stay at their actual size.
 
 		local handle = {
 			root = root,
@@ -80,11 +80,41 @@ return function(env)
 		local dragConnection, resizeConnection
 		local stopGestures = function() end
 
+		-- Motion --------------------------------------------------------------
+
+		-- The geometry a running move ends at. Anything that reads or changes the
+		-- window's place lands it first, so a half-finished frame is never saved,
+		-- dragged or resized from.
+		local landing
+		local function land()
+			P.rest(root)
+			if landing then root.Position, root.Size = landing.position, landing.size end
+			landing = nil
+		end
+		-- Plays from an earlier rectangle to the geometry the window has just been
+		-- given. The two may use different anchors, so the start is restated in the
+		-- final one.
+		local function moveFrom(position, size, anchor)
+			local final = { position = root.Position, size = root.Size }
+			local _, area = responsive.parentGeometry(parent)
+			local function start(axis)
+				local corner = position[axis].Scale * area[axis] + position[axis].Offset - anchor[axis] * size[axis].Offset
+				return corner - final.position[axis].Scale * area[axis] + root.AnchorPoint[axis] * size[axis].Offset
+			end
+			landing = final
+			root.Position = UDim2.new(final.position.X.Scale, start("X"), final.position.Y.Scale, start("Y"))
+			root.Size = size
+			P.animate(root, "slide", { Position = final.position, Size = final.size }, function()
+				if landing == final then landing = nil end
+			end)
+		end
+
 		-- Geometry ------------------------------------------------------------
 
 		local function saveGeometry()
 			if destroyed or not handle.visible or handle.maximised or responsive.mode == "tv"
 				or responsive.keyboardHeight > 0 then return end
+			land()
 			local key = geometryKey()
 			config.set(key .. ".width", math.floor(root.Size.X.Offset), { quiet = true })
 			config.set(key .. ".height", math.floor(root.Size.Y.Offset), { quiet = true })
@@ -122,6 +152,9 @@ return function(env)
 		function handle.layout(reason)
 			if destroyed then return end
 			stopGestures()
+			land()
+			-- Landing ends an exit too, so the exit can no longer hide the window itself.
+			if not handle.visible then root.Visible = false end
 			local geometry = responsive.geometry()
 			local mode = responsive.mode
 			if layoutMode ~= mode or layoutKey ~= geometryKey() then
@@ -230,6 +263,7 @@ return function(env)
 
 		function handle.setMinWidth(width)
 			minWidth = width
+			if landing then land() end
 			local bounds = responsive.usableRect(parent, theme.space.sm, false)
 			local wanted = math.min(minWidth, bounds.width)
 			if root.Size.X.Offset < wanted then
@@ -301,6 +335,7 @@ return function(env)
 			dragging, moved = true, false
 			dragInput = input
 			origin = input.Position
+			land()
 			startPosition = root.Position
 			dragConnection = input.Changed:Connect(function()
 				if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
@@ -308,8 +343,10 @@ return function(env)
 					dragInput = nil
 					if dragConnection then dragConnection:Disconnect(); dragConnection = nil end
 					if moved and input.UserInputState == Enum.UserInputState.End then
+						local from = root.Position
 						handle.snap()
 						persistGeometry()
+						if from ~= root.Position then moveFrom(from, root.Size, root.AnchorPoint) end
 					end
 				end
 			end)
@@ -420,7 +457,10 @@ return function(env)
 			resizing = true
 			resizeInput = input
 			resizeOrigin = input.Position
-			startSize = root.AbsoluteSize
+			-- A size set in this frame has not reached AbsoluteSize yet.
+			local settled = landing and landing.size
+			land()
+			startSize = settled and Vector2.new(settled.X.Offset, settled.Y.Offset) or root.AbsoluteSize
 			resizeConnection = input.Changed:Connect(function()
 				if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
 					resizing = false
@@ -471,7 +511,10 @@ return function(env)
 			-- entire interface a fifth of a second after the maximise animation.
 			config.set(geometryKey() .. ".maximised", handle.maximised, { quiet = true })
 			updateGrip()
+			land()
+			local position, size, anchor = root.Position, root.Size, root.AnchorPoint
 			handle.layout("maximise")
+			if handle.visible then moveFrom(position, size, anchor) end
 		end
 
 		function handle.toggleMaximised()
@@ -482,9 +525,12 @@ return function(env)
 
 		function handle.show()
 			if destroyed or handle.visible then return end
+			-- Reopened while it was still leaving: turn round where it is.
+			local leaving = root.Visible and root.Position.Y.Offset
 			handle.visible = true
 			handle.layout("show")
 			root.Visible = true
+			P.arrive(root, leaving and leaving - root.Position.Y.Offset or responsive.viewport.Y, 0, "windowEnter")
 			if handle.onShow then pcall(handle.onShow) end
 		end
 
@@ -497,7 +543,10 @@ return function(env)
 			if focused and focused:IsDescendantOf(root) then focused:ReleaseFocus() end
 			local selected = env.guisvc.SelectedObject
 			if selected and selected:IsDescendantOf(root) then env.guisvc.SelectedObject = nil end
-			root.Visible = false
+			land()
+			P.depart(root, responsive.viewport.Y, function()
+				if not handle.visible then root.Visible = false end
+			end, "windowExit")
 			if handle.onHide then pcall(handle.onHide) end
 		end
 

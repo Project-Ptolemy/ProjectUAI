@@ -22,6 +22,7 @@ return function(env)
 		{ id = "export", label = "Export conversation", detail = "Copy or save retained dialogue as Markdown", kind = "action" },
 		{ id = "focus", label = "Focus message", detail = "Return to your current composer draft", kind = "action" },
 		{ id = "shortcuts", label = "Keyboard shortcuts", detail = "Keys for commands, search, settings and focus", kind = "action" },
+		{ id = "host", label = "Check this host", detail = "Missing functions and what stops working without them", kind = "action" },
 		{ id = "tutorial", label = "Open Tutorial", detail = "Getting started and choosing a provider", kind = "action" },
 	}
 	function M.find(query, extra, limit)

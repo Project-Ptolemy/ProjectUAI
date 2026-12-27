@@ -116,8 +116,9 @@ case("the native counter is a static readout and hides unavailable measurements"
 	local message = f.env.require("ui/chat/message").agent(f.host, "Reply", 1, "fixture-model")
 	local label = assert(f.h.byName("RequestTokenRate", message.root))
 	check("an old message has no fabricated counter", label:IsA("TextLabel") and not label.Visible and label.Text == "")
-	check("narrow captions keep their units without competing with attribution", label.Parent == message.root
-		and label.TextWrapped and tostring(label.AutomaticSize) == "Enum.AutomaticSize.Y" and label.LayoutOrder == 3)
+	check("narrow captions keep their units without competing with attribution", label.Parent.Name == "ReplyFooter" and label.Parent.Parent == message.root
+		and tostring(label.AutomaticSize) == "Enum.AutomaticSize.X" and tostring(f.h.byName("ModelAttribution", message.root).TextTruncate) == "Enum.TextTruncate.AtEnd"
+		and label.Parent.LayoutOrder == 3)
 	message.finish("Finished reply", "fixture-model", 50, 2000)
 	check("completion paints the measured average in place", f.h.byName("RequestTokenRate", message.root) == label
 		and label.Visible and label.Text == "25.0 tk/s request avg")

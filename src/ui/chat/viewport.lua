@@ -182,6 +182,12 @@ return function(env)
 			item.measure = handle.root:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure)
 			item.remeasure = measure
 			measure()
+			-- New messages arrive; the same row drawn again after scrolling does not.
+			if item.enter then
+				item.enter = false
+				P.unveil(item.root, theme.color.canvas)
+				P.arrive(handle.root, theme.space.lg)
+			end
 			return true
 		end
 		local function pass()
@@ -252,7 +258,8 @@ return function(env)
 		function manager.add(parent, spec)
 			local width = math.max(1, parent.AbsoluteSize.X > 0 and parent.AbsoluteSize.X or frame.AbsoluteSize.X)
 			local estimate = type(spec.estimate) == "function" and spec.estimate(width) or spec.estimate
-			local item = { height = math.ceil(math.max(1, estimate or theme.text.body.height)), build = spec.build, fallback = spec.fallback }
+			local item = { height = math.ceil(math.max(1, estimate or theme.text.body.height)), build = spec.build, fallback = spec.fallback,
+				enter = spec.enter == true }
 			item.root = P.frame(parent, { name = spec.name or "TranscriptChunk", size = UDim2.new(1, 0, 0, item.height), layoutOrder = spec.order or 0 })
 			items[item.root] = item
 			invalidate()

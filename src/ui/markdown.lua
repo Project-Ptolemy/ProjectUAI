@@ -51,7 +51,7 @@ return function(env)
 	-- italic asterisk.
 	function M.inline(text)
 		text = tostring(text or "")
-		local codeColour = "#" .. theme.color.accentHot:ToHex()
+		local codeColour = "#" .. (theme.color.codeInline or theme.color.accentHot):ToHex()
 
 		-- Protect both code and backslash escapes before emphasis. Pick a sentinel
 		-- absent from the input so literal control characters cannot forge a slot.

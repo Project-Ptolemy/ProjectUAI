@@ -202,8 +202,9 @@ return function(env)
 			height = theme.size.controlLarge * 7, role = "mono" })
 		status = P.text(modal.content, { name = "VaultEditorStatus", text = "", role = "small", wrap = true, auto = "Y",
 			size = UDim2.new(1, 0, 0, 0), color = theme.color.textSecondary, layoutOrder = 4 })
+		local detailsOpen = false
 		P.button(modal.content, { name = "VaultNoteDetails", text = "Details and sources", variant = "ghost", size = "sm", layoutOrder = 5,
-			onClick = function(control) details.Visible = not details.Visible; control.setText(details.Visible and "Hide details" or "Details and sources") end })
+			onClick = function(control) detailsOpen = not detailsOpen; P.fold(details, detailsOpen); control.setText(detailsOpen and "Hide details" or "Details and sources") end })
 		details = P.column(modal.content, { name = "VaultNoteMetadata", auto = "Y", size = UDim2.new(1, 0, 0, 0),
 			gap = theme.space.sm, visible = false, layoutOrder = 6 })
 		choice(details, "VaultNoteKind", "Type", "kind", KINDS, 1)

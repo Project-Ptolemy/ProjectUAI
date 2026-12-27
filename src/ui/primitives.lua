@@ -15,27 +15,34 @@ return function(env)
 
 	-- Shared helpers ---------------------------------------------------------
 
-	-- One current transition per element. Repeated hover/focus changes retarget from
-	-- the rendered value instead of leaving competing tweens behind.
+	-- One current transition per element and kind. Repeated hover/focus changes
+	-- retarget from the rendered value instead of leaving competing tweens behind,
+	-- while a row that is sliding into place can still answer the pointer.
 	local transitions = setmetatable({}, { __mode = "k" })
+	local function kindOf(goals)
+		return (goals.Position or goals.Size or goals.Scale) and "geometry" or "paint"
+	end
+	local function release(state, playing)
+		if state.finished then state.finished:Disconnect() end
+		local previous = state.tween
+		state.finished, state.tween = nil, nil
+		if previous and playing then previous:Cancel() end
+	end
 
 	function P.animate(instance, motion, goals, onComplete)
-		local state = transitions[instance]
-		if not state then
-			state = {}
-			transitions[instance] = state
+		local kinds = transitions[instance]
+		if not kinds then
+			kinds = {}
+			transitions[instance] = kinds
 			instance.Destroying:Connect(function()
-				state.dead = true
-				if state.finished then state.finished:Disconnect() end
-				if state.tween then state.tween:Cancel() end
+				for _, state in pairs(kinds) do state.dead = true; release(state, true) end
 				transitions[instance] = nil
 			end)
 		end
-		if state.finished then state.finished:Disconnect() end
-		state.finished = nil
-		local previous = state.tween
-		state.tween = nil
-		if previous then previous:Cancel() end
+		local kind = kindOf(goals)
+		local state = kinds[kind] or {}
+		kinds[kind] = state
+		release(state, true)
 		if responsive.reduceMotion then
 			for property, value in pairs(goals) do instance[property] = value end
 			if onComplete then onComplete() end
@@ -45,13 +52,131 @@ return function(env)
 		state.tween = tween
 		state.finished = tween.Completed:Connect(function(playback)
 			if state.dead or state.tween ~= tween then return end
-			state.tween = nil
-			if state.finished then state.finished:Disconnect() end
-			state.finished = nil
+			release(state, false)
 			if playback ~= Enum.PlaybackState.Cancelled and onComplete then onComplete() end
 		end)
 		tween:Play()
 		return tween
+	end
+
+	-- Entrances and exits --------------------------------------------------------
+	--
+	-- Every surface moves with these, so a window, a page and a row share one pace.
+	-- They change position, or the height of a clipped column, and fade by drawing the
+	-- background over the content and clearing it. That needs no offscreen texture, so
+	-- text stays sharp and a long transcript costs nothing extra. Text is never scaled
+	-- except on small controls, and no layout is measured again on every frame.
+
+	-- Where a moving frame belongs. A second move starts from there, not midway.
+	local homes = setmetatable({}, { __mode = "k" })
+	function P.rest(instance)
+		local kinds = transitions[instance]
+		if kinds and kinds.geometry then release(kinds.geometry, true) end
+		if homes[instance] then instance.Position = homes[instance]; homes[instance] = nil end
+	end
+	function P.arrive(instance, y, x, motion)
+		P.rest(instance)
+		local home = instance.Position
+		homes[instance] = home
+		instance.Position = home + UDim2.fromOffset(x or 0, y or theme.space.sm)
+		P.animate(instance, motion or "enter", { Position = home }, function() homes[instance] = nil end)
+	end
+	function P.depart(instance, y, done, motion)
+		P.rest(instance)
+		local home = instance.Position
+		homes[instance] = home
+		P.animate(instance, motion or "exit", { Position = home + UDim2.fromOffset(0, y) }, function()
+			homes[instance] = nil
+			instance.Position = home
+			if done then done() end
+		end)
+	end
+
+	-- Fades content in from its own background. `parent` must be a plain frame: a list
+	-- layout would give the cover a row of its own. It never takes input.
+	function P.unveil(parent, color, props)
+		local old = parent:FindFirstChild("Veil")
+		if old then old:Destroy() end
+		if responsive.reduceMotion then return end
+		local veil = Instance.new("Frame", parent)
+		veil.Name, veil.BorderSizePixel, veil.BackgroundColor3 = "Veil", 0, color
+		veil.Active, veil.Selectable, veil.ZIndex = false, false, theme.z.raised + 1
+		veil.Position = props and props.position or UDim2.fromOffset(0, 0)
+		veil.Size = props and props.size or UDim2.fromScale(1, 1)
+		if props and props.radius then P.corner(veil, props.radius) end
+		P.animate(veil, "enter", { BackgroundTransparency = 1 }, function() veil:Destroy() end)
+	end
+
+	-- Glides what sits in `container` into place, `y` pixels from where it rests. It
+	-- moves the container's padding, so a card keeps the position its layout computes.
+	function P.glide(container, y, motion, leaving)
+		local pad = container:FindFirstChild("Glide") or Instance.new("UIPadding", container)
+		pad.Name = "Glide"
+		local function at(offset) return { PaddingTop = UDim.new(0, offset), PaddingBottom = UDim.new(0, -offset) } end
+		if not leaving then for property, value in pairs(at(y)) do pad[property] = value end end
+		P.animate(pad, motion or "enter", at(leaving and y or 0))
+	end
+
+	-- Carries a selected fill from one control to its neighbour. The mark starts over
+	-- `from`, drawn inside `to` and beneath its label, and is gone once it has landed.
+	function P.carry(from, to, color, radius)
+		if responsive.reduceMotion or from == to or not from.Parent then return end
+		local offset, size = from.AbsolutePosition - to.AbsolutePosition, from.AbsoluteSize
+		if size.X <= 0 or to.AbsoluteSize.X <= 0 then return end
+		local mark = Instance.new("Frame", to)
+		mark.Name, mark.BorderSizePixel, mark.BackgroundColor3 = "Carried", 0, color
+		mark.Active, mark.ZIndex = false, 0
+		mark.Position, mark.Size = UDim2.fromOffset(offset.X, offset.Y), UDim2.fromOffset(size.X, size.Y)
+		P.corner(mark, radius)
+		P.animate(mark, "enter", { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromScale(1, 1) }, function() mark:Destroy() end)
+	end
+
+	-- A small control that appears on its own, such as a suggested reply.
+	function P.pop(instance)
+		local scale = instance:FindFirstChild("PopScale") or Instance.new("UIScale", instance)
+		scale.Name, scale.Scale = "PopScale", 0.94
+		P.animate(scale, "enter", { Scale = 1 })
+	end
+
+	-- Opens or closes a column whose height comes from its contents. The column takes
+	-- its automatic height back afterwards, so later content is never cut off.
+	local folding = setmetatable({}, { __mode = "k" })
+	local function contentHeight(frame)
+		local layout = frame:FindFirstChildOfClass("UIListLayout")
+		local pad = frame:FindFirstChildOfClass("UIPadding")
+		local height = layout and layout.AbsoluteContentSize.Y or 0
+		if height > 0 and pad then height = height + pad.PaddingTop.Offset + pad.PaddingBottom.Offset end
+		return height
+	end
+	function P.setFolded(frame, folded)
+		local state = folding[frame]
+		if state then
+			folding[frame] = nil
+			P.rest(frame)
+			frame.ClipsDescendants, frame.AutomaticSize, frame.Size = state.clip, Enum.AutomaticSize.Y, state.size
+		end
+		frame.Visible = not folded
+	end
+	function P.fold(frame, open, done)
+		P.setFolded(frame, false)
+		local function finish()
+			P.setFolded(frame, not open)
+			if done then done() end
+		end
+		if responsive.reduceMotion then finish(); return end
+		local state = { clip = frame.ClipsDescendants, size = frame.Size }
+		folding[frame] = state
+		local width = frame.Size.X
+		local function sized(height) return UDim2.new(width.Scale, width.Offset, 0, height) end
+		local start = open and 0 or frame.AbsoluteSize.Y
+		frame.ClipsDescendants, frame.AutomaticSize, frame.Size = true, Enum.AutomaticSize.None, sized(start)
+		if not open then P.animate(frame, "exit", { Size = sized(0) }, finish); return end
+		-- New content is laid out on the next frame; only then is its height known.
+		env.require("runtime/clock").delay(0, function()
+			if folding[frame] ~= state or not frame.Parent then return end
+			local height = contentHeight(frame)
+			if height <= 0 then finish() else P.animate(frame, "enter", { Size = sized(height) }, finish) end
+		end)
 	end
 
 	function P.corner(instance, radius)

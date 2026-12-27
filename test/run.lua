@@ -167,6 +167,10 @@ local function bootWith(opts)
 	if not handle then error("boot failed: " .. tostring(err), 0) end
 	harness.settle(1)
 	authenticate(harness, handle)
+	-- The harness lacks several executor functions; test/host_notice.lua covers that.
+	-- After sign-in, because unlocking loads the saved settings.
+	local hostCheck = handle.env.require("runtime/host_check")
+	hostCheck.mute(hostCheck.assess())
 
 	-- Most scenarios deliberately choose their own endpoint or an empty setup.
 	-- Keep the real first-run default only in tests that request it explicitly.
@@ -443,7 +447,7 @@ scenario("the loop runs tools and answers", function()
 	check("the tool result is addressed to its call", toolMessage.tool_call_id, "call_1")
 
 	local screen = harness.textOf()
-	contains("the transcript shows the tool", screen, "game_info")
+	contains("the transcript names the tool in plain words", screen, "Read game details")
 	contains("the transcript shows the answer", screen, "Mock Place")
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
@@ -1711,7 +1715,7 @@ scenario("a subagent reports back without filling the parent context", function(
 	contains("the report is readable before opening child execution", harness.byName("ReportText", child).Text, "one player")
 	harness.click(harness.byName("SubagentHeader", child))
 	local shown = harness.textOf(child)
-	contains("showing which tool the child ran", shown, "players_list")
+	contains("showing which tool the child ran", shown, "Listed players")
 	contains("and the task it was given", shown, "count the players")
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
@@ -5071,7 +5075,7 @@ scenario("a bullet sits on the line it belongs to, and output has room", functio
 	check("in the same line height as the item", marker.LineHeight, theme.text.body.line)
 	check("top-aligned", nameOf(marker.TextYAlignment), "Top")
 	check("inside a box one line tall", marker.Size.Y.Offset, theme.text.body.height)
-	check("and it is the middle dot, which every family has", marker.Text, "\194\183")
+	check("and it is a plain bullet", marker.Text, "\226\128\162")
 
 	-- The item's own label has to match on all three or the construction means nothing.
 	local item = nil
@@ -5571,20 +5575,17 @@ scenario("each turn says who said it, and the reply says with what", function()
 
 	local user = harness.byName("User")
 	truthy("the question rendered", user ~= nil)
-	local userByline = harness.byName("Byline", user)
-	truthy("with a byline", userByline ~= nil, harness.dump(user))
-	-- The display name, because that is what the person sees everywhere else in the game.
-	contains("naming the person at this client", harness.textOf(userByline), "TestPlayer")
+	-- The side it sits on says who sent it; the time waits for the pointer.
+	truthy("a sent message keeps its time", harness.byName("SentAt", user) ~= nil, harness.dump(user))
+	check("which stays out of a conversation at rest", harness.byName("SentAt", user).Visible, false)
+	user:FindFirstChild("Content").MouseEnter:Fire()
+	check("and appears under the pointer", harness.byName("SentAt", user).Visible, true)
+	user:FindFirstChild("Content").MouseLeave:Fire()
 
 	local agent = harness.byName("Agent")
 	truthy("the reply rendered", agent ~= nil)
-	local agentByline = harness.byName("Byline", agent)
-	truthy("with a byline of its own", agentByline ~= nil, harness.dump(agent))
-	-- The role distinguishes a reply from a user or a tool, while the model remains
-	-- explicit because providers can change between turns.
-	local speaker = harness.byName("Speaker", agentByline)
-	check("naming the role that answered", speaker and speaker.Text, "Assistant")
-	check("separate model attribution", harness.byName("ModelAttribution", agentByline).Text, "claude-opus-5")
+	-- The model stays explicit because providers can change between turns.
+	check("the reply names its model underneath", harness.byName("ModelAttribution", harness.byName("ReplyFooter", agent)).Text, "claude-opus-5")
 
 	answeredModel = "some/resolved-model"
 	truthy("changing the selected model succeeds", handle.providers.setModel(handle.providers.active().id, "some/other-model"))

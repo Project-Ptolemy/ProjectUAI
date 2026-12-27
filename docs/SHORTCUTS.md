@@ -13,6 +13,10 @@ Search results do not run model inference.
 | Ctrl+L | Open Chat and focus the current message composer |
 | Ctrl+Shift+O | Open the conversation outline |
 | Ctrl+Up / Ctrl+Down | Read the previous / next prompt |
+| Up in an empty message box | Edit your last message |
+| / in an empty message box | Show message commands |
+| @ in a message | Name a player, object, file or note |
+| Up / Down, Enter or Tab in suggestions | Choose a suggestion |
 | Up / Down in command search | Select the previous / next result |
 | Enter in command search | Open the selected result |
 | Escape | Dismiss the current dialog or menu |

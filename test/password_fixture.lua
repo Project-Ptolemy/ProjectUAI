@@ -17,4 +17,8 @@ return function(harness, client)
 	harness.settle(1)
 	assert(result and result[1], result and result[2] or "fixture password setup did not finish")
 	assert(client.config.vaultStatus().ready, "fixture authentication did not release access")
+	-- The harness is a weak host by design; test/host_notice.lua covers the notice.
+	-- After sign-in, because unlocking loads the saved settings.
+	local hostCheck = client.env.require("runtime/host_check")
+	hostCheck.mute(hostCheck.assess())
 end

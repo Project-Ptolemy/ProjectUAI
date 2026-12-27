@@ -129,6 +129,43 @@ scenario("mobile header separates window controls from move and resize gestures"
 	healthy(h)
 end)
 
+scenario("the phone sidebar opens on conversations and keeps its controls in one row", function()
+	local h, app = boot(true, 844, 390)
+	local sessions, sidebar = app.sessions, h.byName("Sidebar", app.app.window.root)
+	local first = sessions.current()
+	first.rename("A conversation with a fairly long name")
+	local second = sessions.newThread()
+	app.app.openSession(second.id)
+	h.settle(1)
+	local nav, needed = h.byName("TopNav", sidebar), 0
+	for _, child in ipairs(nav:GetChildren()) do
+		if child:IsA("GuiButton") then needed = needed + child.AbsoluteSize.X + app.env.require("ui/theme").space.xxs end
+	end
+	check("the top controls fit one row", needed <= nav.AbsoluteSize.X and not h.byName("Nav_sidebar", nav))
+	local rows = h.byName("WorkspaceRows", sidebar)
+	check("tool rows start folded", not rows.Visible)
+	h.click(h.byName("More", sidebar)); h.settle(0.5)
+	check("Workspace reveals every tool row", rows.Visible and h.byName("Settings", rows) and h.byName("NavRow_logs", rows))
+	h.click(h.byName("More", sidebar)); h.settle(0.5)
+	check("and folds them again", not rows.Visible)
+	local other
+	for _, row in ipairs(h.byName("HistoryList", sidebar):GetDescendants()) do
+		if row.Name == "SessionRow" and not h.byName("SessionMenu", row) then other = row end
+	end
+	check("other conversations give their width to the title", other and not h.byName("IconSlot", other))
+	local states, overlay = h.sandbox.Enum.UserInputState, app.env.require("ui/overlay")
+	other.TouchLongPress:Fire({}, states.Begin)
+	other.Activated:Fire()
+	other.TouchLongPress:Fire({}, states.End)
+	h.settle(0.3)
+	check("holding one opens its menu", h.byName("Option_rename", overlay.open[#overlay.open].card) ~= nil)
+	check("without switching to it", sessions.activeId == second.id)
+	overlay.open[#overlay.open].close(); h.settle(0.3)
+	h.click(other); h.settle(0.5)
+	check("and a tap still opens it", sessions.activeId == first.id)
+	healthy(h)
+end)
+
 scenario("mobile expansion, keyboard and rotation preserve size and draft", function()
 	local h, app = boot(true, 844, 390)
 	local window, composer = app.app.window, app.app.chatPanel.composer

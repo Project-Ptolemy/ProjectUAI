@@ -27,6 +27,18 @@ APK and pair again. Later versions update themselves as before.
 - **Continue** on the newest failed or stopped reply, in the Roblox client and the
   bridge. It sends straight away and leaves an unfinished draft alone. In the Roblox
   client, failures also offer **Change model** and **Get help**.
+- **Edit, retry and branch** in the Roblox client. Editing or retrying replaces that
+  message and what followed it, with a confirmation when later messages would go.
+  Branching copies the conversation up to that point and leaves the original alone.
+  Changes already made in the game are not undone.
+- Copy, Retry, Quote and **Retry with another model** under replies, **Open in Code**
+  on Lua blocks, and buttons for the answers a reply asks for (`ui.suggestReplies`).
+- `/` commands and `@` mentions in the message box: players, game objects, workspace
+  files and saved notes. Up in an empty box edits the last message.
+- **Host check**: a weak host gets a notice naming the missing functions, such as
+  `hookfunction`, what stops working, and advice to switch. It shows in full once per
+  host, then as a short reminder that can be turned off. **Check this host** in Find a
+  command and Settings > Window shows the same list.
 - Syntax colours for Lua, JavaScript, Python, shell and JSON in bridge replies, plus
   nested and task lists, multi-line quotes, rules and strikethrough.
 
@@ -41,6 +53,28 @@ APK and pair again. Later versions update themselves as before.
 - The desktop app has a new title bar, icon navigation, status card and controls.
 - UAI Relay has live status indicators, bordered cards, whole-row expanders and a
   new icon.
+- The chat is redesigned around its text: your messages are right-aligned bubbles, each
+  turn's work is one quiet line, and a reply ends with one small row for its actions,
+  model and speed. Times and message actions appear when you point at a message.
+- Messages, plan and message box share one side margin, and lists, headings and the `/`
+  menu are spaced evenly.
+- Stronger agent instructions: own the outcome, verify effects in the game, debug from
+  evidence, read less and batch more. The agent is told which functions the host lacks.
+- Permission requests say in plain words what will happen, show short values as lines
+  and how many more are waiting. Closing one refuses that call only, and never saves
+  "Remember this answer".
+- Questions from the agent are set as readable text, and an empty Send no longer
+  dismisses them.
+- The phone sidebar opens on your conversations: one row of controls, the tools folded
+  under **Workspace**, and full-width names. Hold a conversation for its menu. The jump
+  button no longer covers the buttons under a reply.
+- Micro-goals keep Start and Complete on each task and move the rest into **More**.
+  Tasks to finish first are picked by name instead of by ID.
+- Tool activity reads in plain words with a live current step and a summary of the
+  turn. Attached files show as names.
+- Motion across the whole client: the window, sidebar, panels, settings pages, Code
+  tabs, menus, dialogs, folders, tool details and new messages move into place with
+  shared timings.
 - The Roblox client on phones uses larger text and touch targets, fills more of the
   screen, and opens clear of Roblox's own top buttons.
 

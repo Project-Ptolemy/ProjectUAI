@@ -69,7 +69,7 @@ return function(env)
 			auto = "Y", size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 2 })
 		local relayDetail = P.text(relayCard, {
 			name = "RelayStatusDetail", text = "", role = "caption", color = theme.color.textTertiary,
-			wrap = true, auto = "Y", layoutOrder = 4 })
+			padding = { left = theme.size.dot + theme.space.sm }, wrap = true, auto = "Y", layoutOrder = 4 })
 		relayDetail.Size = UDim2.new(1, 0, 0, 0)
 		local function describeRelay()
 			local status = relayLink.status()

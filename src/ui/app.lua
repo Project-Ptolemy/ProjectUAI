@@ -260,6 +260,7 @@ return function(env)
 			["ui.showToolDetail"] = true,
 			["ui.showToolCode"] = true,
 			["ui.showActivity"] = true,
+			["ui.suggestReplies"] = true,
 		}
 		local rebuildForView, cancelViewRebuild = clock.debounce(function()
 			M.rebuild("view setting")
@@ -391,6 +392,7 @@ return function(env)
 		-- The tutorial owns its pending display and screen-destruction listener.
 		-- It waits for a visible, available window after the boot indicator leaves.
 		dispose.add(env.require("ui/tutorial").firstRun(M), "intro tour")
+		dispose.add(env.require("ui/host_notice").watch(M), "host notice")
 
 		log.info("app", "interface mounted in " .. tostring(container.Name) .. " as " .. responsive.mode)
 		return M
@@ -737,7 +739,10 @@ return function(env)
 			for _, layer in ipairs(M.weather or {}) do layer.setRunning(false) end
 			local panel = M.panels and M.panels[M.panel]; if panel and panel.setVisible then panel.setVisible(false) end
 			if responsive.isMobile() then
-				if M.launcher then M.launcher.Visible = not credentialAccessRequired() and not M.suppressInitialShow end
+				if M.launcher then
+					M.launcher.Visible = not credentialAccessRequired() and not M.suppressInitialShow
+					if M.launcher.Visible then P.pop(M.launcher) end
+				end
 				pcall(function()
 					local field = env.uis:GetFocusedTextBox()
 					if field and field:IsDescendantOf(M.window.root) then field:ReleaseFocus() end
@@ -761,17 +766,40 @@ return function(env)
 
 	-- Keep the original desktop panes mounted at every handheld size. Only an
 	-- explicit sidebar toggle hides it; rotation never replaces the composition.
-	function M.layoutNavigation()
+	-- `animated` is for the toggle itself. The conversation is measured once at its
+	-- final width and then only moves; the sidebar slides past the window's edge.
+	function M.layoutNavigation(animated)
 		if not M.window or not M.mainHolder then return end
 		local shown = M.sidebarVisible()
 		M.window.setMinWidth((shown and theme.size.sidebar or 0) + theme.size.modalMin + theme.space.xl * 2)
 		local offset = shown and theme.size.sidebar + theme.stroke.hair or 0
+		local width = theme.size.sidebar
+		local from = M.mainHolder.Position.X.Offset
+		for _, part in ipairs({ M.sideHolder, M.sideDivider, M.mainHolder, M.window.header }) do P.rest(part) end
+		M.sideHolder.Position = UDim2.fromOffset(0, 0)
 		M.sideHolder.Visible = shown
 		M.sideDivider.Visible = shown
 		M.mainHolder.Position = UDim2.fromOffset(offset, 0)
 		M.mainHolder.Size = UDim2.new(1, -offset, 1, 0)
-		M.window.header.Position = UDim2.fromOffset(offset, 0)
-		M.window.header.Size = UDim2.new(1, -offset, 0, M.window.headerHeight)
+		local header, side = M.window.header, M.sideHolder
+		local place, size = UDim2.fromOffset(offset, 0), UDim2.new(1, -offset, 0, M.window.headerHeight)
+		if animated and from ~= offset then
+			local travel = from - offset
+			P.arrive(M.mainHolder, 0, travel)
+			-- The header holds the window's own buttons, which stay against its right edge.
+			header.Position, header.Size = UDim2.fromOffset(from, 0), UDim2.new(1, -from, 0, M.window.headerHeight)
+			P.animate(header, "enter", { Position = place, Size = size })
+			if shown then
+				P.arrive(side, 0, travel)
+				P.arrive(M.sideDivider, 0, travel)
+			else
+				side.Visible = true
+				side.Position = UDim2.fromOffset(from - width - theme.stroke.hair, 0)
+				P.animate(side, "enter", { Position = UDim2.fromOffset(-width, 0) }, function()
+					side.Visible, side.Position = false, UDim2.fromOffset(0, 0)
+				end)
+			end
+		else header.Position, header.Size = place, size end
 		if M.navMenu then M.navMenu.instance.Visible = not shown end
 		if M.navCollapse then
 			M.navCollapse.instance.Visible = responsive.isMobile() or responsive.mode == "window"
@@ -946,7 +974,7 @@ return function(env)
 	function M.toggleSidebar()
 		local collapsed = config.get("ui.sidebarCollapsed", false) == true
 		config.set("ui.sidebarCollapsed", not collapsed, { quiet = true })
-		M.layoutNavigation()
+		M.layoutNavigation(true)
 	end
 
 	function M.buildBody()
@@ -1034,9 +1062,15 @@ return function(env)
 			layoutOrder = 2,
 		})
 
+		-- One set of message actions for the transcript, the composer and the keyboard.
+		panel.actions = env.require("ui/chat/actions").new({
+			insert = function(text) if panel.composer then panel.composer.insert(text) end end,
+			onModel = function() env.require("ui/chat/composer").providerMenu(nil, panel.composer) end,
+		})
 		if env.onMountPhase then env.onMountPhase("building the transcript") end
 		panel.view = env.require("ui/chat/view").new(middle, {
 			visible = M.window and M.window.visible and M.panel == "chat",
+			actions = panel.actions,
 			onInsert = function(text) if panel.composer then panel.composer.insert(text) end end,
 			-- Sent on its own: whatever is being written in the composer stays there.
 			onContinue = function()
@@ -1050,6 +1084,8 @@ return function(env)
 		if env.onMountPhase then env.onMountPhase("building the composer") end
 		panel.composer = env.require("ui/chat/composer").new(column, {
 			layoutOrder = 3,
+			actions = panel.actions,
+			placeholder = not responsive.isMobile() and "Message UAI, / for commands, @ to mention" or nil,
 			onRefresh = function() panel.view.refresh() end,
 			onSend = function(text, files)
 				local session = sessions.current()
@@ -1177,6 +1213,11 @@ return function(env)
 		-- drawn on top of each other, then publish M.panel before callbacks read it.
 		for key, panel in pairs(M.panels or {}) do
 			if panel.root then panel.root.Visible = (key == id) end
+		end
+		-- The chosen panel settles into place.
+		if M.panel ~= id and M.window and M.window.visible then
+			P.unveil(M.body, theme.color.canvas, { radius = theme.radius.xl })
+			P.arrive(M.panels[id].root, theme.space.lg)
 		end
 		M.panel = id
 		local failedTarget = false
@@ -1322,7 +1363,10 @@ return function(env)
 			local record = providers.active()
 			if record then
 				local model = util.trim(tostring(record.model or ""))
-				parts[#parts + 1] = model ~= "" and (record.label .. "  " .. model) or record.label
+				-- In a conversation the message box names the model already.
+				if M.panel ~= "chat" then
+					parts[#parts + 1] = model ~= "" and (record.label .. "  " .. model) or record.label
+				end
 			else
 				parts[#parts + 1] = "no provider"
 			end

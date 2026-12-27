@@ -24,23 +24,15 @@ return function(env)
 		P.text(group, { name = "DeadlineRecoveryAdvice", text = "Review the last reply and any completed actions before sending again. "
 			.. "A timeout does not confirm that the provider stopped working. Request wait settings can help with short client limits; host limits still apply.",
 			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y", layoutOrder = 1 })
-		P.button(group, { name = "DeadlineRequestSettings", text = "Review request wait", variant = "secondary", size = "sm", layoutOrder = 2,
+		local row = P.row(group, { name = "DeadlineActions", size = UDim2.new(1, 0, 0, 0), auto = "Y", wrap = true,
+			gap = theme.space.xs, layoutOrder = 2 })
+		P.button(row, { name = "DeadlineRequestSettings", text = "Review request wait", variant = "secondary", size = "sm", layoutOrder = 1,
 			onClick = function()
 				local dialog = env.require("ui/app").showSettingsDialog("agent")
 				if dialog and dialog.reveal then dialog.reveal("agent", "agent.requestTimeout") end
 			end })
-		local button = P.rowButton(group, { name = "DeadlineHelp", vertical = true,
-			size = UDim2.new(1, 0, 0, 0), auto = "Y", layoutOrder = 3,
-			bg = theme.color.surfaceRaised, bgHover = theme.color.surfaceHover,
-			radius = theme.radius.md,
-			padding = theme.space.sm, gap = theme.space.xxs,
+		local button = P.button(row, { name = "DeadlineHelp", text = "Discord tutorial", variant = "ghost", size = "sm", layoutOrder = 2,
 			onClick = function() env.require("ui/community").open() end })
-		P.text(button.row, { name = "DeadlineHelpTitle", text = "Join our Discord for a tutorial on fixing this",
-			role = "label", color = theme.color.text, wrap = true, auto = "Y",
-			size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
-		P.text(button.row, { name = "DeadlineHelpAction", text = "Open the official Project UAI invite",
-			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y",
-			size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
 		button.container = group
 		return button
 	end

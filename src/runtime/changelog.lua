@@ -20,10 +20,10 @@ return function(env)
 	local ENTRIES = {
 		{
 			version = "4.3.5",
-			revision = "2026-12-27-one-version-one-design",
+			revision = "2026-12-27-chat-redesign",
 			date = "December 27, 2026",
 			title = "One version, one design",
-			highlights = "Fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
+			highlights = "Fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, lets you edit, retry and branch any message, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
 			sections = {
 				{ category = "improved", label = "Using UAI Relay on Android?", items = {
 					"Reinstall it once to get this version: uninstall the old UAI Relay, install UAI-Relay-4.3.5.apk from the 4.3.5 GitHub release, then pair again. The new app is signed with a new key, so the old one cannot update itself.",
@@ -32,8 +32,41 @@ return function(env)
 					"Continue appears on the newest failed or stopped reply. It sends straight away and leaves an unfinished draft alone.",
 					"A failed reply also offers Change model and Get help, and its text no longer shows internal status codes or repeats the Discord link.",
 				} },
+				{ category = "added", label = "Edit, retry and branch", items = {
+					"Edit a message you sent and the reply is written again. Retry answers it again as it is, or with another model. Changes already made in the game are not undone.",
+					"Branch opens a copy of the conversation from any message, so you can try another way and keep the original.",
+					"Replies have Copy, Retry and Quote under them, and Lua code has Open in Code.",
+					"When a reply ends with a question or a list of options, the answers appear as buttons. Turn this off in Settings > General > Suggest replies.",
+				} },
+				{ category = "added", label = "Faster messages", items = {
+					"Type / for commands such as /retry, /branch, /model, /compact and /export.",
+					"Type @ to name a player, an object in the game, a workspace file or a saved note.",
+					"Press Up in an empty message box to edit your last message.",
+				} },
+				{ category = "added", label = "Host check", items = {
+					"If your host is missing functions such as hookfunction, UAI names them, says what will not work, and suggests switching. Open it any time with Check this host in Find a command.",
+				} },
+				{ category = "improved", label = "Agent", items = {
+					"The agent's instructions push it to finish the job, check the effect in the game, look things up once and write scripts that survive respawns and repeat runs. It is also told which functions your host lacks.",
+				} },
+				{ category = "improved", label = "Conversation", items = {
+					"Your messages are bubbles on the right that fit their text, and the work behind a reply is one quiet line. Point at a message for its time and actions.",
+					"Activity says what is happening in plain words, such as Reading a file, and sums up the turn when it ends. Tool names are in the details.",
+					"Files you attach show as names on your message instead of their full contents.",
+				} },
+				{ category = "improved", label = "Permissions and questions", items = {
+					"Permission requests say in plain words what will happen and how many more are waiting. Closing one refuses that call only and never saves the answer.",
+					"A question from the agent is now the main text of its window, and pressing Send with nothing written no longer dismisses it.",
+				} },
+				{ category = "improved", label = "Micro-goals", items = {
+					"Each task shows Start and Complete, with everything else under More. Pick the tasks to finish first by name instead of typing IDs.",
+				} },
+				{ category = "improved", label = "Motion", items = {
+					"The window, sidebar, panels, settings pages, Code tabs, menus, dialogs, folders and new messages now move into place, all at the same pace.",
+				} },
 				{ category = "improved", label = "Phones", items = {
 					"Text and touch targets are larger, and the window uses more of the screen.",
+					"The sidebar opens on your conversations, with one row of controls, full-width names and the tools folded under Workspace. Hold a conversation for its menu.",
 					"The window opens clear of Roblox's own top buttons, so its header is always reachable.",
 				} },
 				{ category = "improved", label = "Bridge, desktop app and UAI Relay", items = {

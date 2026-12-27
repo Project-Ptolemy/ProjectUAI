@@ -121,7 +121,14 @@ return function(env)
 	local attachedId, detach = nil, nil
 
 	local function enqueue(payload)
-		if type(payload) ~= "table" or not FORWARD[payload.kind] then return end
+		if type(payload) ~= "table" then return end
+		if payload.kind == "rewound" then
+			-- Replaced messages cannot be withdrawn one by one; send what is left.
+			local session = env.require("agent/session").get(attachedId)
+			if session then snapshotPending, queue = snapshotOf(session), {} end
+			return
+		end
+		if not FORWARD[payload.kind] then return end
 		local entry = scrubEvent(payload)
 		entry.sessionId = payload.sessionId or attachedId
 		queue[#queue + 1] = entry

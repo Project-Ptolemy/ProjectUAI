@@ -166,7 +166,15 @@ return function(env)
 			for index, section in ipairs({ { "overview", "Overview" }, { "tools", "Tools" }, { "task", "Task & access" } }) do
 				local id = section[1]
 				tabButtons[id] = P.button(tabs, { name = "AgentTab_" .. id, text = section[2], size = "sm", variant = id == monitor.section and "secondary" or "ghost", layoutOrder = index,
-					onClick = function() monitor.section = id; monitor.update(); modal.scroll.instance.CanvasPosition = Vector2.new(0, 0) end })
+					onClick = function()
+						if monitor.section ~= id then
+							local scroll = modal.scroll.instance
+							P.rest(scroll)
+							P.unveil(modal.card, theme.color.surface, { position = scroll.Position, size = scroll.Size })
+							P.arrive(scroll, theme.space.md)
+						end
+						monitor.section = id; monitor.update(); modal.scroll.instance.CanvasPosition = Vector2.new(0, 0)
+					end })
 			end
 			-- Plain sections: the dialog is already the card they would sit in.
 			local function section(name, order, gap)

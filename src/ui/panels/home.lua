@@ -440,14 +440,17 @@ return function(env)
 			layoutOrder = 6,
 		})
 		card.Visible = false
+		local cardOpen = false
 		P.button(holder, {
 			name = "ToggleActivity", text = "Your activity", icon = "chevron", iconDirection = "down",
 			variant = "ghost", size = "sm", layoutOrder = 5,
 			onClick = function(button)
-				card.Visible = not card.Visible
-				button.setText(card.Visible and "Hide activity" or "Your activity")
+				local shown = not cardOpen
+				cardOpen = shown
+				P.fold(card, shown)
+				button.setText(shown and "Hide activity" or "Your activity")
 				local chevron = button.instance:FindFirstChild("IconSlot", true)
-				if chevron then P.animate(chevron, "slide", { Rotation = card.Visible and 180 or 0 }) end
+				if chevron then P.animate(chevron, "slide", { Rotation = shown and 180 or 0 }) end
 			end,
 		})
 

@@ -15,7 +15,7 @@ return function(env)
 		local root = P.frame(parent, { name = "PromptNavigator", size = UDim2.new(1, 0, 0, height),
 			bg = theme.color.canvas, visible = false, zIndex = theme.z.raised })
 		local row = P.row(root, { name = "PromptControls", size = UDim2.fromScale(1, 1), gap = theme.space.xxs,
-			padding = { left = theme.space.sm, right = theme.space.sm } })
+			padding = { left = theme.space.page - theme.space.sm, right = theme.space.page - theme.space.sm } })
 		local current = P.rowButton(row, { name = "CurrentPrompt", size = UDim2.new(0, 0, 0, control), flex = "Fill",
 			gap = theme.space.sm, padding = { x = theme.space.sm }, layoutOrder = 1,
 			onClick = function() props.onCurrent() end })
@@ -35,7 +35,7 @@ return function(env)
 		-- The rule under the bar doubles as progress through the conversation.
 		local track = P.frame(root, { name = "ReadingTrack", size = UDim2.new(1, 0, 0, theme.stroke.hair),
 			anchor = Vector2.new(0, 1), position = UDim2.fromScale(0, 1), bg = theme.color.borderSubtle })
-		local fill = P.frame(track, { name = "ReadingProgress", size = UDim2.fromScale(0, 1), bg = theme.color.borderStrong })
+		local fill = P.frame(track, { name = "ReadingProgress", size = UDim2.fromScale(0, 1), bg = theme.color.border })
 
 		local handle = { root = root, height = height, visible = false }
 		local shown, progress = {}, nil

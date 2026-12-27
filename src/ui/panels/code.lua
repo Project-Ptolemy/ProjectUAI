@@ -430,12 +430,18 @@ return function(env)
 		navigate = function(id)
 			local known = false; for _, item in ipairs(destinations) do if item.id == id then known = true; break end end
 			if not known then return end
+			local moved = store.workspace.destination ~= id
 			store.preference("destination", id)
 			clearBlockedViews()
 			if views["Large source"] and (not store.workspace.sourceId or views["Large source"].sourceId ~= store.workspace.sourceId) then
 				destroyView("Large source")
 			end
 			layout(); sync()
+			local host = containers[id]
+			if moved and host and host.Parent and host.Visible then
+				P.unveil(body, theme.color.surface, { position = host.Position, size = host.Size })
+				P.arrive(host, theme.space.md)
+			end
 		end
 		local offStore = store.changed:connect(function(event)
 			if activeDocument ~= store.activeId() or activeDestination ~= store.workspace.destination or activeSource ~= store.workspace.sourceId then

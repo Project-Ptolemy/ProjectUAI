@@ -53,7 +53,7 @@ return function(env)
 			height = math.max(theme.size.control, responsive.minTarget()),
 			radius = theme.radius.none,
 			gap = theme.space.xs,
-			padding = { x = theme.space.lg },
+			padding = { x = theme.space.page },
 			layoutOrder = 1,
 		})
 		local header = toggle.instance
@@ -79,8 +79,8 @@ return function(env)
 			name = "PlanProgress", size = UDim2.new(1, 0, 0, theme.size.track + theme.space.sm), layoutOrder = 2,
 		})
 		local track = P.frame(trackHolder, {
-			name = "Track", size = UDim2.new(1, -theme.space.lg * 2, 0, theme.size.track),
-			position = UDim2.fromOffset(theme.space.lg, 0), bg = theme.color.surfaceOverlay, radius = theme.radius.pill,
+			name = "Track", size = UDim2.new(1, -theme.space.page * 2, 0, theme.size.track),
+			position = UDim2.fromOffset(theme.space.page, 0), bg = theme.color.surfaceOverlay, radius = theme.radius.pill,
 		})
 		local progress = P.frame(track, {
 			name = "Completed", size = UDim2.fromScale(0, 1), bg = theme.color.accent, radius = theme.radius.pill,
@@ -90,7 +90,7 @@ return function(env)
 			name = "Items",
 			size = UDim2.new(1, 0, 0, 0),
 			gap = theme.space.xs,
-			padding = { x = theme.space.lg, top = theme.space.xxs, bottom = theme.space.md },
+			padding = { x = theme.space.page, top = theme.space.xxs, bottom = theme.space.md },
 			layoutOrder = 3,
 			visible = false,
 		})
@@ -102,7 +102,7 @@ return function(env)
 		local orphan = {}
 		local preference = orphan
 		-- A long plan keeps its own scroll area instead of consuming the conversation.
-		local function sizePlan()
+		local function planSize()
 			if not list.Parent or not planScroll.layout.Parent then return end
 			local measured = planScroll.layout.AbsoluteContentSize
 			if not measured then return end
@@ -111,18 +111,38 @@ return function(env)
 			if parent.AbsoluteSize.Y > 0 then
 				ceiling = math.min(ceiling, math.floor(parent.AbsoluteSize.Y / 3))
 			end
-			list.Size = UDim2.new(1, 0, 0, math.max(0, math.min(height, ceiling)))
+			return UDim2.new(1, 0, 0, math.max(0, math.min(height, ceiling)))
+		end
+		local open, moving = false, false
+		-- New rows are measured a frame after they appear, so a running move is
+		-- pointed at the new height instead of finishing at the old one.
+		local function movePlan(size)
+			moving = true
+			P.animate(list, open and "enter" or "exit", { Size = size }, function()
+				moving = false
+				list.Visible = open
+			end)
+		end
+		local function sizePlan()
+			local size = planSize()
+			if not size then return end
+			if not moving then list.Size = size elseif open then movePlan(size) end
 		end
 		planScroll.layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(sizePlan)
 		local resize = parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(sizePlan)
 
-		local open = false
 		local function setOpen(value, animate)
 			local changed = open ~= value
 			open = value
-			list.Visible = open
+			moving = false
+			P.rest(list)
+			if animate and changed then
+				local shut = UDim2.new(1, 0, 0, 0)
+				if open then list.Size, list.Visible = shut, true end
+				movePlan(open and planSize() or shut)
+			else list.Visible = open end
 			if changed then P.animate(caret, animate and "slide" or "instant", { Rotation = open and 0 or -90 }) end
-			if open then sizePlan() end
+			if open and not moving then sizePlan() end
 		end
 		header.Activated:Connect(function()
 			preference.open = not open

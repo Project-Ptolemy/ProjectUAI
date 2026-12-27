@@ -621,6 +621,60 @@ return function(env)
 			return true
 		end
 
+		-- The prompt an event belongs to, with the exact text and images the model was
+		-- given. The transcript keeps a bounded copy; the context keeps the original.
+		function session.promptFor(eventId)
+			local found, later = nil, 0
+			for index = #session.log, 1, -1 do
+				local event = session.log[index]
+				if event.kind == "user" then
+					later = later + 1
+					if event.transcriptId <= (eventId or math.huge) then found = event; break end
+				end
+			end
+			if not found then return nil, "This prompt is no longer in the conversation" end
+			local index = session.ctx.promptIndex(later)
+			local message = index and session.ctx.messages[index]
+			local shown = tostring(found.text or "")
+			if not message or type(message.content) ~= "string"
+				or util.sanitise(message.content):sub(1, math.min(#shown, 400)) ~= shown:sub(1, 400) then
+				return nil, "This prompt was already summarised to save context, so it can no longer be changed"
+			end
+			return { id = found.transcriptId, index = index, text = message.content, images = message.images, later = later - 1 }
+		end
+
+		-- Replace a prompt and everything that followed it, then send. Admission is
+		-- checked first: a refused send must leave the conversation as it was.
+		function session.resend(eventId, text)
+			if not alive or session.removed then return false, "conversation no longer exists" end
+			local access = admissionProblem()
+			if access then return false, access end
+			if session.busy or session.preparing or session.cancellingMessages or session.clearingMessages then
+				return false, "Stop the current turn first"
+			end
+			if queue.pending() > 0 then return false, "Send or remove the queued messages first" end
+			if running >= 8 then return false, "Eight native session workers are already active; wait for a turn to finish" end
+			local prompt, why = session.promptFor(eventId)
+			if not prompt then return false, why end
+			text = util.trim(tostring(text or prompt.text))
+			if text == "" then return false, "nothing to send" end
+			if #text > PASTE_CAP then return false, "This prompt is too long to replace. Send it as a new message instead" end
+			if prompt.images and #prompt.images > 0 and not env.require("net/bridge_connection").enabled() then
+				return false, "Connect the web bridge to send these images"
+			end
+			local subagents = env.loadedModules and env.loadedModules["agent/subagent"]
+			if subagents then subagents.stopAll(session) end
+			session.toolEpoch = {}
+			session.ctx.rewind(prompt.index)
+			session.transcript.rewind(prompt.id)
+			session.turns = math.max(0, session.turns - prompt.later - 1)
+			session.viewState = nil
+			session.emit("rewound", { from = prompt.id })
+			local ok, reason = session.send(text, nil, nil, prompt.images)
+			if not ok then session.setDraft({ text = text }); session.persist() end
+			return ok, reason
+		end
+
 		function session.clear()
 			if session.busy then return false, "Stop this turn before clearing its conversation" end
 			session.clearingMessages = true
@@ -822,6 +876,50 @@ return function(env)
 		M.trimThreads(session)
 		M.listChanged:fire()
 		return session
+	end
+
+	-- A second conversation that shares this one's history up to a point. `upTo`
+	-- names the prompt to stop before; without it the whole conversation is copied.
+	-- The original is never changed.
+	function M.branch(source, upTo)
+		if not alive or not source or source.removed then return nil, "conversation no longer exists" end
+		if source.busy then return nil, "Wait for the current turn to finish" end
+		local prompt, why
+		if upTo then
+			prompt, why = source.promptFor(upTo)
+			if not prompt then return nil, why end
+		end
+		local options = { activate = false, folderId = source.folderId, placeId = source.placeId, placeName = source.placeName,
+			ephemeral = source.ephemeral, title = util.ellipsis(source.title:gsub(" %(branch%)$", ""), 50) .. " (branch)" }
+		for _, key in ipairs(POLICY_OPTIONS) do options[key] = source[key] end
+		if options.folderId and not validDestination(options.folderId) then options.folderId = nil end
+		local copy, createdWhy = M.newThread(options)
+		if not copy then return nil, createdWhy end
+		local saved = util.deepCopy(source.ctx.serialise())
+		for index = #saved.messages, 1, -1 do
+			local message = saved.messages[index]
+			if prompt and index >= prompt.index then saved.messages[index] = nil
+			elseif message.images and #message.images > 0 then
+				-- Pictures belong to the conversation they were attached in.
+				message.content = tostring(message.content) .. "\n\n[" .. util.pluralise(#message.images, "image")
+					.. " stayed in the original conversation]"
+				message.images = nil
+			end
+		end
+		copy.ctx.restore(saved)
+		local events = {}
+		for _, event in ipairs(source.log) do
+			if not prompt or event.transcriptId < prompt.id then events[#events + 1] = event end
+		end
+		copy.transcript.restore(events, copy.ctx, source.transcript.metadata())
+		copy.named = true
+		copy.turns = math.max(0, source.turns - (prompt and prompt.later + 1 or 0))
+		copy.goals = goals.snapshot(source.goals)
+		copy.todos = env.require("runtime/todo_snapshot").restore(env.require("runtime/todo_snapshot").snapshot(source.todos))
+		markDirty(copy)
+		M.persist(copy)
+		M.listChanged:fire()
+		return copy, prompt and prompt.text or nil
 	end
 
 	function M.get(id)

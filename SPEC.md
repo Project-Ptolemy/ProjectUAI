@@ -12,6 +12,10 @@ new agent work.
 The newest failed or stopped turn offers Continue in the transcript; failures also
 offer Change model and help. Continue sends its own message and never touches the
 composer draft. No failed inference request is repeated automatically.
+A sent prompt is a right-aligned bubble measured to its text. Its time and actions
+appear beside it under a pointer; touch keeps only the menu. Each turn's activity is one
+unboxed line, and a reply's footer names its actions, model and speed. Messages can be edited, retried, quoted and branched. The composer offers `/`
+commands and `@` mentions, and a reply that asks for a choice offers its answers.
 Project UAI Free is retired along with community credentials and automatic free
 routing. HCNSEC is available as a personal-key preset in the Free gallery.
 Legacy personal HCNSEC connections migrate to custom endpoints with their
@@ -104,7 +108,7 @@ end
 | `env.services` | memoising service proxy — `env.services.CollectionService` |
 | `env.hs` `env.uis` `env.tween` `env.run` `env.guisvc` `env.players` | the six hot services |
 | `env.plr` | `Players.LocalPlayer` |
-| `env.caps` | capability report from `runtime/caps` |
+| `env.caps` | capability report from `runtime/caps`; `runtime/host_check` turns gaps into the weak-host notice (`ui/host_notice`) and one prompt line, without calling any host function |
 | `env.caps.fn` | resolved executor functions (`request`, `writefile`, `loadstring`, ...) or nil |
 | `env.context` | table the host passed in; `{}` when standalone |
 | `env.info` | `{ name, version, folder, uaVersion }` |
@@ -1653,6 +1657,15 @@ are excluded. Pending progress is coalesced separately and released on completio
 
 `store.removedSince(revision)` names the events that left during the last 64
 evictions, so a view releases exactly those rows; nil asks it to check everything.
+`session.promptFor(eventId?)` finds a prompt that the model context still holds
+verbatim; a compacted prompt is refused. `session.resend(eventId?, text?)` checks
+admission, the queue and worker limits before it removes that prompt and what
+followed (`ctx.rewind`, `store.rewind`), emits the transient `rewound` event and
+sends. Rewound events do not count as history lost to retention, and game changes
+are not undone. The bridge answers `rewound` with a new snapshot.
+`sessions.branch(source, eventId?)` copies context, dialogue, goals and tool policy
+into a new conversation, stopping before that prompt; the source is not changed.
+
 Saves use `store.encoded()` and `ctx.encoded()`, which keep the encoded JSON of
 unchanged entries for the duration of a turn (`runtime/json_fragments`). Entries
 are compared with a private copy, so in-place edits are always encoded again.
@@ -1683,7 +1696,10 @@ An upward scroll releases follow immediately, and reflow preserves the visible
 Markdown chunk inside a long reply when that chunk remains mounted. New replies
 below the reader appear in the Latest control without taking their position.
 Tool activity starts as a compact summary with running, completed and failed
-counts. Opening details is a reading action: the header stays anchored and results
+counts, the current step in words (`runtime/tool_labels`) and a summary of the
+turn; raw tool names are in the details. `ui/chat/actions` owns message actions,
+`runtime/reply_options` reads offered answers, `runtime/prompt_text` separates a
+question from its attachments. Opening details is a reading action: the header stays anchored and results
 never change the reader's chosen disclosure state. Tool inputs and outputs render
 on demand. Delegated tasks keep their goal, status and report separate from their
 folded activity, with stable row identities for retention and incremental replay.
@@ -1840,14 +1856,19 @@ past the row's edge, where they are still drawn because nothing clips them.
 
 The window root is a plain `Frame` on every device. Large transcripts do not depend
 on a CanvasGroup's offscreen texture allocation, resolution or fade state. The
-shell has no entrance `UIScale`; hide/show is synchronous. Centered dimensions
+shell has no entrance `UIScale`. `handle.visible`, focus release and `onHide` change
+at once; the frame then slides past the bottom edge and sets `root.Visible` false
+when it has left. Read `handle.visible`, not `root.Visible`. Maximize and edge snap
+play from the previous rectangle, and any gesture, save or layout lands a running
+move first (`land`), so no in-between geometry is stored. Centered dimensions
 retain whole-pixel parity through `handle.centred`. Maximize changes geometry and
 its icon in place, keeping the transcript, live preview, focus and drafts mounted.
 
 Modal cards, the settings dialog and Quick Chat use bounded, unscaled CanvasGroups
 that fade as a unit at their final geometry. Modals reveal after the caller fills
-their content and the first layout pass settles. Their entrances and exits never
-tween size, position or text metrics. Replacements release the outgoing surface;
+their content and the first layout pass settles. Entrances raise the card through
+the scrim's padding, leaving the position its layout owns alone; nothing tweens
+size, scale or text metrics. Replacements release the outgoing surface;
 Quick Chat reverses its current fade without flashing or losing its draft. Client
 animations are permanently enabled. The retired `ui.reduceMotion` setting is
 removed from settings, bridge commands and configuration transfer; legacy values
@@ -1857,6 +1878,14 @@ UI LIB and browser system accessibility preferences remain independently owned.
 Shared modal bodies use balanced vertical padding and consistent horizontal
 insets. Log details and the context breakdown fit their current contents up to
 the usable viewport height, scrolling when needed instead of reserving blank space.
+
+`ui/primitives` owns shared motion. `P.arrive`/`P.depart` move a frame to or from its
+place, `P.unveil` fades content in from its own background without a CanvasGroup,
+`P.glide` moves a card through its container's padding, `P.fold` opens and closes an
+automatic-height column and `P.pop` marks a small control appearing. Each interrupts cleanly: `P.rest` and `P.setFolded` restore the
+resting geometry before anything new starts. `P.animate` keeps one geometry and one
+paint tween per instance. Use motion for a reader's own action; replayed history,
+layout changes and jumps to a result apply at once.
 Workspace forms opt into `fitContent = true`: Master Vault, micro-goals and UI mods
 grow or shrink to their measured header, body and actions, capped by the usable
 viewport and any explicit height ceiling. Long forms retain body scrolling and

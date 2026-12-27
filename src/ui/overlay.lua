@@ -37,11 +37,12 @@ return function(env)
 		pending = task.defer(function()
 			-- Callers fill the card after receiving its handle. Keep the entire
 			-- surface transparent through that first native layout pass, then fade
-			-- it at its final size without rescaling text or moving hit targets.
+			-- and raise it at its final size without rescaling text.
 			task.wait()
 			pending = nil
 			if handle.closed then return end
 			relayout()
+			P.glide(handle.scrim, theme.space.xl)
 			P.animate(handle.card, "modalEnter", { GroupTransparency = 0 }, function()
 				if not handle.closed then handle.card.GroupTransparency = 0 end
 			end)
@@ -67,6 +68,7 @@ return function(env)
 			return
 		end
 		closingSurfaces[scrim] = true
+		P.glide(scrim, theme.space.sm, "modalExit", true)
 		P.animate(card, "modalExit", { GroupTransparency = 1 })
 		P.animate(scrim, "modalExit", { BackgroundTransparency = 1 }, function() scrim:Destroy() end)
 	end
@@ -747,10 +749,12 @@ return function(env)
 					end
 				end
 				local footerBounds = footerLayout.AbsoluteContentSize
-				if footerBounds then footerHeight = math.max(footerHeight, footerBounds.Y) end
+				if footerBounds then footerHeight = math.ceil(math.max(footerHeight, footerBounds.Y)) end
 				footerTotal = hasFooter and (footerHeight + footerPad * 2) or 0
 				local bodyBounds = bodyLayout.AbsoluteContentSize
-				local bodyHeight = bodyBounds and bodyBounds.Y or handle.content.AbsoluteSize.Y
+				-- Whole pixels, rounded up: a card a fraction short of its body gains a
+				-- scrollbar with nothing to scroll.
+				local bodyHeight = math.ceil(bodyBounds and bodyBounds.Y or handle.content.AbsoluteSize.Y)
 				-- Short keyboard space goes to the body: with less than two controls left
 				-- for it, the header, footer and body insets all tighten.
 				local tight = roomNow < headerTotal + footerTotal + closeDiameter * 2
@@ -1531,6 +1535,8 @@ return function(env)
 		end
 
 		M.open[#M.open + 1] = handle
+		-- A menu grows away from what opened it.
+		P.glide(scrim, card.Position.Y.Offset + M.layer.AbsolutePosition.Y < target.AbsolutePosition.Y and theme.space.md or -theme.space.md)
 		P.animate(card, "modalEnter", { GroupTransparency = 0 }, function()
 			if not handle.closed then card.GroupTransparency = 0 end
 		end)

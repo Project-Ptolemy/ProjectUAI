@@ -15,6 +15,7 @@ return function(env)
 			{ "ui.showToolDetail", "Expand tool detail", "results show" },
 			{ "ui.showUsage", "Show token counts", "usage cost" },
 			{ "ui.showActivity", "Show the activity card", "progress" },
+			{ "ui.suggestReplies", "Suggest replies", "answers options quick chips" },
 			{ "ui.notifications", "Notify while minimized", "notifications alerts" },
 		} },
 		{ "privacy", "Privacy", "credentials password vault storage logging", {

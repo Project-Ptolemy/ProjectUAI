@@ -27,14 +27,11 @@ local payload = { message = text }
 session.emit("error", payload); h.settle(0.3)
 local view = app.app.chatPanel.view
 local action = assert(h.byName("DeadlineHelp", view.scroll.instance))
-local label = h.byName("DeadlineHelpTitle", action)
 check("deadline transcript includes highlighted clickable tutorial guidance", action:IsA("TextButton") and action.Active and action.Selectable
-	and action.BackgroundColor3 == app.env.require("ui/theme").color.surfaceRaised
-	and label.Text == "Join our Discord for a tutorial on fixing this")
-check("the complete guidance wraps on a narrow mobile row", label.TextWrapped and label.AutomaticSize == h.sandbox.Enum.AutomaticSize.Y
-	and label.TextTruncate ~= h.sandbox.Enum.TextTruncate.AtEnd and label.Size.X.Scale == 1)
+	and h.textOf(action):find("Discord tutorial", 1, true))
+check("its buttons share one row that wraps", action.Parent.Name == "DeadlineActions" and action.Parent:FindFirstChildOfClass("UIListLayout").Wraps)
 check("guidance does not alter the runtime error or model context", payload.message == text and h.json.encode(session.ctx.messages) == contextBefore
-	and not h.json.encode(session.log):find("Join our Discord", 1, true))
+	and not h.json.encode(session.log):find("Discord tutorial", 1, true))
 
 app.config.set("ui.communityInvite.disabled", true)
 h.click(action)

@@ -62,6 +62,7 @@ return function(env)
 			elseif entry.id == "shortcuts" then app.showShortcuts()
 			elseif entry.id == "microGoals" then app.showGoals()
 			elseif entry.id == "uiMods" then app.showUiMods()
+			elseif entry.id == "host" then env.require("ui/host_notice").open()
 			elseif entry.id == "tutorial" then env.require("ui/tutorial").open() end
 			if entry.id == "scriptGoal" then env.require("ui/code/workflow").open() end
 		end

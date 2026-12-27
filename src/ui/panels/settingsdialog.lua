@@ -151,6 +151,7 @@ return function(env)
 		local function select(id)
 			if search and searching then search.setQuery("") end
 			if dialog.closed or not panes.pane(id) or active == id then return end
+			local first = active == nil
 			if active and cached[active] then
 				cached[active].position = body.instance.CanvasPosition
 				cached[active].column.Visible = false
@@ -176,6 +177,10 @@ return function(env)
 				end) end
 			end
 			cached[id].column.Visible = true
+			if not first then
+				P.unveil(bodyHolder, theme.color.surface, { position = UDim2.fromOffset(0, searchHeight), size = UDim2.new(1, 0, 1, -searchHeight) })
+				P.arrive(body.instance, theme.space.md)
+			end
 			body.instance.CanvasPosition = cached[id].position
 			task.defer(function()
 				if not dialog.closed and active == id then

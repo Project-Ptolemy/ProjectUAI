@@ -17,6 +17,8 @@ return function(env)
 	local C = env.require("ui/controls")
 	local overlay = env.require("ui/overlay")
 	local message = env.require("ui/chat/message")
+	local toolLabels = env.require("runtime/tool_labels")
+	local sessions = env.require("agent/session")
 
 	local M = { queue = {}, showing = false }
 
@@ -35,10 +37,13 @@ return function(env)
 		local resolved = false
 		local modal
 
-		local function answer(allowed)
+		-- Closing the dialog refuses this call only. Remembering takes a pressed answer,
+		-- or a stray click outside would block the tool for good.
+		local function answer(allowed, dismissed)
 			if resolved then return end
 			resolved = true
-			pcall(request.resolve, allowed, remember)
+			M.sync = nil
+			pcall(request.resolve, allowed, remember and not dismissed)
 			if modal then modal.close(true) end
 			M.showing = false
 			-- Drain the next prompt on the same frame so a batch of tool calls does
@@ -49,10 +54,10 @@ return function(env)
 
 		modal = overlay.modal({
 			title = "Allow " .. tostring(request.name) .. "?",
-			description = RISK_TEXT[request.risk or "write"] or RISK_TEXT.write,
+			description = toolLabels.describe(request.name).active .. ". " .. (RISK_TEXT[request.risk or "write"] or RISK_TEXT.write),
 			width = theme.size.modalWide,
 			dismissable = true,
-			onClose = function() answer(false) end,
+			onClose = function() answer(false, true) end,
 		})
 		if not modal then
 			answer(false)
@@ -91,17 +96,18 @@ return function(env)
 				layoutOrder = 2,
 			})
 		end
+		local waiting = P.text(badgeRow, { name = "PermissionQueue", text = "", role = "caption", color = theme.color.textTertiary,
+			auto = "XY", size = UDim2.fromOffset(0, 0), visible = false, layoutOrder = 3 })
+		M.sync = function()
+			waiting.Text = string.format("%d more waiting", #M.queue)
+			waiting.Visible = #M.queue > 0
+		end
+		M.sync()
 
-		if request.description then
-			local description = P.text(modal.content, {
-				text = tostring(request.description),
-				role = "small",
-				color = theme.color.textSecondary,
-				wrap = true,
-				auto = "Y",
-				layoutOrder = 2,
-			})
-			description.Size = UDim2.new(1, 0, 0, 0)
+		-- A tool this client has no words for brings its own description.
+		if request.description and toolLabels.describe(request.name).group == "other" then
+			P.text(modal.content, { name = "PermissionDescription", text = tostring(request.description), role = "small",
+				color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
 		end
 
 		-- The arguments are the whole point of the prompt: "allow run_luau" means
@@ -112,9 +118,13 @@ return function(env)
 		local order = 0
 		for _, fact in ipairs(facts) do
 			order = order + 1
-			P.text(arguments, { name = "ArgumentName", text = fact.key, role = "label", layoutOrder = order })
-			order = order + 1
-			message.codeBlock(arguments, { text = fact.value, lang = "text", numbers = false, maxLines = 12, layoutOrder = order })
+			-- A short value reads as a line. Only something long enough to need its own
+			-- scrolling gets a listing; either way all of it can be reviewed.
+			if #fact.value <= 200 and not fact.value:find("\n", 1, true) then
+				C.keyValue(arguments, { key = fact.key, value = fact.value ~= "" and fact.value or "(empty)", role = "monoSmall", layoutOrder = order })
+			else
+				message.codeBlock(arguments, { text = fact.value, lang = "text", label = fact.key, numbers = false, maxLines = 12, layoutOrder = order })
+			end
 		end
 		for _, part in ipairs(parts) do
 			order = order + 1
@@ -206,6 +216,7 @@ return function(env)
 		}
 		if M.showing then
 			M.queue[#M.queue + 1] = request
+			if M.sync then M.sync() end
 		else
 			present(request)
 		end
@@ -213,7 +224,6 @@ return function(env)
 
 	function M.watch()
 		if M.watching then return M end
-		local sessions = env.require("agent/session")
 		M.watching = env.require("runtime/dispose").add(
 			sessions.anyEvent:connect(onEvent), "permission.watch")
 		return M

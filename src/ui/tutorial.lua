@@ -79,7 +79,7 @@ return function(env)
 		{
 			icon = "spark",
 			title = "Support the project",
-			body = "UAI is free to use. Optional donations help keep the project running. Thank you for using it.",
+			body = "UAI is free to use. Optional donations help keep the project running. Reopen this guide any time from your profile menu.",
 			items = {
 				"Ko-fi copies a browser link; Robux goes to the donation place.",
 			},
@@ -105,7 +105,7 @@ return function(env)
 		tour.render(index)
 		if tour.modal.closed then return end
 		local inner = tour.inner
-		inner.Position = UDim2.fromOffset(0, forward and theme.space.sm or -theme.space.sm)
+		inner.Position = UDim2.fromOffset(forward and theme.space.xl or -theme.space.xl, 0)
 		tour.page.GroupTransparency = 1
 		P.animate(tour.page, "enter", { GroupTransparency = 0 })
 		P.animate(inner, "enter", { Position = UDim2.fromOffset(0, 0) })
@@ -187,6 +187,9 @@ return function(env)
 		if page.items then
 			local role = theme.textRole("small")
 			local markerWidth = theme.space.sm
+			-- The engine ends a wrapped paragraph at the font's height, not the line's.
+			-- Each item reserves the difference, or the next one crowds it.
+			local lineGap = math.max(0, role.height - math.ceil(role.size * 1.1))
 			local list = P.column(inner, {
 				name = "TourItems",
 				size = UDim2.new(1, 0, 0, 0),
@@ -214,6 +217,7 @@ return function(env)
 					layoutOrder = 1,
 				})
 				P.text(row, {
+					padding = { bottom = lineGap },
 					text = item,
 					role = "small",
 					line = role.line,
@@ -278,11 +282,10 @@ return function(env)
 	function M.open()
 		if current and not current.modal.closed then return current end
 
-		-- No fixed height: the card fits each page. Reserving the tallest page's
-		-- height left short pages floating in an empty card.
+		-- The card fits its page and only ever grows, so Next stays under the pointer
+		-- instead of moving with every page.
 		local modal = overlay.modal({
 			title = "Getting started",
-			description = "Reopen this any time from your profile menu.",
 			width = theme.size.modalWide,
 			onClose = function() current = nil end,
 		})
@@ -306,6 +309,15 @@ return function(env)
 			gap = theme.space.md,
 		})
 
+		local held = Instance.new("UISizeConstraint", page)
+		local heldWidth, heldHeight = 0, 0
+		inner:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			local size = inner.AbsoluteSize
+			if size.X ~= heldWidth then heldWidth, heldHeight = size.X, 0 end
+			if size.Y > heldHeight then heldHeight = size.Y end
+			held.MinSize = Vector2.new(0, heldHeight)
+		end)
+
 		local tour = { modal = modal, page = page, inner = inner, index = 0, dots = {} }
 		tour.render = function(index) render(tour, index) end
 
@@ -316,6 +328,8 @@ return function(env)
 			size = UDim2.fromOffset(PILL + (#PAGES - 1) * (DOT + theme.space.xs), 0),
 			auto = "Y",
 			gap = theme.space.xs,
+			-- Takes the room left of the buttons, so progress starts at the text edge.
+			flex = "Fill",
 			layoutOrder = 1,
 		})
 		local dots = P.row(progress, {

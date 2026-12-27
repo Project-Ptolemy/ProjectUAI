@@ -183,6 +183,11 @@ return function(env)
 			path = "ui.showActivity",
 		})
 		R.toggle(conversation, {
+			label = "Suggest replies",
+			hint = "Offer one-tap answers when a reply ends with a question or a list of options.",
+			path = "ui.suggestReplies",
+		})
+		R.toggle(conversation, {
 			label = "Notify while minimized",
 			hint = "Show a notice when a turn finishes, fails or stops while the window is closed.",
 			path = "ui.notifications",
@@ -986,12 +991,15 @@ return function(env)
 
 		local host = build.section("This host",
 			"Detected at startup. These decide which features are available.")
+		local checked, missing = env.require("runtime/host_check").assess(), {}
+		for index, item in ipairs(checked.missing) do missing[index] = item.name end
 		local facts = {
 			{ key = "Client", value = tostring(env.info and env.info.version or "") },
 			{ key = "Transport", value = caps.http .. (caps.requestName and (" (" .. caps.requestName .. ")") or "") },
 			{ key = "Identity", value = caps.uaSupported and "can be sent" or "cannot be sent here", tone = caps.uaSupported and "good" or "warn" },
 			{ key = "Filesystem", value = caps.fs and "yes" or "no", tone = caps.fs and "good" or "warn" },
 			{ key = "Executor", value = caps.executor },
+			{ key = "Missing", value = #checked.missing > 0 and table.concat(missing, ", ") or "nothing", tone = checked.weak and "warn" or "good" },
 			{ key = "Viewport", value = responsive.describe() },
 		}
 		if caps.studio then facts[#facts + 1] = { key = "Studio", value = "yes" } end

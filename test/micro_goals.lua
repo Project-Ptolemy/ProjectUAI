@@ -184,7 +184,7 @@ case("native forms preserve drafts, expose conflicts and keep stable task rows",
 	click("AddMicroGoal"); field("text").Text = "Read current source"; field("criterion").Text = "Record the source revision"; click("SaveGoalForm")
 	local taskId = session.goalsSnapshot().tasks[1].id
 	local row = assert(f.h.byName("MicroGoal_" .. taskId))
-	click("EditMicroGoal_" .. taskId); field("text").Text = "Preserve this unfinished edit"; click("CloseGoalEditor")
+	click("MicroGoalMenu_" .. taskId); click("Option_edit"); field("text").Text = "Preserve this unfinished edit"; click("CloseGoalEditor")
 	board.close(); f.h.settle(0.2)
 	check("closing preserves edited forms and the replacement guard", ui.hasDrafts())
 	board = assert(ui.open(session)); f.h.settle(0.1)

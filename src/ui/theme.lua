@@ -443,7 +443,7 @@ return function(env)
 		-- Chat-only geometry: a full-width prompt above an independent toolbar.
 		composerPrompt = 44,
 		composerExpanded = 144,
-		composerModel = 144,
+		composerModel = 200,
 		composerModelMin = 76,
 		composerFieldMin = 240,
 		promptCard = 88,
@@ -491,15 +491,18 @@ return function(env)
 		-- TweenService path as every other paint -- a bare 0 is not a TweenInfo and
 		-- cannot be passed to Create at all.
 		instant = TweenInfo.new(0.01, Enum.EasingStyle.Linear),
-		enter = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-		exit = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		enter = TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+		exit = TweenInfo.new(0.2, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut),
+		-- The window crosses most of the screen, so it needs longer to be followed.
+		windowEnter = TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+		windowExit = TweenInfo.new(0.26, Enum.EasingStyle.Cubic, Enum.EasingDirection.In),
 		-- Bounded overlays fade as a unit at their final geometry. A short,
 		-- non-overshooting curve keeps repeated prompts calm and responsive.
 		modalEnter = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		modalExit = TweenInfo.new(0.10, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		modalExit = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
 		hover = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 		press = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		slide = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+		slide = TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 		-- The repeating pair. These are the only tweens here with a negative repeat
 		-- count, and they deliberately do not go through M.tween: collapsing the
 		-- duration to 0.01s for reduced motion would spin them at a hundred hertz
@@ -658,6 +661,9 @@ return function(env)
 			-- Accent and its quiet variants.
 			accent = accent.base,
 			accentHot = accent.hot,
+			-- Code inside a sentence. Warm enough to pick out, near enough to the text
+			-- that a paragraph full of names still reads as one paragraph.
+			codeInline = M.mix(neutral[11], accent.hot, 0.28),
 			accentMuted = M.mix(neutral[2], accent.base, 0.26),
 			accentSurface = M.mix(neutral[2], accent.base, 0.13),
 			accentBorder = M.mix(neutral[5], accent.base, 0.5),
@@ -686,12 +692,10 @@ return function(env)
 			-- reasoning are all flat now too, so the only fill left in a transcript is
 			-- the user's own turn.
 			--
-			-- Tinted a few percent toward the accent rather than left on surfaceRaised.
-			-- surfaceRaised is what a text field is filled with, so the user's own turn
-			-- and the composer below it were the same colour with the same corner radius
-			-- -- which is why a sent question read as an input box someone had typed into
-			-- and not submitted.
-			bubbleUser = holiday and M.mix(neutral[2], holiday.second, 0.10) or M.mix(neutral[2], accent.base, 0.06),
+			-- A bubble that fits its text and sits at the right edge, so it cannot be
+			-- mistaken for the composer. A trace of accent keeps it off the plain ramp;
+			-- more than a trace turned the whole transcript brown.
+			bubbleUser = holiday and M.mix(neutral[2], holiday.second, 0.10) or M.mix(neutral[4], accent.base, 0.03),
 			bubbleUserBorder = M.mix(neutral[5], accent.base, 0.18),
 			-- The code palette, which is a setting: a fenced block in the transcript,
 			-- the diff preview in the appearance pane and the identity readout all draw
@@ -737,6 +741,9 @@ return function(env)
 		for name, value in pairs(BASE_SPACE) do
 			M.space[name] = (value == 0) and 0 or math.max(math.floor(value * spaceScale + 0.5), 1)
 		end
+		-- The one side margin of the conversation: messages, plan, composer. A phone
+		-- keeps the narrower step, because there the words need the width more.
+		M.space.page = M.handheld and M.space.lg or math.floor(24 * spaceScale + 0.5)
 
 		M.size = {}
 		for name, value in pairs(BASE_SIZE) do

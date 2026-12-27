@@ -7,6 +7,7 @@ return function(env)
 	local sessions = env.require("agent/session")
 	local theme = env.require("ui/theme")
 	local P = env.require("ui/primitives")
+	local C = env.require("ui/controls")
 	local overlay = env.require("ui/overlay")
 	local drafts = setmetatable({}, { __mode = "k" })
 	local opened, unloaded
@@ -134,6 +135,7 @@ return function(env)
 			if not draft then return end
 			drafts[session] = draft
 			local fields, fieldLimits, savedForm, form, feedback = {}, {}, false, nil, nil
+			local syncChoices
 			local function retain()
 				if savedForm or session.removed or unloaded then drafts[session] = nil; return end
 				for key, field in pairs(fields) do
@@ -177,15 +179,38 @@ return function(env)
 			elseif draft.kind == "task" then
 				field("text", "Task", false, nil, goals.limits.text)
 				field("criterion", "What will show this is done?", true, theme.size.control * 3, goals.limits.criterion)
-				field("dependencies", "Prerequisite task IDs (optional, separated by commas)", false, nil, 1024)
+				-- Prerequisites are picked by name. The field underneath keeps the IDs that
+				-- are saved, so a recovered draft and a direct choice share one value.
+				field("dependencies", "Finish these first (optional)", false, nil, 1024)
+				fields.dependencies.shell.Visible = false
+				local caption = form.content:FindFirstChild("GoalFieldLabel_dependencies")
 				local choices = {}
-				for _, candidate in ipairs(value and value.tasks or {}) do
-					if candidate.id ~= draft.taskId then choices[#choices + 1] = candidate.id .. "  " .. util.ellipsis(candidate.text, 80) end
+				local function chosen()
+					local found = {}
+					for id in fields.dependencies.get():gmatch("[^,%s]+") do found[id] = true end
+					return found
 				end
-				if #choices > 0 then
-					order = order + 1
-					label(form.content, "GoalDependencyChoices", table.concat(choices, "\n"), order, "caption").TextColor3 = theme.color.textSecondary
+				local picker = P.column(form.content, { name = "GoalDependencyChoices", auto = "Y", size = UDim2.new(1, 0, 0, 0),
+					gap = theme.space.xs, layoutOrder = order + 1 })
+				order = order + 1
+				for index, candidate in ipairs(value and value.tasks or {}) do
+					if candidate.id ~= draft.taskId then
+						local row = P.row(picker, { auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = index })
+						P.text(row, { text = candidate.text, role = "small", wrap = true, auto = "Y", size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 1 })
+						local toggle = C.switch(row, { name = "GoalDependency_" .. candidate.id, value = chosen()[candidate.id] == true, onChange = function(on)
+							local picked, list = chosen(), {}
+							picked[candidate.id] = on or nil
+							for _, item in ipairs(value.tasks) do if picked[item.id] then list[#list + 1] = item.id end end
+							fields.dependencies.set(table.concat(list, ", "))
+							draft.values.dependencies, draft.dirty = fields.dependencies.get(), true
+						end })
+						toggle.instance.LayoutOrder = 2
+						choices[candidate.id] = toggle
+					end
 				end
+				caption.Visible = next(choices) ~= nil
+				picker.Visible = caption.Visible
+				syncChoices = function() local picked = chosen(); for id, toggle in pairs(choices) do toggle.set(picked[id] == true, true) end end
 			else
 				field("result", draft.kind == "evidence" and "Observed result" or "Observed blocker", true,
 					theme.size.promptTextarea, draft.kind == "evidence" and goals.limits.evidence or goals.limits.blocker)
@@ -217,6 +242,7 @@ return function(env)
 						if form.closed then reviewing.close(); return end
 						draft.values, draft.base = formValues(draft, latest), base(latest)
 						for key, control in pairs(fields) do control.set(draft.values[key]) end
+						if syncChoices then syncChoices() end
 						draft.dirty = false
 						feedback.Text = "Current fields loaded. Select Save to confirm."
 						feedback.TextColor3, feedback.Visible = theme.color.textSecondary, true
@@ -276,26 +302,21 @@ return function(env)
 			entry.result.TextColor3 = theme.color.textSecondary
 			local buttons = P.row(entry.card, { name = "MicroGoalActions", auto = "Y", wrap = true,
 				size = UDim2.new(1, 0, 0, 0), gap = theme.space.xxs, layoutOrder = 5 })
-			P.button(buttons, { name = "ReadMicroGoal_" .. task.id, text = "Details", variant = "ghost", size = "sm", layoutOrder = 4,
-				onClick = function()
-					if closed or not current then return end
-					if review and not review.closed then review.close() end
-					review = overlay.modal({ title = "Micro-goal details", width = theme.size.modalWide, scroll = true, fitContent = true })
-					if not review then return end
-					local viewing = review
-					label(review.content, "FullMicroGoal", readable({ objective = entry.task.text, status = entry.task.status,
-						revision = current.revision, tasks = { entry.task } }), 1)
-					P.button(review.footer, { text = "Close", variant = "ghost", size = "sm", onClick = viewing.close })
-				end })
-			P.button(buttons, { name = "EditMicroGoal_" .. task.id, text = "Edit", variant = "ghost", size = "sm", layoutOrder = 5,
-				onClick = function() openForm({ kind = "task", taskId = entry.task.id }) end })
+			local function details()
+				if closed or not current then return end
+				if review and not review.closed then review.close() end
+				review = overlay.modal({ title = "Micro-goal details", width = theme.size.modalWide, scroll = true, fitContent = true })
+				if not review then return end
+				local viewing = review
+				label(review.content, "FullMicroGoal", readable({ objective = entry.task.text, status = entry.task.status,
+					revision = current.revision, tasks = { entry.task } }), 1)
+				P.button(review.footer, { text = "Close", variant = "ghost", size = "sm", onClick = viewing.close })
+			end
 			entry.start = P.button(buttons, { name = "StartMicroGoal_" .. task.id, text = "Start", variant = "secondary", size = "sm", layoutOrder = 1,
 				onClick = function() apply({ action = "status", id = entry.task.id,
 					status = (entry.task.status == "done" or entry.task.status == "active") and "pending" or "active" }, current) end })
 			entry.done = P.button(buttons, { name = "FinishMicroGoal_" .. task.id, text = "Complete", variant = "secondary", size = "sm", layoutOrder = 2,
 				onClick = function() openForm({ kind = "evidence", taskId = entry.task.id }) end })
-			entry.block = P.button(buttons, { name = "BlockMicroGoal_" .. task.id, text = "Block", variant = "ghost", size = "sm", layoutOrder = 3,
-				onClick = function() openForm({ kind = "blocker", taskId = entry.task.id }) end })
 			local function move(direction)
 				if not current then return end
 				local order = {}; for _, item in ipairs(current.tasks) do order[#order + 1] = item.id end
@@ -304,13 +325,33 @@ return function(env)
 				order[entry.index], order[other] = order[other], order[entry.index]
 				apply({ action = "reorder", order = order }, current)
 			end
-			entry.up = P.button(buttons, { name = "MoveMicroGoalUp_" .. task.id, text = "Move up", variant = "ghost", size = "sm", layoutOrder = 6, onClick = function() move(-1) end })
-			entry.down = P.button(buttons, { name = "MoveMicroGoalDown_" .. task.id, text = "Move down", variant = "ghost", size = "sm", layoutOrder = 7, onClick = function() move(1) end })
-			P.button(buttons, { name = "RemoveMicroGoal_" .. task.id, text = "Remove", variant = "ghost", size = "sm", layoutOrder = 8,
-				onClick = function()
-					local observed, taskId = current, entry.task.id
-					overlay.confirm({ title = "Remove this task?", description = entry.task.text, confirmText = "Remove", danger = true,
-						onConfirm = function() apply({ action = "remove", id = taskId }, observed) end })
+			local function remove()
+				local observed, taskId = current, entry.task.id
+				overlay.confirm({ title = "Remove this task?", description = entry.task.text, confirmText = "Remove", danger = true,
+					onConfirm = function() apply({ action = "remove", id = taskId }, observed) end })
+			end
+			-- What moves the task on is a button; everything else about it is one menu,
+			-- so a plan of ten tasks is not a wall of eighty controls.
+			P.button(buttons, { name = "MicroGoalMenu_" .. task.id, text = "More", variant = "ghost", size = "sm", trailing = "chevron", layoutOrder = 3,
+				onClick = function(button)
+					if closed or not current then return end
+					local options = { { label = "Edit", value = "edit", icon = "pencil" }, { label = "Details", value = "details", icon = "info" } }
+					if current.status == "active" and entry.task.status ~= "done" then
+						options[#options + 1] = { label = "Report a blocker", value = "block", icon = "stop" }
+					end
+					if entry.index > 1 then options[#options + 1] = { label = "Move up", value = "up" } end
+					if entry.index < #current.tasks then options[#options + 1] = { label = "Move down", value = "down" } end
+					options[#options + 1] = { divider = true }
+					options[#options + 1] = { label = "Remove", value = "remove", icon = "trash", tone = "bad" }
+					overlay.menu({ target = button.instance, options = options, onSelect = function(value)
+						if closed then return end
+						if value == "edit" then openForm({ kind = "task", taskId = entry.task.id })
+						elseif value == "details" then details()
+						elseif value == "block" then openForm({ kind = "blocker", taskId = entry.task.id })
+						elseif value == "up" then move(-1)
+						elseif value == "down" then move(1)
+						elseif value == "remove" then remove() end
+					end })
 				end })
 			return entry
 		end
@@ -372,9 +413,6 @@ return function(env)
 				entry.start.setVariant(task.status == "active" and "ghost" or "secondary")
 				showAction(entry.start, (running or finished and task.status == "done") and (counts.active == 0 or task.status == "active" or task.status == "done"))
 				showAction(entry.done, running and task.status == "active")
-				showAction(entry.block, running and task.status ~= "done")
-				showAction(entry.up, index > 1)
-				showAction(entry.down, index < counts.total)
 			end
 			for taskId, entry in pairs(entries) do if not keep[taskId] then entry.card:Destroy(); entries[taskId] = nil end end
 		end

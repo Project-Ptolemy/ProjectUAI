@@ -5,6 +5,7 @@
 return function(env)
 	local util = env.require("runtime/util")
 	local clock = env.require("runtime/clock")
+	local config = env.require("runtime/config")
 	local theme = env.require("ui/theme")
 	local P = env.require("ui/primitives")
 	local message = env.require("ui/chat/message")
@@ -19,7 +20,7 @@ return function(env)
 			name = "Transcript",
 			size = props.size or UDim2.new(1, 0, 1, 0),
 			gap = theme.space.lg,
-			padding = theme.space.lg,
+			padding = { x = theme.space.page, y = theme.space.lg },
 			fade = false,
 		})
 
@@ -192,14 +193,15 @@ return function(env)
 
 		local latest = P.button(parent, {
 			name = "Latest",
-			text = "Jump to latest",
+			text = theme.handheld and "Latest" or "Jump to latest",
 			variant = "secondary",
 			icon = "chevron",
 			iconDirection = "down",
 			radius = theme.radius.pill,
 			size = "sm",
-			anchor = Vector2.new(0.5, 1),
-			position = UDim2.new(0.5, 0, 1, -theme.space.sm),
+			-- Out of the middle on a phone, where it covered the buttons under a reply.
+			anchor = Vector2.new(theme.handheld and 1 or 0.5, 1),
+			position = UDim2.new(theme.handheld and 1 or 0.5, theme.handheld and -theme.space.page or 0, 1, -theme.space.sm),
 			zIndex = theme.z.raised,
 			onClick = function() view.toLatest() end,
 		})
@@ -213,11 +215,13 @@ return function(env)
 		latest.instance.Visible = false
 		local latestText
 		local function updateLatest()
-			latest.instance.Visible = not view.pinned and not view.welcomeCard
+			local shown = not view.pinned and not view.welcomeCard
+			if shown and not latest.instance.Visible then P.pop(latest.instance) end
+			latest.instance.Visible = shown
 			local counts = {}
 			if unread > 0 then counts[#counts + 1] = util.pluralise(unread, "new message") end
 			if unreadFailures > 0 then counts[#counts + 1] = util.pluralise(unreadFailures, "failure") end
-			local text = #counts > 0 and (table.concat(counts, ", ") .. " - Jump to latest") or "Jump to latest"
+			local text = theme.handheld and (#counts > 0 and table.concat(counts, ", ") or "Latest") or #counts > 0 and (table.concat(counts, ", ") .. " - Jump to latest") or "Jump to latest"
 			if text ~= latestText then latestText = text; latest.setText(text) end
 		end
 
@@ -242,9 +246,9 @@ return function(env)
 		end
 		local function syncNavigator()
 			local prompts = view.prompts
-			-- Short windows keep every line for the conversation itself.
+			-- Short windows and short conversations keep every line for the words.
 			local room = parent.AbsoluteSize.Y
-			local wanted = props.navigator ~= false and #prompts > 1 and not view.welcomeCard
+			local wanted = props.navigator ~= false and #prompts > 3 and not view.welcomeCard
 				and (room <= 0 or room >= navigator.height * 6)
 			if navigator.setVisible(wanted) then
 				local size, taken = props.size or UDim2.new(1, 0, 1, 0), wanted and navigator.height or 0
@@ -373,6 +377,13 @@ return function(env)
 			return view.order
 		end
 
+		-- Rows that arrive while someone watches slide in; replayed history does not.
+		local function arriving()
+			local options = util.copy(props)
+			options.enter = not view.replaying
+			return options
+		end
+
 		local function openRun()
 			if not view.run then
 				view.run = message.toolRun(scroll.instance, nextOrder(), view.turnAt or (view.renderingEvent and view.renderingEvent.at), activityOptions)
@@ -479,7 +490,7 @@ return function(env)
 			end
 			if util.trim(event.text or "") ~= "" then
 				if not preview.textHandle then
-					preview.textHandle = message.agent(scroll.instance, "", nextOrder(), view.model, props)
+					preview.textHandle = message.agent(scroll.instance, "", nextOrder(), view.model, arriving())
 				end
 				preview.textHandle.setModel(view.model)
 				local suffix = textLimited and "\n\n[Reply preview shortened; waiting for the completed response.]" or ""
@@ -506,7 +517,7 @@ return function(env)
 			view.working = nil
 			view.run, view.turnAt = nil, nil
 			view.agentHandle = nil
-			view.recovery = nil
+			view.recovery, view.suggestions = nil, nil
 			view.model = nil
 			view.pinned = true
 			view.rows, view.runs, view.runRows, view.prompts = {}, {}, {}, {}
@@ -617,8 +628,34 @@ return function(env)
 			follow()
 		end
 
-		-- One event in, one row out. Anything not listed is deliberately ignored:
-		-- the log carries more than a transcript should show.
+		-- One-tap answers under the newest reply, while it is still the newest.
+		local function clearSuggestions()
+			if view.suggestions then view.suggestions:Destroy(); view.suggestions = nil end
+		end
+		local function suggest()
+			clearSuggestions()
+			local actions, log = props.actions, view.session and view.session.log
+			if not actions or not log or config.get("ui.suggestReplies", true) == false then return end
+			local reply
+			for index = #log, 1, -1 do
+				local kind = log[index].kind
+				if kind == "assistant:text" then reply = log[index]; break end
+				if kind == "user" or kind == "error" or kind == "abort" then return end
+			end
+			if not reply or reply.intermediate == true then return end
+			local options = env.require("runtime/reply_options").parse(reply.text)
+			if #options == 0 then return end
+			local row = P.row(scroll.instance, { name = "SuggestedReplies", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+				wrap = true, gap = theme.space.xs, layoutOrder = view.order + 1 })
+			view.suggestions = row
+			for index, option in ipairs(options) do
+				local chip = P.button(row, { name = "SuggestedReply", text = option.label, variant = "secondary", size = "sm",
+					radius = theme.radius.pill, layoutOrder = index,
+					onClick = function() if actions.send(option.send) then clearSuggestions() end end })
+				if not view.replaying then P.pop(chip.instance) end
+			end
+			follow()
+		end
 		local function clearRecovery()
 			local actions = view.recovery
 			view.recovery = nil
@@ -632,14 +669,17 @@ return function(env)
 			if newest(event) then
 				clearRecovery()
 				options.onContinue, options.onModel = props.onContinue, props.onModel
+				options.onRetry = props.actions and function() props.actions.retryLast() end or nil
 			end
 			local handle = message.notice(scroll.instance, options, order)
 			if handle.actions then view.recovery = handle.actions end
 		end
+		-- One event in, one row out. Anything not listed is deliberately ignored:
+		-- the log carries more than a transcript should show.
 		function view.render(event)
 			if destroyed or not visible then return end
 			view.renderingEvent = event
-			if (event.kind == "user" or event.kind == "turn:start") and newest(event) then clearRecovery() end
+			if (event.kind == "user" or event.kind == "turn:start") and newest(event) then clearRecovery(); clearSuggestions() end
 			if event.kind == "user" then
 				clearPreview()
 				clearWorking()
@@ -654,10 +694,11 @@ return function(env)
 				local outline = env.require("runtime/conversation_outline")
 				local options = util.copy(props)
 				options.sentAt, options.startsTurn = outline.when(event.at), #view.prompts > 0
+				options.eventId, options.enter = event.transcriptId, not view.replaying
 				local handle = message.user(scroll.instance, event.text, nextOrder(), options)
 				if event.transcriptId then
 					view.prompts[#view.prompts + 1] = { id = event.transcriptId, root = handle.root,
-						text = outline.line(event.text) }
+						text = outline.prompt(event.text) }
 				end
 				follow(not view.replaying)
 			elseif event.kind == "turn:start" then
@@ -668,6 +709,7 @@ return function(env)
 				clearWorking()
 				closeRun(event.at)
 				view.turnAt = nil
+				if not view.replaying then suggest() end
 				follow()
 			elseif event.kind == "status" then
 				if event.text and event.text ~= "Ready" then
@@ -718,9 +760,10 @@ return function(env)
 						view.agentHandle = track(preview.textHandle, event); preview.textHandle = nil
 					else
 						if not view.turnAt then closeRun(event.at) end
-						view.agentHandle = message.agent(scroll.instance, event.text, nextOrder(), view.model, props)
+						view.agentHandle = message.agent(scroll.instance, event.text, nextOrder(), view.model, arriving())
 						view.agentHandle.setRequestMetrics(event.outputTokens, event.requestMs)
 					end
+					if event.intermediate ~= true and view.agentHandle.setEvent then view.agentHandle.setEvent(event.transcriptId) end
 					if event.intermediate ~= true and not view.replaying and not view.pinned then
 						if unread == 0 and view.agentHandle then markUnread(view.agentHandle) end
 						unread = unread + 1
@@ -732,7 +775,7 @@ return function(env)
 				run.thought = nil
 				local handle = message.toolCall(run.rows, event, run.slot(), activityOptions)
 				handle.run = run
-				run.opened()
+				run.opened(event)
 				view.tools[event.id or util.uid("tool")] = handle
 				follow()
 			elseif event.kind == "tool:progress" then
@@ -757,7 +800,7 @@ return function(env)
 					local run = openRun()
 					handle = message.toolCall(run.rows, { name = event.name, arguments = "" }, run.slot(), activityOptions)
 					handle.run = run
-					run.opened(); handle.finish(event); track(handle, event); run.closed(not failed, handle)
+					run.opened(event); handle.finish(event); track(handle, event); run.closed(not failed, handle)
 				end
 				if failed and not view.replaying and not view.pinned then unreadFailures = unreadFailures + 1 end
 				follow()
@@ -888,6 +931,7 @@ return function(env)
 
 		local function settleLive(session)
 			if session.busy then
+				clearSuggestions()
 				ensureWorking().set(session.status or "Working")
 				if session.livePreview then render(session.livePreview)
 				else
@@ -901,6 +945,7 @@ return function(env)
 			else
 				clearPreview(); clearWorking()
 				closeRun(session.updatedAt); view.turnAt = nil
+				suggest()
 				for id, handle in pairs(view.tools) do
 					if handle.stale then pcall(handle.stale) end
 					if handle.run then pcall(handle.run.closed) end
@@ -928,6 +973,12 @@ return function(env)
 				if destroyed or view.session ~= session then return end
 				if event.kind == "cleared" then
 					render(event); follow(); return
+				end
+				-- The end of this conversation was replaced. Draw what is left and
+				-- follow the message that takes its place.
+				if event.kind == "rewound" then
+					view.pinned = true; reading, chunkReading, disclosureReading = nil, nil, nil
+					view.refresh(); return
 				end
 				if view.replaying then
 					if event.kind == "user" then view.pinned = true; reading, chunkReading, disclosureReading = nil, nil, nil; unread, unreadFailures = 0, 0 end
@@ -998,6 +1049,8 @@ return function(env)
 			end
 			saveReading()
 			if view.unsubscribe then view.unsubscribe(); view.unsubscribe = nil end
+			-- One conversation gives way to another behind a short cover, not a cut.
+			if visible and session and view.session and view.session ~= session then P.unveil(parent, theme.color.canvas) end
 			view.empty(); view.session = session
 			if not session then view.greeting(); return end
 			reading = session.viewState and util.copy(session.viewState) or nil

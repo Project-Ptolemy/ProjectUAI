@@ -53,7 +53,6 @@ return function(env)
 		end
 		local modal = overlay.modal({
 			title = "The agent is asking",
-			description = tostring(request.question or ""),
 			width = theme.size.modalWide,
 			dismissable = true,
 			-- Dismissed rather than cancelled: a question is not a permission, and the
@@ -79,6 +78,11 @@ return function(env)
 				layoutOrder = 1,
 			}).Size = UDim2.new(1, 0, 0, 0)
 		end
+		-- The question is what the dialog is for, so it is set as text to read rather
+		-- than as the title's small print, and scrolls with the answers when it is long.
+		P.text(modal.content, { name = "AskQuestion", text = tostring(request.question or ""), role = "body",
+			line = theme.line.reading, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2,
+			padding = { bottom = theme.space.xs } })
 		-- The concrete options, each a full-width row rather than a menu item: a menu
 		-- hides every answer but the one on top, and a choice the reader has to scroll
 		-- to discover is a choice they did not know they had.
@@ -94,7 +98,7 @@ return function(env)
 				bg = theme.color.surfaceRaised,
 				radius = theme.radius.md,
 				padding = { x = theme.space.md, y = choiceInset },
-				layoutOrder = index + 1,
+				layoutOrder = index + 2,
 				onClick = function() reply(option) end,
 			})
 			P.text(choice.row, { name = "Label", text = option, role = "small",
@@ -104,11 +108,16 @@ return function(env)
 		-- The open answer. Always offered -- an option list is the model's guess at
 		-- the answers worth having, and the real answer is allowed to be none of them.
 		local field
+		-- Sending nothing is not an answer. Dismiss is the control for that.
+		local function send()
+			local text = util.trim(field.get())
+			if text == "" then field.focus() else reply(text) end
+		end
 		field = P.field(modal.content, {
 			name = "AskField",
 			placeholder = #options > 0 and "Or type your own answer" or "Type your answer",
-			layoutOrder = #options + 2,
-			onSubmit = function(text) reply(util.trim(text)) end,
+			layoutOrder = #options + 3,
+			onSubmit = function() send() end,
 		})
 		P.button(modal.footer, {
 			name = "AskDismiss",
@@ -124,7 +133,7 @@ return function(env)
 			variant = "primary",
 			size = "sm",
 			layoutOrder = 2,
-			onClick = function() reply(util.trim(field.get())) end,
+			onClick = function() send() end,
 		})
 	end
 

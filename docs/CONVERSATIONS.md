@@ -55,6 +55,32 @@ Ctrl+Shift+O) shows every retained prompt, newest first, with its reply, tool
 calls, failures and status. Filter by words in the prompt or reply, then choose
 one to read from there. Prompts removed by the history limit are not listed.
 
+## Edit, retry and branch
+
+Your messages have **Edit**, **Copy** and a menu; on phones all of them are in the
+menu. Editing replaces the message and its reply. If later messages would be removed,
+the dialog says how many. **Open as branch** keeps both versions instead.
+
+Finished replies have **Copy**, **Retry** and a menu with **Quote in message**,
+**Branch from here** and **Retry with another model**. A branch is a new conversation
+with the same history up to that point; the original does not change. Images stay in
+the original conversation.
+
+None of these undo changes already made in the game. Finish or stop the current turn
+and clear queued messages first. A message that was summarised to save context can no
+longer be edited or retried.
+
+When a reply ends with a question or numbered options, its answers appear as buttons.
+Choosing one sends it and leaves your draft alone. **Suggest replies** in Settings >
+General turns them off.
+
+## Commands and mentions
+
+Type `/` in an empty message box for commands: `/new`, `/retry`, `/edit`, `/branch`,
+`/model`, `/find`, `/outline`, `/compact`, `/goals`, `/export`, `/rename`, `/clear`
+and the starter prompts. Type `@` to name a player or an object, or to attach a
+workspace file or saved note. `@workspace.Map.` lists what is inside an object.
+
 ## Reading and follow-ups
 
 Scrolling upward releases automatic following. The **Latest** control returns to

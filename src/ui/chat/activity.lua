@@ -8,6 +8,8 @@ return function(env)
 	local P = env.require("ui/primitives")
 	local C = env.require("ui/controls")
 	local icons = env.require("ui/icons")
+	local toolLabels = env.require("runtime/tool_labels")
+	local markdown = env.require("ui/markdown")
 	local M = {}
 
 	function M.new(render)
@@ -32,7 +34,8 @@ return function(env)
 
 		-- Header labels reserve a fixed status column; long paths can only truncate
 		-- their own line, never push the completion state beyond the reading column.
-		local function header(parent, name, badgeName, icon, order, withPreview)
+		-- `quiet` is the turn's own line: words in the transcript, flush with the reply below.
+		local function header(parent, name, badgeName, icon, order, withPreview, quiet)
 			local button = Instance.new("TextButton", parent)
 			button.Name, button.Text = name, ""
 			button.AutoButtonColor = false
@@ -43,7 +46,7 @@ return function(env)
 			local stroke = Instance.new("UIStroke", button)
 			stroke.Color, stroke.Thickness = theme.color.borderSubtle, theme.stroke.hair
 			local row = P.row(button, { size = UDim2.fromScale(1, 1), gap = theme.space.sm,
-				padding = { x = theme.space.sm } })
+				padding = { x = quiet and 0 or theme.space.sm } })
 			-- UIListLayout controls the slot's rotation. Animate the glyph inside it.
 			local caretSlot = P.frame(row, { name = "Caret", size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 })
 			local caret = icons.chevron(caretSlot, theme.size.icon, theme.color.textTertiary, "right")
@@ -53,10 +56,23 @@ return function(env)
 			end
 			local titleHost, preview = row, nil
 			if withPreview then
-				titleHost = P.column(row, { flex = "Fill", size = UDim2.fromOffset(0, theme.text.small.height + theme.text.caption.height),
+				titleHost = P.column(row, { alignY = "Center", flex = "Fill", size = UDim2.fromOffset(0, theme.text.small.height + theme.text.caption.height),
 					layoutOrder = 3, gap = 0 })
 				preview = P.text(titleHost, { name = "ToolSummary", role = "caption", color = theme.color.textTertiary,
 					truncate = true, size = UDim2.new(1, 0, 0, theme.text.caption.height), layoutOrder = 2 })
+			end
+			if quiet then
+				local line = P.row(titleHost, { name = "Headline", size = UDim2.new(1, 0, 0, theme.text.small.height),
+					gap = theme.space.sm, layoutOrder = 1 })
+				local label = P.text(line, { name = "Title", text = "", role = "small", color = theme.color.textSecondary,
+					truncate = true, auto = "X", flex = "Shrink", size = UDim2.new(0, 0, 1, 0), layoutOrder = 1 })
+				local state = P.text(line, { name = "State", text = "", role = "caption", color = theme.color.textTertiary,
+					auto = "X", size = UDim2.new(0, 0, 1, 0), layoutOrder = 2 })
+				local function lit(value) P.animate(label, "hover", { TextColor3 = value and theme.color.text or theme.color.textSecondary }) end
+				button.MouseEnter:Connect(function() lit(true) end)
+				button.MouseLeave:Connect(function() lit(false) end)
+				local tone = render.disclosure(button, stroke, true)
+				return { root = button, caret = caret, label = label, state = state, preview = preview, tone = tone }
 			end
 			local label = P.text(titleHost, { name = "Title", text = "", role = "small", color = theme.color.text,
 				truncate = true, size = withPreview and UDim2.new(1, 0, 0, theme.text.small.height) or UDim2.new(0, 0, 1, 0),
@@ -66,32 +82,40 @@ return function(env)
 			return { root = button, caret = caret, label = label, state = state, preview = preview,
 				tone = render.disclosure(button, stroke) }
 		end
+		-- The body unfolds from under its header when a reader opens it. Everything
+		-- else, such as a jump to a result, needs its final height at once.
 		local function bindToggle(head, body, opts, changed)
 			local open = false
-			local function setOpen(value)
+			local function setOpen(value, animated)
 				value = value == true
 				if open == value then return end
 				open = value
 				if changed then changed(open) end
-				body.Visible = open
+				if animated then P.fold(body, open) else P.setFolded(body, not open) end
 				P.animate(head.caret, "slide", { Rotation = open and 0 or -90 })
 			end
 			body.Visible = false
 			head.root.Activated:Connect(function()
 				if opts and opts.beforeToggle then opts.beforeToggle(head.root) end
-				setOpen(not open)
+				setOpen(not open, true)
 			end)
 			return setOpen, function() return open end
 		end
 
 		function A.toolRun(parent, order, startedAt, opts)
 			local holder = render.wrapper(parent, { name = "ToolRun", layoutOrder = order })
-			local card = column(holder, "ActivitySurface")
-			local head = header(card, "RunHeader")
+			-- One line for the turn's work, the calls under it and what went wrong. It has
+			-- no box: an outline around "Worked for 5s" outweighed the answer after it.
+			local card = P.column(holder, { name = "ActivitySurface", size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = 0 })
+			local head = header(card, "RunHeader", nil, nil, nil, true, true)
+			head.preview.Name, head.preview.Visible = "RunDetail", false
+			local groups, current = {}, nil
 			head.label.Name, head.state.Name = "RunSummary", "RunState"
-			head.label.TextColor3 = theme.color.textSecondary
 			local rows = column(card, "Calls", 2)
-			P.pad(rows, { left = theme.space.md })
+			P.pad(rows, { left = theme.space.sm, y = theme.space.xxs })
+			-- In line with the header's words, past its chevron.
+			local failureRow = P.row(card, { name = "FailureRow", size = UDim2.new(1, 0, 0, 0), auto = "Y", visible = false, layoutOrder = 3,
+				padding = { left = theme.space.sm + theme.size.icon, top = theme.space.xxs } })
 			local handle = { root = holder, rows = rows, calls = 0, settled = 0, failures = 0 }
 			local failedCalls = {}
 			local showFailures
@@ -105,7 +129,7 @@ return function(env)
 			local function updateFailureButton()
 				local count = 0
 				for call in pairs(failedCalls) do if call.root.Parent then count = count + 1 end end
-				showFailures.instance.Visible = count > 0
+				showFailures.instance.Visible, failureRow.Visible = count > 0, count > 0
 				if count > 0 then
 					if failuresOpen() then
 						showFailures.setText("Hide failures")
@@ -114,7 +138,7 @@ return function(env)
 					end
 				end
 			end
-			showFailures = P.button(card, { name = "ShowFailures", text = "Show failures", variant = "secondary", size = "sm",
+			showFailures = P.button(failureRow, { name = "ShowFailures", text = "Show failures", variant = "secondary", size = "sm",
 				layoutOrder = 3, icon = "chevron",
 				onClick = function(button)
 					if opts and opts.beforeToggle then opts.beforeToggle(button.instance) end
@@ -128,8 +152,8 @@ return function(env)
 				end })
 			showFailures.instance.Visible = false
 			local started = tonumber(startedAt) or clock.ms()
-			local slot, stop = 0, nil
-			local finished, finishedClock, status, stopped
+			local slot, stop, lineHeight = 0, nil, nil
+			local finished, status, stopped
 			handle.setOpen, handle.isOpen = bindToggle(head, rows, opts, function() updateFailureButton() end)
 			function handle.slot() slot = slot + 1; return slot end
 			local function paint()
@@ -138,16 +162,22 @@ return function(env)
 				local caption = duration(elapsed)
 				local state = handle.calls > 0 and util.pluralise(handle.calls, "tool call") or ""
 				if status and pending > 0 then state = string.format("%d running", pending) end
-				if handle.failures > 0 then state = string.format("%d failed", handle.failures) end
+				updateFailureButton()
+				-- The button below already names the failures it can open.
+				local unopened = handle.failures > 0 and not showFailures.instance.Visible
+				if unopened then state = string.format("%d failed", handle.failures) end
 				if status then
 					head.label.Text = status .. (elapsed >= 1000 and ("  ·  " .. caption) or "")
 				else
-					head.label.Text = (stopped and "Stopped after " or "Worked for ") .. caption
-						.. (finishedClock and ("  ·  " .. finishedClock) or "")
+					head.label.Text = (stopped and "Stopped after " or handle.calls == 0 and "Thought for " or "Worked for ") .. caption
 				end
 				head.state.Text = state
-				head.state.TextColor3 = handle.failures > 0 and theme.color.danger or (status and theme.color.accent or theme.color.textTertiary)
-				updateFailureButton()
+				head.state.TextColor3 = unopened and theme.color.danger or (status and theme.color.accent or theme.color.textTertiary)
+				-- What is happening now, then what the whole turn amounted to.
+				local detail = status and pending > 0 and current or toolLabels.summary(groups)
+				head.preview.Text, head.preview.Visible = detail, detail ~= ""
+				local height = math.max(theme.text.small.height + (detail ~= "" and theme.text.caption.height or 0) + theme.space.xxs, responsive.minTarget())
+				if height ~= lineHeight then lineHeight = height; head.root.Size = UDim2.new(1, 0, 0, height) end
 			end
 			function handle.pause()
 				if stop then stop(); stop = nil end
@@ -159,15 +189,17 @@ return function(env)
 			end
 			function handle.complete(at, wasStopped)
 				finished, stopped, status = tonumber(at) or clock.ms(), wasStopped, nil
-				if finished > 0 then
-					local ok, formatted = pcall(os.date, "%I:%M %p", math.floor(finished / 1000))
-					if ok and type(formatted) == "string" then finishedClock = formatted:gsub("^0", "") end
-				end
 				handle.pause()
 				paint()
 			end
-			function handle.opened()
+			function handle.opened(event)
 				handle.calls = handle.calls + 1
+				if event and event.name then
+					local words = toolLabels.describe(event.name)
+					groups[words.group] = (groups[words.group] or 0) + 1
+					local about = status and event.arguments and render.summarise(util.decode(tostring(event.arguments)), "") or ""
+					current = words.active .. (about ~= "" and "  ·  " .. about or "")
+				end
 				paint()
 			end
 			function handle.closed(ok, call)
@@ -191,9 +223,10 @@ return function(env)
 			opts = opts or {}
 			local holder = render.wrapper(parent, { name = "Tool", layoutOrder = order })
 			local card = column(holder, "ToolSurface")
-			local head = header(card, "ToolHeader", nil, nil, nil, true)
+			local words = toolLabels.describe(info.name)
+			local head = header(card, "ToolHeader", "ToolIcon", words.icon, nil, true)
 			head.label.Name, head.state.Name = "ToolName", "ToolState"
-			head.label.Text = tostring(info.name or "tool")
+			head.label.Text = words.active
 			head.state.Text = "Running"
 			local raw = tostring(info.arguments or "")
 			local decoded = util.decode(raw)
@@ -232,6 +265,7 @@ return function(env)
 			local function build()
 				if built then paintResult(); return end
 				built = true
+				text(detail, "ToolId", tostring(info.name or "tool"), 0, "monoSmall", theme.color.textTertiary)
 				local codeParts, facts = render.splitArguments(decoded)
 				if #facts > 0 then
 					local args = column(detail, "Arguments", 1, theme.space.xxs)
@@ -273,6 +307,7 @@ return function(env)
 				local stopped = result.error == "aborted" or (result.data and result.data.status == "aborted")
 				local timedOut = result.error == "timeout" or (result.data and result.data.status == "timeout")
 				local quiet = stopped or result.denied
+				head.label.Text = result.ok and words.done or words.active
 				head.state.Text = result.ok and "Done" or (stopped and "Stopped" or (timedOut and "Timed out" or (result.denied and "Declined" or "Failed")))
 				head.state.TextColor3 = result.ok and theme.color.success or (quiet and theme.color.warn or theme.color.danger)
 				head.tone(not result.ok and (quiet and theme.color.warn or theme.color.dangerBorder) or nil)
@@ -403,7 +438,7 @@ return function(env)
 				calls = math.max(calls + 1, tonumber(event.index) or 0)
 				local entry = append("tool", event)
 				entry.id, rows[id] = id, entry
-				lastStatus = tostring(event.name or "tool") .. " running"
+				lastStatus = toolLabels.describe(event.name).active
 				paint()
 				return entry
 			end
@@ -417,7 +452,8 @@ return function(env)
 						error = event.error, denied = event.denied }
 					if entry.renderer then entry.renderer.finish(entry.result) end
 				end
-				lastStatus = string.format("%s %s", tostring(event.name or (entry and entry.event.name) or "Tool"), event.ok == false and "failed" or "complete")
+				local words = toolLabels.describe(event.name or (entry and entry.event.name))
+				lastStatus = event.ok == false and words.active .. " failed" or words.done
 				paint()
 				return entry
 			end
@@ -429,9 +465,10 @@ return function(env)
 				head.state.TextColor3 = event.aborted and theme.color.warn or (event.ok == false and theme.color.danger or theme.color.success)
 				head.tone(event.ok == false and (event.aborted and theme.color.warn or theme.color.dangerBorder) or nil)
 				lastStatus = event.aborted and "Stopped before it finished" or (event.ok == false and "Task failed"
-					or (failures > 0 and string.format("Reported back · %d failed tools", failures) or "Reported back"))
+					or (failures > 0 and "Reported back · " .. util.pluralise(failures, "failed tool") or "Reported back"))
 				for _, entry in pairs(rows) do if entry.renderer and not entry.result then entry.renderer.stale() end end
-				local value = util.trim(tostring(event.text or ""))
+				-- Reports arrive as Markdown; this card sets them as plain text.
+				local value = markdown.plain(event.text)
 				if value ~= "" then
 					for _, child in ipairs(report:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
 					report.Visible = true

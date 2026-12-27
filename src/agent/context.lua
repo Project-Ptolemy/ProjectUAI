@@ -605,6 +605,17 @@ return function(env)
 			fragments.release()
 		end
 
+		-- Where the nth newest prompt begins, counting only what the user sent.
+		function ctx.promptIndex(fromEnd)
+			local starts = blockStarts()
+			return starts[#starts - fromEnd + 1]
+		end
+		-- Forgets a message and everything after it. The summary and archive describe
+		-- older messages than any retained one, so both stay valid.
+		function ctx.rewind(index)
+			for position = #ctx.messages, index, -1 do ctx.messages[position] = nil end
+		end
+
 		-- Persistence keeps the fields a reload needs and drops the derived ones.
 		function ctx.serialise()
 			local out = { summary = ctx.summary, messages = {} }

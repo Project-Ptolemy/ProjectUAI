@@ -72,7 +72,9 @@ return function(env)
 		M.scrim = scrim
 		scrim.Activated:Connect(function() M.hide() end)
 
-		local card = P.group(M.root, {
+		-- Holds only the card, so the card can glide while the scrim stays put.
+		M.stage = P.frame(M.root, { name = "QuickStage", size = UDim2.fromScale(1, 1), zIndex = theme.z.quick + 1 })
+		local card = P.group(M.stage, {
 			name = "QuickCard",
 			size = UDim2.new(0, math.min(math.max(responsive.viewport.X * 0.5, theme.size.modal), theme.size.reading * 0.6), 0, 0),
 			anchor = Vector2.new(0.5, 0.5),
@@ -266,6 +268,7 @@ return function(env)
 		M.root.Visible = true
 		M.card.Interactable = true
 		local card = M.card
+		P.glide(M.stage, theme.space.xl)
 		P.animate(card, "modalEnter", { GroupTransparency = 0 }, function()
 			if M.visible and M.card == card then card.GroupTransparency = 0 end
 		end)
@@ -297,6 +300,7 @@ return function(env)
 			M.root.Visible = false
 			return
 		end
+		P.glide(M.stage, theme.space.sm, "modalExit", true)
 		P.animate(M.card, "modalExit", { GroupTransparency = 1 })
 		local root = M.root
 		P.animate(M.scrim, "modalExit", { BackgroundTransparency = 1 }, function()

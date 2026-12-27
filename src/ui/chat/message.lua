@@ -18,6 +18,7 @@ return function(env)
 	local usage = env.require("agent/usage")
 	local responseRate = env.require("runtime/response_rate")
 	local deadlineHelp = env.require("ui/deadline_help")
+	local promptText = env.require("runtime/prompt_text")
 
 	-- How many lines of a block are shown before it folds. Generous, because the point
 	-- of showing code at all is that it can be read; the fold is for a thousand-line
@@ -58,7 +59,8 @@ return function(env)
 	end
 
 	-- Shared disclosure states keep keyboard, pointer and touch feedback consistent.
-	local function disclosure(header, stroke)
+	-- A quiet one is a line of text: its label answers the pointer instead of a fill.
+	local function disclosure(header, stroke, quiet)
 		local hovered, focused, pressed = false, false, false
 		header.BorderSizePixel = 0
 		header.Active = true
@@ -70,7 +72,7 @@ return function(env)
 			local active = hovered or focused or pressed
 			P.animate(header, pressed and "press" or "hover", {
 				BackgroundColor3 = pressed and theme.color.surfaceActive or theme.color.surfaceHover,
-				BackgroundTransparency = active and 0 or 1,
+				BackgroundTransparency = active and not quiet and 0 or 1,
 			})
 			P.animate(stroke, "hover", {
 				Color = focused and theme.color.accent or tone or theme.color.borderSubtle,
@@ -242,14 +244,26 @@ return function(env)
 			})
 			copy.instance.LayoutOrder = 3
 		end
+		-- A script in a reply goes to the editor as a new saved script.
+		local openCode
+		local codeLang = tostring(props.lang or ""):lower()
+		if props.onOpenCode and not props.unterminated and (codeLang == "lua" or codeLang == "luau") then
+			openCode = P.button(bar, { name = "OpenInCode", icon = "code", text = "Open in Code", size = "sm", tight = true,
+				variant = "code", iconColor = theme.color.codeGutter, layoutOrder = 4,
+				onClick = function() props.onOpenCode(props.text) end })
+			openCode.instance.LayoutOrder = 4
+		end
 		local function fitBar()
+			if openCode then openCode.instance.Visible = bar.AbsoluteSize.X >= theme.size.promptColumns * 0.7 end
 			local copyWidth = copy and math.max(copy.instance.AbsoluteSize.X, responsive.minTarget()) or 0
 			local wanted = math.min(theme.size.keyColumn, P.measureText(language.Text, { role = "caption" }).X)
 				+ P.measureText(meta.Text, { role = "caption" }).X + copyWidth + padX + theme.space.xs * 3
+				+ (openCode and openCode.instance.Visible and openCode.instance.AbsoluteSize.X + theme.space.xs or 0)
 			meta.Visible = bar.AbsoluteSize.X >= wanted
 		end
 		bar:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitBar)
 		if copy then copy.instance:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitBar) end
+		if openCode then openCode.instance:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitBar) end
 		fitBar()
 
 		-- Body. The gutter is outside the scroll so it stays put while the code moves,
@@ -401,7 +415,7 @@ return function(env)
 
 	-- Renders markdown blocks into an existing column. Returned so a streaming or
 	-- edited message can clear and re-render.
-	local function renderBlocks(column, text, supplied, first)
+	local function renderBlocks(column, text, supplied, first, onOpenCode)
 		local blocks = supplied or markdown.blocks(text)
 		if #blocks == 0 then
 			P.text(column, { text = "", role = "body", wrap = true, auto = "Y" })
@@ -425,6 +439,7 @@ return function(env)
 					text = block.text,
 					lang = block.lang,
 					unterminated = block.unterminated,
+					onOpenCode = onOpenCode,
 					layoutOrder = 1,
 				})
 			elseif block.kind == "table" then
@@ -439,7 +454,7 @@ return function(env)
 					size = UDim2.new(1, 0, 0, 0),
 					auto = "Y",
 					gap = 0,
-					padding = index > 1 and { top = theme.space.sm } or nil,
+					padding = index > 1 and { top = theme.space.md } or nil,
 					layoutOrder = index,
 				})
 				local label = P.text(head, {
@@ -476,12 +491,12 @@ return function(env)
 					name = "List",
 					size = UDim2.new(1, 0, 0, 0),
 					auto = "Y",
-					gap = theme.space.xxs,
+					gap = theme.space.xs,
 					layoutOrder = index,
 				})
 				-- One marker column for the whole list, wide enough for its longest
 				-- marker, so "9." and "10." put their text at the same x.
-				local markerWidth = theme.space.md
+				local markerWidth = theme.space.lg
 				for _, item in ipairs(block.items) do
 					if item.marker then
 						markerWidth = math.max(markerWidth,
@@ -508,7 +523,7 @@ return function(env)
 						-- Closer to its own text than to the item above it. At sm the gap
 						-- was wider than the mark, which reads as a stray dot rather than
 						-- as the start of a line.
-						gap = theme.space.xs,
+						gap = theme.space.sm,
 						alignY = "Top",
 						layoutOrder = position,
 					})
@@ -521,10 +536,9 @@ return function(env)
 					end
 					P.text(row, {
 						name = "Marker",
-						-- The middle dot rather than a bullet: it is Latin-1, so every family
-						-- the engine offers has it, and at body size a round bullet next to
-						-- 14px text is the loudest thing in the paragraph.
-						text = item.marker or "\194\183",
+						-- A real bullet, kept quiet by its colour. The middle dot it replaces
+						-- was so small that a list read as badly indented lines.
+						text = item.marker or "\226\128\162",
 						role = "body",
 						line = bulletRole.line,
 						color = theme.color.textTertiary,
@@ -563,9 +577,9 @@ return function(env)
 
 	-- Adds parsed blocks after `order` existing ones and returns the new last order.
 	-- `ready` draws the final few at once, for text that is already being read.
-	local function appendBlocks(target, blocks, order, viewport, ready)
+	local function appendBlocks(target, blocks, order, viewport, ready, onOpenCode)
 		if not viewport then
-			if #blocks > 0 then renderBlocks(target, "", blocks, order + 1) end
+			if #blocks > 0 then renderBlocks(target, "", blocks, order + 1, onOpenCode) end
 			return order + #blocks
 		end
 		local pieces = {}
@@ -593,7 +607,7 @@ return function(env)
 				end,
 				build = function(parent)
 					local chunk = P.column(parent, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = 0 })
-					renderBlocks(chunk, "", { block }, slot)
+					renderBlocks(chunk, "", { block }, slot, onOpenCode)
 					return { root = chunk }
 				end,
 			})
@@ -645,14 +659,14 @@ return function(env)
 
 	-- Build a replacement before releasing the current reply/preview. An unusual
 	-- Markdown block must not leave a byline above an empty, permanently broken row.
-	function M.renderBlocks(column, text, viewport, state)
+	function M.renderBlocks(column, text, viewport, state, onOpenCode)
 		local staged = P.column(column, { name = "Blocks", size = UDim2.new(1, 0, 0, 0),
 			auto = "Y", gap = theme.space.md, visible = false })
 		local ok, err = pcall(function()
-			if not viewport then renderBlocks(staged, tostring(text or "")); return end
+			if not viewport then renderBlocks(staged, tostring(text or ""), nil, nil, onOpenCode); return end
 			local blocks = state and state.text == text and state.blocks or markdown.blocks(tostring(text or ""))
 			if state then state.text, state.blocks = text, blocks end
-			appendBlocks(staged, blocks, 0, viewport)
+			appendBlocks(staged, blocks, 0, viewport, false, onOpenCode)
 		end)
 		if not ok then
 			staged:Destroy()
@@ -666,73 +680,47 @@ return function(env)
 		staged.Visible = true
 	end
 
-	-- Who said it, above what they said.
-	--
-	-- One quiet line. It is the piece the transcript was missing: a turn was a tinted box
-	-- followed by unmarked prose followed by another tinted box, so scrolling back
-	-- through a long conversation meant inferring the speaker from the fill, and the
-	-- reply's attribution existed nowhere at all -- a client that can switch model
-	-- mid-conversation was rendering four different models' answers identically.
-	--
-	-- The role stays readable while the model attribution truncates independently.
-	local function byline(parent, props)
-		local row = P.row(parent, {
-			name = "Byline",
-			size = UDim2.new(1, 0, 0, math.max(theme.size.iconLarge, theme.text.label.height)),
-			gap = theme.space.xs,
-			layoutOrder = props.layoutOrder or 1,
-		})
-		if props.icon then
-			local slot = P.frame(row, {
-				name = "BylineIcon",
-				size = UDim2.fromOffset(theme.size.iconLarge, theme.size.iconLarge),
-				layoutOrder = 1,
-			})
-			icons.draw(props.icon, slot, theme.size.icon, props.iconColor or theme.color.textTertiary)
+	-- When a prompt was sent and what can be done with it, beside its bubble. A pointer
+	-- brings it up, so a conversation at rest is only its words. Touch and gamepad have
+	-- no hover: there the menu alone stays visible.
+	local function promptMeta(surface, line, sentAt, actions, eventId, text)
+		local size = math.max(theme.size.controlSmall, responsive.minTarget())
+		local hovers = responsive.pointer and not responsive.touch
+		local meta = P.row(line, { name = "MessageMeta", size = UDim2.fromOffset(0, size), auto = "X",
+			gap = theme.space.xxs, layoutOrder = 1 })
+		local shown = {}
+		local function add(name, icon, slot, onClick)
+			local button = P.iconButton(meta, { name = name, icon = icon, diameter = size,
+				iconColor = theme.color.textTertiary, onClick = onClick })
+			button.instance.LayoutOrder = slot
+			return button.instance
 		end
-		-- Fills rather than sizing to its text, so the byline is one full-width row and a
-		-- long model id truncates instead of pushing the line past the reading column.
-		P.text(row, {
-			name = "Speaker",
-			text = tostring(props.name or ""),
-			role = props.mono and "monoSmall" or "label",
-			color = props.color or theme.color.textSecondary,
-			size = props.detail and UDim2.fromOffset(0, theme.text.label.height) or UDim2.new(0, 0, 1, 0),
-			auto = props.detail and "X" or nil,
-			flex = not props.detail and "Fill" or nil,
-			truncate = true,
-			layoutOrder = 2,
-		})
-		if props.detail then
-			P.text(row, {
-				name = props.detailName or "ModelAttribution", text = props.detail, role = "caption",
-				align = props.detailAlign,
-				color = theme.color.textTertiary, size = UDim2.new(0, 0, 1, 0),
-				flex = "Fill", truncate = true, layoutOrder = 3,
-			})
+		if hovers and sentAt then
+			shown[1] = P.text(meta, { name = "SentAt", text = sentAt, role = "caption", color = theme.color.textTertiary,
+				auto = "X", size = UDim2.new(0, 0, 1, 0), layoutOrder = 1 })
 		end
-		return row
+		if actions and eventId then
+			if hovers then
+				shown[#shown + 1] = add("EditMessage", "pencil", 2, function() actions.edit(eventId) end)
+				if actions.clipboard then shown[#shown + 1] = add("CopyMessage", "copy", 3, function(button) actions.copy(text, button) end) end
+			end
+			local menu = add("MessageMenu", "ellipsis", 4, function(button) actions.promptMenu(eventId, text, button.instance) end)
+			if hovers then shown[#shown + 1] = menu end
+		end
+		-- It hangs to the left of the bubble, so nothing already on screen moves.
+		local function hover(value) for _, item in ipairs(shown) do item.Visible = value end end
+		hover(false)
+		surface.MouseEnter:Connect(function() hover(true) end)
+		surface.MouseLeave:Connect(function() hover(false) end)
 	end
 
-	-- Who the person at this client is, for the byline. The display name, because that
-	-- is what they see everywhere else in the game.
-	local function localName()
-		local okName, display = pcall(function() return env.plr and env.plr.DisplayName end)
-		if okName and type(display) == "string" and util.trim(display) ~= "" then
-			return display
-		end
-		if env.plr and type(env.plr.Name) == "string" and env.plr.Name ~= "" then
-			return env.plr.Name
-		end
-		return "You"
-	end
-
-	-- Sent prompts keep their byline inside one quiet, bordered surface.
+	-- A sent prompt is a bubble at the right edge, as wide as its text needs.
+	local BUBBLE = 0.86
 	function M.user(parent, text, order, props)
 		if props and props.viewport and not props.mounted then
 			local options = util.copy(props); options.mounted, options.messageState = true, {}
-			return props.viewport.add(parent, { name = "User", order = order, fallback = tostring(text),
-				estimate = function(width) return env.require("ui/chat/viewport").estimate(util.truncate(tostring(text), 1200), width - theme.space.md * 2, theme.text.label.height + theme.space.lg) end,
+			return props.viewport.add(parent, { name = "User", order = order, fallback = tostring(text), enter = props.enter,
+				estimate = function(width) return env.require("ui/chat/viewport").estimate(util.truncate(promptText.title(text), 1200), width * BUBBLE - theme.space.lg * 2, theme.space.sm * 2) end,
 				build = function(into) return M.user(into, text, 1, options) end })
 		end
 		local state = props and props.messageState or {}
@@ -740,21 +728,37 @@ return function(env)
 			name = "User",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			gap = theme.space.xs,
 			layoutOrder = order or 0,
 			-- A question starts a turn, so it stands further from the answer above it
 			-- than that answer's own parts stand from each other.
-			padding = props and props.startsTurn and { top = theme.space.md } or nil,
+			padding = props and props.startsTurn and { top = theme.space.lg } or nil,
 		})
-		local body = P.column(holder, {
-			name = "Bubble", size = UDim2.new(1, 0, 0, 0), auto = "Y",
-			bg = theme.color.bubbleUser, radius = theme.radius.md,
-			padding = { x = theme.space.md, y = theme.space.sm }, gap = theme.space.xxs, layoutOrder = 1,
+		local line = P.row(holder, { name = "BubbleLine", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+			gap = theme.space.xs, alignX = "Right", alignY = "Bottom" })
+		local body = P.column(line, {
+			name = "Bubble", size = UDim2.new(BUBBLE, 0, 0, 0), auto = "Y",
+			bg = theme.color.bubbleUser, radius = theme.radius.xl,
+			padding = { x = theme.space.lg, y = theme.space.sm }, gap = theme.space.xxs, layoutOrder = 2,
 		})
-		byline(body, { name = localName(), color = theme.color.textSecondary, layoutOrder = 1,
-			detail = props and props.sentAt, detailName = "SentAt", detailAlign = "Right" })
+		local question, files = promptText.parse(text)
+		promptMeta(holder, line, props and props.sentAt, props and props.actions, props and props.eventId, question)
+		if #files > 0 then
+			local strip = P.row(body, { name = "SentFiles", size = UDim2.new(1, 0, 0, 0), auto = "Y", wrap = true,
+				gap = theme.space.xs, padding = { y = theme.space.xxs }, layoutOrder = 3 })
+			for index, file in ipairs(files) do
+				local chip = P.row(strip, { name = "SentFile", size = UDim2.fromOffset(0, theme.size.chip), auto = "X",
+					bg = theme.color.surfaceOverlay, radius = theme.radius.sm, gap = theme.space.xxs,
+					padding = { x = theme.space.xs }, layoutOrder = index })
+				icons.draw("document", P.frame(chip, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 }),
+					theme.size.icon, theme.color.textTertiary)
+				P.text(chip, { text = util.ellipsis(file.name, 40), role = "caption", color = theme.color.textSecondary,
+					auto = "X", size = UDim2.new(0, 0, 1, 0), layoutOrder = 2 })
+			end
+		end
 
+		text = question
 		local label = P.text(body, {
+			visible = #files == 0 or util.trim(question) ~= "",
 			text = state.expanded and tostring(text) or util.truncate(tostring(text), 1200),
 			role = "body",
 			layoutOrder = 2,
@@ -762,6 +766,28 @@ return function(env)
 			auto = "Y",
 		})
 		label.Size = UDim2.new(1, 0, 0, 0)
+		-- The engine cannot size a wrapping label to its longest line, so measure it.
+		local fitted
+		local function fit()
+			local room = math.floor(holder.AbsoluteSize.X * BUBBLE)
+			if room <= 0 or fitted == room then return end
+			fitted = room
+			local inner = room - theme.space.lg * 2
+			local wanted = P.measureText(label.Text, { role = "body", width = inner }).X
+			local strip = 0
+			for _, file in ipairs(files) do
+				strip = strip + P.measureText(util.ellipsis(file.name, 40), { role = "caption" }).X
+					+ theme.size.icon + theme.space.xxs + theme.space.xs * 3
+			end
+			if #tostring(text) > 1200 then wanted = inner end
+			-- One spare step, so rounding can never wrap the last word.
+			local single = P.measureText(label.Text, { role = "body", width = inner }).Y <= theme.text.body.height * 1.5
+			-- The measurement runs a little wide; centring one line splits what is left over.
+			label.TextXAlignment = single and #files == 0 and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+			body.Size = UDim2.new(0, math.ceil(math.min(inner, math.max(wanted, strip) + theme.space.xs)) + theme.space.lg * 2, 0, 0)
+		end
+		holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		fit()
 		if #tostring(text) > 1200 then
 			P.button(body, {
 				name = "ExpandMessage",
@@ -771,7 +797,7 @@ return function(env)
 				align = "Left",
 				fill = true,
 				padX = 0,
-				layoutOrder = 3,
+				layoutOrder = 4,
 				onClick = function(button)
 					state.expanded = not state.expanded
 					label.Text = state.expanded and tostring(text) or util.truncate(tostring(text), 1200)
@@ -786,7 +812,7 @@ return function(env)
 		if props and props.viewport and not props.mounted then
 			local value, model, partial = text or "", attribution, false
 			local options = util.copy(props); options.mounted, options.renderState = true, {}
-			local item = props.viewport.add(parent, { name = "Agent", order = order, fallback = tostring(text or ""),
+			local item = props.viewport.add(parent, { name = "Agent", order = order, fallback = tostring(text or ""), enter = props.enter,
 				estimate = function(width) return env.require("ui/chat/viewport").estimate(value, width, theme.text.label.height + theme.space.lg) end,
 				build = function(into)
 					local handle = M.agent(into, partial and "" or value, 1, model, options)
@@ -796,6 +822,7 @@ return function(env)
 			function item.setModel(nextModel) model = nextModel or model; item.update("setModel", model) end
 			function item.setText(nextText) value, partial = nextText or "", false; item.fallback = value; item.update("setText", value) end
 			function item.stream(nextText) value, partial = tostring(nextText or ""), true; item.fallback = value; item.update("stream", value) end
+			function item.setEvent(id) options.eventId = id; item.update("setEvent", id) end
 			function item.setRequestMetrics(outputTokens, requestMs)
 				options.outputTokens, options.requestMs = outputTokens, requestMs
 				item.update("setRequestMetrics", outputTokens, requestMs)
@@ -812,18 +839,11 @@ return function(env)
 			gap = theme.space.sm,
 			layoutOrder = order or 0,
 		})
-		-- Keep response attribution when replaying or completing a live preview.
+		-- The model that answered, kept when replaying or completing a live preview. It
+		-- is named under the reply: the text itself needs no introduction.
 		local record = env.require("provider/registry").active()
 		local model = attribution or (record and util.trim(tostring(record.model or "")) or "")
 		if model == "" then model = record and record.label or "no model" end
-		local attributionRow = byline(holder, {
-			name = "Assistant",
-			detail = model,
-			icon = "brand",
-			iconColor = theme.color.accent,
-			color = theme.color.textSecondary,
-			layoutOrder = 1,
-		})
 		local column = P.column(holder, {
 			name = "Body",
 			size = UDim2.new(1, 0, 0, 0),
@@ -840,15 +860,45 @@ return function(env)
 		-- again, so following a long reply costs the same as following a short one.
 		local live = nil
 		local streamViewport = props and props.viewport
+		local actions = props and props.actions
+		local openInCode = actions and actions.openCode or nil
 
 		local handle = { root = holder, column = column }
-		local modelLabel = attributionRow:FindFirstChild("ModelAttribution")
-		local rateLabel = P.text(holder, { name = "RequestTokenRate", text = "", role = "caption",
-			color = theme.color.textTertiary, size = UDim2.new(1, 0, 0, 0), auto = "Y", align = "Right",
-			wrap = true, visible = false, layoutOrder = 3 })
+		-- One line under the finished reply: what can be done with it, who wrote it and how fast.
+		local footer = P.row(holder, { name = "ReplyFooter", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+			gap = theme.space.sm, visible = false, layoutOrder = 3 })
+		local streaming, hasActions = false, false
+		local rateLabel = P.text(footer, { name = "RequestTokenRate", text = "", role = "caption",
+			color = theme.color.textTertiary, size = UDim2.fromOffset(0, theme.text.caption.height), auto = "X", align = "Right",
+			visible = false, layoutOrder = 9 })
+		-- A long model name gives way; the speed beside it never loses its unit.
+		local modelLabel = P.text(footer, { name = "ModelAttribution", text = model, role = "caption",
+			color = theme.color.textTertiary, size = UDim2.fromOffset(0, theme.text.caption.height), flex = "Fill",
+			align = "Right", truncate = true, layoutOrder = 8 })
+		local function syncFooter() footer.Visible = not streaming end
+		function handle.setEvent(id)
+			if hasActions or not id or not actions then return end
+			hasActions = true
+			-- Placed by hand so the first glyph lines up with the text above it.
+			local size = math.max(theme.size.controlSmall, responsive.minTarget())
+			local inset, count = math.floor((size - theme.size.icon) / 2), 0
+			local slot = P.frame(footer, { name = "ReplyActions", layoutOrder = 1 })
+			local function add(name, icon, onClick)
+				local button = P.iconButton(slot, { name = name, icon = icon, diameter = size,
+					iconColor = theme.color.textTertiary, onClick = onClick })
+				button.instance.Position = UDim2.fromOffset(count * size - inset, 0)
+				count = count + 1
+				slot.Size = UDim2.fromOffset(count * size - inset, size)
+			end
+			if actions.clipboard then add("CopyReply", "copy", function(button) actions.copy(currentText, button) end) end
+			add("RetryReply", "refresh", function() actions.retry(id) end)
+			add("ReplyMenu", "ellipsis", function(button) actions.replyMenu(id, currentText, button.instance) end)
+			syncFooter()
+		end
 		function handle.setRequestMetrics(outputTokens, requestMs)
 			local text = responseRate.text(outputTokens, requestMs)
 			rateLabel.Text, rateLabel.Visible = text or "", text ~= nil
+			syncFooter()
 		end
 
 		function handle.setModel(value)
@@ -862,7 +912,7 @@ return function(env)
 			-- Parse before releasing the tail: a failure must leave readable text.
 			local ok = pcall(function()
 				local blocks = markdown.blocks(value:sub(#live.prefix + 1))
-				appendBlocks(live.column, blocks, live.order, streamViewport, true)
+				appendBlocks(live.column, blocks, live.order, streamViewport, true, openInCode)
 			end)
 			if not ok then return false end
 			live.label:Destroy()
@@ -871,16 +921,18 @@ return function(env)
 		end
 
 		function handle.setText(value)
-			currentText = value or ""
+			currentText, streaming = value or "", false
+			syncFooter()
 			-- What the reader followed stays exactly where it is when the reply ends.
 			local settled = settleLive(currentText)
 			live = nil
 			if settled then return end
-			M.renderBlocks(column, currentText, props and props.viewport, props and props.renderState)
+			M.renderBlocks(column, currentText, props and props.viewport, props and props.renderState, openInCode)
 		end
 
 		function handle.stream(partial)
-			currentText = tostring(partial or "")
+			currentText, streaming = tostring(partial or ""), true
+			syncFooter()
 			local function begin(plain)
 				for _, child in ipairs(column:GetChildren()) do
 					if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then child:Destroy() end
@@ -894,7 +946,7 @@ return function(env)
 			local settled = live.plain and 0 or markdown.settle(currentText, live.scan)
 			if settled > #live.prefix then
 				local ok, order = pcall(function()
-					return appendBlocks(live.column, markdown.blocks(currentText:sub(#live.prefix + 1, settled)), live.order, streamViewport, true)
+					return appendBlocks(live.column, markdown.blocks(currentText:sub(#live.prefix + 1, settled)), live.order, streamViewport, true, openInCode)
 				end)
 				if ok then live.order, live.prefix = order, currentText:sub(1, settled)
 				else begin(true) end
@@ -923,6 +975,7 @@ return function(env)
 
 		handle.setText(text or "")
 		handle.setRequestMetrics(props and props.outputTokens, props and props.requestMs)
+		handle.setEvent(props and props.eventId)
 		return handle
 	end
 
@@ -1031,7 +1084,7 @@ return function(env)
 		header:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitHeader)
 		fitHeader()
 
-		local bodyRow = P.frame(card, { name = "Aside", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2, visible = false })
+		local bodyRow = P.frame(card, { name = "Aside", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2, visible = false, clip = true })
 		P.frame(bodyRow, { name = "Rule", size = UDim2.new(0, theme.stroke.hair, 1, 0),
 			position = UDim2.fromOffset(theme.space.sm, 0), bg = theme.color.borderSubtle })
 		local indent = theme.space.xl
@@ -1067,7 +1120,15 @@ return function(env)
 			body.RichText = formattedRich
 			body.Text = formattedText
 		end
-		local fitting = false
+		local fitting, moving = false, false
+		-- The text keeps its final size; only the window over it opens and closes.
+		local function slide(height, done)
+			moving = true
+			P.animate(bodyRow, open and "enter" or "exit", { Size = UDim2.new(1, 0, 0, height) }, function()
+				moving = false
+				if done then done() end
+			end)
+		end
 		local function fit()
 			if not open or not bodyRow.Parent or fitting then return end
 			fitting = true
@@ -1077,7 +1138,7 @@ return function(env)
 			local room = responsive.isMobile() and responsive.usableRect(env.root, 0).height or responsive.viewport.Y
 			local height = math.min(math.max(theme.text.small.height, measured) + theme.space.xxs * 2,
 				math.max(theme.text.small.height * 2, math.min(theme.size.thinkingViewport, room * 0.3)))
-			bodyRow.Size = UDim2.new(1, 0, 0, height)
+			if moving then slide(height) else bodyRow.Size = UDim2.new(1, 0, 0, height) end
 			viewport.instance.Size = UDim2.new(1, -indent, 0, height)
 			fitting = false
 		end
@@ -1095,21 +1156,29 @@ return function(env)
 			fit()
 		end)
 		holder.Destroying:Connect(unsubscribe)
-		local function setOpen(value)
-			open = value
+		local function release()
+			body.AutomaticSize = Enum.AutomaticSize.None
+			body.Text, body.RichText = "", false
+			bodyRow.Visible = false
+		end
+		local function setOpen(value, animated)
+			open, moving = value, false
+			P.rest(bodyRow)
 			if open then
+				if animated then
+					if not bodyRow.Visible then bodyRow.Size = UDim2.new(1, 0, 0, 0) end
+					moving = true
+				end
+				bodyRow.Visible = true
 				drawBody()
 				body.AutomaticSize = Enum.AutomaticSize.Y
-			else
-				body.AutomaticSize = Enum.AutomaticSize.None
-				body.Text, body.RichText = "", false
-			end
-			bodyRow.Visible = open
-			if open then fit() end
+				fit()
+			elseif animated then slide(0, release)
+			else release() end
 		end
 		header.Activated:Connect(function()
-			setOpen(not open)
-			P.animate(caret, "hover", { Rotation = open and 0 or -90 })
+			setOpen(not open, true)
+			P.animate(caret, "slide", { Rotation = open and 0 or -90 })
 		end)
 		setOpen(open)
 		disclosure(header, thinkStroke)
@@ -1311,13 +1380,17 @@ return function(env)
 				wrap = true, gap = theme.space.xs, layoutOrder = 3 })
 			P.button(actions, { name = "ContinueTurn", text = "Continue", variant = "primary", size = "sm",
 				layoutOrder = 1, onClick = props.onContinue })
+			if props.onRetry then
+				P.button(actions, { name = "RetryTurn", text = "Retry", variant = "secondary", size = "sm",
+					layoutOrder = 2, onClick = props.onRetry })
+			end
 			if bad and props.onModel then
 				P.button(actions, { name = "RecoveryModel", text = "Change model", variant = "secondary", size = "sm",
-					layoutOrder = 2, onClick = props.onModel })
+					layoutOrder = 3, onClick = props.onModel })
 			end
 			if bad and not help then
 				P.button(actions, { name = "RecoveryHelp", text = "Get help", variant = "ghost", size = "sm",
-					layoutOrder = 3, onClick = function() env.require("ui/community").open() end })
+					layoutOrder = 4, onClick = function() env.require("ui/community").open() end })
 			end
 		end
 		return { root = holder, label = label, help = help, actions = actions }

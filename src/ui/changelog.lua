@@ -123,6 +123,8 @@ return function(env)
 
 				local smallRole = theme.textRole("small")
 				local markerWidth = theme.space.sm
+				-- A wrapped line ends at the font's height, so each item reserves the rest.
+				local lineGap = math.max(0, smallRole.height - math.ceil(smallRole.size * 1.1))
 				for _, item in ipairs(section.items or {}) do
 					local itemRow = P.row(list, {
 						size = UDim2.new(1, 0, 0, 0),
@@ -142,6 +144,7 @@ return function(env)
 						layoutOrder = 1,
 					})
 					P.text(itemRow, {
+						padding = { bottom = lineGap },
 						text = item,
 						role = "small",
 						line = smallRole.line,

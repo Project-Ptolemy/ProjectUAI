@@ -136,7 +136,9 @@ return function(env)
 		end
 		setOpen = function(open, animate)
 			if open and not details then populateDetails() end
-			if details then details.Visible = open end
+			if details then
+				if animate then P.fold(details, open) else P.setFolded(details, not open) end
+			end
 			expanded[tool.name] = open
 			preview.Visible = not open
 			local rotation = open and 0 or -90
@@ -215,7 +217,9 @@ return function(env)
 							bottom = theme.space.sm } })
 					for index, tool in ipairs(tools) do toolRow(list, tool, index, expanded) end
 				end
-				if list then list.Visible = open end
+				if list then
+					if animate then P.fold(list, open) else P.setFolded(list, not open) end
+				end
 				local rotation = open and 0 or -90
 				if animate then P.animate(chevron, "hover", { Rotation = rotation }) else chevron.Rotation = rotation end
 			end

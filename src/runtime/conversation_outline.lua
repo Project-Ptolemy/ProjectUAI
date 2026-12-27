@@ -1,11 +1,14 @@
 -- One entry per prompt, with what its turn produced. Pure over retained events.
 return function(env)
 	local util = env.require("runtime/util")
+	local promptText = env.require("runtime/prompt_text")
 	local M = { textBytes = 240 }
 	local function line(text)
 		return (util.trim(util.ellipsis(tostring(text or ""), M.textBytes):gsub("%s+", " ")))
 	end
 	M.line = line
+	-- A prompt sent with files is named by its question, not by the file contents.
+	function M.prompt(text) return line(promptText.title(text)) end
 	-- When a prompt was sent: the time alone today, with its date otherwise.
 	function M.when(at)
 		if not tonumber(at) or at <= 0 then return nil end
@@ -20,7 +23,7 @@ return function(env)
 		local out, current = {}, nil
 		for _, event in ipairs(events or {}) do
 			if event.kind == "user" then
-				current = { id = event.transcriptId, index = #out + 1, at = event.at, text = line(event.text),
+				current = { id = event.transcriptId, index = #out + 1, at = event.at, text = M.prompt(event.text),
 					reply = "", tools = 0, failures = 0, status = "open" }
 				out[#out + 1] = current
 			elseif current then

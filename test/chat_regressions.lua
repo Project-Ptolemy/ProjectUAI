@@ -223,7 +223,7 @@ scenario("welcome starters insert editable prompts and reflow on narrow screens"
 	check("starter flow has no thread errors", #harness.errors() == 0)
 end)
 
-scenario("compact messages omit action bars and keep long content accessible", function()
+scenario("compact messages keep one quiet menu and long content accessible", function()
 	local harness, handle, panel = boot()
 	local session = handle.sessions.current()
 	local long = string.rep("A long question. ", 110)
@@ -232,9 +232,10 @@ scenario("compact messages omit action bars and keep long content accessible", f
 	Layout.settle(harness, panel.view, 0.3)
 	local user = harness.byName("User", panel.view.scroll.instance)
 	local agent = harness.byName("Agent", panel.view.scroll.instance)
-	for _, name in ipairs({ "CopyMessage", "ReuseMessage", "QuoteMessage", "MessageActions" }) do
+	for _, name in ipairs({ "ReuseMessage", "QuoteMessage", "MessageActions" }) do
 		check(name .. " is absent from messages", harness.byName(name, panel.view.scroll.instance) == nil)
 	end
+	check("copy waits for the pointer", not harness.byName("CopyMessage", user).Visible)
 	harness.click(harness.byName("ExpandMessage", user))
 	check("full user message remains accessible", harness.textOf(user):find(long, 1, true))
 	check("reply line breaks survive rendering", harness.textOf(agent):find("First line.", 1, true) and harness.textOf(agent):find("Second line.", 1, true))
@@ -472,7 +473,7 @@ scenario("conversation icons stay transparent across message types", function()
 	message.toolRun(holder, 3)
 	message.toolCall(holder, { id = "audit-tool", name = "instance_find", group = "instance", risk = "read", arguments = "{}" }, 4)
 	message.subagent(holder, { id = "audit-agent", label = "Audit", task = "Inspect", preset = "read" }, 5)
-	for _, name in ipairs({ "BylineIcon", "SparkBadge", "SubagentIconBadge" }) do
+	for _, name in ipairs({ "SparkBadge", "SubagentIconBadge" }) do
 		local icon = harness.byName(name, holder)
 		check(name .. " is present", icon ~= nil)
 		check(name .. " has no filled background", icon.BackgroundTransparency == 1)
@@ -480,7 +481,6 @@ scenario("conversation icons stay transparent across message types", function()
 	end
 	check("work and tool rows use one disclosure glyph each", harness.byName("RunIconBadge", holder) == nil
 		and harness.byName("ToolIconBadge", holder) == nil)
-	check("assistant identity stays distinct from model attribution", harness.byName("Speaker", agent.root).Text == "Assistant")
 	check("assistant keeps request model attribution", harness.byName("ModelAttribution", agent.root).Text == "audit-model")
 	holder:Destroy()
 	harness.settle(1.2)

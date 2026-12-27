@@ -323,7 +323,7 @@ return function(env)
 		})
 		local countLabel
 		local search
-		local gallery
+		local gallery, galleryHolder
 		local cards = {}
 		local render
 		local resetSearch
@@ -343,6 +343,7 @@ return function(env)
 			onChange = function(value)
 				tier = value
 				resetSearch()
+				P.unveil(galleryHolder, theme.color.surface)
 			end,
 		})
 
@@ -406,7 +407,7 @@ return function(env)
 			render()
 		end
 
-		local galleryHolder = P.frame(root, {
+		galleryHolder = P.frame(root, {
 			name = "ProviderGalleryHolder",
 			size = UDim2.new(1, 0, 0, 0),
 			flex = "Fill",
@@ -790,7 +791,7 @@ return function(env)
 				gap = theme.space.xxs, layoutOrder = 1,
 				onClick = function(handle)
 					opened = not opened
-					body.Visible = opened
+					P.fold(body, opened)
 					handle.instance:SetAttribute("Expanded", opened)
 					label.Text = opened and ("Hide " .. title:lower()) or title
 				end,
@@ -2425,6 +2426,10 @@ return function(env)
 			panel.renderRail()
 			panel.renderDetail()
 			detail.instance.CanvasPosition = previous == selected and position or Vector2.new(0, 0)
+			if previous and previous ~= selected then
+				P.unveil(detailHolder, theme.color.canvas)
+				P.arrive(detail.instance, theme.space.md)
+			end
 		end
 
 		-- Health arrives on every single completion, and the panel used to rebuild

@@ -44,9 +44,9 @@ do
 		["runtime/util"] = { trim = function(value) return tostring(value):match("^%s*(.-)%s*$") end },
 		["runtime/dispose"] = { add = function(value) return value end },
 		["agent/session"] = { anyEvent = { connect = function(_, fn) listener = fn; return function() end end } },
-		["ui/theme"] = { size = { modalWide = 480, control = 32 }, space = { sm = 8 }, text = { small = { height = 18 } } },
+		["ui/theme"] = { size = { modalWide = 480, control = 32 }, space = { xs = 4, sm = 8 }, line = { reading = 1.2 }, text = { small = { height = 18 } } },
 		["ui/responsive"] = { minTarget = function() return 32 end },
-		["ui/primitives"] = { button = function() end, field = function() return { get = function() return "" end } end },
+		["ui/primitives"] = { button = function() end, text = function() end, field = function() return { get = function() return "" end } end },
 		["ui/overlay"] = { modal = function(props)
 			local modal = { content = {}, footer = {}, close = function() props.onClose() end }
 			modals[#modals + 1] = modal; return modal

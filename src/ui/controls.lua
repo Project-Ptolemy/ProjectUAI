@@ -490,6 +490,13 @@ return function(env)
 			end
 		end
 
+		local function choose(value)
+			local from, to = handle.buttons[handle.value], handle.buttons[value]
+			handle.value = value
+			paint()
+			if from and to then P.carry(from.button, to.button, theme.color.surfaceActive, theme.radius.sm) end
+		end
+
 		for index, option in ipairs(props.options or {}) do
 			local value = option.value or option
 			local button = Instance.new("TextButton", row)
@@ -527,16 +534,12 @@ return function(env)
 			button.SelectionGained:Connect(function() entry.focused = true; paint() end)
 			button.SelectionLost:Connect(function() entry.focused = false; entry.pressed = false; paint() end)
 			button.Activated:Connect(function()
-				handle.value = value
-				paint()
+				choose(value)
 				if props.onChange then pcall(props.onChange, value) end
 			end)
 		end
 
-		function handle.set(value)
-			handle.value = value
-			paint()
-		end
+		handle.set = choose
 
 		paint()
 		handle.instance = row

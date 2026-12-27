@@ -141,6 +141,29 @@ return function(env)
 			removals[store.revision], removals[store.revision - REMOVALS] = ids, nil
 		end
 
+		-- Drops an event and everything after it. The reader asked for this, so it is
+		-- not counted as history lost to the retention limits.
+		function store.rewind(id)
+			local kept, ids = {}, {}
+			for _, event in ipairs(owner.log) do
+				if event.transcriptId < id then kept[#kept + 1] = event
+				else
+					local entry = entries[event.transcriptId]
+					local lane, group = lanes[entry.lane], entry.group
+					lane.events, lane.bytes = lane.events - 1, lane.bytes - event.retainedBytes
+					owner.logBytes = owner.logBytes - event.retainedBytes
+					if group.key and pending[group.key] == group then pending[group.key] = nil end
+					if group.agentId and agents[group.agentId] == group then agents[group.agentId] = nil end
+					group.open, group.live = false, nil
+					entries[event.transcriptId] = nil
+					ids[#ids + 1] = event.transcriptId
+				end
+			end
+			owner.log = kept; store.revision = store.revision + 1
+			removals[store.revision], removals[store.revision - REMOVALS] = ids, nil
+			return #ids
+		end
+
 		local function trim(name)
 			local lane, budget = lanes[name], BUDGETS[name]
 			while lane.events > budget.events or lane.bytes > budget.bytes do

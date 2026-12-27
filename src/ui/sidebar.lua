@@ -72,7 +72,7 @@ return function(env)
 			name = "TopNav",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			wrap = true,
+			wrap = not theme.handheld,
 			gap = theme.space.xxs,
 			layoutOrder = 1,
 		})
@@ -93,12 +93,19 @@ return function(env)
 		navButton("Nav_menu", "bars", 1, function()
 			host.showAppMenu(topNav)
 		end)
-		navButton("Nav_sidebar", "sidebarToggle", 2, function()
-			host.toggleSidebar()
-		end)
-		navButton("Nav_search", "search", 3, function()
-			host.showSearch()
-		end)
+		-- A phone's sidebar holds one row of controls. The header beside it already has
+		-- the sidebar toggle, and search here means the conversations listed below.
+		if theme.handheld then
+			navButton("Nav_search", "search", 2, function() env.require("ui/conversations").browse(host) end)
+			P.spacer(topNav, { grow = true, layoutOrder = 3 })
+		else
+			navButton("Nav_sidebar", "sidebarToggle", 2, function()
+				host.toggleSidebar()
+			end)
+			navButton("Nav_search", "search", 3, function()
+				host.showSearch()
+			end)
+		end
 		handle.back = navButton("Nav_back", "arrowLeft", 4, function()
 			host.back()
 		end, host.canBack())
@@ -128,6 +135,7 @@ return function(env)
 		-- Recolours a drawn icon in place, so a row's glyph follows its label when the
 		-- selection moves instead of keeping the colour it was first drawn with.
 		local function tint(slot, colour)
+			if not slot then return end
 			for _, child in ipairs(slot:GetDescendants()) do
 				if child:IsA("ImageLabel") then
 					P.animate(child, "hover", { ImageColor3 = colour })
@@ -158,8 +166,9 @@ return function(env)
 					host.show(id)
 				end,
 			})
-			local slot = button.icon(icon, 1, selected and theme.color.text or theme.color.textTertiary,
-				theme.size.icon - theme.space.xxs)
+			-- Three words fit a phone's sidebar; three words and three icons do not.
+			local slot = not theme.handheld and button.icon(icon, 1, selected and theme.color.text or theme.color.textTertiary,
+				theme.size.icon - theme.space.xxs) or nil
 			local label2 = P.text(button.row, {
 				text = label,
 				role = ROW_ROLE,
@@ -205,18 +214,22 @@ return function(env)
 			gap = theme.space.hair,
 			layoutOrder = 4,
 		})
+		-- On a phone these rows fold into one line, so the conversations are what the
+		-- sidebar opens on instead of what is left after seven rows of tools.
+		local tools = theme.handheld and P.column(actions, { name = "WorkspaceRows",
+			size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.hair, layoutOrder = 6 }) or actions
 
-		local vaultButton = P.rowButton(actions, { name = "MasterVault", padding = { x = ROW_INSET },
+		local vaultButton = P.rowButton(tools, { name = "MasterVault", padding = { x = ROW_INSET },
 			selected = host.panel == "vault", layoutOrder = 1, onClick = function() host.show("vault") end })
 		local vaultIcon = vaultButton.icon("book", 1,
 			host.panel == "vault" and theme.color.text or theme.color.textSecondary, ROW_ICON)
 		local vaultLabel = vaultButton.label("Master Vault", 2,
 			host.panel == "vault" and theme.color.text or theme.color.textSecondary, ROW_ROLE)
-		local goalsButton = P.rowButton(actions, { name = "MicroGoals", padding = { x = ROW_INSET },
+		local goalsButton = P.rowButton(tools, { name = "MicroGoals", padding = { x = ROW_INSET },
 			layoutOrder = 2, onClick = function() host.showGoals() end })
 		goalsButton.icon("target", 1, theme.color.textSecondary, ROW_ICON)
 		goalsButton.label("Micro-goals", 2, theme.color.textSecondary, ROW_ROLE)
-		local modsButton = P.rowButton(actions, { name = "UiMods", padding = { x = ROW_INSET },
+		local modsButton = P.rowButton(tools, { name = "UiMods", padding = { x = ROW_INSET },
 			selected = host.panel == "mods", layoutOrder = 3, onClick = function() host.show("mods") end })
 		local modsIcon = modsButton.icon("palette", 1,
 			host.panel == "mods" and theme.color.text or theme.color.textSecondary, ROW_ICON)
@@ -226,7 +239,7 @@ return function(env)
 		-- navigate back from, and the same categories are already arranged for a dialog
 		-- with a category list. The old label here was "Customize", which named one
 		-- section of the same surface.
-		local settings = P.rowButton(actions, {
+		local settings = P.rowButton(tools, {
 			name = "Settings",
 			bg = nil,
 			padding = { x = ROW_INSET },
@@ -249,27 +262,33 @@ return function(env)
 				config.set("ui.sidebarExpanded", expanded, { quiet = true })
 				-- The chevron points at what pressing it will do.
 				P.animate(moreIcon, "slide", { Rotation = expanded and 180 or 0 })
-				handle.syncMore()
+				if expanded then
+					handle.syncMore()
+					P.fold(handle.foldedRows, true)
+				else P.fold(handle.foldedRows, false, function() handle.syncMore() end) end
 			end,
 		})
 		moreIcon = more.icon("chevron", 1, theme.color.textSecondary, ROW_ICON)
 		moreIcon.Rotation = expanded and 180 or 0
-		more.label("More", 2, theme.color.textSecondary, ROW_ROLE)
+		more.label(theme.handheld and "Workspace" or "More", 2, theme.color.textSecondary, ROW_ROLE)
 
-		local moreList = P.column(actions, {
+		local moreList = P.column(tools, {
 			name = "MorePanels",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
 			gap = theme.space.hair,
 			layoutOrder = 6,
 		})
-		local foldersButton = P.rowButton(actions, { name = "ConversationFolders", padding = { x = ROW_INSET },
+		local foldersButton = P.rowButton(tools, { name = "ConversationFolders", padding = { x = ROW_INSET },
 			layoutOrder = 7, onClick = function() host.manageFolders() end })
 		foldersButton.icon("folder", 1, theme.color.textSecondary, ROW_ICON)
 		foldersButton.label("Conversation folders", 2, theme.color.textSecondary, ROW_ROLE)
 
+		handle.moreList = moreList
+		-- What the row above folds: the extra panels, or on a phone every tool row.
+		handle.foldedRows = theme.handheld and tools or moreList
 		function handle.renderMore()
-			moreList.Visible = expanded
+			P.setFolded(handle.foldedRows, not expanded)
 			for _, child in ipairs(moreList:GetChildren()) do
 				if child:IsA("GuiObject") then child:Destroy() end
 			end
@@ -341,10 +360,12 @@ return function(env)
 		actions.Parent = history.instance
 		actions.LayoutOrder = 1
 		P.divider(history.instance, { layoutOrder = 2 })
-		local browse = P.rowButton(history.instance, { name = "BrowseConversations", padding = { x = ROW_INSET },
-			layoutOrder = 3, onClick = function() env.require("ui/conversations").browse(host) end })
-		browse.icon("search", 1, theme.color.textSecondary, ROW_ICON)
-		browse.label("Browse conversations", 2, theme.color.textSecondary, ROW_ROLE)
+		if not theme.handheld then
+			local browse = P.rowButton(history.instance, { name = "BrowseConversations", padding = { x = ROW_INSET },
+				layoutOrder = 3, onClick = function() env.require("ui/conversations").browse(host) end })
+			browse.icon("search", 1, theme.color.textSecondary, ROW_ICON)
+			browse.label("Browse conversations", 2, theme.color.textSecondary, ROW_ROLE)
+		end
 		local historyList = P.column(history.instance, { name = "HistoryList",
 			size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xs, layoutOrder = 4 })
 
@@ -444,6 +465,7 @@ return function(env)
 				-- folded group has to say how much it is hiding -- otherwise folding one
 				-- loses the only sign those conversations exist.
 				local collapsed = isCollapsed(group)
+				local sessionRows
 				local head = P.rowButton(column, {
 					name = "PlaceHead",
 					height = theme.size.rowTight,
@@ -453,17 +475,21 @@ return function(env)
 					gap = theme.space.xs,
 					layoutOrder = 1,
 					onClick = function()
-						setCollapsed(group, not isCollapsed(group))
+						local open = isCollapsed(group)
+						setCollapsed(group, not open)
 						-- Through the signature, so the fold state it just wrote becomes the
-						-- baseline the next change is compared against.
-						handle.syncHistory()
+						-- baseline the next change is compared against. The list is drawn again
+						-- either way: a group opens after that, and closes before it.
+						if open then handle.unfold = collapsedKey(group); handle.syncHistory()
+						else P.fold(sessionRows, false, function() handle.syncHistory() end) end
 					end,
 				})
 				-- Points at what pressing it will do, like the More row above.
 				local caret = P.frame(head.row, {
 					name = "PlaceCaret",
 					size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
-					layoutOrder = 1,
+					-- At the far end on a phone, so names and titles share the left edge.
+					layoutOrder = theme.handheld and 6 or 1,
 				})
 				icons.chevron(caret, theme.size.icon, theme.color.textTertiary,
 					collapsed and "right" or "down")
@@ -503,6 +529,8 @@ return function(env)
 					color = theme.color.textTertiary,
 					align = "Right",
 					auto = "X",
+					-- A phone gives the width to the name; the open list shows how many.
+					visible = collapsed or not theme.handheld,
 					layoutOrder = 4,
 				})
 				countLabel.Size = UDim2.fromOffset(0, theme.text[ROW_ROLE].height)
@@ -532,16 +560,21 @@ return function(env)
 					layoutOrder = 2,
 					visible = not collapsed,
 				})
+				sessionRows = body
+				if handle.unfold == collapsedKey(group) then handle.unfold = nil; P.fold(body, true) end
 
 				for index, session in ipairs(group.sessions) do
 					local selected = session.id == active.id
-					local row = P.rowButton(body, {
+					local held = false
+					local row
+					row = P.rowButton(body, {
 						name = "SessionRow",
 						height = theme.size.rowSmall,
 						padding = { x = ROW_INSET },
 						selected = selected,
 						layoutOrder = index,
 						onClick = function()
+							if held then return end
 							host.openSession(session.id)
 						end,
 					})
@@ -559,7 +592,8 @@ return function(env)
 					-- not looking at can still be working, leaving one does not stop it, and
 					-- that is the one fact a row cannot state any other way. It is also the
 					-- reason the list refreshes on every busy transition.
-					local slot = P.frame(row.row, {
+					-- A phone has no width to reserve, so there the slot comes with the spinner.
+					local slot = (session.busy or not theme.handheld) and P.frame(row.row, {
 						name = "IconSlot",
 						size = UDim2.fromOffset(ROW_ICON, ROW_ICON),
 						layoutOrder = 1,
@@ -578,16 +612,33 @@ return function(env)
 					row.label(titleText, 2,
 						selected and theme.color.text or (session.metadata.failures > 0 and theme.color.warn or theme.color.textSecondary),
 						selected and STRONG_ROLE or ROW_ROLE)
-					local menuButton = P.iconButton(row.row, {
-						name = "SessionMenu",
-						icon = "ellipsis",
-						diameter = theme.size.rowTight,
-						layoutOrder = 3,
-						onClick = function(button)
-							sessionMenu(session, button.instance)
-						end,
-					})
-					menuButton.instance.LayoutOrder = 3
+					-- On a phone the open conversation shows its menu and holding any other
+					-- opens the same one, which leaves the row to the title.
+					if theme.handheld then
+						pcall(function()
+							row.instance.TouchLongPress:Connect(function(_, state)
+								if state == Enum.UserInputState.Begin then
+									held = true
+									sessionMenu(session, row.instance)
+								elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+									-- Lifting the finger can still count as a tap on the row.
+									clock.delay(0.15, function() held = false end)
+								end
+							end)
+						end)
+					end
+					if selected or not theme.handheld then
+						local menuButton = P.iconButton(row.row, {
+							name = "SessionMenu",
+							icon = "ellipsis",
+							diameter = theme.size.rowTight,
+							layoutOrder = 3,
+							onClick = function(button)
+								sessionMenu(session, button.instance)
+							end,
+						})
+						menuButton.instance.LayoutOrder = 3
+					end
 				end
 			end
 
@@ -727,17 +778,20 @@ return function(env)
 
 		function handle.refresh()
 			profileDetail.Text = profileUI.providerLabel()
+			local left, entered
 			for id, entry in pairs(modes) do
 				local selected = host.panel == id
 				-- refresh runs on every status event of a turn; only a change repaints.
 				if selected ~= entry.selected then
 					entry.selected = selected
+					if selected then entered = entry.button.instance else left = entry.button.instance end
 					local colour = selected and theme.color.text or theme.color.textTertiary
 					entry.button.setSelected(selected)
 					P.animate(entry.label, "hover", { TextColor3 = colour })
 					tint(entry.icon, colour)
 				end
 			end
+			if left and entered then P.carry(left, entered, theme.color.surfaceActive, theme.radius.md) end
 			for _, entry in ipairs({ { "vault", vaultButton, vaultLabel, vaultIcon }, { "mods", modsButton, modsLabel, modsIcon } }) do
 				local selected = host.panel == entry[1]
 				if entry[2].selected ~= selected then

@@ -52,7 +52,7 @@ return function(env)
 
 		local controlHeight = math.max(theme.size.control, responsive.minTarget())
 		local inset = theme.space.sm
-		local sideInset = theme.space.lg
+		local sideInset = theme.space.page
 		local topInset = theme.space.xxs
 		local bottomInset = theme.space.sm
 		local controlGap = theme.space.sm
@@ -379,6 +379,33 @@ return function(env)
 			syncSend()
 		end
 
+		function composer.attachFile(path)
+			if not alive() then return end
+			local target, owner = draftId, sessions.threads[draftId]
+			local function cancelled() return not alive() or not owner or owner.removed or draftId ~= target or sessions.threads[target] ~= owner end
+			local body, err, resolved = fsx.readUser(path)
+			if cancelled() then return end
+			if not body then
+				overlay.toast(tostring(err), "warn", 3)
+				return
+			end
+			local entry, why = attachments.describe(resolved, body, path, cancelled)
+			if cancelled() then return end
+			if not entry then overlay.toast(tostring(why), "warn", 3); return end
+			if #body <= attachments.INLINE_LIMIT then entry.file, entry.text = nil, body end
+			composer.attachments[#composer.attachments + 1] = entry
+			renderAttachments()
+			syncSend()
+		end
+		function composer.attachMemory(key)
+			if not alive() then return end
+			composer.attachments[#composer.attachments + 1] = {
+				label = "memory/" .. key,
+				text = tostring(env.require("agent/state").recall(key) or ""),
+			}
+			renderAttachments()
+		end
+
 		local function attachMenu(target)
 			if not alive() then return end
 			local options = {}
@@ -413,33 +440,10 @@ return function(env)
 				options = options,
 				onSelect = function(value)
 					if not alive() then return end
-					local function attachFile(path)
-						if not alive() then return end
-						local target, owner = draftId, sessions.threads[draftId]
-						local function cancelled() return not alive() or not owner or owner.removed or draftId ~= target or sessions.threads[target] ~= owner end
-						local body, err, resolved = fsx.readUser(path)
-						if cancelled() then return end
-						if not body then
-							overlay.toast(tostring(err), "warn", 3)
-							return
-						end
-						local entry, why = attachments.describe(resolved, body, path, cancelled)
-						if cancelled() then return end
-						if not entry then overlay.toast(tostring(why), "warn", 3); return end
-						if #body <= attachments.INLINE_LIMIT then entry.file, entry.text = nil, body end
-						composer.attachments[#composer.attachments + 1] = entry
-						renderAttachments()
-						syncSend()
-					end
 					if util.startsWith(tostring(value), "file:") then
-						attachFile(tostring(value):sub(6))
+						composer.attachFile(tostring(value):sub(6))
 					elseif util.startsWith(tostring(value), "memory:") then
-						local key = tostring(value):sub(8)
-						composer.attachments[#composer.attachments + 1] = {
-							label = "memory/" .. key,
-							text = tostring(state.recall(key) or ""),
-						}
-						renderAttachments()
+						composer.attachMemory(tostring(value):sub(8))
 					elseif value == "path" then
 						overlay.prompt({
 							title = "Attach a file",
@@ -447,7 +451,7 @@ return function(env)
 							placeholder = "notes/plan.txt",
 							confirmText = "Attach",
 							onConfirm = function(path)
-								if util.trim(path) ~= "" then attachFile(util.trim(path)) end
+								if util.trim(path) ~= "" then composer.attachFile(util.trim(path)) end
 							end,
 						})
 					end
@@ -607,12 +611,19 @@ return function(env)
 				end,
 				onBlur = function()
 					paintFocus(false)
+					if composer.suggest then composer.suggest.blur() end
 				end,
 				onChange = function(text)
 					if not alive() or type(text) ~= "string" then return end
 					syncSend()
 					saveDraft()
-					if restoring then previousText = text; return end
+					if restoring then
+						previousText = text
+						if composer.suggest then composer.suggest.hide() end
+						return
+					end
+					if composer.suggest then composer.suggest.update(text) end
+					if composer.field.get() ~= text then return end
 					local inserted, remainder = attachments.inserted(previousText, text)
 					previousText = text
 					if not inserted then return end
@@ -635,6 +646,7 @@ return function(env)
 					overlay.toast("Attached " .. entry.name .. " · " .. tostring(entry.bytes) .. " bytes", "good", 3)
 				end,
 				onSubmit = function()
+					if composer.suggest and composer.suggest.accept() then return end
 					if not mobile and not composer.expanded then submit() end
 				end,
 			})
@@ -711,6 +723,17 @@ return function(env)
 			auto = "X", size = UDim2.new(0, 0, 0, theme.text.caption.height), layoutOrder = 3,
 		})
 		modelChip.icon("chevron", 4, theme.color.textTertiary, theme.size.icon)
+		function composer.compact()
+			local ok, err = sessions.current().compact(function(done, summary, reason)
+				if not alive() then return end
+				composer.syncContext()
+				overlay.toast(done and "Conversation compacted." or (reason or "Nothing to compact yet."),
+					done and "info" or "warn", 4)
+			end)
+			if not ok then overlay.toast(err or "Could not compact right now.", "warn", 4) end
+		end
+		function composer.chooseModel() M.providerMenu(nil, composer) end
+		function composer.clearConversation() if props.onClear then props.onClear() end end
 		local function promptMenu(target)
 			local options = {}
 			for _, entry in ipairs(env.require("ui/chat/prompts").items) do
@@ -792,14 +815,7 @@ return function(env)
 					elseif value == "status" then overlay.toast(statusLabel.Text, "info", 5)
 					elseif value == "refresh" and props.onRefresh then props.onRefresh()
 					elseif value == "compact" then
-						local convo = sessions.current()
-						local ok, err = convo.compact(function(done, summary, reason)
-							if not alive() then return end
-							composer.syncContext()
-							overlay.toast(done and "Conversation compacted." or (reason or "Nothing to compact yet."),
-								done and "info" or "warn", 4)
-						end)
-						if not ok then overlay.toast(err or "Could not compact right now.", "warn", 4) end
+						composer.compact()
 					elseif value == "clear" and props.onClear then props.onClear() end
 				end })
 			end,
@@ -1146,6 +1162,9 @@ return function(env)
 		end)
 
 		composer.shell = shell
+		if props.actions then
+			composer.suggest = env.require("ui/chat/suggest").new({ shell = shell, inset = sideInset, composer = composer, actions = props.actions })
+		end
 		composer.attach(sessions.current())
 		composer.setBusy(false)
 		composer.syncContext()
