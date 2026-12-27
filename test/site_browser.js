@@ -17,7 +17,7 @@ const relayVersion = fs.readFileSync(path.join(root, 'companion/app/build.gradle
 assert.ok(relayVersion, 'relay release version is declared');
 const downloadAssets = new Map([
   ['UAI-Bridge-' + publishedDesktopVersion + '-win-x64.exe', { version: publishedDesktopVersion, tag: 'v' + publishedDesktopVersion }],
-  ['UAI-Relay-' + relayVersion + '.apk', { version: relayVersion, tag: 'relay-v' + relayVersion }],
+  ['UAI-Relay-' + relayVersion + '.apk', { version: relayVersion, tag: 'v' + relayVersion }],
 ]);
 const loader = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai.lua"))()';
 const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml',
@@ -187,9 +187,9 @@ async function copyAndDownloads(page) {
 
 function instrumentCanvas() {
   window.__siteDraws = 0;
-  const clear = CanvasRenderingContext2D.prototype.clearRect;
-  CanvasRenderingContext2D.prototype.clearRect = function (...args) {
-    if (this.canvas.id === 'heroCanvas') window.__siteDraws++;
+  const clear = WebGL2RenderingContext.prototype.clearColor;
+  WebGL2RenderingContext.prototype.clearColor = function (...args) {
+    if (this.canvas.id === 'mapCanvas') window.__siteDraws++;
     return clear.apply(this, args);
   };
 }
@@ -218,7 +218,8 @@ async function stillCanvas(page, label) {
     await interactive.addInitScript(instrumentCanvas);
     const page = await interactive.newPage(); page.setDefaultTimeout(10000);
     await page.goto(origin); await page.evaluate(() => document.fonts.ready);
-    assert.equal(await page.locator('#motionToggle').getAttribute('aria-pressed'), 'true', 'reduced motion starts paused');
+    await page.locator('#mapControls').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#mapSpin').getAttribute('aria-pressed'), 'false', 'reduced motion starts still');
     await stillCanvas(page, 'reduced motion avoids a continuous canvas loop');
     assert.equal(await page.evaluate(() => document.getAnimations().filter(animation => animation.playState === 'running' && animation.effect.getTiming().iterations === Infinity).length), 0, 'reduced motion stops continuous SVG/CSS animation');
     for (const width of [320, 390, 768, 1440]) {
@@ -245,30 +246,31 @@ async function stillCanvas(page, label) {
     const motion = await motionContext.newPage();
     await motion.goto(origin);
     await motion.waitForFunction(() => window.__siteDraws > 2);
-    await motion.locator('#motionToggle').click();
-    assert.equal(await motion.locator('#motionToggle').getAttribute('aria-pressed'), 'true');
-    await stillCanvas(motion, 'Pause motion stops canvas work');
-    await motion.locator('#motionToggle').click();
+    await motion.waitForTimeout(4000); // let the bricks finish rising
+    await motion.locator('#mapSpin').click();
+    assert.equal(await motion.locator('#mapSpin').getAttribute('aria-pressed'), 'false');
+    await motion.waitForTimeout(1500);
+    await stillCanvas(motion, 'pausing motion stops canvas work');
+    await motion.locator('#mapSpin').click();
     const stopped = await motion.evaluate(() => window.__siteDraws);
     await motion.waitForFunction(count => window.__siteDraws > count, stopped);
+    await motion.locator('#mapSpin').click();
     await motion.locator('#quickstart').scrollIntoViewIfNeeded();
-    // Smooth scrolling and observer delivery may continue after the scroll request.
-    // Establish the actual offscreen state before measuring stopped animation.
-    await motion.waitForFunction(() => document.getElementById('heroStage').getBoundingClientRect().bottom <= 0);
-    await motion.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    await stillCanvas(motion, 'offscreen hero stops canvas work');
-    console.log('PASS canvas animation, pause/resume, offscreen lifecycle and reduced motion');
+    await motion.waitForTimeout(5000); // the flight and the first build of the scene
+    await stillCanvas(motion, 'a paused world settles after the camera arrives');
+    console.log('PASS canvas animation, pause/resume, scroll flight and reduced motion');
 
     const fallbackContext = await context();
     await fallbackContext.addInitScript(() => {
       const getContext = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (...args) {
-        return this.id === 'heroCanvas' ? null : getContext.apply(this, args);
+        return this.id === 'mapCanvas' ? null : getContext.apply(this, args);
       };
     });
     const fallback = await fallbackContext.newPage(); await fallback.goto(origin);
-    assert.equal(await fallback.locator('#heroFallback').isVisible(), true, 'SVG remains available when Canvas2D is unavailable');
-    assert.equal(await fallback.locator('#heroFallback').evaluate(node => getComputedStyle(node).opacity), '1');
+    await fallback.locator('#mapFallback').waitFor({ state: 'visible' });
+    await fallback.locator('#mapGroup').selectOption('fs');
+    assert.equal(await fallback.locator('#mapPanelBody').isVisible(), true, 'group details work without WebGL');
     assert.equal(await fallback.locator('#loadstringCode').textContent(), loader);
     assert.equal(await fallback.locator('#copyLoadstringBtn').isVisible(), true, 'canvas failure does not interrupt page controls');
     await screenshot(fallback, 'canvas-fallback');
@@ -279,7 +281,7 @@ async function stillCanvas(page, label) {
     assert.equal(await plain.locator('#siteNav').isVisible(), true, 'navigation is available without JavaScript');
     assert.equal(await plain.locator('#loadstringCode').textContent(), loader);
     assert.equal(await plain.locator('#copyLoadstringBtn').isVisible(), false, 'inactive copy control is hidden without JavaScript');
-    assert.equal(await plain.locator('#heroFallback').isVisible(), true);
+    assert.equal(await plain.locator('#control table').isVisible(), true, 'permission modes are readable without JavaScript');
     const closed = plain.locator('.tool-group:not([open])').first();
     const tool = await closed.locator('[data-tool-name]').first().getAttribute('data-tool-name');
     await closed.locator('summary').click();

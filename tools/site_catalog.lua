@@ -20,6 +20,10 @@ for _, tool in ipairs(registry.list()) do
 		needs = tool.needs or {},
 	}
 end
+local providers = {}
+for _, preset in ipairs(handle.env.require("provider/catalog").presets) do
+	providers[preset.tier] = (providers[preset.tier] or 0) + 1
+end
 table.sort(tools, function(a, b) return a.name < b.name end)
 assert(#tools > 0 and #harness.errors() == 0, "catalog could not be loaded cleanly")
-io.write(harness.json.encode({ version = handle.version, groups = groups, tools = tools }), "\n")
+io.write(harness.json.encode({ version = handle.version, groups = groups, tools = tools, providers = providers }), "\n")

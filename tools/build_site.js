@@ -99,24 +99,23 @@ function build() {
     'group-count': String(groups.length),
     catalog: '\n' + groupMarkup + '\n          ',
     categories: options,
+    ...Object.fromEntries(['free', 'paid', 'local'].map(tier => {
+      if (!catalog.providers[tier]) throw new Error('No provider presets in tier: ' + tier);
+      return ['providers-' + tier, String(catalog.providers[tier])];
+    })),
   })) html = replaceRegion(html, name, content);
-  // Animated counters must use the same generated values as their fallback text.
-  for (const [name, count] of [['tool-count', catalog.tools.length], ['group-count', groups.length]]) {
-    const expression = new RegExp('(data-count=")\\d+("[^>]*><!-- site:' + name + ':start -->)');
-    if (!expression.test(html)) throw new Error('Missing generated counter: ' + name);
-    html = html.replace(expression, (_, before, after) => before + count + after);
-  }
   for (const match of html.matchAll(/data-tool-ref="([^"]+)"/g)) {
     if (!toolNames.has(match[1])) throw new Error('Website references an unknown tool: ' + match[1]);
   }
 
   const files = new Map([
     ['index.html', html], ['style.css', read('style.css')], ['script.js', read('script.js')],
+    ['world.js', read('world.js')],
   ]);
   const stale = [];
   for (const [file, content] of files) {
     for (const destination of [file, 'docs/' + file]) {
-      const existing = read(destination);
+      const existing = fs.existsSync(path.join(root, destination)) ? read(destination) : '';
       // Freshness tolerates Git's checkout line endings. A build still writes
       // exact publishing copies, including when only line endings differ.
       if (check ? existing.replace(/\r\n/g, '\n') === content.replace(/\r\n/g, '\n') : existing === content) continue;

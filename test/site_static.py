@@ -197,7 +197,7 @@ def main():
     subprocess.run(["node", "tools/build_site.js", "--check"], cwd=ROOT, check=True)
     for base in (ROOT, ROOT / "docs"):
         validate_html(base)
-    for name in ("index.html", "style.css", "script.js"):
+    for name in ("index.html", "style.css", "script.js", "world.js"):
         check((ROOT / name).read_bytes() == (ROOT / "docs" / name).read_bytes(),
               "Publishing copies differ: " + name)
     validate_css()
