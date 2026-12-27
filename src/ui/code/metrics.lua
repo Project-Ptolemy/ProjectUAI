@@ -41,6 +41,31 @@ return function(env)
 		end
 		return metric
 	end
+	-- The widest line of a source without measuring all of them. Code fonts are
+	-- monospaced, so only the longest ASCII line matters. How wide the host draws a
+	-- tab is unknown, so the longest line is taken for several tab widths. Other
+	-- scripts may use fallback glyphs and are measured whenever they could be wider.
+	-- `cells` keeps each line's facts between edits.
+	local tabWidths = { 1, 2, 4, 8 }
+	function M.widest(lines, cells, measure)
+		local longest, picked, wide = { 0, 0, 0, 0 }, {}, {}
+		for index, line in ipairs(lines) do
+			local cell = cells and cells[index] or {}
+			if cell.tabs == nil then
+				cell.tabs = line:find("\t", 1, true) and select(2, line:gsub("\t", "")) or 0
+				cell.wide = line:find("[\128-\255]") ~= nil
+			end
+			if cell.wide then wide[#wide + 1] = line end
+			for slot, tab in ipairs(tabWidths) do
+				local columns = #line + cell.tabs * (tab - 1)
+				if columns > longest[slot] then longest[slot], picked[slot] = columns, line end
+			end
+		end
+		local width = 0
+		for slot = 1, #tabWidths do if picked[slot] then width = math.max(width, measure(picked[slot]).width) end end
+		for _, line in ipairs(wide) do if #line >= longest[1] * 0.4 then width = math.max(width, measure(line).width) end end
+		return width
+	end
 	function M.at(metric, value, offset)
 		value = type(value) == "string" and value or ""
 		offset = text.clamp(value, tonumber(offset) or 1)

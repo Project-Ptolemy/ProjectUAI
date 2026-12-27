@@ -18,11 +18,8 @@ return function(env)
 		local field = P.field(scroll.instance, { name = "PreviewText", role = "mono", multiline = true, bare = true, text = source, padX = common.textInset() })
 		field.instance.TextEditable, field.instance.TextWrapped = false, false
 		field.instance.TextColor3 = theme.color.codeText
-		local lines, widths, sourceWidth = lexer.lines(source), {}, 0
-		for _, line in ipairs(lines) do
-			widths[line] = widths[line] or metrics.line(line).width
-			sourceWidth = math.max(sourceWidth, widths[line])
-		end
+		local lines = lexer.lines(source)
+		local sourceWidth = metrics.widest(lines, nil, metrics.line)
 		local lineCount = #lines
 		local function layout()
 			local width = math.max(scroll.instance.AbsoluteSize.X, sourceWidth + common.textInset() * 2)

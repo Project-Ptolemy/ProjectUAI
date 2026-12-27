@@ -229,6 +229,12 @@ return function(env)
 		return ok, ok and full or tostring(delErr)
 	end
 
+	local function answers(probe, target)
+		if not probe then return false end
+		local ok, result = pcall(probe, target)
+		return ok and result == true
+	end
+
 	-- listfiles returns host-shaped paths: some absolute, some backslashed, some
 	-- already relative. They are normalised back to app-relative so a caller
 	-- never has to care which executor it is on.
@@ -270,10 +276,14 @@ return function(env)
 			local function consider(relative)
 				if checked[relative] then return end
 				checked[relative] = true
-				if not M.sanitise(relative) or relative == trimmed
+				local clean = M.sanitise(relative)
+				if not clean or relative == trimmed
 					or (trimmed ~= "" and not util.startsWith(relative, trimmed .. "/")) then return end
-				local directory = M.isDir(relative, opts)
-				if directory or M.exists(relative, opts) then
+				-- The path is valid now, so ask the host directly. isDir and exists would
+				-- each validate it again, which adds up in a folder of many files.
+				local target = opts.raw and clean or base .. "/" .. clean
+				local directory = answers(caps.fn.isfolder, target)
+				if directory or answers(caps.fn.isfile, target) then
 					candidates[#candidates + 1] = { path = relative, name = relative:match("[^/]+$"), isDir = directory }
 				end
 			end

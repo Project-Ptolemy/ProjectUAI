@@ -74,6 +74,9 @@ return function(env)
 					"The bridge web interface is redesigned with clearer navigation, larger text, coloured code and better lists in replies.",
 					"The desktop app and UAI Relay have new layouts with clearer status and controls.",
 				} },
+				{ category = "fixed", label = "Code", items = {
+					"The Code tab opens faster when you have many files or large ones.",
+				} },
 				{ category = "fixed", label = "Connections", items = {
 					"UAI Relay no longer keeps sending requests to a Kilo tunnel that has stopped working, which ended every request with a 599 error for up to an hour. The bridge has the same fix.",
 					"UAI Relay keeps a complete reply when the provider closes the connection untidily after it.",

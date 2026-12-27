@@ -20,7 +20,9 @@ return function(env)
 		local prefix = folder == "" and "" or folder .. "/"
 		local unique = {}
 		for _, entry in ipairs(entries) do
-			local candidate = clean(entry.path, false)
+			-- fs.list has already checked each path and whether it is a folder. Asking the
+			-- host again for every entry made large folders slow to open.
+			local candidate = entry.path
 			if candidate then
 				-- Some hosts return child names; others return recursive/full paths.
 				if folder ~= "" and not candidate:find("/", 1, true) then candidate = prefix .. candidate end
@@ -29,16 +31,16 @@ return function(env)
 					local name, rest = suffix:match("^([^/]+)(.*)$")
 					if name then
 						local child = prefix .. name
-						local directory = rest ~= "" or entry.isDir or fs.isDir(child)
+						local directory = rest ~= "" or entry.isDir
 						local item = unique[child]
-						if not item then item = { id = "file:" .. child, path = child, name = name, isDir = directory }; unique[child] = item
+						if not item then item = { id = "file:" .. child, path = child, name = name, isDir = directory, sort = name:lower() }; unique[child] = item
 						elseif directory then item.isDir = true end
 					end
 				end
 			end
 		end
 		local items = {}; for _, item in pairs(unique) do items[#items + 1] = item end
-		table.sort(items, function(a, b) if a.isDir ~= b.isDir then return a.isDir end; return a.name:lower() < b.name:lower() end)
+		table.sort(items, function(a, b) if a.isDir ~= b.isDir then return a.isDir end; return a.sort < b.sort end)
 		return items
 	end
 	function M.binding(id) return M.bindings[id] end

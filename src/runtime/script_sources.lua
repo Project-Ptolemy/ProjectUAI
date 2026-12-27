@@ -13,7 +13,17 @@ return function(env)
 	local documentHashes = setmetatable({}, { __mode = "k" })
 	local serial, bytes, workers, alive = 0, 0, 0, true
 	local function id(prefix) serial = serial + 1; return prefix .. ":" .. refs.epoch .. ":" .. serial end
-	local function hash(source) local value = 5381; for i = 1, #source do value = (value * 33 + source:byte(i)) % 4294967296 end; return string.format("%08x", value) end
+	-- djb2 over 32 bits, folding four bytes per step: 33^4 * 2^32 still fits a double.
+	local function hash(source)
+		local value, size = 5381, #source
+		local whole = size - size % 4
+		for i = 1, whole, 4 do
+			local a, b, c, d = source:byte(i, i + 3)
+			value = (value * 1185921 + a * 35937 + b * 1089 + c * 33 + d) % 4294967296
+		end
+		for i = whole + 1, size do value = (value * 33 + source:byte(i)) % 4294967296 end
+		return string.format("%08x", value)
+	end
 	M.hash = hash
 	local function failure(code, message, instanceId, method)
 		return { id = id("source"), instanceId = instanceId, runtimeEpoch = refs.epoch, method = method or "source",

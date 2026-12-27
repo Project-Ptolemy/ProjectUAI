@@ -68,6 +68,25 @@ return function(env)
 		end
 		return spans, state
 	end
+	-- Only a long bracket can carry state into the next line, so most lines need no
+	-- tokens until they are drawn.
+	local function cellFor(line, before)
+		local cell = { line = line, before = before, after = before }
+		if before ~= "" or line:find("%[=*%[") then cell.spans, cell.after = M.line(line, before) end
+		return cell
+	end
+	local function lazySpans(cells)
+		return setmetatable({}, { __index = function(_, index)
+			local cell = cells[index]; if not cell then return nil end
+			if not cell.spans then
+				local ok, spans = pcall(M.line, cell.line, cell.before)
+				cell.spans = ok and spans or { { kind = "text", first = 1, last = #cell.line } }
+			end
+			return cell.spans
+		end })
+	end
+	-- `spans[i]` is computed on first use; read it by index, not with ipairs or #.
+	-- `lexed` counts lines that were not carried over from the previous scan.
 	function M.scan(source, previous)
 		if previous and previous.source == source then return previous end
 		local lines, starts = M.lines(source)
@@ -76,15 +95,17 @@ return function(env)
 			while prefix < math.min(#lines, #previous.lines) and lines[prefix + 1] == previous.lines[prefix + 1] do prefix = prefix + 1 end
 			while suffix < math.min(#lines, #previous.lines) - prefix and lines[#lines - suffix] == previous.lines[#previous.lines - suffix] do suffix = suffix + 1 end
 		end
-		local result = { source = source, lines = lines, starts = starts, spans = {}, states = {}, added = {}, removed = {}, lexed = 0, reused = 0 }
+		local cells = {}
+		local result = { source = source, lines = lines, starts = starts, cells = cells, spans = lazySpans(cells), states = {}, added = {}, removed = {}, lexed = 0, reused = 0 }
 		for i = prefix + 1, #lines - suffix do result.added[#result.added + 1] = lines[i] end
 		if previous then for i = prefix + 1, #previous.lines - suffix do result.removed[#result.removed + 1] = previous.lines[i] end end
 		local state = ""
 		for i, line in ipairs(lines) do
 			local oldIndex = previous and (i <= prefix and i or i > #lines - suffix and i + #previous.lines - #lines or nil)
-			if oldIndex and (oldIndex == 1 and "" or previous.states[oldIndex - 1]) == state then
-				result.spans[i], state = previous.spans[oldIndex], previous.states[oldIndex]; result.reused = result.reused + 1
-			else result.spans[i], state = M.line(line, state); result.lexed = result.lexed + 1 end
+			local cell = oldIndex and previous.cells[oldIndex]
+			if cell and cell.before == state then result.reused = result.reused + 1
+			else cell = cellFor(line, state); result.lexed = result.lexed + 1 end
+			cells[i], state = cell, cell.after
 			result.states[i] = state
 		end
 		return result

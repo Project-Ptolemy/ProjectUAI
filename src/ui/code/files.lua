@@ -63,7 +63,7 @@ return function(env)
 		end
 		function handle.open(path)
 			local result, why = files.open(path); if not result then return nil, why end
-			files.reveal(path); navigate("Editor"); return result
+			files.reveal(path); navigate("Editor"); refresh(); return result
 		end
 		function handle.create(folder)
 			local base = view.selected and ((view.selected == "" or files.isDir(view.selected)) and view.selected or view.selected:match("^(.*)/[^/]+$")) or "files"
@@ -127,6 +127,10 @@ return function(env)
 					else common.message(handle.open(row.path)) end
 				end)
 			end })
+		local function showBinding()
+			local id = store.activeId(); local binding = files.binding(id)
+			hint.Text = binding and (files.root .. "/" .. binding.path .. (files.dirty(id) and " · unsaved changes" or "")) or "Select a file to open"
+		end
 		refresh = function()
 			if not handle.alive or not handle.visible then return end
 			local rows, match = {}, env.require("runtime/search").compile(view.query)
@@ -148,10 +152,15 @@ return function(env)
 			end
 			append({ id = "file:", path = "", name = files.root, isDir = true }, 0)
 			list.set(rows, true)
-			local binding = files.binding(store.activeId())
-			hint.Text = binding and (files.root .. "/" .. binding.path .. (files.dirty(store.activeId()) and " · unsaved changes" or "")) or "Select a file to open"
+			showBinding()
 		end
-		local off = store.changed:connect(function(event) if event.kind ~= "source" then refresh() end end)
+		-- Rows come from disk, not from open documents, so only a file change or a
+		-- newly revealed file rebuilds them.
+		local shownFile = view.selected
+		local off = store.changed:connect(function(event)
+			if not handle.alive or not handle.visible or event.kind == "source" then return end
+			if event.kind == "file_saved" or shownFile ~= view.selected then shownFile = view.selected; refresh() else showBinding() end
+		end)
 		function handle.setVisible(visible)
 			visible = visible == true
 			local wasVisible = handle.visible
@@ -166,6 +175,9 @@ return function(env)
 				return
 			end
 			if list.setVisible then list.setVisible(true) else list.visible = true end
+			-- Layout calls this on every pass. Read the disk again only when the pane
+			-- actually returns to the screen.
+			if wasVisible then return end
 			view.pages = {}
 			refresh()
 			if view.y then pcall(function() list.root.CanvasPosition = Vector2.new(0, view.y) end) end

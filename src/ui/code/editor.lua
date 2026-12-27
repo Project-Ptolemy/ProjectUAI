@@ -66,7 +66,9 @@ return function(env)
 		local selectionPointer
 		local restoring, layingOut = false, false
 		local pool, lineHeight, width, gutterWidth = {}, role.height, 0, theme.size.codeGutter
-		local measurements, widthCounts, maxLineWidth = {}, {}, 0
+		-- Lines are measured when first drawn, so a long file opens without measuring
+		-- all of it.
+		local measurements, maxLineWidth = {}, 0
 		local searchState = { query = "", options = { caseSensitive = true }, items = {}, total = 0, current = 0 }
 		local caretMovedAt = clock.ms()
 		local findBar, findField, findCount
@@ -98,12 +100,17 @@ return function(env)
 		end
 		local function colorHex(color) return string.format("#%02x%02x%02x", math.floor(color.R * 255 + 0.5), math.floor(color.G * 255 + 0.5), math.floor(color.B * 255 + 0.5)) end
 		local palette = {}; for _, key in ipairs({ "keyword", "string", "number", "comment", "call" }) do palette[key] = colorHex(theme.code[key]) end
+		local function measure(line)
+			local value = measurements[line]
+			if not value then value = metrics.line(line); measurements[line] = value end
+			return value
+		end
 		local function lineAt(offset)
 			return codeText.lineAt(cache.starts, codeText.clamp(box.Text, offset))
 		end
 		local function advance(index, offset)
 			local line = cache.lines[index] or ""
-			return metrics.at(measurements[line], line, offset - (cache.starts[index] or 1) + 1)
+			return metrics.at(measure(line), line, offset - (cache.starts[index] or 1) + 1)
 		end
 		local function blinkCaret()
 			local offset = box.CursorPosition
@@ -173,7 +180,7 @@ return function(env)
 					local top = theme.space.sm + (index - 1) * lineHeight
 					row.number.Position, row.number.Size, row.number.Text = UDim2.fromOffset(theme.space.xs, top), UDim2.fromOffset(gutterWidth - theme.space.md, lineHeight), tostring(index)
 					row.number.TextColor3 = index == activeLine and theme.color.codeText or theme.color.codeGutter
-					local left, firstByte, afterByte = metrics.window(measurements[value], value, x, scroll.instance.AbsoluteSize.X)
+					local left, firstByte, afterByte = metrics.window(measure(value), value, x, scroll.instance.AbsoluteSize.X)
 					row.text.Position, row.text.Size = UDim2.fromOffset(left, (index - 1) * lineHeight), UDim2.fromOffset(math.max(1, width - left), lineHeight)
 					if row.source ~= value or row.spans ~= cache.spans[index] or row.first ~= firstByte or row.after ~= afterByte then
 						row.text.Text = lexer.richWindow(value, cache.spans[index], palette, firstByte, afterByte - 1)
@@ -217,17 +224,8 @@ return function(env)
 			local previous = cache
 			cache = lexer.scan(box.Text, cache)
 			if previous ~= cache then
-				for _, line in ipairs(cache.removed) do
-					local measure = measurements[line]
-					if measure then measure.count = measure.count - 1; widthCounts[measure.width] = (widthCounts[measure.width] or 1) - 1; if widthCounts[measure.width] <= 0 then widthCounts[measure.width] = nil end; if measure.count == 0 then measurements[line] = nil end end
-				end
-				for _, line in ipairs(cache.added) do
-					local measure = measurements[line]
-					if not measure then measure = metrics.line(line); measure.count = 0 end
-					measure.count = measure.count + 1; measurements[line] = measure
-					widthCounts[measure.width] = (widthCounts[measure.width] or 0) + 1; maxLineWidth = math.max(maxLineWidth, measure.width)
-				end
-				if (widthCounts[maxLineWidth] or 0) == 0 then maxLineWidth = 0; for value, count in pairs(widthCounts) do if count > 0 then maxLineWidth = math.max(maxLineWidth, value) else widthCounts[value] = nil end end end
+				for _, line in ipairs(cache.removed) do measurements[line] = nil end
+				maxLineWidth = metrics.widest(cache.lines, cache.cells, measure)
 				if searchState.query ~= "" then
 					local found = codeText.search(box.Text, searchState.query, searchState.options)
 					searchState.items, searchState.total, searchState.complete = found and found.items or {}, found and found.total or 0, found and found.complete

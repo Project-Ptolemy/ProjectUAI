@@ -15,6 +15,9 @@ APK and pair again. Later versions update themselves as before.
 - The Code tab opens again when the active script is 200,000 bytes or longer, which
   is more than a Roblox text box accepts. The editor shows the start of the script
   as read-only and says so. The complete script stays saved and still runs.
+- The Code tab opens faster with many files or large ones. Each open folder is listed
+  once instead of again on every layout change and every opened file, and a large file
+  highlights and measures only the lines on screen.
 - UAI Relay and the bridge no longer keep using a Kilo tunnel that has failed.
   Requests kept going to it for up to an hour and each ended with "The provider
   connection ended before a complete response arrived (599)", although nothing had

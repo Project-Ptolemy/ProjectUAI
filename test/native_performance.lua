@@ -132,11 +132,47 @@ case("typing reuses measurements and scroll rendering retains a bounded row pool
 	local editor = f.env.require("ui/code/editor").new(f.host); f.h.sched.advance(0.1)
 	local initialMeasures, initialRows = measured, rows(editor.root, "SyntaxLine")
 	measured = 0; editor.box.Text = "-- new line\n" .. editor.box.Text; f.h.sched.advance(0.1)
-	check("a one-line edit does not remeasure the document", initialMeasures >= 5000 and measured < 30)
+	check("opening measures only what it shows", initialMeasures < 400)
+	check("a one-line edit does not remeasure the document", measured < 30)
 	for i = 1, 20 do editor.scroll.CanvasPosition = f.h.sandbox.Vector2.new(0, i * 2300) end
 	check("scrolling recycles the visible rows", initialRows > 0 and initialRows <= 160 and rows(editor.root, "SyntaxLine") == initialRows)
 	print(string.format("metric editor: %d initial measurements, %d edit/scroll measurements, %d retained rows", initialMeasures, measured, initialRows))
 	P.measureText = measure; f.healthy(); editor.destroy(); f.close()
+end)
+
+case("a large file folder is listed once and not again for layout or opening a file", function()
+	local f = F.ui(1200, 700); local fs, caps = f.env.require("runtime/fsx"), f.env.require("runtime/caps")
+	for i = 1, 300 do assert(fs.write(string.format("files/lib/module_%03d.lua", i), "return " .. i)) end
+	local lists, folders, list, isfolder = 0, 0, caps.fn.listfiles, caps.fn.isfolder
+	local files = f.env.require("runtime/code_files")
+	caps.fn.listfiles = function(...) lists = lists + 1; return list(...) end
+	caps.fn.isfolder = function(...) folders = folders + 1; return isfolder(...) end
+	local items = assert(files.children("files/lib"))
+	check("each entry is probed as a folder once", #items == 300 and folders == 300)
+	files.view.expanded = { [""] = true, files = true, ["files/lib"] = true }
+	lists = 0; local panel = f.env.require("ui/panels/code").new(f.host); f.h.settle(0.2)
+	check("opening Code lists each open folder once", lists == 3)
+	local browser = panel.views.Files; lists = 0
+	browser.setVisible(true); assert(browser.open("files/lib/module_007.lua")); f.h.settle(0.2)
+	check("opening a file does not read the tree again", lists == 0)
+	local selected; for _, item in ipairs(browser.list.items) do if item.selected then selected = item.path end end
+	check("the opened file is selected in the tree", selected == "files/lib/module_007.lua")
+	assert(fs.write("files/lib/new_file.lua", "return 0")); browser.setVisible(false); browser.setVisible(true)
+	check("returning to the tree shows files written meanwhile", lists == 3 and #files.view.pages["files/lib"].items == 301)
+	f.healthy(); panel.destroy(); f.close()
+end)
+
+case("measured width and source hashes match the exhaustive results", function()
+	local f = F.new(); local metrics, sources = f.env.require("ui/code/metrics"), f.env.require("runtime/script_sources")
+	local lines = {}; for i = 1, 400 do lines[i] = string.rep("\t", i % 5) .. string.rep("x", (i * 37) % 91) .. (i % 50 == 0 and string.rep("é", 60) or "") end
+	local widest = 0; for _, line in ipairs(lines) do widest = math.max(widest, metrics.line(line).width) end
+	check("widest line", metrics.widest(lines, nil, metrics.line) == widest and metrics.widest({ "" }, nil, metrics.line) == 0)
+	for size = 0, 9 do
+		local source, value = ("\255z\0é9!"):rep(3):sub(1, size), 5381
+		for i = 1, #source do value = (value * 33 + source:byte(i)) % 4294967296 end
+		check("hash of " .. size .. " bytes", sources.hash(source) == string.format("%08x", value))
+	end
+	f.close()
 end)
 
 case("typing publishes metadata without deep-copying documents or history", function()
