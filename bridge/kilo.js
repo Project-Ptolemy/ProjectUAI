@@ -6,6 +6,8 @@ const { createTor } = require('./kilo-tor');
 const { createProxyAgent } = require('./kilo-proxy');
 
 const HOUR = 3600000;
+// A failed tunnel is rebuilt by a later request, not only by restarting the bridge.
+const RETRY_AFTER = 5000;
 const PATHS = new Set(['/api/gateway', '/api/gateway/v1', '/api/v1'].flatMap(base =>
   ['/chat/completions', '/responses', '/messages'].map(route => base + route)));
 function eligible(url, headers, body) {
@@ -43,17 +45,41 @@ function createKilo({ enabled = process.env.UAI_KILO_TUNNEL !== '0', torFactory 
       state: limited ? 'limited' : state,
       message: limited ? 'Shared Kilo tunnel exits are limited. Waiting briefly before another attempt.' : message };
   };
-  const tor = enabled ? torFactory({ onState: (next, detail) => { if (!stopped) { state = next; message = detail; onChange(capability()); } } }) : null;
-  let preparing;
+  let tor, preparing, failedAt = 0;
+  const closing = new Set();
+  function markFailed(detail) { state = 'failed'; message = detail; failedAt = now(); onChange(capability()); }
+  function createHelper() {
+    const helper = torFactory({ onState: (next, detail) => {
+      // A replaced helper can still report its own shutdown.
+      if (stopped || (tor && tor !== helper)) return;
+      if (next === 'failed') markFailed(detail);
+      else { state = next; message = detail; onChange(capability()); }
+    } });
+    return helper;
+  }
+  if (enabled) tor = createHelper();
+  function renew() {
+    const previous = tor;
+    agent?.destroy(); agent = undefined; preparing = undefined;
+    tor = undefined; tor = createHelper(); state = 'standby';
+    const closed = Promise.resolve(previous.close()).catch(() => {}).finally(() => closing.delete(closed));
+    closing.add(closed);
+  }
   function prepare() {
     if (stopped) return Promise.reject(Error('Kilo tunnel stopped'));
-    return preparing ||= tor.ensure().then(({ port }) => {
-      if (stopped) throw Error('Kilo tunnel stopped');
+    if (state === 'failed') {
+      if (now() - failedAt < RETRY_AFTER) return Promise.reject(Error(message));
+      renew();
+    }
+    const helper = tor;
+    return preparing ||= helper.ensure().then(({ port }) => {
+      if (stopped || helper !== tor) throw Error('Kilo tunnel stopped');
       agent = agentFactory(port); return agent;
     }).catch(() => {
       if (stopped) throw Error('Kilo tunnel stopped');
-      state = 'failed'; message = 'The Kilo tunnel could not start. Restart the bridge to try again.';
-      onChange(capability()); throw Error(message);
+      const detail = 'The Kilo tunnel could not start. Your next message tries again automatically.';
+      if (helper === tor) markFailed(detail);
+      throw Error(detail);
     });
   }
   if (enabled && warm) queueMicrotask(() => { if (!stopped) prepare().catch(() => {}); });
@@ -62,7 +88,7 @@ function createKilo({ enabled = process.env.UAI_KILO_TUNNEL !== '0', torFactory 
     capability,
     request(url, options, callback) {
       const facade = new EventEmitter();
-      let active, body, destroyed = false, ended = false, released = false, retried = false, tunneled = false, epoch;
+      let active, body, destroyed = false, ended = false, released = false, retried = false, tunneled = false, tunnelLost = false, held, epoch;
       jobs.add(facade);
       const releaseBody = () => {
         body = undefined;
@@ -80,11 +106,22 @@ function createKilo({ enabled = process.env.UAI_KILO_TUNNEL !== '0', torFactory 
         response.once('end', done); response.once('close', done);
         callback(response);
       }
+      // The tunnel failed before the request left this computer. Return the real
+      // quota refusal, or let the direct route try instead of failing for an hour.
+      function withoutTunnel() {
+        if (destroyed || stopped) return;
+        directUntil = 0; tunnelLost = true;
+        if (held) deliver(bufferedResponse(held.status, held.headers, held.bytes));
+        else send(false).catch(fail);
+      }
       async function send(useTunnel) {
         if (destroyed || stopped) return;
         try {
-          let selectedAgent;
-          if (useTunnel) selectedAgent = await prepare();
+          let selectedAgent, sent = false;
+          if (useTunnel) {
+            try { selectedAgent = await prepare(); }
+            catch (error) { if (stopped) throw error; withoutTunnel(); return; }
+          }
           if (destroyed || stopped) return;
           tunneled = useTunnel; epoch = tor.generation;
           active = request(url, { ...options, ...(useTunnel ? { agent: selectedAgent } : {}) }, response => {
@@ -103,12 +140,14 @@ function createKilo({ enabled = process.env.UAI_KILO_TUNNEL !== '0', torFactory 
               const bytes = Buffer.concat(chunks);
               if (!quota(response.statusCode, bytes)) { deliver(bufferedResponse(response.statusCode, response.headers, bytes)); return; }
               const headers = { ...response.headers, 'x-should-retry': 'false' };
-              if (!tunneled) {
+              held = { status: response.statusCode, headers, bytes };
+              if (!tunneled && tunnelLost) deliver(bufferedResponse(held.status, headers, bytes));
+              else if (!tunneled) {
                 directUntil = now() + HOUR;
                 send(true).catch(fail);
               } else if (!retried) {
                 retried = true;
-                tor.rotate(epoch).then(() => send(true)).catch(() => fail(Error('Could not change the Kilo tunnel connection')));
+                tor.rotate(epoch).then(() => send(true), withoutTunnel).catch(fail);
               } else {
                 // Shared exits may already be limited. Suppress immediate storms
                 // across concurrent agent jobs without claiming a reset time.
@@ -126,7 +165,17 @@ function createKilo({ enabled = process.env.UAI_KILO_TUNNEL !== '0', torFactory 
             });
           });
           active.setTimeout(0);
-          active.once('error', () => fail(Error('Could not complete the Kilo connection')));
+          // A socket exists only after CONNECT and TLS succeed, so an earlier error
+          // proves that no part of this request was submitted.
+          active.once('socket', () => { sent = true; });
+          active.once('finish', () => { sent = true; });
+          active.once('error', () => {
+            if (destroyed) return;
+            if (!useTunnel || sent) { fail(Error('Could not complete the Kilo connection')); return; }
+            if (retried) { withoutTunnel(); return; }
+            retried = true;
+            tor.rotate(epoch).then(() => send(true), withoutTunnel).catch(fail);
+          });
           active.end(body);
         } catch (error) { fail(error); }
       }
@@ -146,7 +195,7 @@ function createKilo({ enabled = process.env.UAI_KILO_TUNNEL !== '0', torFactory 
       stopped = true; state = 'disabled'; message = 'Kilo tunnel stopped.';
       clearTimeout(cooldownTimer);
       for (const job of jobs) job.destroy();
-      agent?.destroy(); await tor?.close();
+      agent?.destroy(); await tor?.close(); await Promise.all(closing);
     }
   };
 }

@@ -62,9 +62,12 @@ const { startBridge } = require('./helpers/bridge');
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.evaluate(() => [...document.fonts].some(face => face.family === 'Inter' && face.status === 'loaded') && document.fonts.check('16px Inter')), true,
       'the bundled conversation font loads successfully');
-    assert.equal(await page.locator('#sidebarToggle').getAttribute('aria-expanded'), 'false', 'the reference layout starts with navigation tucked away');
-    assert.equal(await page.locator('#sidebar').evaluate(node => node.inert), true);
-    assert.equal(await page.locator('.more-nav').evaluate(node => node.open), false);
+    assert.equal(await page.locator('#sidebarToggle').getAttribute('aria-expanded'), 'true', 'a wide window starts with conversations in view');
+    assert.equal(await page.locator('#sidebar').evaluate(node => node.inert), false);
+    assert.equal(await page.locator('.more-nav').evaluate(node => node.open), await page.evaluate(() => innerHeight >= 1000));
+    await page.locator('#sidebarToggle').click(); await page.reload();
+    await page.locator('#app').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#sidebarToggle').getAttribute('aria-expanded'), 'false', 'a closed sidebar stays closed after reloading');
     await page.locator('#headerMenu summary').click();
     assert.equal(await page.locator('#clear').isVisible(), true, 'conversation actions remain reachable in the header menu');
     await page.keyboard.press('Escape');

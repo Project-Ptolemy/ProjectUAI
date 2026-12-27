@@ -8,6 +8,7 @@ import dev.projectuai.relay.protocol.SubmitRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import okhttp3.Call
+import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
@@ -62,6 +63,7 @@ class JobEngine(
         @Volatile var retained = 0L
         @Volatile var call: Call? = null
         @Volatile var cancelled = false
+        @Volatile var sent = false
     }
 
     sealed class Submission {
@@ -242,12 +244,12 @@ class JobEngine(
             })
             val prepared = builder.build()
             val response = if (kilo != null && KiloRoute.eligible(prepared, request.body)) {
-                kilo.execute(prepared, client, timeout, { job.cancelled }) { call ->
+                kilo.execute(prepared, client, timeout, { job.cancelled }, { job.sent = true }) { call ->
                     job.call = call
                     if (job.cancelled) call.cancel()
                 }
             } else {
-                val call = client.newCall(prepared)
+                val call = client.observingSend { job.sent = true }.newCall(prepared)
                 job.call = call
                 if (job.cancelled) call.cancel()
                 call.timeout().timeout(timeout.toLong() * 1000L, TimeUnit.MILLISECONDS)
@@ -263,7 +265,12 @@ class JobEngine(
                     val source = body.source()
                     var total = 0L
                     while (true) {
-                        val read = source.read(buffer, 64L * 1024L)
+                        val read = try { source.read(buffer, 64L * 1024L) } catch (error: IOException) {
+                            // Some gateways drop the socket after the final event. The
+                            // answer is already complete, so keep it.
+                            if (job.cancelled || !response.isSuccessful || !StreamEnd.reached(buffer)) throw error
+                            -1L
+                        }
                         if (read == -1L) break
                         total += read
                         val changed = synchronized(lock) {
@@ -289,7 +296,7 @@ class JobEngine(
         } catch (error: IOException) {
             if (job.cancelled) finish(job, JobState.CANCELLED, error = "cancelled", errorCode = "cancelled")
             else {
-                val failure = transportFailure(error)
+                val failure = transportFailure(error, job.sent, job.receivedBytes)
                 finish(job, JobState.FAILED, error = failure.second, errorCode = failure.first)
             }
         } catch (error: RuntimeException) {
@@ -381,17 +388,25 @@ class JobEngine(
             .readTimeout(0, TimeUnit.MILLISECONDS)
             .writeTimeout(0, TimeUnit.MILLISECONDS)
             .callTimeout(0, TimeUnit.MILLISECONDS)
+            // Mobile networks silently forget quiet connections. Do not reuse old
+            // ones, and keep a long HTTP/2 reply visible while the model thinks.
+            .connectionPool(ConnectionPool(4, 30, TimeUnit.SECONDS))
+            .pingInterval(30, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .followRedirects(false)
             .followSslRedirects(false)
             .build()
 
-        private fun transportFailure(error: IOException): Pair<String, String> = when (error) {
+        private fun transportFailure(error: IOException, sent: Boolean, received: Long): Pair<String, String> = when (error) {
             is UnknownHostException -> "dns" to "The companion could not find the provider host; the request was not repeated."
             is ConnectException -> "connection" to "The companion could not connect to the provider; the request was not repeated."
             is SSLException -> "tls" to "The provider's secure connection failed; the request was not repeated."
             is InterruptedIOException -> "timeout" to "The provider connection or explicit request deadline expired; the request was not repeated."
-            else -> "transport" to "The provider connection ended before a complete response arrived; the request was not repeated."
+            else -> "transport" to when {
+                !sent -> "The connection closed before your request was sent. Nothing was submitted, so it is safe to try again."
+                received > 0 -> "The provider's connection dropped partway through its reply (${(received + 1023) / 1024} KB received). The request was not repeated."
+                else -> "The provider closed the connection without replying. The request was not repeated; try again or choose another model."
+            }
         }
     }
 }

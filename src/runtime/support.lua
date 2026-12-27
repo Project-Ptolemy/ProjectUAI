@@ -65,6 +65,15 @@ return function(env)
 		return text .. "\nHelp and updates: " .. M.invite
 	end
 
+	-- The transcript offers help as a button, so its text drops the repeated invite
+	-- line and the relay's internal transport status.
+	function M.plain(message)
+		local text = tostring(message or "")
+		local at = text:find("\nHelp and updates: " .. M.invite, 1, true)
+		if at then text = text:sub(1, at - 1) end
+		return (text:gsub("%s*%(599%)%s*$", ""))
+	end
+
 	function M.opencodeFreeUsage()
 		return "OpenCode refused this direct free-model request. Use the current UAI client and a supported free Chat model. "
 			.. "Direct free Chat API access depends on the host transport; Project UAI Desktop Bridge supplies compatible API-key transport. "

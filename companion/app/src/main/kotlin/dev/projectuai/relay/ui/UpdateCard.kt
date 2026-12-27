@@ -53,7 +53,7 @@ fun UpdateCard(updates: UpdateCoordinator, onInstall: () -> Unit, onAllowInstall
         }
         state.version?.let { version ->
             Text(if (state.phase == "ready") "Version $version is ready to install" else "Version $version",
-                style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
         }
         Text(state.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (state.phase == "downloading") {

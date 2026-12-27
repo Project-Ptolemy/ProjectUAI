@@ -130,7 +130,10 @@ return function(env)
 				handle.maximised = config.get(geometryKey() .. ".maximised", false) == true
 			end
 			local viewport = responsive.viewport
-			local bounds = responsive.usableRect(parent, theme.space.sm, not responsive.isMobile())
+			-- Opening clear of Roblox's own top buttons keeps the tabs and menu
+			-- reachable. With the keyboard up, the remaining height matters more.
+			local bounds = responsive.usableRect(parent, theme.space.sm,
+				not responsive.isMobile() or responsive.keyboardHeight == 0)
 			local _, parentSize = responsive.parentGeometry(parent)
 			local availableY = parentSize.Y > 0 and parentSize.Y or viewport.Y
 			local availableX = parentSize.X > 0 and parentSize.X or viewport.X

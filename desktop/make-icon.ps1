@@ -44,15 +44,28 @@ $image = [System.Drawing.Bitmap]::new(256, 256)
 $drawing = [System.Drawing.Graphics]::FromImage($image)
 try {
     $drawing.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-    $drawing.Clear([System.Drawing.Color]::FromArgb(24, 48, 43))
-    $pen = [System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(182, 237, 199), 16)
-    $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-    $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $drawing.Clear([System.Drawing.Color]::Transparent)
+    # The shared mark: the same eleven rays as src/ui/brand.lua (angle, length, width).
+    $tile = [System.Drawing.Drawing2D.GraphicsPath]::new()
+    $plate = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(30, 30, 28))
+    $coral = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(220, 126, 91))
     try {
-        $drawing.DrawLine($pen, 70, 160, 186, 96)
-        $drawing.DrawEllipse($pen, 44, 134, 52, 52)
-        $drawing.DrawEllipse($pen, 160, 70, 52, 52)
-    } finally { $pen.Dispose() }
+        foreach ($corner in @(@(0, 0, 180), @(136, 0, 270), @(136, 136, 0), @(0, 136, 90))) {
+            $tile.AddArc($corner[0], $corner[1], 120, 120, $corner[2], 90)
+        }
+        $tile.CloseFigure()
+        $drawing.FillPath($plate, $tile)
+        $span = 208.0
+        $rays = @(@(-8, .440, .086), @(24, .365, .105), @(58, .425, .080), @(91, .390, .096), @(126, .445, .078), @(158, .380, .106),
+            @(192, .435, .088), @(225, .370, .105), @(257, .445, .079), @(291, .390, .096), @(325, .430, .082))
+        foreach ($ray in $rays) {
+            $drawing.ResetTransform()
+            $drawing.TranslateTransform([float](24 + $span * .49), [float](24 + $span * .51))
+            $drawing.RotateTransform([float]$ray[0])
+            $drawing.FillRectangle($coral, [float](-.055 * $span), [float](-$ray[2] * $span / 2), [float](($ray[1] + .055) * $span), [float]($ray[2] * $span))
+        }
+        $drawing.ResetTransform()
+    } finally { $tile.Dispose(); $plate.Dispose(); $coral.Dispose() }
 } finally { $drawing.Dispose() }
 try {
     $sizes = @(16, 24, 32, 48, 64, 128, 256)

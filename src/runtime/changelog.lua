@@ -19,6 +19,33 @@ return function(env)
 	local CATEGORY_ORDER = { "added", "improved", "fixed" }
 	local ENTRIES = {
 		{
+			version = "4.3.5",
+			revision = "2026-12-27-one-version-one-design",
+			date = "December 27, 2026",
+			title = "One version, one design",
+			highlights = "Fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
+			sections = {
+				{ category = "added", label = "Chat", items = {
+					"Continue appears on the newest failed or stopped reply. It sends straight away and leaves an unfinished draft alone.",
+					"A failed reply also offers Change model and Get help, and its text no longer shows internal status codes or repeats the Discord link.",
+				} },
+				{ category = "improved", label = "Phones", items = {
+					"Text and touch targets are larger, and the window uses more of the screen.",
+					"The window opens clear of Roblox's own top buttons, so its header is always reachable.",
+				} },
+				{ category = "improved", label = "Bridge, desktop app and UAI Relay", items = {
+					"All of them now share the client's colours, type and mark, and the same version number.",
+					"The bridge web interface is redesigned with clearer navigation, larger text, coloured code and better lists in replies.",
+					"The desktop app and UAI Relay have new layouts with clearer status and controls.",
+				} },
+				{ category = "fixed", label = "Connections", items = {
+					"UAI Relay no longer keeps sending requests to a Kilo tunnel that has stopped working, which ended every request with a 599 error for up to an hour. The bridge has the same fix.",
+					"UAI Relay keeps a complete reply when the provider closes the connection untidily after it.",
+					"Connection errors say whether the request was sent and what to do next.",
+				} },
+			},
+		},
+		{
 			version = "4.3.0",
 			revision = "2026-12-27-long-conversations-seasons-and-icons",
 			date = "December 27, 2026",

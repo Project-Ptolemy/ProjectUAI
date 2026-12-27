@@ -138,4 +138,36 @@ class KiloRouteTest {
         assertThrows(IOException::class.java) { KiloRoute(connection).execute(request, direct, 5, { false }) {} }
         assertEquals(0, connection.starts)
     }
+    @Test fun unavailableTunnelReturnsTheRefusalThenRecovers() {
+        var available = false
+        val replies = ArrayDeque(listOf(429 to quota, 429 to quota, 200 to "ok"))
+        val upstream = client { replies.removeFirst() }
+        val connection = Connection(upstream)
+        connection.beforeClient = { if (!available) throw KiloUnavailableException("down") }
+        val route = KiloRoute(connection)
+        route.execute(request, upstream, 5, { false }) {}.use {
+            assertEquals(429, it.code); assertEquals("false", it.header("x-should-retry")); assertEquals(quota, it.body!!.string())
+        }
+        assertEquals(2, replies.size)
+        available = true
+        route.execute(request, upstream, 5, { false }) {}.use { assertEquals(200, it.code) }
+    }
+    @Test fun aTunnelLostDuringItsHourFallsBackToTheDirectRoute() {
+        var available = true
+        var directCalls = 0
+        val direct = client { if (directCalls++ == 0) 429 to quota else 200 to "direct" }
+        val connection = Connection(client { 200 to "tunnel" })
+        connection.beforeClient = { if (!available) throw KiloUnavailableException("down") }
+        val route = KiloRoute(connection)
+        route.execute(request, direct, 5, { false }) {}.use { assertEquals("tunnel", it.body!!.string()) }
+        available = false
+        route.execute(request, direct, 5, { false }) {}.use { assertEquals("direct", it.body!!.string()) }
+    }
+    @Test fun tunnelConnectionFailureBeforeSendingRotatesOnce() {
+        var attempts = 0
+        val direct = client { 429 to quota }
+        val connection = Connection(client { if (attempts++ == 0) throw IOException("CONNECT refused"); 200 to "ok" })
+        KiloRoute(connection).execute(request, direct, 5, { false }) {}.use { assertEquals(200, it.code) }
+        assertEquals(2, attempts); assertEquals(1, connection.rotations)
+    }
 }

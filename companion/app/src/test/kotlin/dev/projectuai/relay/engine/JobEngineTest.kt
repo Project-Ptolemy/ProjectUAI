@@ -519,4 +519,24 @@ class JobEngineTest {
             }
         } finally { workers.shutdownNow() }
     }
+
+    @Test
+    fun `a complete event stream survives an abrupt close and an incomplete one does not`() {
+        // Declares more bytes than it sends, so the client sees a premature end.
+        fun cut(text: String) = MockResponse().setHeader("Content-Type", "text/event-stream")
+            .setBody(text).setHeader("Content-Length", (text.length + 50).toString()).setSocketPolicy(SocketPolicy.DISCONNECT_AT_END)
+        val done = "data: {\"a\":1}\n\ndata: [DONE]\n\n"
+        upstream.enqueue(cut(done))
+        upstream.enqueue(cut("data: {\"a\":1}\n\n"))
+        val engine = engine()
+        engine.submit(submitRequest(id = "inference_streamdone"))
+        val complete = waitFor(engine, "inference_streamdone")!!
+        assertEquals(JobState.COMPLETED, complete.state)
+        assertEquals(done, complete.body)
+        engine.submit(submitRequest(id = "inference_streamcut0"))
+        val partial = waitFor(engine, "inference_streamcut0")!!
+        assertEquals(JobState.FAILED, partial.state)
+        assertTrue(partial.error!!.contains("partway"))
+        assertEquals(2, upstream.requestCount)
+    }
 }

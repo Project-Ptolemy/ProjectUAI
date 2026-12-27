@@ -118,7 +118,7 @@ function createTor({ env = process.env, onState = () => {} } = {}) {
       control.on('error', () => pendingCommand?.reject());
       control.on('close', () => {
         pendingCommand?.reject();
-        if (!controller.signal.aborted) onState('failed', 'The Kilo tunnel control connection stopped. Restart the bridge.');
+        if (!controller.signal.aborted) onState('failed', 'The Kilo tunnel control connection stopped. The next message reconnects it.');
       });
       control.on('data', chunk => {
         buffer += chunk.toString();
@@ -135,7 +135,7 @@ function createTor({ env = process.env, onState = () => {} } = {}) {
       if (cookieBytes.length !== 32) throw Error('Invalid Tor control cookie');
       await command('AUTHENTICATE ' + cookieBytes.toString('hex'));
       await command('TAKEOWNERSHIP');
-      child.once('exit', () => { if (!controller.signal.aborted) onState('failed', 'The Kilo tunnel stopped. Restart the bridge.'); });
+      child.once('exit', () => { if (!controller.signal.aborted) onState('failed', 'The Kilo tunnel stopped. The next message reconnects it.'); });
       onState('ready', 'Kilo free requests can use the tunnel when their address allowance runs out.');
       return { port };
     } finally { clearTimeout(startupTimer); }
@@ -169,7 +169,7 @@ function createTor({ env = process.env, onState = () => {} } = {}) {
         await command('SIGNAL NEWNYM'); generation++; lastRotation = Date.now();
         onState('ready', 'Kilo tunnel is ready. Each outbound address has its own allowance.');
       })().catch(error => {
-        if (!controller.signal.aborted) onState('failed', 'The Kilo tunnel could not change its connection. Restart the bridge.');
+        if (!controller.signal.aborted) onState('failed', 'The Kilo tunnel could not change its connection. The next message reconnects it.');
         throw error;
       }).finally(() => { rotation = null; });
       return rotation;

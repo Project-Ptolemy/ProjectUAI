@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared Project UAI mark: the eleven rays of src/ui/brand.lua. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#DC7E5B" android:pathData="M10.31,11.40 L22.07,9.75 L22.36,11.79 L10.60,13.45 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M11.07,10.55 L20.28,14.65 L19.25,16.95 L10.04,12.85 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M11.87,10.61 L17.98,20.38 L16.35,21.40 L10.25,11.63 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M12.93,10.94 L12.75,21.62 L10.44,21.58 L10.63,10.90 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M13.29,11.72 L6.24,21.43 L4.73,20.33 L11.78,10.62 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M13.46,12.92 L3.78,16.84 L2.83,14.48 L12.51,10.57 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M12.83,13.55 L1.33,11.10 L1.77,9.04 L13.27,11.48 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M11.80,14.06 L4.59,6.85 L6.37,5.07 L13.58,12.28 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M11.13,13.74 L8.43,2.05 L10.28,1.62 L12.98,13.31 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M10.21,13.06 L14.04,3.09 L16.19,3.91 L12.36,13.89 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M10.11,12.19 L19.65,5.51 L20.78,7.13 L11.24,13.80 Z" />
+</vector>

@@ -39,7 +39,7 @@ local function choose(mode)
 end
 choose("sheet")
 local sheetWidth, sheetHeight = window.root.Size.X.Offset, window.root.Size.Y.Offset
-local bounds = responsive.usableRect(window.root.Parent, theme.space.sm, false)
+local bounds = responsive.usableRect(window.root.Parent, theme.space.sm, true)
 check("Sheet uses the available width at the bottom", math.abs(sheetWidth - bounds.width) <= 1
 	and math.abs(window.root.Position.Y.Offset + sheetHeight - bounds.y - bounds.height) <= 1)
 choose("panel")

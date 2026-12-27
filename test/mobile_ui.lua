@@ -176,7 +176,7 @@ for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 844, 390 }, { 1280, 720 } 
 		check("the desktop header brand and detail remain present", h.byName("HeaderBrand", window.root).Visible
 			and h.byName("TitleDetail", window.root).Visible)
 		check("the shared welcome view keeps its brand", h.byName("HomeBrand", window.root).Visible)
-		check("the handheld control minimum is reduced", responsive.minTarget() == 15)
+		check("the handheld control minimum is reduced", responsive.minTarget() == 24)
 		for _, name in ipairs({ "Close", "Minimize", "Maximise", "ResizeGrip", "Send", "AddContext", "ComposerOptions", "Starter_explore" }) do
 			local control = assert(h.byName(name, window.root), name)
 			check(name .. " retains its compact target", control.AbsoluteSize.X >= responsive.minTarget() and control.AbsoluteSize.Y >= responsive.minTarget())
@@ -204,12 +204,12 @@ scenario("handheld keeps compact desktop geometry with readable text and icons",
 	local h, app = boot(true, 390, 844)
 	local desktopTheme, theme = desktop.env.require("ui/theme"), app.env.require("ui/theme")
 	for _, entry in ipairs({
-		{ "size", "header" }, { "size", "sidebar" }, { "size", "control" },
+		{ "size", "header" }, { "size", "control" },
 		{ "size", "codeWide" }, { "space", "sm" }, { "space", "lg" }, { "space", "xl" },
 		{ "radius", "md" }, { "radius", "lg" },
 	}) do
 		check(entry[1] .. "." .. entry[2] .. " follows the uniform scale",
-			math.abs(theme[entry[1]][entry[2]] - desktopTheme[entry[1]][entry[2]] * 0.55) <= 1)
+			math.abs(theme[entry[1]][entry[2]] - desktopTheme[entry[1]][entry[2]] * theme.metricScale) <= 1)
 	end
 	for _, role in ipairs({ "body", "caption", "title", "mono" }) do
 		check(role .. " text stays small without falling below the reading floor", theme.text[role].size >= 10
@@ -218,8 +218,8 @@ scenario("handheld keeps compact desktop geometry with readable text and icons",
 	check("standard icons retain a full-pixel artwork stroke", theme.size.icon >= 12 and theme.size.iconLarge >= 12)
 	check("native title and input use the readable type sizes", app.app.titleLabel.TextSize >= 10
 		and app.app.chatPanel.composer.field.instance.TextSize >= 10)
-	check("native header height follows the desktop proportion", math.abs(app.app.window.headerHeight - desktop.app.window.headerHeight * 0.55) <= 1)
-	check("native composer height follows the desktop proportion", math.abs(app.app.chatPanel.composer.shell.Size.Y.Offset - desktop.app.chatPanel.composer.shell.Size.Y.Offset * 0.55) <= 3)
+	check("native header height follows the desktop proportion", math.abs(app.app.window.headerHeight - desktop.app.window.headerHeight * theme.metricScale) <= 1)
+	check("native composer height follows the desktop proportion", math.abs(app.app.chatPanel.composer.shell.Size.Y.Offset - desktop.app.chatPanel.composer.shell.Size.Y.Offset * theme.metricScale) <= 3)
 	for _, name in ipairs({ "HeaderBrand", "TitleDetail", "Minimize", "Maximise", "Close", "HomeBrand", "GreetingText", "AddContext", "ComposerOptions" }) do
 		local small, original = assert(h.byName(name, app.app.window.root)), assert(desktopHarness.byName(name, desktop.app.window.root))
 		check(name .. " retains desktop ownership", small.ClassName == original.ClassName and small.Parent.Name == original.Parent.Name)

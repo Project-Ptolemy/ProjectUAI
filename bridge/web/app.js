@@ -337,7 +337,7 @@ function updateResponse(response){
 function ensureResponse(model){
   if(currentResponse?.node.isConnected&&!currentResponse.ended){if(model)currentResponse.model.textContent=model;return currentResponse;}
   const node=el('section','response-turn'),heading=el('header','response-heading'),mark=el('span','answer-mark');
-  node.setAttribute('aria-label','Cowork response');mark.setAttribute('aria-hidden','true');
+  node.setAttribute('aria-label','Cowork response');mark.setAttribute('aria-hidden','true');mark.append(icon('brand'));
   const modelName=el('small','response-model',model||state.agent?.model||''),status=el('span','response-status');
   status.hidden=true;status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   heading.append(mark,el('span','response-author','Cowork'),modelName,status);
@@ -366,7 +366,7 @@ function finishResponse(stopped=false,at){
 }
 function message(who,text,model){
   const node=el('article','message '+who),byline=el('div','byline');
-  if(who==='agent'){const mark=el('span','answer-mark');mark.setAttribute('aria-hidden','true');byline.append(mark);}
+  if(who==='agent'){const mark=el('span','answer-mark');mark.setAttribute('aria-hidden','true');mark.append(icon('brand'));byline.append(mark);}
   byline.append(el('span','message-author',who==='user'?(state.player||'You'):'Cowork'),el('small','message-model',model||''));
   const body=el('div','body');if(who==='user')body.textContent=text;else body.innerHTML=md(text);node.append(byline,body);
   const result={node,body};if(who==='user')decorateMessage(result,text);append(node,who==='agent'?ensureResponse(model).content:$('transcript'));return result;
@@ -400,10 +400,11 @@ function welcome(){
   const previous=$('transcript').querySelector('.welcome');if(previous?.dataset.signature===signature||previous?.contains(document.activeElement))return;
   const node=el('section','welcome');
   node.dataset.signature=signature;
+  const mark=icon('brand');mark.setAttribute('class','welcome-mark');node.append(mark);
   node.append(el('p','welcome-greeting',state.player?'Hello, '+state.player+'.':'A little space for your next idea.'),el('h1',null,"What's on your mind?"));
   if(state.place?.name){const context=el('div','welcome-context');context.append(el('span','status-dot'),el('span',null,state.place.name));node.append(context);}
   const suggestions=$('suggestions');
-  if(!suggestions.children.length)starters.forEach(([title,detail,prompt],index)=>{const item=button('',()=>insert(prompt),'starter');item.title=prompt;item.append(icon(['explore','spark','activity','player'][index]),el('span',null,title));suggestions.append(item);});
+  if(!suggestions.children.length)starters.forEach(([title,detail,prompt],index)=>{const item=button('',()=>insert(prompt),'starter');item.title=prompt;item.append(icon(['explore','spark','activity','player'][index]),el('span',null,title),el('small',null,detail));suggestions.append(item);});
   if(!connected)node.append(button('Connect Roblox to get started',()=>show('cowork'),'welcome-action'));
   else if(!state.providers?.length)node.append(button('Add a provider to get started',()=>providerEditor(),'welcome-action'));
   $('transcript').replaceChildren(node);
@@ -474,6 +475,11 @@ function failureInfo(event,raw,tool=false){
   if(/invalid\s*executor.?request|companion could not read the executor|request encoding|invalid gzip request/i.test(text))return {title:'Update UAI Relay to continue',message:'Update the UAI Relay app and reload the UAI script. Keep your current pairing.',action:'connection',tone:'warning'};
   if(/(?:bridge|relay)[\s\S]{0,120}(?:token|unauthorized|authentication|authorization)|(?:token|unauthorized|authentication|authorization)[\s\S]{0,80}(?:bridge|relay)|token no longer works/i.test(text))return {title:'Check your bridge connection',message:'The bridge did not accept this connection. Open Connection to check the current pairing details.',action:'connection',tone:'warning'};
   if(/FreeUsageLimitError|free usage limit reached\. free models work in opencode|OpenCode refused free API usage/i.test(text))return {title:'OpenCode free API access refused',message:'OpenCode refused this direct free-model request. Use the current UAI client and a supported free Chat model. Direct free Chat API access depends on the host transport; Project UAI Desktop Bridge supplies compatible API-key transport. The installed OpenCode tunnel is optional. Changing keys may not restore access.',action:'providers',tone:'warning'};
+  // The relay already says exactly what happened and whether anything was sent.
+  if(/before your request was sent|dropped partway through its reply|closed the connection without replying/i.test(text)){
+    const unsent=/before your request was sent/i.test(text);
+    return {title:unsent?'Your request was not sent':event.hasPreview||/partway/i.test(text)?'The reply was cut off':'The provider did not reply',message:text.replace(/^Error:\s*/i,'').replace(/\s*\(599\)\s*$/,'')+(event.hasPreview?' The partial text is kept above.':''),tone:'warning'};
+  }
   if(status===429||/rate.?limit|too many requests/i.test(text))return {title:'Request limit reached',message:'The provider is limiting requests. Wait a moment before trying again.',tone:'warning'};
   if(status===401||status===403||/invalid.{0,12}(?:api.?key|token)|authentication/i.test(text))return {title:'Check your provider access',message:'The request was not authorized. Check the selected provider’s API key and account access.',action:'providers',tone:'warning'};
   if(/timeout|timed out|deadline/i.test(text))return {title:'The request took too long',message:'The provider or connection stopped waiting for a response. You can review your message before trying again.',tone:'warning'};
@@ -497,6 +503,10 @@ function renderFailure(root,event,{tool=false,raw:provided}={}){
   const actions=el('div','error-actions');
   if(info.action==='providers')actions.append(button('Open providers',()=>show('providers'),'outline'));
   if(info.action==='connection')actions.append(button('Check connection',()=>show('cowork'),'outline'));
+  if(!tool){
+    const owner=event.sessionId||sessionId,resume=button('Continue',()=>continueTurn(owner),'continue-turn');
+    resume.title='Ask the model to carry on from here';actions.prepend(resume);
+  }
   if(!tool&&info.tone!=='neutral')deadlineHelp(actions,raw,event.status);
   root.replaceChildren(copy,actions,details);return actions;
 }
@@ -584,7 +594,7 @@ function renderEvent(e,controlsCurrent=true){
     case 'tool:call':case 'subagent:tool':openTool(e);break;
     case 'tool:result':case 'tool:error':case 'subagent:tool:done':finishTool(e);break;
     case 'tool:progress':{const row=tools.get(toolKey(e))||(!e.id&&tools.size===1?[...tools.values()][0]:null);if(row){row.progress.textContent=e.text||'';row.progress.hidden=!e.text;updateResponse(responseFor(row.node));}break;}
-    case 'error':{const error=el('div','error');error.setAttribute('role','alert');const actions=renderFailure(error,e);actions.prepend(button('Review message',()=>resendLast(e.sessionId||sessionId),'retry'));append(error);break;}
+    case 'error':{const error=el('div','error');error.setAttribute('role','alert');const actions=renderFailure(error,e);actions.querySelector('.continue-turn').after(button('Review message',()=>resendLast(e.sessionId||sessionId),'retry'));append(error);break;}
     case 'status':announce(e.text||'Ready');break;
     case 'turn:start':
       responseStartedAt=responseTime(e.at);
@@ -855,7 +865,9 @@ function renderQueue(){
   });
   if(focused&&!root.contains(document.activeElement)){const replacement=[...root.querySelectorAll('[data-focus-key]')].find(node=>node.dataset.focusKey===focused&&!node.disabled&&node.getClientRects().length)||root.querySelector('.queued-copy summary')||$('input');replacement.focus({preventScroll:true});}
 }
+function renderTitle(){const title=(state.threads||[]).find(t=>t.id===sessionId)?.title||'New conversation';$('pageTitle').textContent=title;$('pageTitle').title=title;}
 function renderThreads(){
+  renderTitle();
   const search=$('threadSearch').value.toLowerCase(),root=$('threads'),signature=JSON.stringify([search,state.threads]);
   if(root.dataset.signature===signature)return;root.dataset.signature=signature;
   const focused=document.activeElement?.closest('.thread'),focusId=focused?.dataset.id,menu=document.activeElement?.classList.contains('thread-menu');
@@ -935,7 +947,7 @@ function markPage(){document.querySelectorAll('button[data-page]').forEach(b=>{b
 function show(next){
   if(next==='settings'){openSettings();return;}if(next!=='chat'&&!workspaceViews[next])return;
   const dialog=$('workspaceModal');if(next!=='chat'&&!dialog.open)workspaceOpener=document.activeElement;
-  page=next;document.body.dataset.page=page;closeSidebar();$('chatPage').hidden=false;$('panel').hidden=page==='chat';$('pageTitle').textContent='Chat';markPage();
+  page=next;document.body.dataset.page=page;closeSidebar();$('chatPage').hidden=false;$('panel').hidden=page==='chat';renderTitle();markPage();
   if(page==='chat'){if(dialog.open){workspaceRestore=false;dialog.close();}welcome();resizeComposer();$('input').focus({preventScroll:true});}
   else{
     const [title,description]=workspaceViews[page];$('workspaceTitle').textContent=title;$('workspaceDescription').textContent=description;dialog.dataset.page=page;
@@ -1344,7 +1356,7 @@ function renderCowork(root){
   function step(number,title,complete){const n=el('section','setup-step');n.dataset.complete=String(complete);n.append(el('span','step-number',String(number)),el('h3',null,title));steps.append(n);return n;}
   const one=step(1,'Start Project UAI Desktop',link==='online');
   one.append(el('p',null,'Open the Windows desktop app from the official release. Complete Node.js setup if prompted, then choose Start Cowork on Workspace.'));
-  const download=el('a','button outline','Get desktop app');download.href='https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.2.2/UAI-Bridge-4.2.2-win-x64.exe';download.target='_blank';download.rel='noopener noreferrer';one.append(download,el('small','setup-detail','The desktop app prepares its files and opens Cowork. Keep it running on the same computer as Roblox.'));
+  const download=el('a','button outline','Get desktop app');download.href='https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.5/UAI-Bridge-4.3.5-win-x64.exe';download.target='_blank';download.rel='noopener noreferrer';one.append(download,el('small','setup-detail','The desktop app prepares its files and opens Cowork. Keep it running on the same computer as Roblox.'));
   const two=step(2,'Connect Roblox',connected);
   two.append(el('p',null,'Load the updated UAI client in Roblox. In Cowork, keep Find desktop app automatically enabled. Discovery connects to the running desktop app.'),el('small','setup-detail','If you previously disconnected, choose Reconnect in UAI → Cowork. Old manual ports and tokens are discarded by client 4.0.0.'));
   const three=step(3,'Open your workspace',connected);
@@ -1485,19 +1497,27 @@ function importConfig(){modal('Import configuration',root=>{
   form.onsubmit=event=>{event.preventDefault();modalCommand('config:import',{text:input.value});};
   const submit=el('button','primary','Import configuration');submit.type='submit';submit.setAttribute('form',form.getAttribute('id'));modalActions(modalCancel(),submit);
 },{description:'This replaces your saved settings and provider credentials. Stop running work before importing.',size:'wide'});}
-async function submit(){
+function continueTurn(owner){
+  if(owner!==sessionId){toast('Open the original conversation to continue.');return;}
+  if(!connected){toast('Reconnect Roblox to continue this conversation.');return;}
+  if(busy||sending||sendPhase!=='idle'){toast('Wait for the current response to finish.');return;}
+  return submit('Continue');
+}
+// A preset message is sent on its own and leaves the composer draft untouched.
+async function submit(preset){
+  const quick=typeof preset==='string';
   if(stopping||sending||sendPhase!=='idle'||readingFiles||draftLoads.has(sessionId)||(busy&&!state.queue)||!connected||state.queue?.count>=state.queue?.limit)return;
-  const text=$('input').value;
-  const pictureIds=UAI.pictures.ids();
-  if(!text.trim()&&!uploads.length&&!pictureIds.length)return;
-  if(UAI.pictures.busy()){toast('Wait for pictures to finish uploading.');return;}
-  if(UAI.pictures.hasErrors()){toast('Retry or remove the picture that could not be attached.');return;}
+  const text=quick?preset:$('input').value;
+  const pictureIds=quick?[]:UAI.pictures.ids(),attached=quick?[]:uploads;
+  if(!text.trim()&&!attached.length&&!pictureIds.length)return;
+  if(!quick&&UAI.pictures.busy()){toast('Wait for pictures to finish uploading.');return;}
+  if(!quick&&UAI.pictures.hasErrors()){toast('Retry or remove the picture that could not be attached.');return;}
   const encode=new TextEncoder(),max=state.attachments?.maxBytes||10*1024*1024;
   if(encode.encode(text).length>max){toast('This message exceeds 10 MiB. Split it into smaller files.');return;}
-  if(draftBytes(text,uploads)>MAX_DRAFT_BYTES){toast('Use up to 16 MiB of text and code per message.');return;}
+  if(draftBytes(text,attached)>MAX_DRAFT_BYTES){toast('Use up to 16 MiB of text and code per message.');return;}
   saveDraft();
-  const original=text,files=uploads.slice(),sentSession=sessionId;
-  const operation={sessionId:sentSession,commandId:uuid(),sawTurn:false,instance,createdAt:Date.now(),sentVersion:drafts[sentSession]?.version,fileIds:files.map(f=>f.id)};
+  const original=text,files=attached.slice(),sentSession=sessionId;
+  const operation={sessionId:sentSession,commandId:uuid(),sawTurn:false,instance,createdAt:Date.now(),sentVersion:quick?null:drafts[sentSession]?.version,fileIds:files.map(f=>f.id)};
   sendOperation=operation;
   sending=true;setPhase('submitting');
   try{
@@ -1514,7 +1534,7 @@ async function submit(){
     setPhase('submitting');
     const fields={text:parts.join('\n\n'),files:references,sessionId:sentSession,commandId:operation.commandId};
     if(pictureIds.length)fields.pictureIds=pictureIds;
-    lastSend={text:original,files,sessionId:sentSession};
+    if(!quick)lastSend={text:original,files,sessionId:sentSession};
     // Correlate before POST: the game can emit its user event before the receipt.
     if(pictureIds.length)UAI.pictures.attachToCommand(operation.commandId,pictureIds);
     operation.submitted=true;persistOperation();
@@ -1621,7 +1641,7 @@ $('options').onclick=()=>modal('Conversation options',root=>{
   option('Export JSON','Download conversation events and picture metadata.',()=>download('uai-events.json',JSON.stringify({events,pictures:UAI.pictures.manifest(),pictureNote:'Picture metadata only. Images are sent to the selected model but their bytes are not included in this export.'},null,2),'application/json'));
   root.append(el('h3','dialog-section-title','Start with an idea'));const prompts=el('div','prompt-options');for(const [title,,prompt]of starters)prompts.append(button(title,()=>{closeModal(true,false);insert(prompt);},'outline'));root.append(prompts);modalActions(modalCancel('Done'));
 },{description:'Tune this conversation or pick a starting point.',size:'compact'});
-$('sidebarToggle').onclick=()=>{const mobile=innerWidth<=768;document.body.classList.toggle(mobile?'sidebar-open':'sidebar-hidden');syncSidebar();if(mobile&&document.body.classList.contains('sidebar-open'))$('closeSidebar').focus();};
+$('sidebarToggle').onclick=()=>{const mobile=innerWidth<=768;document.body.classList.toggle(mobile?'sidebar-open':'sidebar-hidden');syncSidebar();if(!mobile)rememberSidebar();if(mobile&&document.body.classList.contains('sidebar-open'))$('closeSidebar').focus();};
 $('headerMenu').addEventListener('toggle',()=>{$('headerMenu').querySelector('summary').setAttribute('aria-expanded',String($('headerMenu').open));});
 document.addEventListener('pointerdown',event=>{if(!$('headerMenu').contains(event.target))$('headerMenu').open=false;});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('headerMenu').open){$('headerMenu').open=false;$('headerMenu').querySelector('summary').focus();}});
@@ -1636,7 +1656,7 @@ document.addEventListener('keydown',e=>{
     else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
   }
 });
-$('closeSidebar').onclick=()=>{if(innerWidth>768)document.body.classList.add('sidebar-hidden');closeSidebar(true);$('sidebarToggle').focus();};
+$('closeSidebar').onclick=()=>{if(innerWidth>768){document.body.classList.add('sidebar-hidden');rememberSidebar();}closeSidebar(true);$('sidebarToggle').focus();};
 $('searchThreads').onclick=()=>{$('threadSearch').hidden=!$('threadSearch').hidden;$('searchThreads').setAttribute('aria-expanded',String(!$('threadSearch').hidden));if(!$('threadSearch').hidden)$('threadSearch').focus();};
 $('threadSearch').oninput=renderThreads;document.querySelectorAll('button[data-page]').forEach(b=>b.onclick=()=>show(b.dataset.page));
 $('panel').addEventListener('focusout',()=>queueMicrotask(flushPanelRefresh));
@@ -1668,6 +1688,13 @@ function syncSidebar(){
   if(mobile&&open){$('sidebar').setAttribute('role','dialog');$('sidebar').setAttribute('aria-modal','true');}
   else{$('sidebar').removeAttribute('role');$('sidebar').removeAttribute('aria-modal');}
 }
+function rememberSidebar(){try{localStorage.setItem('uai.sidebar',document.body.classList.contains('sidebar-hidden')?'closed':'open');}catch{}}
+function restoreNavigation(){
+  const saved=stored('localStorage','uai.sidebar'),nav=stored('localStorage','uai.workspaceNav');
+  document.body.classList.toggle('sidebar-hidden',saved?saved==='closed':innerWidth<1100);
+  document.querySelector('.more-nav').open=nav?nav==='open':innerWidth>768&&innerHeight>=1000;
+}
+document.querySelector('.more-nav summary').addEventListener('click',()=>{try{localStorage.setItem('uai.workspaceNav',document.querySelector('.more-nav').open?'closed':'open');}catch{}});
 function themeChanged(){
   applyTheme(state.theme||{});const next=UAI.theme.resolved()==='dark'?'light':'dark';
   $('themeToggle').setAttribute('aria-label','Switch to '+next+' theme');$('themeToggle').title='Switch to '+next+' theme';
@@ -1704,7 +1731,7 @@ async function enter(){
   instance=hello.instance;connected=!!hello.connected;bridgeUpdate=hello.update||{};kiloStatus=hello.capabilities?.kilo||{};clineStatus=hello.capabilities?.cline||{};openCodeStatus=hello.capabilities?.opencode||{};link='online';
   UAI.pictures.setToken(token);await UAI.pictures.configure(hello);
   try{sessionStorage.setItem('uai.token',token);sessionStorage.setItem('uai.instance',instance);localStorage.removeItem('uai.token');}catch{}
-  $('gate').hidden=true;$('gate-error').textContent='';$('gate-token').value='';$('app').hidden=false;refresh();welcome();syncSidebar();(page==='chat'?$('input'):$('panel')).focus({preventScroll:true});
+  $('gate').hidden=true;$('gate-error').textContent='';$('gate-token').value='';$('app').hidden=false;restoreNavigation();refresh();welcome();syncSidebar();(page==='chat'?$('input'):$('panel')).focus({preventScroll:true});
   transcriptResyncNeeded=false;openEventStream();
   if(requestedSettings&&!connected){const section=requestedSettings;requestedSettings=null;openSettings(section);}
 }

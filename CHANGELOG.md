@@ -1,5 +1,45 @@
 # Changelog
 
+## 4.3.5 - One version, one design
+
+December 27, 2026. Roblox client, Cowork bridge, Windows desktop app and Android
+companion: **4.3.5** (Android version code 10). UI LIB remains **1.6.0**, embedding
+SDK **1.1.0**, relay protocol `2`.
+
+### Fixed
+
+- UAI Relay and the bridge no longer keep using a Kilo tunnel that has failed.
+  Requests kept going to it for up to an hour and each ended with "The provider
+  connection ended before a complete response arrived (599)", although nothing had
+  been sent. They now use the direct connection and can start a new tunnel later.
+- UAI Relay keeps a complete reply when the provider closes the connection untidily
+  after its final event. It used to discard the reply and report 599.
+- Idle relay connections are released after 30 seconds and live ones are pinged, so
+  a request is less likely to start on a connection the provider already closed.
+- Relay connection errors say whether the request was sent and what to do next.
+
+### Added
+
+- **Continue** on the newest failed or stopped reply, in the Roblox client and the
+  bridge. It sends straight away and leaves an unfinished draft alone. In the Roblox
+  client, failures also offer **Change model** and **Get help**.
+- Syntax colours for Lua, JavaScript, Python, shell and JSON in bridge replies, plus
+  nested and task lists, multi-line quotes, rules and strikethrough.
+
+### Improved
+
+- One design across the client, bridge, desktop app and companion: the same
+  surfaces, text colours, coral accent and mark.
+- The bridge web interface is rebuilt visually: larger text, clearer navigation,
+  the conversation title in the top bar, starter cards and calmer activity, settings
+  and sign-in views, in light and dark. The sidebar starts open on wide windows and
+  remembers your choice.
+- The desktop app has a new title bar, icon navigation, status card and controls.
+- UAI Relay has live status indicators, bordered cards, whole-row expanders and a
+  new icon.
+- The Roblox client on phones uses larger text and touch targets, fills more of the
+  screen, and opens clear of Roblox's own top buttons.
+
 ## 4.3.0 - Long conversations and a refined look
 
 December 27, 2026. Roblox client: **4.3.0**. The Cowork bridge stays at **4.2.5**,

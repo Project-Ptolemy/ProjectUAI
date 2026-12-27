@@ -1,7 +1,7 @@
 -- Export UI instances from the shipped bundle under LuaJIT or Lune for offline image QA.
 -- This is a layout preview, not a substitute for Roblox's native text renderer.
--- luajit test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|major-release]
--- lune run test/lune_runner.luau test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|major-release]
+-- luajit test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|failure|major-release]
+-- lune run test/lune_runner.luau test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|failure|major-release]
 package.path = "test/?.lua;test/mock/?.lua;" .. package.path
 local envMock = require("env")
 local bundle, directory = arg[1] or "dist/uai.lua", arg[2] or "refer/mobile-20260921/current"
@@ -109,6 +109,35 @@ if arg[3] == "changelog" then
 		modal.scroll.instance.CanvasPosition = h.dt.Vector2.new(0, 1000000)
 		write(h, app, prefix .. "-history-bottom", width, height)
 		modal.close(); app.destroy()
+	end
+	return
+end
+
+if arg[3] == "failure" then
+	for _, size in ipairs({ { 390, 844 }, { 844, 390 }, { 1280, 720 } }) do
+		local width, height = size[1], size[2]
+		local h = envMock.new(); h.setViewport(width, height)
+		local input, touch = h.services.UserInputService, width < 900
+		input.TouchEnabled, input.MouseEnabled, input.KeyboardEnabled = touch, not touch, not touch
+		h.services.GuiService.GetGuiInset = function() return h.dt.Vector2.new(0, 48), h.dt.Vector2.new(0, 0) end
+		local app = assert(h.boot(bundle))
+		app.config.set("ui.tutorial.seen", true, { quiet = true })
+		app.config.set("ui.changelogAutoShownVersion", app.env.require("runtime/changelog").latest().version, { quiet = true })
+		require("password_fixture")(h, app)
+		local providers = app.env.require("provider/registry")
+		local provider = providers.blank("custom")
+		provider.id, provider.label, provider.model = "preview", "Kilo Code", "prime-intellect/intellect-4:free"
+		provider.baseUrl, provider.apiKey = "https://preview.fixture/v1", "fixture-key"
+		assert(providers.save(provider, { force = true }))
+		h.settle(1); app.app.show("chat"); h.settle(1)
+		write(h, app, "failure-home-" .. width .. "x" .. height, width, height)
+		local session = app.sessions.current()
+		session.emit("user", { text = "Create an autofarm for the eggs" })
+		session.emit("assistant:text", { text = "The shop accepts one offer at a time. I checked **Workspace.Eggs** and found:\n\n- Eternal at `$9B/s`\n- Divine at `$4.7B/s`" })
+		session.emit("user", { text = "continue" })
+		session.emit("error", { message = "Kilo Code: The provider closed the connection without replying. The request was not repeated; try again or choose another model. (599)" })
+		write(h, app, "failure-" .. width .. "x" .. height, width, height, 0, "RecoveryActions")
+		app.destroy()
 	end
 	return
 end

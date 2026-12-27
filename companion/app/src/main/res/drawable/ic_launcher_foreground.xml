@@ -1,21 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Project UAI mark in the library's stroke language: a relay arc between two
-     nodes. Vector only, so the package carries no bitmap assets. -->
+<!-- The shared Project UAI mark: the eleven rays of src/ui/brand.lua inside the adaptive safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:pathData="M42,38 L42,70 M42,38 a10,10 0 0 1 0,20"
-        android:strokeColor="#F2EFE2"
-        android:strokeWidth="4.5"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000" />
-    <path
-        android:pathData="M66,38 L66,70 M66,50 a10,10 0 0 0 0,20"
-        android:strokeColor="#F2EFE2"
-        android:strokeWidth="4.5"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000" />
+    <path android:fillColor="#DC7E5B" android:pathData="M49.91,52.55 L78.34,48.56 L79.04,53.50 L50.61,57.49 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M51.74,50.50 L74.00,60.41 L71.52,65.97 L49.27,56.06 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M53.70,50.65 L68.45,74.25 L64.52,76.71 L49.76,53.10 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M56.26,51.44 L55.81,77.25 L50.24,77.15 L50.69,51.34 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M57.13,53.33 L40.08,76.79 L36.42,74.13 L53.47,50.67 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M57.53,56.24 L34.14,65.69 L31.83,59.99 L55.23,50.53 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M56.01,57.74 L28.21,51.83 L29.27,46.84 L57.07,52.75 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M53.52,58.99 L36.09,41.56 L40.40,37.25 L57.83,54.68 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M51.91,58.20 L45.38,29.95 L49.85,28.92 L56.37,57.17 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M49.68,56.56 L58.93,32.46 L64.13,34.46 L54.88,58.56 Z" />
+    <path android:fillColor="#DC7E5B" android:pathData="M49.44,54.46 L72.49,38.33 L75.21,42.22 L52.17,58.36 Z" />
 </vector>

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="UAI Bridge" Width="1120" Height="820" MinWidth="620" MinHeight="500"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasBrush}"
-        FontFamily="Segoe UI" Foreground="{DynamicResource InkBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" Foreground="{DynamicResource InkBrush}"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         WindowStyle="None"
         AutomationProperties.Name="UAI Bridge">
@@ -39,10 +39,10 @@
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
             <Border.Style>
                 <Style TargetType="Border">
-                    <Setter Property="Padding" Value="36,3,10,3" />
+                    <Setter Property="Padding" Value="20,3,8,3" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding IsCompact}" Value="True">
-                            <Setter Property="Padding" Value="28,3,10,3" />
+                            <Setter Property="Padding" Value="20,3,8,3" />
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
@@ -53,28 +53,30 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="PROJECT UAI / LOCAL WORKSPACE" FontSize="10" FontWeight="SemiBold"
-                           Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"
-                           AutomationProperties.Name="Workspace label" />
-                <Border Grid.Column="1" Background="{StaticResource SoftGreenBrush}" CornerRadius="12" Padding="10,5"
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="{StaticResource BrandMark}" Width="18" Height="18" Margin="0,0,10,0" />
+                    <TextBlock Text="UAI Bridge" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                               AutomationProperties.Name="Workspace label" />
+                </StackPanel>
+                <Border Grid.Column="1" Background="{StaticResource RaisedBrush}" CornerRadius="12" Padding="10,5"
                          Margin="0,0,18,0" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="6" Height="6" Margin="0,0,7,0" VerticalAlignment="Center">
                             <Ellipse.Style>
                                 <Style TargetType="Ellipse">
-                                    <Setter Property="Fill" Value="#89937D" />
+                                    <Setter Property="Fill" Value="{StaticResource StrongLineBrush}" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                            <Setter Property="Fill" Value="{StaticResource ForestBrush}" />
+                                            <Setter Property="Fill" Value="{StaticResource SuccessBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsBusy}" Value="True">
-                                            <Setter Property="Fill" Value="#99822D" />
+                                            <Setter Property="Fill" Value="{StaticResource WarningBrush}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Ellipse.Style>
                         </Ellipse>
-                        <TextBlock Text="{Binding ActivityLabel}" FontSize="11" Foreground="{StaticResource ForestBrush}"
+                        <TextBlock Text="{Binding ActivityLabel}" FontSize="12" Foreground="{StaticResource InkBrush}"
                                    AutomationProperties.Name="Bridge activity" />
                     </StackPanel>
                 </Border>
@@ -90,7 +92,8 @@
             </Grid>
         </Border>
 
-        <Border x:Name="Sidebar" Grid.Row="1" Width="208" Background="{StaticResource DarkBrush}" Padding="22,30,22,20">
+        <Border x:Name="Sidebar" Grid.Row="1" Width="216" Background="{StaticResource SidebarBrush}" Padding="12,18,12,16"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
             <Border.Style>
                 <Style TargetType="Border">
                     <Style.Triggers>
@@ -108,33 +111,25 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <StackPanel Margin="9,0,0,43">
-                    <TextBlock Text="Project Ptolemy" Foreground="{StaticResource AccentBrush}" FontSize="13"
-                               FontWeight="SemiBold" Margin="1,0,0,8" AutomationProperties.Name="Project UAI brand mark" />
-                    <TextBlock Text="UAI Bridge" Foreground="{StaticResource DarkTextBrush}" FontSize="23" FontWeight="SemiBold" />
-                    <TextBlock Text="A workspace, connected." Foreground="{StaticResource DarkMutedBrush}" FontSize="11" Margin="0,7,0,0" />
-                </StackPanel>
                 <StackPanel Grid.Row="1" KeyboardNavigation.TabNavigation="Continue">
-                    <Button x:Name="WorkspaceNavigation" Content="Workspace" Style="{StaticResource WorkspaceNav}"
+                    <Button x:Name="WorkspaceNavigation" Content="Workspace" Tag="&#xE80F;" Style="{StaticResource WorkspaceNav}"
                             Command="{Binding NavigateCommand}" CommandParameter="0" AutomationProperties.Name="Workspace" />
-                    <Button x:Name="ConnectionsNavigation" Content="Connections" Style="{StaticResource ConnectionsNav}"
+                    <Button x:Name="ConnectionsNavigation" Content="Connections" Tag="&#xE71B;" Style="{StaticResource ConnectionsNav}"
                             Command="{Binding NavigateCommand}" CommandParameter="1" AutomationProperties.Name="Connections" />
-                    <Button x:Name="UpdatesNavigation" Content="Updates" Style="{StaticResource UpdatesNav}"
+                    <Button x:Name="UpdatesNavigation" Content="Updates" Tag="&#xE895;" Style="{StaticResource UpdatesNav}"
                             Command="{Binding NavigateCommand}" CommandParameter="2" AutomationProperties.Name="Updates" />
-                    <Button x:Name="SettingsNavigation" Content="Settings" Style="{StaticResource SettingsNav}"
+                    <Button x:Name="SettingsNavigation" Content="Settings" Tag="&#xE713;" Style="{StaticResource SettingsNav}"
                             Command="{Binding NavigateCommand}" CommandParameter="3" AutomationProperties.Name="Settings" />
-                    <Button x:Name="TunnelsNavigation" Content="Tunnels" Style="{StaticResource TunnelsNav}"
+                    <Button x:Name="TunnelsNavigation" Content="Tunnels" Tag="&#xE705;" Style="{StaticResource TunnelsNav}"
                             Command="{Binding NavigateCommand}" CommandParameter="4" AutomationProperties.Name="Tunnels" />
                 </StackPanel>
                 <StackPanel Grid.Row="3">
-                    <Border Height="1" Background="#3D483C" Margin="9,0,9,17" />
-                    <Button Content="Get help" Style="{StaticResource NavButton}" Command="{Binding HelpCommand}"
-                            FontSize="12" Padding="16,9" AutomationProperties.Name="Get help" />
-                    <Button Content="Project UAI" Style="{StaticResource NavButton}" Command="{Binding ProjectCommand}"
-                            FontSize="12" Padding="16,9" AutomationProperties.Name="Open Project UAI website" />
-                    <TextBlock Text="DESKTOP BRIDGE" Style="{StaticResource Eyebrow}"
-                               Foreground="{StaticResource DarkMutedBrush}" Margin="16,23,0,6" FontSize="9" />
-                    <TextBlock Text="{Binding Version}" Foreground="{StaticResource DarkTextBrush}" FontSize="12" Margin="16,0,0,0" />
+                    <Border Height="1" Background="{StaticResource LineBrush}" Margin="4,0,4,12" />
+                    <Button Content="Get help" Tag="&#xE897;" Style="{StaticResource NavButton}" Command="{Binding HelpCommand}"
+                            AutomationProperties.Name="Get help" />
+                    <Button Content="Project UAI" Tag="&#xE774;" Style="{StaticResource NavButton}" Command="{Binding ProjectCommand}"
+                            AutomationProperties.Name="Open Project UAI website" />
+                    <TextBlock Text="{Binding Version}" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="12,14,0,0" />
                 </StackPanel>
             </Grid>
             </ScrollViewer>
@@ -148,7 +143,8 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Border x:Name="CompactNavigation" Grid.Row="0" Background="{StaticResource DarkBrush}" Padding="20,9">
+            <Border x:Name="CompactNavigation" Grid.Row="0" Background="{StaticResource SidebarBrush}" Padding="18,7"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -178,7 +174,7 @@
                 </UniformGrid>
             </Border>
 
-            <Border x:Name="NoticeBanner" Grid.Row="1" Background="#EAF0DA" BorderBrush="#D2DDC0" BorderThickness="0,0,0,1">
+            <Border x:Name="NoticeBanner" Grid.Row="1" Background="{StaticResource AccentSoftBrush}" BorderBrush="{StaticResource AccentLineBrush}" BorderThickness="0,0,0,1">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Collapsed" />
@@ -227,27 +223,33 @@
                                 </Style.Triggers>
                             </Style>
                         </StackPanel.Style>
-                        <TextBlock Text="YOUR WORKSPACE" Style="{StaticResource Eyebrow}" />
-                        <TextBlock Text="Room to build." Style="{StaticResource PageTitle}" />
+                        <TextBlock Text="Workspace" Style="{StaticResource PageTitle}" />
                         <TextBlock Text="Bring your browser, coding agent, and Roblox into one workspace."
                                    Style="{StaticResource PageDescription}" />
 
-                        <Border x:Name="WorkspaceStatusCard" Background="{StaticResource DarkBrush}" CornerRadius="16" Padding="27,25" Margin="0,0,0,22">
+                        <Border x:Name="WorkspaceStatusCard" BorderBrush="{StaticResource AccentLineBrush}" BorderThickness="1"
+                                CornerRadius="16" Padding="26,24" Margin="0,0,0,18">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.6">
+                                    <GradientStop Color="#33251F" Offset="0" />
+                                    <GradientStop Color="#232321" Offset="0.75" />
+                                </LinearGradientBrush>
+                            </Border.Background>
                             <StackPanel>
                                 <Grid Margin="0,0,0,18">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="BRIDGE STATUS" Style="{StaticResource Eyebrow}" Foreground="{StaticResource DarkMutedBrush}" Margin="0" />
-                                    <Border Grid.Column="1" Background="#3B4B32" CornerRadius="10" Padding="9,4" Margin="12,-4,0,0">
-                                        <TextBlock FontSize="10" Foreground="{StaticResource AccentBrush}">
+                                    <TextBlock Text="Bridge status" Style="{StaticResource Eyebrow}" Foreground="{StaticResource MutedBrush}" Margin="0" />
+                                    <Border Grid.Column="1" Background="{StaticResource AccentSoftBrush}" CornerRadius="10" Padding="10,4" Margin="12,-4,0,0">
+                                        <TextBlock FontSize="12" Foreground="{StaticResource AccentTextBrush}">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
-                                                    <Setter Property="Text" Value="LOCAL" />
+                                                    <Setter Property="Text" Value="Local" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsConnected}" Value="True">
-                                                            <Setter Property="Text" Value="CONNECTED" />
+                                                            <Setter Property="Text" Value="Connected" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -255,10 +257,10 @@
                                         </TextBlock>
                                     </Border>
                                 </Grid>
-                                <TextBlock x:Name="BridgeState" Text="{Binding State}" Foreground="{StaticResource DarkTextBrush}"
+                                <TextBlock x:Name="BridgeState" Text="{Binding State}" Foreground="{StaticResource InkBrush}"
                                            FontSize="25" FontWeight="SemiBold" Margin="0,0,0,10"
                                            AutomationProperties.Name="Bridge connection status" AutomationProperties.LiveSetting="Polite" />
-                                <TextBlock x:Name="BridgeDetail" Text="{Binding Detail}" Foreground="{StaticResource DarkMutedBrush}"
+                                <TextBlock x:Name="BridgeDetail" Text="{Binding Detail}" Foreground="{StaticResource MutedBrush}"
                                            FontSize="13" LineHeight="21" Margin="0,0,0,24" AutomationProperties.Name="Connection instructions" />
                                 <WrapPanel>
                                     <Button x:Name="StartButton" Content="{Binding StartLabel}" Style="{StaticResource HeroButton}"
@@ -282,7 +284,6 @@
                             </Grid.RowDefinitions>
                             <Border Style="{StaticResource LeftCard}">
                                 <StackPanel>
-                                    <TextBlock Text="READY WHEN YOU ARE" Style="{StaticResource Eyebrow}" />
                                     <TextBlock Text="Connect Roblox" Style="{StaticResource CardTitle}" />
                                     <TextBlock Text="Run the client script in Roblox to bring your game into the workspace." Style="{StaticResource BodyText}" Margin="0,0,0,19" />
                                     <Button x:Name="CopyClientButton" Content="Copy client script" Style="{StaticResource ActionButton}"
@@ -292,7 +293,6 @@
                             </Border>
                             <Border Style="{StaticResource RightCard}">
                                 <StackPanel>
-                                    <TextBlock Text="ON YOUR COMPUTER" Style="{StaticResource Eyebrow}" />
                                     <TextBlock Text="Runtime" Style="{StaticResource CardTitle}" />
                                     <TextBlock x:Name="NodeState" Text="{Binding NodeState}" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,7"
                                                AutomationProperties.Name="Node runtime status" />
@@ -330,8 +330,7 @@
                                 </Style.Triggers>
                             </Style>
                         </StackPanel.Style>
-                        <TextBlock Text="YOUR TOOLS, TOGETHER" Style="{StaticResource Eyebrow}" />
-                        <TextBlock Text="Connections." Style="{StaticResource PageTitle}" />
+                        <TextBlock Text="Connections" Style="{StaticResource PageTitle}" />
                         <TextBlock Text="Choose how your coding tools reach the workspace." Style="{StaticResource PageDescription}" />
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
@@ -345,9 +344,9 @@
                                               IsChecked="{Binding McpEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                               IsEnabled="{Binding CanConfigureConnections}" AutomationProperties.Name="Enable MCP access" />
                                 </Grid>
-                                <Border Background="{StaticResource SoftGreenBrush}" CornerRadius="7" Padding="12,9" Margin="0,4,0,14">
+                                <Border Style="{StaticResource Inset}">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding McpStatus}" Foreground="{StaticResource ForestBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                        <TextBlock Text="{Binding McpStatus}" Foreground="{StaticResource AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
                                         <TextBlock Text="{Binding McpDetail}" Style="{StaticResource BodyText}" />
                                     </StackPanel>
                                 </Border>
@@ -369,8 +368,7 @@
                                 </Style.Triggers>
                             </Style>
                         </StackPanel.Style>
-                        <TextBlock Text="MORE WAYS TO CONNECT" Style="{StaticResource Eyebrow}" />
-                        <TextBlock Text="Tunnels." Style="{StaticResource PageTitle}" />
+                        <TextBlock Text="Tunnels" Style="{StaticResource PageTitle}" />
                         <TextBlock Text="Choose how free models reach UAI. Availability follows each provider's allowance." Style="{StaticResource PageDescription}" />
                         <TextBlock Text="{Binding InstallationDetail}" Style="{StaticResource BodyText}" Margin="2,0,2,12" />
                         <Button x:Name="RefreshInstallationsButton" Content="{Binding RefreshInstallationsLabel}"
@@ -388,10 +386,10 @@
                                               IsChecked="{Binding ClineEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                               IsEnabled="{Binding CanConfigureConnections}" AutomationProperties.Name="Enable Cline tunnel" />
                                 </Grid>
-                                <Border Background="{StaticResource SoftGreenBrush}" CornerRadius="7" Padding="12,9" Margin="0,4,0,14">
+                                <Border Style="{StaticResource Inset}">
                                     <StackPanel>
-                                        <TextBlock x:Name="ClineInstallationStatus" Text="{Binding ClineInstallation}" Foreground="{StaticResource ForestBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,5" />
-                                        <TextBlock Text="{Binding ClineStatus, StringFormat='Connection: {0}'}" Foreground="{StaticResource ForestBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                        <TextBlock x:Name="ClineInstallationStatus" Text="{Binding ClineInstallation}" Foreground="{StaticResource AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,5" />
+                                        <TextBlock Text="{Binding ClineStatus, StringFormat='Connection: {0}'}" Foreground="{StaticResource AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
                                         <TextBlock Text="{Binding ClineDetail}" Style="{StaticResource BodyText}" />
                                     </StackPanel>
                                 </Border>
@@ -417,10 +415,10 @@
                                               IsChecked="{Binding OpenCodeEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                               IsEnabled="{Binding CanConfigureConnections}" AutomationProperties.Name="Enable OpenCode tunnel" />
                                 </Grid>
-                                <Border Background="{StaticResource SoftGreenBrush}" CornerRadius="7" Padding="12,9" Margin="0,4,0,14">
+                                <Border Style="{StaticResource Inset}">
                                     <StackPanel>
-                                        <TextBlock x:Name="OpenCodeInstallationStatus" Text="{Binding OpenCodeInstallation}" Foreground="{StaticResource ForestBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,5" />
-                                        <TextBlock Text="{Binding OpenCodeStatus, StringFormat='Connection: {0}'}" Foreground="{StaticResource ForestBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                        <TextBlock x:Name="OpenCodeInstallationStatus" Text="{Binding OpenCodeInstallation}" Foreground="{StaticResource AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,5" />
+                                        <TextBlock Text="{Binding OpenCodeStatus, StringFormat='Connection: {0}'}" Foreground="{StaticResource AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
                                         <TextBlock Text="{Binding OpenCodeDetail}" Style="{StaticResource BodyText}" />
                                     </StackPanel>
                                 </Border>
@@ -440,7 +438,7 @@
                                               IsChecked="{Binding KiloEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                               IsEnabled="{Binding CanConfigureConnections}" AutomationProperties.Name="Enable Kilo tunnel" />
                                 </Grid>
-                                <TextBlock Text="{Binding KiloStatus}" Foreground="{StaticResource ForestBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                <TextBlock Text="{Binding KiloStatus}" Foreground="{StaticResource AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6" />
                                 <TextBlock Text="{Binding KiloDetail}" Style="{StaticResource BodyText}" />
                                 <TextBlock Text="The first quota recovery downloads a verified 22 MB helper. Provider keys and Windows proxy settings stay unchanged." Style="{StaticResource BodyText}" Margin="0,8,0,0" />
                             </StackPanel>
@@ -459,16 +457,14 @@
                                 </Style.Triggers>
                             </Style>
                         </StackPanel.Style>
-                        <TextBlock Text="KEEP MOVING FORWARD" Style="{StaticResource Eyebrow}" />
-                        <TextBlock Text="Stay up to date." Style="{StaticResource PageTitle}" />
+                        <TextBlock Text="Updates" Style="{StaticResource PageTitle}" />
                         <TextBlock Text="Keep the desktop app and bridge ready for your next session." Style="{StaticResource PageDescription}" />
                         <Border x:Name="AppUpdateCard" Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="DESKTOP APP" Style="{StaticResource Eyebrow}" />
                                 <TextBlock x:Name="UpdateStatus" Text="{Binding UpdateStatus}" Style="{StaticResource CardTitle}"
                                            AutomationProperties.Name="Desktop update status" AutomationProperties.LiveSetting="Polite" />
                                 <TextBlock Text="{Binding AppUpdateDetail}" Style="{StaticResource BodyText}" Margin="0,0,0,18" />
-                                <Border x:Name="ReadyUpdateBanner" Background="{StaticResource SoftGreenBrush}" CornerRadius="8" Padding="14,12" Margin="0,0,0,18">
+                                <Border x:Name="ReadyUpdateBanner" Background="{StaticResource RaisedBrush}" CornerRadius="8" Padding="14,12" Margin="0,0,0,18">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Setter Property="Visibility" Value="Collapsed" />
@@ -480,7 +476,7 @@
                                         </Style>
                                     </Border.Style>
                                     <StackPanel>
-                                        <TextBlock Text="Ready for a fresh start" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource ForestBrush}" Margin="0,0,0,4" />
+                                        <TextBlock Text="Ready for a fresh start" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentTextBrush}" Margin="0,0,0,4" />
                                         <TextBlock Text="Restart to finish installing the downloaded update." Style="{StaticResource BodyText}" />
                                     </StackPanel>
                                 </Border>
@@ -489,15 +485,14 @@
                                             Command="{Binding UpdateCommand}" IsEnabled="{Binding CanUpdate}" Margin="0,0,15,8"
                                             AutomationProperties.Name="Check, download, or install desktop update" />
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,0,8">
-                                        <TextBlock Text="{Binding Version, StringFormat=Installed: {0}}" FontSize="11" Foreground="{StaticResource MutedBrush}" />
-                                        <TextBlock Text="{Binding AvailableVersion}" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0" />
+                                        <TextBlock Text="{Binding Version, StringFormat=Installed: {0}}" FontSize="12" Foreground="{StaticResource MutedBrush}" />
+                                        <TextBlock Text="{Binding AvailableVersion}" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0" />
                                     </StackPanel>
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="BRIDGE WORKSPACE" Style="{StaticResource Eyebrow}" />
                                 <TextBlock Text="Bridge updates" Style="{StaticResource CardTitle}" />
                                 <TextBlock Text="{Binding BridgeUpdateDetail}" Style="{StaticResource BodyText}" Margin="0,0,0,16" />
                                 <TextBlock Text="{Binding BridgeVersionLine}" Style="{StaticResource BodyText}" Margin="0,0,0,16"
@@ -523,9 +518,8 @@
                                 </Style.Triggers>
                             </Style>
                         </StackPanel.Style>
-                        <TextBlock Text="A LITTLE MORE PERSONAL" Style="{StaticResource Eyebrow}" />
-                        <TextBlock Text="Your way to work." Style="{StaticResource PageTitle}" />
-                        <TextBlock Text="Set up the small things that make every session easier." Style="{StaticResource PageDescription}" />
+                        <TextBlock Text="Settings" Style="{StaticResource PageTitle}" />
+                        <TextBlock Text="Choose what happens when you open the app." Style="{StaticResource PageDescription}" />
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Workspace behavior" Style="{StaticResource CardTitle}" Margin="0,0,0,22" />
@@ -581,7 +575,7 @@
             </ScrollViewer>
 
             <Border Grid.Row="3" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="28,11">
-                <TextBlock Text="Runs on your computer. Close the app to disconnect." Foreground="{StaticResource MutedBrush}" FontSize="10" />
+                <TextBlock Text="Runs on your computer. Close the app to disconnect." Foreground="{StaticResource MutedBrush}" FontSize="12" />
             </Border>
         </Grid>
     </Grid>

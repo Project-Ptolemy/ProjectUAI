@@ -6,7 +6,7 @@ detects installed Node.js and offers a verified download if needed. Open the
 Windows executable, complete Node setup, click **Start Cowork**, and load the
 updated UAI script. The browser opens and Roblox connects automatically on
 dedicated port **28791**. No terminal or token copying is needed.
-[Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.2.2/UAI-Bridge-4.2.2-win-x64.exe)
+[Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.5/UAI-Bridge-4.3.5-win-x64.exe)
 
 The bridge needs **Node.js 18 or newer** and has no production npm dependencies.
 
@@ -126,7 +126,7 @@ and reasoning counts remain available separately for UAI's usage accounting.
 
 1. **Start the desktop app.** Open the Windows executable. In **Workspace**,
    finish Node.js setup if requested, then click **Start Cowork**.
-   [Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.2.2/UAI-Bridge-4.2.2-win-x64.exe)
+   [Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.5/UAI-Bridge-4.3.5-win-x64.exe)
 2. **Connect Roblox.** Load the updated UAI script on this computer. In
    **UAI → Cowork**, keep **Find desktop app automatically** enabled. Use
    **Reconnect** if discovery was disconnected. Credentials refresh automatically
@@ -153,8 +153,8 @@ update state before any restart it causes. The cache keeps the active version
 and recent entries, and prunes stale predecessors and quarantine folders.
 
 Publish `dist/bridge-release.json` and `dist/uai-bridge-package.json` on the same
-official `v4.2.5` GitHub release. Bridge-only releases may use a matching
-`bridge-v<version>` tag. The 4.2.2 Windows launcher and earlier compatible
+official `v4.3.5` GitHub release. Bridge-only releases may use a matching
+`bridge-v<version>` tag. The 4.3.5 Windows launcher and earlier compatible
 launchers install the updated bridge independently. Generate the bundles with
 `node tools/build_bridge.js` after reviewing final bridge/web inputs, inspect
 the outputs, then run `node tools/build_bridge.js --check` and focused tests.
@@ -168,6 +168,7 @@ Existing compatible installs receive bridge and web updates while idle.
 Refresh an open browser page to load changed web assets. The desktop's **Copy
 client script** uses the client bundled inside the installed executable. Use
 the published script for the current client. See the
+[4.3.5 release guide](../docs/RELEASE_4_3_5.md),
 [4.2.5 release guide](../docs/RELEASE_4_2_5.md),
 [4.2.2 release guide](../docs/RELEASE_4_2_2.md),
 [4.2.0 release guide](../docs/RELEASE_4_2_0.md),

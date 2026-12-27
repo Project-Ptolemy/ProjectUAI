@@ -246,6 +246,24 @@ const { startBridge } = require('./helpers/bridge');
       event('tool:result', { id: 'focused-tool', name: 'get_properties', ok: true, text: 'Focused call completed.' })] });
     await page.waitForFunction(() => window.retainedToolFocus.parentElement.dataset.status === 'done');
     assert.equal(await page.getByText('This evicted progress must not reappear.', { exact: true }).count(), 0);
+    // Continue belongs to the newest failure, sends one command and leaves the draft alone.
+    state.agent.busy = false;
+    await push({ events: [event('turn:end'), event('error', { message: 'The provider closed the connection without replying. (599)' })] });
+    const resume = page.locator('#transcript .continue-turn:visible');
+    await page.waitForFunction(() => !document.querySelector('#transcript > :last-child .continue-turn')?.closest('[hidden]'));
+    assert.equal(await resume.count(), 1, 'only the newest failure offers Continue');
+    const sentCommands = [];
+    await page.route('**/api/command', route => {
+      const command = route.request().postDataJSON(); sentCommands.push(command);
+      return route.fulfill({ json: { id: command.commandId || 'continue-fixture' } });
+    });
+    await page.route('**/api/commands/*', route => route.fulfill({ json: { status: 'completed', ok: true } }));
+    await page.locator('#input').fill('A half-written idea');
+    await resume.click();
+    await page.waitForTimeout(400);
+    assert.equal(sentCommands.length, 1, 'Continue sends once');
+    assert.equal(sentCommands[0].text, 'Continue');
+    assert.equal(await page.locator('#input').inputValue(), 'A half-written idea');
     assert.deepEqual(errors, []);
     console.log('Response layout checks passed: grouped turns, quiet activity, approvals, exact Copy, keyboard disclosure, bounded focused retention, failures, forced colors and 320–1440px layouts.');
   } finally { clearInterval(heartbeat); await browser?.close(); await bridge.stop(); }

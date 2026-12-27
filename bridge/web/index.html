@@ -14,11 +14,11 @@
 <body class="sidebar-hidden">
   <main id="gate" hidden>
     <div class="gate-intro">
-      <a class="wordmark" href="/">Cowork <span class="workspace-label">Local</span></a>
+      <a class="wordmark" href="/"><svg class="brand-mark" aria-hidden="true"><use href="icons.svg#brand"></use></svg> Cowork <span class="workspace-label">Local</span></a>
       <span class="gate-local"><span class="status-dot"></span> Runs locally on your computer</span>
     </div>
     <form id="gate-form" class="gate-card">
-      <p class="welcome-greeting">A little closer to your next idea.</p>
+      <svg class="brand-mark" aria-hidden="true"><use href="icons.svg#brand"></use></svg>
       <h1>Connect to Cowork</h1>
       <p>Open Cowork from Project UAI Desktop to sign in automatically, or enter your browser access token.</p>
       <label for="gate-token">Bridge token</label>
@@ -34,29 +34,30 @@
     <div id="sidebarOverlay" class="sidebar-overlay" hidden></div>
     <aside id="sidebar" aria-label="Workspace navigation">
       <div class="sidebar-top">
+        <svg class="brand-mark" aria-hidden="true"><use href="icons.svg#brand"></use></svg>
         <div class="wordmark">Cowork <span class="workspace-label">Local</span></div>
         <button id="newThread" class="icon-button" title="New conversation" aria-label="New conversation" hidden><svg class="icon" aria-hidden="true"><use href="icons.svg#plus"></use></svg></button>
         <button id="closeSidebar" class="icon-button" aria-label="Close sidebar"><svg class="icon" aria-hidden="true"><use href="icons.svg#close"></use></svg></button>
       </div>
+      <button id="newConversation" class="outline"><svg class="icon" aria-hidden="true"><use href="icons.svg#plus"></use></svg>New conversation</button>
       <div class="segments main-segments" aria-label="Workspace view">
-        <button data-page="chat" class="selected" aria-current="page">Chat</button>
+        <button data-page="chat" class="selected" aria-current="page"><svg class="icon" aria-hidden="true"><use href="icons.svg#chat"></use></svg>Chat</button>
       </div>
-      <button id="newConversation" class="outline">New conversation</button>
       <div class="history-heading"><span class="eyebrow">Conversations</span><button id="searchThreads" class="icon-button" title="Search conversations" aria-label="Search conversations" aria-controls="threadSearch" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="icons.svg#search"></use></svg></button></div>
       <input id="threadSearch" type="search" placeholder="Find a conversation…" aria-label="Search conversations" hidden>
       <div id="threads" class="history"></div>
       <details class="more-nav">
         <summary>Workspace</summary>
         <nav aria-label="Workspace tools">
-          <button data-page="cowork">Connection</button>
-          <button data-page="tunnels">Tunnels</button>
-          <button data-page="providers">Providers</button>
-          <button data-page="tools">Tools</button>
-          <button data-page="agents">Subagents</button>
-          <button data-page="memory">Memory &amp; skills</button>
-          <button data-page="loops">Chat loops</button>
-          <button data-page="logs">Activity</button>
-          <button data-page="settings">Settings</button>
+          <button data-page="cowork"><svg class="icon" aria-hidden="true"><use href="icons.svg#bridge"></use></svg>Connection</button>
+          <button data-page="tunnels"><svg class="icon" aria-hidden="true"><use href="icons.svg#shield"></use></svg>Tunnels</button>
+          <button data-page="providers"><svg class="icon" aria-hidden="true"><use href="icons.svg#providers"></use></svg>Providers</button>
+          <button data-page="tools"><svg class="icon" aria-hidden="true"><use href="icons.svg#tools"></use></svg>Tools</button>
+          <button data-page="agents"><svg class="icon" aria-hidden="true"><use href="icons.svg#agents"></use></svg>Subagents</button>
+          <button data-page="memory"><svg class="icon" aria-hidden="true"><use href="icons.svg#memory"></use></svg>Memory &amp; skills</button>
+          <button data-page="loops"><svg class="icon" aria-hidden="true"><use href="icons.svg#loop"></use></svg>Chat loops</button>
+          <button data-page="logs"><svg class="icon" aria-hidden="true"><use href="icons.svg#logs"></use></svg>Activity</button>
+          <button data-page="settings"><svg class="icon" aria-hidden="true"><use href="icons.svg#settings"></use></svg>Settings</button>
         </nav>
       </details>
       <div class="sidebar-footer">

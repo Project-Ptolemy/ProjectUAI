@@ -26,6 +26,7 @@ function fixture(t, replies, extra = {}) {
         const reply = replies.shift();
         queueMicrotask(() => {
           if (destroyed) return;
+          if (reply?.unsent) { request.emit('error', Error(reply.unsent)); return; }
           request.emit('finish');
           if (!reply) { request.emit('error', Error('Unexpected extra send')); return; }
           if (reply.error) { request.emit('error', Error(reply.error)); return; }
@@ -184,4 +185,31 @@ test('inference keeps the request-memory budget reserved while Kilo awaits recov
   assert.doesNotThrow(() => inference.start({ ...input, id: 'memory-second' }));
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(inference.get('memory-second').state, 'completed');
+});
+
+test('a tunnel that cannot start returns the quota refusal and recovers on a later request', async t => {
+  let time = 1000, fail = true;
+  const f = fixture(t, [limit, limit, { status: 200 }], { now: () => time });
+  const ensure = f.tor.ensure;
+  f.tor.ensure = async () => { if (fail) throw Error('setup failed'); return ensure(); };
+  const refused = await f.send();
+  assert.equal(refused.status, 429); assert.equal(refused.headers['x-should-retry'], 'false');
+  assert.equal(f.kilo.capability().state, 'failed'); assert.equal(f.calls.length, 1);
+  // The fixture factory reinstalls a working ensure when the helper is rebuilt.
+  fail = false; time += 6000;
+  assert.equal((await f.send()).status, 200);
+  assert.equal(f.kilo.capability().state, 'ready');
+  assert.equal(f.calls.length, 3); assert.equal(f.calls[1].opts.agent, undefined); assert.equal(f.calls[2].opts.agent, f.proxy);
+});
+
+test('a tunnel failure before sending changes exit once, then falls back without a transport error', async t => {
+  const f = fixture(t, [limit, { unsent: 'connect refused' }, { status: 200 }]);
+  assert.equal((await f.send()).status, 200); assert.deepEqual(f.rotations, [0]); assert.equal(f.calls.length, 3);
+  const g = fixture(t, [limit, { unsent: 'a' }, { unsent: 'b' }]);
+  assert.equal((await g.send()).status, 429); assert.equal(g.calls.length, 3);
+});
+
+test('a tunnel failure after sending is never repeated', async t => {
+  const f = fixture(t, [limit, { error: 'connection reset' }]);
+  await assert.rejects(f.send(), /Could not complete/); assert.equal(f.calls.length, 2); assert.deepEqual(f.rotations, []);
 });

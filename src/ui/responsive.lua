@@ -299,7 +299,7 @@ return function(env)
 	-- oversized alternate presentation. Individual fields also fit their text.
 	function M.minTarget()
 		if M.console then return 48 end
-		if M.isMobile() then return 15 end
+		if M.isMobile() then return 24 end
 		return M.touch and 44 or 28
 	end
 
@@ -336,11 +336,21 @@ return function(env)
 					anchored = "right",
 				}
 			end
+			-- A phone screen is short on its landscape side and narrow in portrait, so
+			-- the panel takes that whole side and leaves the game visible on the other.
+			-- A chosen Window stays the smaller floating rectangle.
+			if not automatic then
+				return {
+					width = math.floor(math.max(minimumWidth, util.clamp(width / scale * 0.44, 460, 780) * scale)),
+					height = math.floor(util.clamp(height / scale * 0.68, 360, 620) * scale),
+					anchored = "center",
+				}
+			end
 			return {
-				width = math.floor(math.max(minimumWidth,
-					util.clamp(width / scale * 0.44, 460, 780) * scale)),
-				height = math.floor(util.clamp(height / scale * 0.68, 360, 620) * scale),
-				anchored = automatic and (portrait and "bottom" or "right") or "center",
+				width = math.floor(math.max(minimumWidth, portrait and math.min(width, 860 * scale)
+					or util.clamp(width / scale * 0.56, 460, 860) * scale)),
+				height = math.floor(util.clamp(height / scale * (portrait and 0.62 or 0.92), 360, 720) * scale),
+				anchored = portrait and "bottom" or "right",
 			}
 		end
 		if M.mode == "sheet" then

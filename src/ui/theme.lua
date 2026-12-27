@@ -343,18 +343,18 @@ return function(env)
 	-- and a resolved Enum.Font baked in here could not follow them.
 	local BASE_TEXT = {
 		display = { size = 26, weight = "strong", line = M.line.tight },
-		title = { size = 18, weight = "strong", line = M.line.tight },
-		heading = { size = 15, weight = "medium", line = M.line.snug },
-		body = { size = 15, weight = "regular", line = M.line.reading },
-		bodyStrong = { size = 15, weight = "medium", line = M.line.reading },
-		small = { size = 13, weight = "regular", line = M.line.normal },
+		title = { size = 18, mobileSize = 13, weight = "strong", line = M.line.tight },
+		heading = { size = 15, mobileSize = 12, weight = "medium", line = M.line.snug },
+		body = { size = 15, mobileSize = 12, weight = "regular", line = M.line.reading },
+		bodyStrong = { size = 15, mobileSize = 12, weight = "medium", line = M.line.reading },
+		small = { size = 13, mobileSize = 11, weight = "regular", line = M.line.normal },
 		label = { size = 12, weight = "medium", line = M.line.tight },
 		caption = { size = 12, weight = "regular", line = M.line.snug },
 		-- Navigation has less room than conversation text on the handheld sidebar.
-		sidebar = { size = 12, mobileSize = 9, weight = "regular", line = M.line.snug },
-		sidebarStrong = { size = 12, mobileSize = 9, weight = "medium", line = M.line.tight },
+		sidebar = { size = 12, mobileSize = 10, weight = "regular", line = M.line.snug },
+		sidebarStrong = { size = 12, mobileSize = 10, weight = "medium", line = M.line.tight },
 		overline = { size = 11, weight = "medium", line = M.line.tight },
-		mono = { size = 13, weight = "mono", line = M.line.normal },
+		mono = { size = 13, mobileSize = 11, weight = "mono", line = M.line.normal },
 		monoSmall = { size = 12, weight = "mono", line = M.line.normal },
 	}
 
@@ -538,7 +538,7 @@ return function(env)
 		-- Keep this independent of orientation and keyboard height: rotating must
 		-- relayout the existing fields, not rebuild them or resample their text.
 		M.handheld = env.require("ui/responsive").isMobile()
-		M.metricScale = M.handheld and 0.55 or 1
+		M.metricScale = M.handheld and 0.64 or 1
 		spaceScale = spaceScale * M.metricScale
 		sizeScale = sizeScale * M.metricScale
 		for name, value in pairs(BASE_RADIUS) do
@@ -713,7 +713,7 @@ return function(env)
 		M.text = {}
 		for role, spec in pairs(BASE_TEXT) do
 			-- Six-to-eight-pixel glyphs lose their strokes at the handheld scale.
-			-- Keep the compact layout, but give text a native reading floor before
+			-- Keep the compact layout, but give text its own readable sizes before
 			-- applying the user's text setting so that setting remains effective.
 			local baseSize = spec.size * M.metricScale
 			if M.handheld then baseSize = spec.mobileSize or math.max(10, baseSize) end
@@ -761,6 +761,8 @@ return function(env)
 			-- The existing icon artwork has a one-pixel stroke at twelve pixels.
 			M.size.icon = math.max(12, M.size.icon)
 			M.size.iconLarge = math.max(12, M.size.iconLarge)
+			-- Navigation yields first on a small screen; the conversation needs the room.
+			M.size.sidebar = math.floor(M.size.sidebar * 0.84)
 		end
 
 		-- The transcript column is the one size a setting names directly. Resolved after

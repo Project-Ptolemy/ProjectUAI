@@ -27,13 +27,19 @@ use the [desktop guide](../desktop/README.md) for current connection setup.
 
 ## Current companion transport and diagnostics
 
-Companion **3.7.2 (version code 9)** repairs provider connection fallback. The
-previous transport stopped after the first failed address even when DNS supplied
-another reachable address. The companion can now try the remaining connection
-routes before sending HTTP. Provider request bodies are one-shot, so a partial
-upload, lost response or automatic HTTP status follow-up cannot send inference
-again. Redirects stay disabled; finite jobs retain their original deadline.
-An explicit complete Kilo quota refusal keeps its existing bounded recovery.
+Companion **4.3.5 (version code 10)** repairs two causes of status 599. After a
+Kilo quota refusal, requests moved to the Tor tunnel for an hour; if that tunnel
+later failed, every request failed with it although nothing had been sent. The
+relay now retires a failed tunnel, uses the direct connection and can start a new
+tunnel later. A reply whose final event has arrived is also kept when the provider
+then closes the connection without a clean ending. A reply cut off before that
+event still fails, with a message that says whether anything was sent.
+
+Version 3.7.2 repaired provider connection fallback: the relay tries the remaining
+connection routes before sending HTTP. Provider request bodies are one-shot, so a
+partial upload, lost response or automatic HTTP status follow-up cannot send
+inference again. Redirects stay disabled; finite jobs retain their original
+deadline. An explicit complete Kilo quota refusal keeps its bounded recovery.
 
 The updated client also supports discovery when HttpGet/HttpPost is the only
 executor transport. An explicit 401 on an authenticated discovery hello permits

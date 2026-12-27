@@ -1,17 +1,17 @@
 # Project UAI — contract
 
-Release: **Project UAI 4.3.0 — December 27, 2026**.
-Long conversations gained bounded scrolling, incremental saves, live reply
-formatting, prompt navigation and an outline; every panel and seasonal theme has
-a refined finish on the existing coral identity.
+Release: **Project UAI 4.3.5 — December 27, 2026**.
+The Roblox client, Cowork bridge and web interface, Windows launcher and Android
+companion share one version and one visual identity: warm charcoal surfaces,
+off-white text, a coral accent and the same asterisk mark. A release bumps all
+four together and publishes them on one `v<version>` tag. Older `bridge-v` and
+`relay-v` tags remain readable by the updaters.
 Micro-goals, Master Vault, Tools and the UI Mods workspace and manager have
 updated native layouts. The standalone UI LIB integration is archived for
-new agent work. The Cowork bridge is at 4.2.5.
-The Windows launcher stays at 4.2.2 because its WPF shell is unchanged; it loads
-the updated client script and updates the bridge to 4.2.5 independently. The
-Android companion stays at 3.7.2 because its runtime is unchanged. The bridge
-has no changes in 4.3.0; bridge and native shells whose runtime code did not change are never
-bumped or released solely to match version numbers.
+new agent work.
+The newest failed or stopped turn offers Continue in the transcript; failures also
+offer Change model and help. Continue sends its own message and never touches the
+composer draft. No failed inference request is repeated automatically.
 Project UAI Free is retired along with community credentials and automatic free
 routing. HCNSEC is available as a personal-key preset in the Free gallery.
 Legacy personal HCNSEC connections migrate to custom endpoints with their
@@ -26,12 +26,12 @@ the UAI adaptation of Ponytail's smallest-complete-change workflow.
 Persistent Master Vault knowledge, micro-goals, full-access mods, delegation,
 explicit questions, Obsidian and automatic desktop discovery remain supported.
 The embedding SDK is **1.1.0** and standalone **UI LIB is 1.6.0**.
-The Android companion is **3.7.2 (version code 9)**. It can try another provider
+The Android companion is **4.3.5 (version code 10)**. It can try another provider
 address after a failed connection without replaying a sent inference request.
 Its existing protocol and Kilo quota recovery remain compatible.
 
 Bridge/web 3.8.1 added the November 2 OpenCode API-key transport fix, retained in
-4.2.5. The bridge and Windows launcher use verified automatic GitHub updates.
+4.3.5. The bridge and Windows launcher use verified automatic GitHub updates.
 Bridge worker replacement waits for idle work and retains its session token;
 desktop app updates stage for restart with a retained fallback. Desktop detects
 Node.js 18+ or downloads a verified LTS runtime per user instead of bundling Node.
@@ -2358,7 +2358,7 @@ automatic desktop-update preferences under the stable installation identity.
 Ctrl+1 through Ctrl+5 select Workspace, Connections, Updates, Settings and Tunnels
 through the same navigation commands. Current supported capability replies own
 OpenCode/Cline/Kilo status; missing, malformed or disconnected replies clear stale
-readiness and versions. Desktop 4.2.2 embeds the matching reviewed client and
+readiness and versions. Desktop 4.3.5 embeds the matching reviewed client and
 bridge, including all native/browser Obsidian payload modules.
 Integration switches apply at Start and remain disabled while running. Minimize
 retains the taskbar window; closing stops owned processes and exits. No tray icon
@@ -2491,12 +2491,15 @@ remain finite. Legacy companions retain finite jobs. Finite submission timeouts 
 integer seconds, as required by the Kotlin protocol. Lost polls retain the accepted
 job identity; Stop, unload, changed credentials, lost receipts and upstream failures
 remain terminal. Provider limits still apply. No timeout causes a direct retry.
-Companion 3.7.2 permits OkHttp connection-route fallback before an HTTP request
+The companion permits OkHttp connection-route fallback before an HTTP request
 is sent, including another address returned by DNS. Inference bodies are one-shot:
 partial uploads, lost responses and automatic HTTP status follow-ups cannot replay
 them. Redirects remain disabled. Each connection attempt retains its 15-second
 limit and finite jobs retain their original overall deadline. Explicit complete
-Kilo quota refusals retain their separately bounded recovery policy.
+Kilo quota refusals retain their separately bounded recovery policy. A Kilo tunnel
+failure before the request is sent retires that tunnel and uses the direct route;
+after sending, it is reported and never replayed. A reply whose terminal event has
+arrived is complete even if the connection then closes without a clean ending.
 Companion jobs retain a separate 120-second monotonic ownership lease, renewed only
 by their authenticated result poll or matching submission retry. A five-second
 service sweep cancels abandoned provider calls and releases idle wake locks after

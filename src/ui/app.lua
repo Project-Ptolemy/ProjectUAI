@@ -1038,6 +1038,12 @@ return function(env)
 		panel.view = env.require("ui/chat/view").new(middle, {
 			visible = M.window and M.window.visible and M.panel == "chat",
 			onInsert = function(text) if panel.composer then panel.composer.insert(text) end end,
+			-- Sent on its own: whatever is being written in the composer stays there.
+			onContinue = function()
+				local ok, reason = sessions.current().send("Continue")
+				if not ok then overlay.toast(tostring(reason), "warn", 2) end
+			end,
+			onModel = function() env.require("ui/chat/composer").providerMenu(nil, panel.composer) end,
 		})
 		function panel.setVisible(value) panel.view.setVisible(value and M.window and M.window.visible) end
 

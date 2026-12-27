@@ -506,6 +506,7 @@ return function(env)
 			view.working = nil
 			view.run, view.turnAt = nil, nil
 			view.agentHandle = nil
+			view.recovery = nil
 			view.model = nil
 			view.pinned = true
 			view.rows, view.runs, view.runRows, view.prompts = {}, {}, {}, {}
@@ -618,9 +619,27 @@ return function(env)
 
 		-- One event in, one row out. Anything not listed is deliberately ignored:
 		-- the log carries more than a transcript should show.
+		local function clearRecovery()
+			local actions = view.recovery
+			view.recovery = nil
+			if actions then pcall(function() actions:Destroy() end) end
+		end
+		-- Loading older history can render an old failure after a newer reply.
+		local function newest(event)
+			return not event.transcriptId or event.transcriptId > view.lastRenderedId
+		end
+		local function recoverable(event, options, order)
+			if newest(event) then
+				clearRecovery()
+				options.onContinue, options.onModel = props.onContinue, props.onModel
+			end
+			local handle = message.notice(scroll.instance, options, order)
+			if handle.actions then view.recovery = handle.actions end
+		end
 		function view.render(event)
 			if destroyed or not visible then return end
 			view.renderingEvent = event
+			if (event.kind == "user" or event.kind == "turn:start") and newest(event) then clearRecovery() end
 			if event.kind == "user" then
 				clearPreview()
 				clearWorking()
@@ -817,7 +836,7 @@ return function(env)
 				clearWorking()
 				closeRun(event.at)
 				view.turnAt = nil
-				message.notice(scroll.instance, {
+				recoverable(event, {
 					tone = event.code == "output_limit" and "warn" or "bad",
 					text = tostring(event.message),
 				}, nextOrder())
@@ -828,7 +847,7 @@ return function(env)
 				clearWorking()
 				closeRun(event.at, true)
 				view.turnAt = nil
-				message.notice(scroll.instance, { tone = "warn", text = "Stopped." }, nextOrder())
+				recoverable(event, { tone = "warn", text = "Stopped." }, nextOrder())
 				follow()
 			elseif event.kind == "cleared" then
 				view.empty()

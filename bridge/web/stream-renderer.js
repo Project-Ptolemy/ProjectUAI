@@ -349,7 +349,7 @@
         const actions = deps.onError?.(entry.status, { ...e, hasPreview: !!entry.text }) || entry.status;
         if (deps.onRetry && e.state !== 'cancelled') {
           const retry = node('button', 'retry', 'Review message'); retry.type = 'button';
-          retry.onclick = () => deps.onRetry(entry.sessionId); actions.prepend(retry);
+          retry.onclick = () => deps.onRetry(entry.sessionId); const resume = actions.querySelector('.continue-turn'); if (resume) resume.after(retry); else actions.prepend(retry);
         }
       } else state(entry, 'saving', e.streamed === false ? 'Response received. Waiting for Roblox…' : 'Finishing up');
       signal();

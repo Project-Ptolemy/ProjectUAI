@@ -1264,7 +1264,8 @@ return function(env)
 	function M.notice(parent, props, order)
 		local tone = props.tone or "info"
 		local holder = P.column(parent, { name = "Notice", layoutOrder = order,
-			size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xs })
+			size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.sm,
+			padding = props.onContinue and { top = theme.space.sm, bottom = theme.space.sm } or nil })
 		local bad = tone == "bad"
 		local row = P.row(holder, {
 			size = UDim2.new(1, 0, 0, 0),
@@ -1274,7 +1275,7 @@ return function(env)
 			gap = theme.space.xs,
 			-- Padded either way, so a bad notice does not indent its own text eight pixels
 			-- further than the plain one above it. The fill is what marks it, not the inset.
-			padding = { x = bad and theme.space.sm or 0, y = bad and theme.space.xs or 0 },
+			padding = { x = bad and theme.space.md or 0, y = bad and theme.space.sm or 0 },
 			alignY = "Top",
 			layoutOrder = 1,
 		})
@@ -1293,9 +1294,9 @@ return function(env)
 			position = UDim2.fromScale(0.5, 0.5),
 		})
 		local label = P.text(row, {
-			text = tostring(props.text),
+			text = env.require("runtime/support").plain(props.text),
 			role = "small",
-			color = bad and theme.color.danger or theme.color.textTertiary,
+			color = bad and theme.color.text or theme.color.textTertiary,
 			wrap = true,
 			auto = "Y",
 			size = UDim2.new(0, 0, 0, 0),
@@ -1303,7 +1304,23 @@ return function(env)
 			layoutOrder = 2,
 		})
 		local help = bad and deadlineHelp.matches(props.text) and deadlineHelp.new(holder, 2) or nil
-		return { root = holder, label = label, help = help }
+		-- The next step, where the reader already is. Only the newest failure has one.
+		local actions
+		if props.onContinue then
+			actions = P.row(holder, { name = "RecoveryActions", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+				wrap = true, gap = theme.space.xs, layoutOrder = 3 })
+			P.button(actions, { name = "ContinueTurn", text = "Continue", variant = "primary", size = "sm",
+				layoutOrder = 1, onClick = props.onContinue })
+			if bad and props.onModel then
+				P.button(actions, { name = "RecoveryModel", text = "Change model", variant = "secondary", size = "sm",
+					layoutOrder = 2, onClick = props.onModel })
+			end
+			if bad and not help then
+				P.button(actions, { name = "RecoveryHelp", text = "Get help", variant = "ghost", size = "sm",
+					layoutOrder = 3, onClick = function() env.require("ui/community").open() end })
+			end
+		end
+		return { root = holder, label = label, help = help, actions = actions }
 	end
 
 	-- The working indicator: one row that reports the current status text, replaced

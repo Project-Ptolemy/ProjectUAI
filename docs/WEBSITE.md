@@ -39,17 +39,12 @@ Public onboarding should match the actual client: provider setup is opt-in,
 retired community providers are not advertised, and a hidden SDK window
 still requires the device's credential-storage setup or unlock.
 
-The website release-notes link opens `docs/RELEASE_4_3_0.md` on GitHub, which exists
-as soon as the release is pushed and needs no tag. Its Windows
-download stays on the unchanged desktop installer at
-`releases/download/v4.2.2/UAI-Bridge-4.2.2-win-x64.exe` and Android stays on the
-independently versioned 3.7.2 companion asset at
-`releases/download/relay-v3.7.2/UAI-Relay-3.7.2.apk`: 4.3.0 changes only the
-client, not the bridge, WPF shell or Kotlin runtime. Download cards show those real asset
-versions (4.2.2 and 3.7.2) so no download link points to an unreleased installer;
-the existing 4.2.2 launcher updates the bridge to 4.2.5 independently. Update the
-release-notes link, download URLs and visible asset versions together when a
-component actually changes. Before publishing the
-site, publish the matching release assets; local browser checks establish URL
-and layout consistency without confirming remote downloads. UI LIB remains
+The website release-notes link opens `docs/RELEASE_4_3_5.md` on GitHub, which exists
+as soon as the release is pushed and needs no tag. The Windows and Android downloads
+both point at the unified `v4.3.5` release:
+`releases/download/v4.3.5/UAI-Bridge-4.3.5-win-x64.exe` and
+`releases/download/v4.3.5/UAI-Relay-4.3.5.apk`. Update the release-notes link,
+download URLs and visible versions together. Before publishing the site, publish
+the matching release assets; local browser checks establish URL and layout
+consistency without confirming remote downloads. UI LIB remains
 independently versioned at 1.6.0.

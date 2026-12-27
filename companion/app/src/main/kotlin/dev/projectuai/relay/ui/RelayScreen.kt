@@ -5,8 +5,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +33,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -46,12 +50,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -64,6 +71,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.projectuai.relay.R
 import dev.projectuai.relay.RelayLog
 import dev.projectuai.relay.data.RelaySettings
 import dev.projectuai.relay.protocol.ActivitySnapshot
@@ -77,13 +85,18 @@ import kotlinx.coroutines.delay
 @Composable
 fun RelayTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = darkColorScheme(
-        primary = Color(0xFFC5E2B7), onPrimary = Color(0xFF20331D),
-        primaryContainer = Color(0xFF2D4230), onPrimaryContainer = Color(0xFFD9EBD1),
-        background = Color(0xFF101411), onBackground = Color(0xFFF0F2E9),
-        surface = Color(0xFF181F1A), onSurface = Color(0xFFF0F2E9),
-        surfaceVariant = Color(0xFF27312A), onSurfaceVariant = Color(0xFFAEBBAD),
-        outline = Color(0xFF647261), outlineVariant = Color(0xFF344137),
-        error = Color(0xFFFFB4AB),
+        // The Roblox client, Cowork and the desktop app share this ramp and coral.
+        primary = Color(0xFFD97757), onPrimary = Color(0xFF1D120D),
+        primaryContainer = Color(0xFF33251F), onPrimaryContainer = Color(0xFFEDA182),
+        secondary = Color(0xFFEDA182), onSecondary = Color(0xFF1D120D),
+        secondaryContainer = Color(0xFF33251F), onSecondaryContainer = Color(0xFFEDA182),
+        tertiary = Color(0xFF8CC79F), onTertiary = Color(0xFF12241A),
+        background = Color(0xFF171716), onBackground = Color(0xFFF5F4EE),
+        surface = Color(0xFF232321), onSurface = Color(0xFFF5F4EE),
+        surfaceVariant = Color(0xFF2E2E2B), onSurfaceVariant = Color(0xFFB8B5AB),
+        surfaceContainerHigh = Color(0xFF2A2A27), surfaceContainerHighest = Color(0xFF2E2E2B),
+        outline = Color(0xFF76746D), outlineVariant = Color(0xFF3A3A36),
+        error = Color(0xFFF2988F), onError = Color(0xFF38130F),
     )) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, content = content)
     }
@@ -109,16 +122,14 @@ fun RelayScreen(settings: RelaySettings, log: RelayLog, updates: UpdateCoordinat
 
     Column(
         modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
-            .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
+            .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("PROJECT UAI", color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp)
-                    Text("Relay", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-                }
+        Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(R.drawable.ic_brand), contentDescription = null, modifier = Modifier.size(30.dp))
+                Text("UAI Relay", Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold)
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
                     Text("v${updates.currentVersion}", Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -146,43 +157,50 @@ fun RelayScreen(settings: RelaySettings, log: RelayLog, updates: UpdateCoordinat
 
 @Composable
 private fun ConnectionCard(presentation: RelayPresentation, running: Boolean, updatePending: Boolean, onToggle: () -> Unit) {
-    val shape = RoundedCornerShape(28.dp)
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(20.dp)
     Column(
-        Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF263A2C), Color(0xFF1B281F))), shape)
-            .border(1.dp, Color(0xFF41563F), shape).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(colors.primaryContainer, colors.surface)), shape)
+            .border(1.dp, Color(0xFF5A3B2E), shape).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(7.dp).background(
-                if (running && !updatePending) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
-            Text("YOUR PHONE COMPANION", style = MaterialTheme.typography.labelSmall,
-                letterSpacing = 1.4.sp, color = MaterialTheme.colorScheme.primary)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(presentation.title, Modifier.semantics { heading() }, fontSize = 32.sp, lineHeight = 37.sp,
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(presentation.title, Modifier.semantics { heading() }, fontSize = 28.sp, lineHeight = 34.sp,
                 fontWeight = FontWeight.SemiBold, letterSpacing = (-0.8).sp)
             Text(presentation.detail, style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFFC0CFBC), lineHeight = 22.sp)
+                color = colors.onSurfaceVariant, lineHeight = 21.sp)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Fact("Relay on this phone", presentation.relayLabel)
-            Fact("Roblox", presentation.robloxLabel)
+        Column(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(12.dp))
+            .border(1.dp, colors.outlineVariant, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp)) {
+            StatusRow("Relay on this phone", presentation.relayLabel, running && !updatePending)
+            HorizontalDivider(color = colors.outlineVariant)
+            StatusRow("Roblox", presentation.robloxLabel, presentation.connected && !updatePending)
         }
         Button(
             onClick = onToggle, enabled = running || !updatePending,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(16.dp),
-            colors = if (running) ButtonDefaults.buttonColors(containerColor = Color(0xFF3A4C38), contentColor = Color(0xFFECF4E6))
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp),
+            colors = if (running) ButtonDefaults.buttonColors(containerColor = Color(0xFF373733), contentColor = colors.onSurface)
                 else ButtonDefaults.buttonColors(),
         ) { Text(if (running) "Stop relay" else "Start relay", style = MaterialTheme.typography.titleSmall) }
         if (running) Text("Stopping ends active replies and keeps the relay off until you start it again.",
-            style = MaterialTheme.typography.bodySmall, color = Color(0xFFAEBEAA))
+            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun StatusRow(label: String, value: String, live: Boolean) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 8.dp).semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(8.dp).background(if (live) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline, CircleShape))
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
 private fun GettingStartedCard(running: Boolean) {
     RelayCard {
-        SectionTitle("Three steps. Then you're ready.")
+        SectionTitle("Get connected")
         SetupStep("1", "Start the relay", if (running) "Done. Leave it running on this phone." else "Tap Start relay above.", running)
         SetupStep("2", "Open Project UAI in Roblox", "Run the script. Connection is automatic.")
         SetupStep("3", "Send a message", "Use your chat in Roblox. Replies come back there.")
@@ -196,7 +214,7 @@ private fun SetupStep(number: String, title: String, detail: String, done: Boole
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
         Surface(shape = CircleShape, color = if (done) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
             Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-                Text(number, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(if (done) "✓" else number, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -219,7 +237,7 @@ private fun ActivityCard(activity: ActivitySnapshot, now: Long) {
                 Fact("Failed", activity.failedJobs.toString())
             }
         } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActivityTotal(activity.activeJobs, "In progress", Modifier.weight(1f))
                 ActivityTotal(activity.completedJobs, "Responses", Modifier.weight(1f))
                 ActivityTotal(activity.failedJobs, "Failed", Modifier.weight(1f))
@@ -228,7 +246,7 @@ private fun ActivityCard(activity: ActivitySnapshot, now: Long) {
         val latest = activity.recent.firstOrNull()
         if (activity.activeJobs > 0) {
             Text("Working on your reply. You can return to Roblox.", style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary)
+                color = MaterialTheme.colorScheme.secondary)
         } else if (latest != null) {
             Text(jobSummary(latest), style = MaterialTheme.typography.bodyMedium)
         } else {
@@ -257,8 +275,9 @@ private fun ActivityCard(activity: ActivitySnapshot, now: Long) {
 
 @Composable
 private fun ActivityTotal(value: Int, label: String, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(value.toString(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium)
+    Column(modifier.background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(value.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -322,9 +341,10 @@ private fun DiagnosticsCard(log: RelayLog) {
 
 @Composable
 internal fun RelayCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
 }
 
@@ -336,15 +356,17 @@ internal fun SectionTitle(text: String) {
 @Composable
 internal fun ExpandableCard(title: String, summary: String, expanded: Boolean, onToggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     RelayCard {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The whole row opens the section, so the target is never a small word.
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClickLabel = if (expanded) "Hide" else "Open", onClick = onToggle)
+            .semantics(mergeDescendants = true) { stateDescription = if (expanded) "Expanded" else "Collapsed" },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SectionTitle(title)
                 Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = onToggle, modifier = Modifier.semantics {
-                contentDescription = "${if (expanded) "Hide" else "Open"} $title"
-                stateDescription = if (expanded) "Expanded" else "Collapsed"
-            }) { Text(if (expanded) "Hide" else "Open") }
+            Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp).rotate(if (expanded) 180f else 0f))
         }
         if (expanded) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

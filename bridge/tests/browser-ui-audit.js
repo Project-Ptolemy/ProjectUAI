@@ -96,12 +96,12 @@ function contrast(foreground, background) {
     await page.goto(bridge.base + '/#t=' + bridge.token);
     await page.locator('#app').waitFor({ state: 'visible' });
     await page.waitForFunction(() => document.querySelector('#modelLabel').textContent === 'fixture-model');
-    assert.equal(await page.locator('img[src="icon.svg"]').count(), 0, 'the workspace contains no UAI logo imagery');
+    assert.equal(await page.locator('.sidebar-top .brand-mark').count(), 1, 'the workspace carries the shared brand mark');
     assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'), 'icon.svg');
     assert.equal(await page.evaluate(async () => {
       const svg = await (await fetch('icon.svg')).text();
       return new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement.childElementCount;
-    }), 0, 'the favicon is blank');
+    }), 2, 'the favicon carries the shared brand mark');
 
     const palette = await page.evaluate(() => {
       const css = getComputedStyle(document.documentElement);
@@ -424,7 +424,7 @@ function contrast(foreground, background) {
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await openWorkspace();
-    assert.equal(await page.locator('.more-nav nav button').first().evaluate(node => parseFloat(getComputedStyle(node).fontSize)), 12, 'game font scaling must not enlarge mobile navigation');
+    assert.equal(await page.locator('.more-nav nav button').first().evaluate(node => parseFloat(getComputedStyle(node).fontSize)), 14, 'game font scaling must not enlarge mobile navigation');
     assert.ok(await page.locator('.more-nav nav button').first().evaluate(node => node.getBoundingClientRect().height) >= 38, 'compact labels keep usable touch targets');
     await screenshot('bridge-310-mobile-sidebar');await page.locator('#closeSidebar').click();
     await navigate('settings');await page.locator('#settings-tab-appearance').click();
