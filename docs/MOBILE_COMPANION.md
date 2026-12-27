@@ -27,6 +27,9 @@ use the [desktop guide](../desktop/README.md) for current connection setup.
 
 ## Current companion transport and diagnostics
 
+Relay 4.3.5 uses a new signing key: uninstall 3.7.2 or older, install the new APK and
+pair again, once.
+
 Companion **4.3.5 (version code 10)** repairs two causes of status 599. After a
 Kilo quota refusal, requests moved to the Tor tunnel for an hour; if that tunnel
 later failed, every request failed with it although nothing had been sent. The

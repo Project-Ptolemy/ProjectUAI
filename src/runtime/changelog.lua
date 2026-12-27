@@ -25,6 +25,9 @@ return function(env)
 			title = "One version, one design",
 			highlights = "Fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
 			sections = {
+				{ category = "improved", label = "Using UAI Relay on Android?", items = {
+					"Reinstall it once to get this version: uninstall the old UAI Relay, install UAI-Relay-4.3.5.apk from the 4.3.5 GitHub release, then pair again. The new app is signed with a new key, so the old one cannot update itself.",
+				} },
 				{ category = "added", label = "Chat", items = {
 					"Continue appears on the newest failed or stopped reply. It sends straight away and leaves an unfinished draft alone.",
 					"A failed reply also offers Change model and Get help, and its text no longer shows internal status codes or repeats the Discord link.",

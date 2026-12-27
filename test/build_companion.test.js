@@ -87,7 +87,7 @@ test('signing inspection requires verified v2, one signer and the pinned identit
 test('package metadata hashes the unchanged bytes and generates deterministic asset names', () => {
   const apk = Buffer.from([0x50, 0x4b, 0, 255, 10, 13]);
   const outputs = createOutputs(apk, metadata, pin);
-  assert.deepEqual(outputs.map(([name]) => name), ['UAI-Relay-1.2.3.apk', 'relay-release.json', 'UAI-Relay-1.2.3.apk.sha256']);
+  assert.deepEqual(outputs.map(([name]) => name), ['UAI-Relay-1.2.3.apk', 'relay-update.json', 'UAI-Relay-1.2.3.apk.sha256']);
   assert.ok(outputs[0][1].equals(apk));
   const digest = crypto.createHash('sha256').update(apk).digest('hex');
   assert.deepEqual(JSON.parse(outputs[1][1]), {

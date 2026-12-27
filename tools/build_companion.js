@@ -9,7 +9,8 @@ const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..');
 const APP_ID = 'dev.projectuai.relay';
-const MANIFEST = 'relay-release.json';
+// Not relay-release.json: 3.x installs read that name and would loop on the new signer.
+const MANIFEST = 'relay-update.json';
 const MAX_APK = 150 * 1024 * 1024;
 const SHA256 = /^[a-f0-9]{64}$/;
 const VERSION = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;

@@ -47,6 +47,13 @@ APKs and any signer that differs from this pin. The installed app also checks th
 the downloaded APK's certificate matches its own installed certificate. Key
 rotation is not supported by this release contract.
 
+Version 4.3.5 is signed with a new key because the previous private key was lost.
+Relay 3.5.6 to 3.7.2 cannot update to it in place: uninstall the old app, install
+the new APK and pair again, once. Those versions look for `relay-release.json`, so
+the update manifest is now named `relay-update.json`. Never publish an asset named
+`relay-release.json` again: old installs would download each new APK, reject its
+signer and retry every 15 minutes.
+
 An existing APK signed with Android's debug key cannot receive the first
 production-signed APK as an in-place update. That one-time transition requires
 uninstalling the debug app and installing the production APK manually. Uninstall
@@ -67,7 +74,7 @@ Use a stable `relay-vVERSION` tag, such as `relay-v3.5.6`. A stable `vVERSION` t
 is also accepted when it contains the companion assets. Drafts and prereleases
 are excluded. Each release must contain these assets together:
 
-- `relay-release.json`
+- `relay-update.json`
 - `UAI-Relay-VERSION.apk`
 - `UAI-Relay-VERSION.apk.sha256` (convenience checksum for manual downloads)
 
@@ -92,7 +99,7 @@ the packager computes the real values from the signed APK.
     "name": "UAI-Relay-3.5.6.apk",
     "bytes": 123,
     "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-    "signerSha256": "ad7d215b8ad67ce70ae2ce89ad3ea959b68202b5c38e72141a68f7d54331f4b5"
+    "signerSha256": "3c3e657759a755b1e5ae42a5884ad6a03bb49ded27ea20428b2660e4c82fd787"
   }
 }
 ```

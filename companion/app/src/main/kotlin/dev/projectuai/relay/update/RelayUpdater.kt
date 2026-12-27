@@ -244,7 +244,9 @@ class RelayUpdater(
                     val expected = "https://github.com/$REPOSITORY/releases/download/$tag/$name"
                     return expected.takeIf { matches.size == 1 && matches[0]["browser_download_url"] == JsonPrimitive(expected) }
                 }
-                val manifest = asset("relay-release.json") ?: continue
+                // Relay 3.x reads "relay-release.json" and cannot accept the key used since
+                // 4.3.5. A separate name keeps it from downloading updates it must reject.
+                val manifest = asset("relay-update.json") ?: continue
                 val apk = asset("UAI-Relay-$version.apk") ?: continue
                 found += Candidate(version, manifest, apk)
             }

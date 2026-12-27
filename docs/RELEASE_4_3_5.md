@@ -38,6 +38,18 @@ accent and mark.
 - **Roblox client on phones:** larger text and touch targets, more of the screen used,
   and a window that opens clear of Roblox's own top buttons.
 
+## UAI Relay: reinstall once
+
+This version is signed with a new key, so Android cannot install it over an older relay
+app, and older relay apps do not announce it. On your phone:
+
+1. Uninstall the old UAI Relay.
+2. Download and install `UAI-Relay-4.3.5.apk` from this release.
+3. Start the relay and pair it with the script again.
+
+Uninstalling clears the relay's settings. Your Roblox chats and providers are kept by the
+script and are not affected.
+
 ## Updating
 
 | App | How it updates |
@@ -45,11 +57,11 @@ accent and mark.
 | Roblox client | Run the published script again |
 | Cowork bridge | Automatically, while idle; refresh an open browser page |
 | Windows desktop app | Downloads in the background, applies at the next restart |
-| UAI Relay | Downloads a verified update; Android asks you to confirm |
+| UAI Relay | **Reinstall once** (below); later versions update themselves |
 
 ## Release assets
 
 `bridge-release.json`, `uai-bridge-package.json`, `UAI-Bridge-4.3.5-win-x64.exe` with
-its desktop release metadata, `UAI-Relay-4.3.5.apk` and `relay-release.json`, all on
-the `v4.3.5` tag. The APK must be signed with the existing production key; installed
-copies refuse any other signer.
+its desktop release metadata, `UAI-Relay-4.3.5.apk` and `relay-update.json`, all on
+the `v4.3.5` tag. Do not add an asset named `relay-release.json`: older
+relay apps would repeatedly download an update they cannot install.

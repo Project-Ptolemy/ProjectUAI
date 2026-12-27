@@ -32,7 +32,7 @@ class RelayUpdaterTest {
         return buildJsonObject {
             put("tag_name", tag); put("draft", draft); put("prerelease", false)
             putJsonArray("assets") {
-                for (name in listOf("relay-release.json", "UAI-Relay-$version.apk")) add(buildJsonObject {
+                for (name in listOf("relay-update.json", "UAI-Relay-$version.apk")) add(buildJsonObject {
                     put("name", name); put("browser_download_url", "https://github.com/${RelayUpdater.REPOSITORY}/releases/download/$tag/$name")
                 })
             }
@@ -167,7 +167,7 @@ class RelayUpdaterTest {
     @Test fun `candidate assets must belong to exact official release with no duplicates`() {
         val good = release()
         val assets = good.getValue("assets").jsonArray
-        val foreign = JsonObject(assets[0].jsonObject + ("browser_download_url" to JsonPrimitive("https://evil.example/relay-release.json")))
+        val foreign = JsonObject(assets[0].jsonObject + ("browser_download_url" to JsonPrimitive("https://evil.example/relay-update.json")))
         val bad = listOf(
             release(draft = true), JsonObject(good + ("prerelease" to JsonPrimitive(true))),
             JsonObject(good + ("assets" to JsonArray(listOf(foreign, assets[1])))),
@@ -204,7 +204,7 @@ class RelayUpdaterTest {
                 .body("fixture".toResponseBody()).build()
         }.build()
         try {
-            for (url in listOf(RelayUpdater.RELEASES_URL, "https://github.com/release/relay-release.json", "https://github.com/release/update.apk")) {
+            for (url in listOf(RelayUpdater.RELEASES_URL, "https://github.com/release/relay-update.json", "https://github.com/release/update.apk")) {
                 val output = ByteArrayOutputStream()
                 GitHubFetcher("1.1.0", client).download(url, 32, output) { _, _ -> }
                 assertEquals("fixture", output.toString(Charsets.UTF_8.name()))

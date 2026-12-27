@@ -6,6 +6,10 @@ December 27, 2026. Roblox client, Cowork bridge, Windows desktop app and Android
 companion: **4.3.5** (Android version code 10). UI LIB remains **1.6.0**, embedding
 SDK **1.1.0**, relay protocol `2`.
 
+**UAI Relay must be reinstalled once.** This version is signed with a new key, so
+Android cannot install it over 3.7.2 or older. Uninstall the old app, install the new
+APK and pair again. Later versions update themselves as before.
+
 ### Fixed
 
 - UAI Relay and the bridge no longer keep using a Kilo tunnel that has failed.
