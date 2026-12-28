@@ -7636,6 +7636,25 @@ scenario("universal model pricing resolves across inference providers", function
 	check("big-pickle completion costs nothing", pickle and pickle[2], 0)
 end)
 
+scenario("the account card shows whether a provider is ready", function()
+	for _, ready in ipairs({ false, true }) do
+		local harness, handle = bootWith(ready and {} or { provider = false })
+		local colour = handle.env.require("ui/theme").color
+		local card = harness.byName("ProfileBar")
+		local wanted = ready and colour.success or colour.warn
+		check("the card is filled", card.BackgroundTransparency, 0)
+		truthy("its dot matches the provider", harness.byName("ProfileStatus", card).BackgroundColor3 == wanted)
+		truthy("a missing provider is amber in words too", (harness.byName("ProfileProvider", card).TextColor3 == colour.warn) == not ready)
+		if ready then
+			for _, record in ipairs(handle.providers.list()) do handle.providers.remove(record.id) end
+			harness.settle(0.3)
+			contains("removing the provider updates the header at once", handle.app.subtitleLabel.Text, "no provider")
+			truthy("and the dot", harness.byName("ProfileStatus", card).BackgroundColor3 == colour.warn)
+		end
+		handle.unload()
+	end
+end)
+
 -- The profile menu's donation entry. The Roblox route asks first, because a
 -- teleport cannot be undone from here; Ko-fi copies its link instead.
 scenario("the profile menu offers a donation that confirms before teleporting", function()

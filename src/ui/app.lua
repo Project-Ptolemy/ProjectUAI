@@ -308,6 +308,7 @@ return function(env)
 			M.setLauncherBusy(sessions.busyCount() > 0 and not M.window.visible)
 			M.syncNav()
 		end), "app.busyPulse")
+		dispose.add(providers.changed:connect(function() M.syncSubtitle() end), "app.subtitle")
 		dispose.add(sessions.usageChanged:connect(function() M.syncRequestCount() end), "app.requestCount")
 
 		-- Notifications for background conversations -----------------------------
@@ -1388,6 +1389,29 @@ return function(env)
 	function M.back() return travel(-1) end
 	function M.forward() return travel(1) end
 
+	function M.syncSubtitle()
+		if not M.subtitleLabel then return end
+		local parts = { place.label() }
+		local record = providers.active()
+		if record then
+			local model = util.trim(tostring(record.model or ""))
+			-- In a conversation the message box names the model already.
+			if M.panel ~= "chat" then
+				parts[#parts + 1] = model ~= "" and (record.label .. "  " .. model) or record.label
+			end
+		else
+			parts[#parts + 1] = "no provider"
+		end
+		-- More than one conversation running is the fact this header was missing:
+		-- with the transcript showing one of them, nothing else on screen said the
+		-- others were still going.
+		local working = sessions.busyCount()
+		if working > 1 or (working == 1 and not sessions.current().busy) then
+			parts[#parts + 1] = util.pluralise(working, "conversation") .. " working"
+		end
+		M.subtitleLabel.Text = table.concat(parts, "  \194\183  ")
+	end
+
 	function M.syncNav()
 		local session = sessions.current()
 		M.syncRequestCount()
@@ -1398,27 +1422,7 @@ return function(env)
 				M.titleLabel.Text = M.panelLabel(M.panel)
 			end
 		end
-		if M.subtitleLabel then
-			local parts = { place.label() }
-			local record = providers.active()
-			if record then
-				local model = util.trim(tostring(record.model or ""))
-				-- In a conversation the message box names the model already.
-				if M.panel ~= "chat" then
-					parts[#parts + 1] = model ~= "" and (record.label .. "  " .. model) or record.label
-				end
-			else
-				parts[#parts + 1] = "no provider"
-			end
-			-- More than one conversation running is the fact this header was missing:
-			-- with the transcript showing one of them, nothing else on screen said the
-			-- others were still going.
-			local working = sessions.busyCount()
-			if working > 1 or (working == 1 and not session.busy) then
-				parts[#parts + 1] = util.pluralise(working, "conversation") .. " working"
-			end
-			M.subtitleLabel.Text = table.concat(parts, "  \194\183  ")
-		end
+		M.syncSubtitle()
 		if M.navBack then M.navBack.setEnabled(M.canBack()); M.navForward.setEnabled(M.canForward()) end
 		if M.sidebar then M.sidebar.refresh() end
 	end

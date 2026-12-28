@@ -100,7 +100,7 @@ local records = {
 }
 local active = records[1]
 local providers = { changed = signal.new("providers"),
-	list = function() return records end, active = function() return active end,
+	list = function() return records end, active = function() return active end, admissionProblem = function() return active == nil and "Set up a provider" or nil end,
 	get = function(id) for _, record in ipairs(records) do if record.id == id then return record end end end,
 	count = function() return #records end, cooling = function() return false end,
 	isCline = function() return false end,

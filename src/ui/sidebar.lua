@@ -51,7 +51,6 @@ return function(env)
 		local ROW_ROLE = theme.compactShell and "sidebar" or "caption"
 		local STRONG_ROLE = theme.compactShell and "sidebarStrong" or "label"
 		local GROUP_ROLE = theme.compactShell and "sidebarStrong" or "overline"
-		local PROFILE_ROLE = theme.compactShell and "sidebarStrong" or "bodyStrong"
 
 		local sidebar = P.column(parent, {
 			name = "Sidebar",
@@ -61,7 +60,8 @@ return function(env)
 			-- rows and the history are five separate things, and at a uniform xs they read
 			-- as one undifferentiated stack.
 			gap = theme.space.sm,
-			padding = { x = theme.space.sm, y = theme.space.md },
+			-- The account card ends level with the main panel beside it.
+			padding = { x = theme.space.sm, top = theme.space.md, bottom = theme.compactShell and theme.space.md or theme.space.sm },
 		})
 
 		-- Top row: the name on a desktop, with search and the app menu beside it. The two
@@ -591,19 +591,19 @@ return function(env)
 
 		handle.renderHistory()
 
-		P.divider(sidebar, { color = theme.color.borderSubtle, layoutOrder = 6 })
-
-		-- A distinct identity control, with room for a headshot and two readable lines.
+		-- The account, on the same filled shape as the mode switch above. It needs no rule
+		-- over it: the card is its own edge.
 		local identity = profileUI.identity()
-		local identityHeight = theme.text[PROFILE_ROLE].height + theme.text[ROW_ROLE].height
+		local identityHeight = theme.text[STRONG_ROLE].height + theme.text[ROW_ROLE].height
 		local profile, profileMenu, chevron
 		-- Held sideways, a phone gives the second line of the profile to the conversations.
 		local short = responsive.isShort()
-		if short then identityHeight = theme.text[PROFILE_ROLE].height end
+		if short then identityHeight = theme.text[STRONG_ROLE].height end
 		profile = P.rowButton(sidebar, {
 			name = "ProfileBar",
 			height = math.max(math.max(theme.size.control, responsive.minTarget()) + (short and theme.space.xs or theme.space.sm) * 2,
 				identityHeight + theme.space.hair * 2),
+			bg = theme.color.surface,
 			radius = theme.radius.lg,
 			gap = theme.space.sm,
 			padding = { x = ROW_INSET },
@@ -621,7 +621,13 @@ return function(env)
 				end
 			end,
 		})
-		profileUI.avatar(profile.row, identity, theme.size.profileAvatar, 1)
+		local avatar = profileUI.avatar(profile.row, identity, theme.size.profileAvatar, 1)
+		-- Whether a message can be sent, on the photo's corner. The ring is the card's own
+		-- colour, so the dot reads as cut out of the photo.
+		local status = P.frame(avatar, { name = "ProfileStatus", size = UDim2.fromOffset(theme.space.sm, theme.space.sm),
+			position = UDim2.fromScale(1, 1), anchor = Vector2.new(1, 1), bg = theme.color.success,
+			radius = theme.radius.pill, zIndex = 3 })
+		P.stroke(status, theme.color.surface, theme.stroke.focus)
 		local profileText = P.column(profile.row, {
 			name = "ProfileIdentity",
 			size = UDim2.new(0, 0, 0, identityHeight),
@@ -633,8 +639,8 @@ return function(env)
 		P.text(profileText, {
 			name = "ProfileName",
 			text = identity.name,
-			role = PROFILE_ROLE,
-			size = UDim2.new(1, 0, 0, theme.text[PROFILE_ROLE].height),
+			role = STRONG_ROLE,
+			size = UDim2.new(1, 0, 0, theme.text[STRONG_ROLE].height),
 			alignY = "Bottom",
 			color = theme.color.text,
 			truncate = true,
@@ -651,6 +657,13 @@ return function(env)
 			truncate = true,
 			layoutOrder = 2,
 		})
+		local function syncProfile()
+			local ready = providers.admissionProblem() == nil
+			profileDetail.Text = profileUI.providerLabel()
+			profileDetail.TextColor3 = ready and theme.color.textTertiary or theme.color.warn
+			status.BackgroundColor3 = ready and theme.color.success or theme.color.warn
+		end
+		syncProfile()
 		chevron = P.frame(profile.row, {
 			name = "ProfileChevron",
 			size = UDim2.fromOffset(ROW_ICON, ROW_ICON),
@@ -707,7 +720,7 @@ return function(env)
 		end
 
 		function handle.refresh()
-			profileDetail.Text = profileUI.providerLabel()
+			syncProfile()
 			local left, entered
 			for id, entry in pairs(modes) do
 				local selected = host.panel == id
@@ -747,7 +760,7 @@ return function(env)
 		end)
 		local unsubscribeProviders = providers.changed:connect(function()
 			if not sidebar.Parent then return end
-			profileDetail.Text = profileUI.providerLabel()
+			syncProfile()
 		end)
 		local unsubscribePlace = place.changed:connect(function()
 			if not sidebar.Parent then return end
