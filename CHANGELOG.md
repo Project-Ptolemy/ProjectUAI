@@ -136,9 +136,6 @@ APK and pair again. Later versions update themselves as before.
   it, or edit its source.
 - The agent can read and change Infinite Yield's live values, run code inside it and build
   or change plugins one command at a time.
-- The loader asks whether to start **Main** or **Beta**, remembers the answer and starts it
-  after 10 seconds. Set `getgenv().UAI_CHANNEL` to skip the question. Scripts that pass their
-  own context are not asked.
 - **Continue** on the newest failed or stopped reply, in the Roblox client and the
   bridge. It sends straight away and leaves an unfinished draft alone. In the Roblox
   client, failures also offer **Change model** and **Get help**.

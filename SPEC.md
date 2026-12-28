@@ -125,7 +125,8 @@ may yield and queue another call without losing that new call. UTF-8 validation
 and repair preserve their byte/character contracts while processing contiguous
 ASCII or valid spans.
 
-`init.lua` names its build's channel in `CHANNEL`: `stable` on main, `beta` on the
+The Main or Beta question described here is commented out in `init.lua`; every run
+starts its own build. `init.lua` names its build's channel in `CHANNEL`: `stable` on main, `beta` on the
 beta branch. A stable build run without a context first shows `ui/channel`, which
 offers both, keeps the answer in `UAI/channel.txt` and starts the last one after ten
 seconds. Beta is downloaded, checked and run in place of this build; any failure

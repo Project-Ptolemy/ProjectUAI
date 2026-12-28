@@ -17,12 +17,6 @@ Run the published client in your executor:
 loadstring(game:HttpGet("https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai.lua"))()
 ```
 
-The loader asks for **Main**, the released version, or **Beta**, the one being
-tested. It remembers your answer and starts it after 10 seconds. To skip the
-question, set `getgenv().UAI_CHANNEL = "main"` or `"beta"` before the loader
-(`_G.UAI_CHANNEL` where `getgenv` is missing). To
-change version while UAI is open, run the loader again and pick the other one.
-
 1. Set a master password, or explicitly choose **Continue without encryption**.
 2. Open **Providers**, add a service from the library, and select a model.
 3. Choose a tool permission mode under the composer and send your first message.

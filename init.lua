@@ -633,6 +633,8 @@ local function cleanupStartup(why)
 	if boot then pcall(boot.fail, why) end
 end
 
+-- The Main or Beta question is off: every run starts this build. Uncomment to restore it.
+--[==[
 -- A plain run of the released loader asks which build to start. A script that passes
 -- a context, or sets getgenv().UAI_CHANNEL to "main" or "beta", has already decided.
 -- An executor without getgenv can set it in _G.
@@ -663,6 +665,7 @@ if CHANNEL == "stable" and hostContext == nil and not rawget(registry, "__Projec
 		warn("[uai] Beta " .. tostring(why) .. ". Starting Main instead.")
 	elseif close then close() end
 end
+]==]
 
 local claimed, reservation, reason = pcall(acquireSlot)
 if not claimed or not reservation then
