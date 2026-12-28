@@ -68,6 +68,11 @@ return function(env)
 			end },
 		{ name = "chat_loop_stop", risk = "write", description = "Stop a managed chat loop immediately, or use id='all' to stop every chat loop. An already submitted message cannot be recalled.",
 			parameters = { type = "object", properties = { id = { type = "string", minLength = 1, description = "Exact loop ID, or all to stop every loop." } }, required = { "id" } },
-			run = function(args) return "Stopped " .. loops.stop(args.id) .. " chat loop(s)." end },
+			run = function(args)
+				local stopped = loops.stop(args.id)
+				if stopped > 0 then return "Stopped " .. stopped .. " chat loop(s)." end
+				return args.id == "all" and "No chat loops are running."
+					or "No running chat loop has the ID " .. util.ellipsis(args.id, 80) .. ". Use chat_loop_status to list them."
+			end },
 	}
 end

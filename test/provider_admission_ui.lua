@@ -42,7 +42,7 @@ case("Chat explains setup beside existing messages and blocks click and Enter wi
 	check("setup says sending is disabled and gives explicit steps", has(f.node("ProviderSetupTitle").Text, "Set up a provider")
 		and has(f.node("ProviderSetupDescription").Text, "Sending is disabled")
 		and has(f.node("ProviderSetupDescription").Text, "Open Providers") and has(f.node("ProviderSetupDescription").Text, "click Save"))
-	check("prompt explains setup before submission", has(composer.field.instance.PlaceholderText, "provider before sending"))
+	check("prompt explains setup before submission", has(composer.field.instance.PlaceholderText, "Set up a provider"))
 	local fsx = f.app.env.require("runtime/fsx")
 	assert(fsx.write("admission-context.txt", "RETAINED_CONTEXT", { scope = "files" }))
 	h.click(f.node("AddContext")); h.click(assert(h.byName("Option_file:admission-context.txt")))
@@ -130,11 +130,23 @@ case("mobile setup controls fit supplied narrow bounds and remain usable with th
 	chat.AbsoluteSize = V.new(320, 300); composer.syncContext()
 	check("keyboard bounds retain setup and the typing surface without overlap", composer.shell.Size.Y.Offset <= 300
 		and surface.Position.Y.Offset >= notice.Position.Y.Offset + notice.Size.Y.Offset and not f.node("Send").Active)
-	check("expanded prompt keeps the setup instruction", has(composer.field.instance.PlaceholderText, "provider before sending"))
+	check("expanded prompt keeps the setup instruction", has(composer.field.instance.PlaceholderText, "Set up a provider"))
 	f.quick.show(); h.settle(0.3)
 	local rect = f.app.env.require("ui/responsive").usableRect(f.quick.root.Parent, f.app.env.require("ui/theme").space.md)
 	check("Quick Chat uses a bounded scroll viewport under the keyboard", f.quick.card.Size.X.Offset <= rect.width
 		and f.quick.card.Size.Y.Offset <= rect.height and h.byName("QuickBody", f.quick.card).ScrollingEnabled)
+	f.close()
+end)
+
+case("Closing the connection editor takes the provider gallery it opened with it", function()
+	local f = fixture()
+	local h, providers = f.h, f.app.env.require("ui/panels/providers")
+	providers.editor(f.app.providers.blank("custom")); h.settle(0.5)
+	local editor = f.app.env.require("ui/overlay").open[#f.app.env.require("ui/overlay").open]
+	h.click(assert(h.byName("Preset"))); h.settle(0.5)
+	check("the gallery opens over the editor", h.byName("ProviderPicker") ~= nil)
+	editor.close(); h.settle(0.5)
+	check("the gallery does not outlive the form it changes", h.byName("ProviderPicker") == nil)
 	f.close()
 end)
 

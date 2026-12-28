@@ -4,7 +4,7 @@ return function(env)
 	local pending = {}
 	local M = { maxBytes = 1024 * 1024 }
 	local function line(value)
-		return util.sanitise(tostring(value or "")):gsub("[%z\1-\31\127]", " "):gsub("^%s+", ""):gsub("%s+$", "")
+		return util.trim((util.sanitise(tostring(value or "")):gsub("[%z\1-\31\127]", " ")))
 	end
 	function M.markdown(session)
 		if type(session) ~= "table" or type(session.id) ~= "string" then return nil, "A conversation is required." end

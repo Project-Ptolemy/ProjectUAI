@@ -457,5 +457,271 @@ scenario("switching integration off during startup prevents the pending command"
 	check("dispatcher refuses commands while off", iy.exec("speed 100") == false)
 end)
 
+-- A dispatcher that behaves like upstream's: it runs in its own thread, skips unknown
+-- names, swallows errors and shows a returned string as a notice.
+local function engine()
+	local h, env, registry, run, ctx = fixture()
+	local native = assert(loadstring([=[
+notices = {}
+function notify(title, text) notices[#notices + 1] = title .. (text and ": " .. text or "") end
+function execCmd(command, speaker, store)
+	task.spawn(function()
+		for piece in command:gmatch("[^\\]+") do
+			local count = piece:match("^(%d+)%^")
+			if count then piece = piece:gsub("^%d+%^", "") end
+			local args = {}
+			for word in piece:gmatch("%S+") do args[#args + 1] = word end
+			local cmd = findCmd(table.remove(args, 1))
+			if cmd then for _ = 1, tonumber(count or 1) do
+				local ok, reply = pcall(cmd.FUNC, args, speaker)
+				if ok and type(reply) == "string" then notify("Command: " .. cmd.NAME, reply) end
+			end end
+		end
+	end)
+end
+function getPlayer(selector, speaker)
+	local found = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		if selector == "all" or selector == "me" and player == speaker or player.Name:lower() == tostring(selector):lower() then found[#found + 1] = player.Name end
+	end
+	return found
+end
+]=]))
+	setfenv(native, h.sandbox); native()
+	local calls = {}
+	local function command(name, fn) table.insert(h.sandbox.cmds, { NAME = name, ALIAS = {}, FUNC = fn }) end
+	local function cmd(text) return run("iy_cmd", { command = text }) end
+	return h, env, run, command, cmd, calls
+end
+
+scenario("commands report what happened and IY is left as it was", function()
+	local h, env, run, command, cmd = engine()
+	local finished = function() end
+	command("quiet", finished)
+	command("says", function() return "All done" end)
+	command("tells", function() h.sandbox.notify("Speed", "set to 50") end)
+	command("breaks", function() error("no character") end)
+	command("slow", function() h.sandbox.task.wait(60) end)
+	local before = h.sandbox.notify
+	local result = cmd("quiet")
+	check("a finished command says so", result.ok and result.data.status == "finished" and has(result.text, "Finished: quiet"))
+	check("the command keeps its own function", h.sandbox.cmds[#h.sandbox.cmds - 4].FUNC == finished)
+	check("a returned string is reported", cmd("says").data.reply == "All done")
+	check("a notice is reported", cmd("tells").data.notices[1] == "Speed: set to 50" and h.sandbox.notices[#h.sandbox.notices] == "Speed: set to 50")
+	result = cmd("breaks")
+	check("an error IY would drop is reported", not result.ok and has(result.text, "no character"))
+	result = cmd("quiet\\breaks")
+	check("one failure in a line is reported", not result.ok and has(result.text, "breaks:"))
+	result = cmd("nothere")
+	check("an unknown command is refused", not result.ok and has(result.text, "no command 'nothere'"))
+	check("a near miss is suggested", has(cmd("spee").text, "Similar: speed"))
+	check("repeats run every time", (function()
+		local runs = 0
+		command("count", function() runs = runs + 1 end)
+		return cmd("3^count").ok and runs == 3
+	end)())
+	local long
+	h.sched.spawn(function() long = env.require("runtime/iy_native").run("slow") end)
+	h.sched.advance(1)
+	check("a slow command is still being watched", long == nil and h.sandbox.notify ~= before)
+	h.sched.advance(1)
+	check("a slow command is reported as running", long.status == "running")
+	check("IY's notify is put back", h.sandbox.notify == before)
+	check("recent commands are kept, newest first", env.require("runtime/iy_native").history[1].command == "slow")
+end)
+
+scenario("live globals can be read, called and changed", function()
+	local h, env, run, command = engine()
+	h.sandbox.binds = { { COMMAND = "fly", KEY = "F" } }
+	check("a field is read by path", has(run("iy_value", { path = "binds.1.COMMAND" }).text, "fly"))
+	check("a missing field names where it stopped", has(run("iy_value", { path = "binds.4.KEY" }).text, "binds.4"))
+	check("a value that is not a table is named", has(run("iy_value", { path = "prefix.x" }).text, "prefix is not a table"))
+	check("globals are listed by name", has(run("iy_value", { filter = "getplay" }).text, "getPlayer (function)"))
+	local result = run("iy_script", { source = "print('hi', speaker.Name)\nprefix = '!'\nreturn #cmds, getPlayer('me', speaker)" })
+	check("a script sees IY's globals and its output returns", result.ok and has(result.text, "hi " .. h.localPlayer.Name) and has(result.text, "=> 1: 4"))
+	check("assigning a global changes IY's own", h.sandbox.prefix == "!")
+	check("tables keep their lines", has(run("iy_script", { source = "{ a = 1, b = 2 }" }).text, "\n  a = 1\n  b = 2\n"))
+	check("an expression is enough", has(run("iy_script", { source = "prefix" }).text, "=> !"))
+	result = run("iy_script", { source = "print('before')\nerror('stopped')" })
+	check("an error keeps what was printed", not result.ok and has(result.text, "before") and has(result.text, "stopped"))
+	check("a syntax error is named", has(run("iy_script", { source = "local = 1" }).text, "syntax error"))
+	check("a script can add a command", run("iy_script", { source = "cmds[#cmds + 1] = { NAME = 'fresh', ALIAS = {}, FUNC = function() return 'new' end }" }).ok
+		and run("iy_cmd", { command = "fresh" }).data.reply == "new")
+end)
+
+local function kit()
+	return { name = "Test kit", description = "For tests", setup = "state.loads = (state.loads or 0) + 1\ntrack(function() log[#log + 1] = 'unloaded' end)",
+		commands = {
+			{ name = "greet", aliases = { "hey" }, description = "Greets", arguments = {
+				{ name = "target", type = "player" }, { name = "times", type = "number", default = "2", min = 1, max = 5 }, { name = "note", type = "text", optional = true } },
+				code = "log[#log + 1] = target.Name .. ' ' .. times .. ' ' .. tostring(note)\nreturn 'greeted' -- comment" },
+			{ name = "glow", kind = "toggle", code = "state.glow = true\ntrack(function() log[#log + 1] = 'tracked' end)", off = "state.glow = false\nlog[#log + 1] = 'off'" },
+			{ name = "tickle", kind = "repeat", interval = 0.5, code = "ticks = (ticks or 0) + 1" },
+			{ name = "listen", kind = "event", signal = "signal", code = "log[#log + 1] = 'heard ' .. event[1]" },
+			{ name = "wrong", code = "error('broken on purpose')" },
+		} }
+end
+local function kitted()
+	local h, env, run, command, cmd = engine()
+	h.sandbox.log = {}
+	local listeners = {}
+	h.sandbox.signal = { Connect = function(_, fn)
+		listeners[fn] = true
+		return { Disconnect = function() listeners[fn] = nil end }
+	end }
+	local function fire(value) for fn in pairs(listeners) do fn(value) end end
+	return h, env, run, cmd, fire, listeners
+end
+
+scenario("a described plugin is built, loaded and cleans up after itself", function()
+	local h, env, run, cmd, fire, listeners = kitted()
+	local log = h.sandbox.log
+	local preview = run("iy_plugin_build", (function() local spec = kit(); spec.preview = true; return spec end)())
+	check("a preview neither saves nor runs", preview.ok and has(preview.text, "UAI-PLUGIN") and h.files["testkit.iy"] == nil and h.sandbox.UAIPluginCleanup == nil)
+	local built = run("iy_plugin_build", kit())
+	assert(built.ok, built.text)
+	check("every command and its off switch is registered", table.concat(built.data.commands, " ") == "glow greet listen tickle unglow unlisten untickle wrong")
+	local result = cmd("hey " .. h.localPlayer.Name .. " 9 two words")
+	assert(result.ok, result.text)
+	check("arguments are typed, limited and joined", result.data.reply == "greeted" and log[1] == h.localPlayer.Name .. " 5 two words")
+	cmd("greet")
+	check("defaults fill what is left out", log[2] == h.localPlayer.Name .. " 2 nil")
+	check("a bad argument is explained", has(cmd("greet nobody").text, "No player matches nobody") and has(cmd("greet me lots").text, "times must be a number"))
+	cmd("wrong")
+	check("an error in a command is shown", has(h.sandbox.notices[#h.sandbox.notices], "broken on purpose"))
+	cmd("glow"); cmd("unglow")
+	check("a toggle runs its off code and releases what it tracked", log[3] == "off" and log[4] == "tracked")
+	check("an idle switch says so", has(cmd("unglow").text, "glow is not running"))
+	cmd("tickle"); h.sched.advance(2)
+	local ticks = h.sandbox.ticks
+	check("a repeat keeps going", ticks >= 4)
+	cmd("untickle"); ticks = h.sandbox.ticks; h.sched.advance(2)
+	check("and stops", h.sandbox.ticks == ticks)
+	cmd("listen"); fire("bang")
+	check("an event hands over its values", log[#log] == "heard bang")
+	cmd("listen")
+	local count = 0
+	for _ in pairs(listeners) do count = count + 1 end
+	check("starting twice does not connect twice", count == 1)
+	cmd("tickle")
+	-- IY's own window removes a plugin without telling it.
+	h.sandbox.deletePlugin("testkit.iy"); h.sched.advance(4)
+	ticks = h.sandbox.ticks; h.sched.advance(3)
+	check("removal in IY stops loops and events", h.sandbox.ticks == ticks and next(listeners) == nil and log[#log] == "unloaded")
+end)
+
+scenario("a built plugin can be changed in parts and reloaded without leftovers", function()
+	local h, env, run, cmd, fire, listeners = kitted()
+	local builder, plugins = env.require("runtime/iy_builder"), env.require("runtime/iy_plugins")
+	assert(run("iy_plugin_build", kit()).ok)
+	cmd("listen")
+	check("an existing plugin is not replaced by accident", has(run("iy_plugin_build", kit()).text, "exists"))
+	local result = run("iy_plugin_build", { name = "Test kit", update = true, remove = { "wrong", "tickle" }, commands = {
+		{ name = "greet", code = "return 'changed'" }, { name = "extra", code = "return 'extra'" } } })
+	assert(result.ok, result.text)
+	check("only what was named changes", table.concat(result.data.commands, " ") == "extra glow greet listen unglow unlisten")
+	check("a reload stops the copy it replaces", next(listeners) == nil and h.sandbox.log[#h.sandbox.log] == "unloaded")
+	check("the replacement is live", cmd("greet").data.reply == "changed" and cmd("extra").data.reply == "extra")
+	local spec = builder.open(h.files["testkit.iy"])
+	check("the description is read back", spec and spec.name == "Test kit" and #spec.commands == 4 and spec.setup ~= nil)
+	h.files["testkit.iy"] = h.files["testkit.iy"] .. "-- mine\n"
+	check("a file edited by hand is not rebuilt over", builder.open(h.files["testkit.iy"]) == nil
+		and has(run("iy_plugin_build", { file = "testkit", update = true, remove = { "extra" } }).text, "edited by hand"))
+	check("nor is one written by hand", builder.open(plugins.template) == nil)
+	local taken = kit(); taken.name, taken.setup, taken.commands = "Taken", nil, { { name = "speed", code = "return 'mine'" } }
+	result = run("iy_plugin_build", taken)
+	check("a name IY already has is pointed out", result.ok and result.data.renamed[1] == "speed" and has(result.text, "already had speed"))
+	cmd("listen")
+	check("uninstall stops a running command", run("iy_plugin_uninstall", { plugin = "testkit" }).ok and next(listeners) == nil and h.files["testkit.iy"] == nil)
+	local failing = kit(); failing.name, failing.setup = "Failing", "track(function() log[#log + 1] = 'undone' end)\nerror('setup stopped')"
+	result = run("iy_plugin_build", failing)
+	check("a failed setup is undone and nothing is left on disk", not result.ok and has(result.text, "setup stopped") and h.sandbox.log[#h.sandbox.log] == "undone" and h.files["failing.iy"] == nil)
+end)
+
+scenario("plugin descriptions are checked before anything is written", function()
+	local h, env, run = kitted()
+	local builder = env.require("runtime/iy_builder")
+	local function refused(change, expected)
+		local spec = kit(); change(spec)
+		local result, why = builder.normalize(spec)
+		check("refused: " .. expected, result == nil and has(why, expected))
+	end
+	refused(function(s) s.name = "" end, "needs a name")
+	refused(function(s) s.commands = {} end, "at least one command")
+	refused(function(s) s.commands[1].name = "two words" end, "one word")
+	refused(function(s) s.commands[1].aliases = { "unglow" } end, "used by both")
+	refused(function(s) s.commands[1].code = "end error('escaped') do" end, "syntax error")
+	refused(function(s) s.commands[1].arguments[1].name = "speaker" end, "cannot be an argument name")
+	refused(function(s) s.commands[1].arguments[1].type = "text" end, "must be last")
+	refused(function(s) s.commands[1].arguments[2].default = "x" end, "must be a number")
+	refused(function(s) s.commands[4].signal = "" end, "needs a signal")
+	refused(function(s) s.commands[3].interval = -1 end, "between 0 and 3600")
+	refused(function(s) s.file = "../escape" end, "no paths")
+	local odd = kit()
+	odd.description = "Quotes \" ]] and ]=] \\ here"
+	odd.commands[1].code = "return [==[ ]] ]=]\nline ]==]"
+	local clean = assert(builder.normalize(odd))
+	local source = builder.source(clean)
+	check("quotes and long brackets survive", loadstring(source) ~= nil and builder.open(source).commands[1].code == odd.commands[1].code)
+	check("the short argument form round trips", builder.formatArguments(builder.parseArguments("target:player, speed:number=16, reason:text?")) == "target:player, speed:number=16, reason:text?")
+	for _, starter in ipairs(builder.starters) do
+		check("the starter compiles: " .. starter.id, loadstring(builder.source(assert(builder.normalize(starter.spec)))) ~= nil)
+	end
+end)
+
+scenario("the store uses the whole submission, not only its name", function()
+	local h, env, run, command, cmd = engine()
+	local store, base = env.require("runtime/iy_store"), "https://iyplugins.pages.dev/"
+	local requests, rich = {}, true
+	local bodies = { ["plugins/3/Fling%20Kit.iy"] = "return { PluginName = 'Fling', PluginDescription = '', Commands = { flingall = { ListName = 'flingall', Description = '', Aliases = {}, Function = function() end } } }",
+		["plugins/4/V1.1_Tool.iy"] = "return { PluginName = 'Tool', PluginDescription = '', Commands = { tool = { ListName = 'tool', Description = '', Aliases = {}, Function = function() end } } }",
+		["plugins/5/bad.iy"] = "error('will not start')" }
+	local index = { plugins = {
+		{ id = "1", name = "Dex", author = { name = "Old Owner", username = "old" }, date = "2024-01-01T00:00:00", files = { { filename = "dex.iy", url = "plugins/1/dex.iy", size = 10, is_plugin = true } } },
+		{ id = "2", name = "dex", author = { name = "New Owner", username = "fresh" }, date = "2026-01-01T00:00:00", files = { { filename = "dex.iy", url = "plugins/2/dex.iy", size = 10, is_plugin = true } } },
+		{ id = "3", name = "Chaos", author = { name = "Someone", username = "some" }, date = "2025-06-01T00:00:00", description = "**Throws** every player around", message_url = "https://discord.test/post",
+			code_blocks = { "flingall - throws everyone" }, links = { "https://help.test" }, loadstring_urls = { "https://raw.test/code.lua" },
+			files = { { filename = "shot.png", url = "plugins/3/shot.png", size = 9, is_plugin = false }, { filename = "Fling Kit.iy", url = "plugins/3/Fling Kit.iy", size = 2048, is_plugin = true },
+				{ filename = "extra.iy", url = "plugins/3/extra.iy", size = 5, is_plugin = true } } },
+		{ id = "4", name = "Dotted", author = "Plain", date = "2025-01-01T00:00:00", files = { { filename = "V1.1_Tool.iy", url = "plugins/4/V1.1_Tool.iy", is_plugin = true } } },
+		{ id = "5", name = "Broken", author = "Plain", date = "2025-01-01T00:00:00", files = { { filename = "bad.iy", url = "plugins/5/bad.iy", is_plugin = true } } } } }
+	env.require("net/http").send = function(request)
+		local path = request.url:sub(#base + 1); requests[#requests + 1] = path
+		if path == "data/plugins.json" then return rich and { status = 200, body = h.json.encode(index) } or { status = 500, body = "" } end
+		if path == "data/api.json" then return { status = 200, body = h.json.encode({ plugins = { index.plugins[4] } }) } end
+		return bodies[path] and { status = 200, body = bodies[path] } or { status = 404, body = "" }
+	end
+	local result = run("iy_plugin_search", { query = "player throws" })
+	check("the description is searched", result.ok and has(result.text, "Chaos by Someone") and has(result.text, "2 KB") and has(result.text, "fetches a remote script"))
+	check("an author's nickname filters", has(run("iy_plugin_search", { author = "fresh" }).text, "1 plugin matched"))
+	result = run("iy_plugin_search", {})
+	check("browsing starts with the newest", result.text:find("New Owner", 1, true) < result.text:find("Someone", 1, true))
+	result = run("iy_plugin_search", { sort = "oldest" })
+	check("the order can be chosen", result.text:find("Old Owner", 1, true) < result.text:find("Someone", 1, true))
+	result = run("iy_plugin_info", { plugin = "chaos" })
+	for _, part in ipairs({ "@some", "2025-06-01", "Fling Kit.iy", "extra.iy", "Pictures and videos: 1", "https://discord.test/post", "https://raw.test/code.lua", "https://help.test", "flingall - throws everyone", "Throws" }) do
+		check("details include " .. part, has(result.text, part))
+	end
+	check("the newest upload of a name is meant, and the other is named", has(run("iy_plugin_info", { plugin = "Dex" }).text, "Another upload with this name: id 1"))
+	result = run("iy_plugin_info", { plugin = "3", source = true })
+	check("source is read without saving it", has(result.text, "PluginName") and next(h.files, nil) ~= "FlingKit.iy" and h.files["Fling_Kit.iy"] == nil)
+	local before = #requests
+	result = run("iy_plugin_install", { plugin = "3" })
+	check("what was read is what is installed, with its commands", result.ok and #requests == before and has(result.text, "Commands: flingall") and has(result.text, "remote script") and result.data.loaded)
+	check("a missing file is explained", has(run("iy_plugin_install", { plugin = "3", file = "nope.iy" }).text, "it has Fling Kit.iy, extra.iy"))
+	check("an installed plugin is left alone", has(run("iy_plugin_install", { plugin = "3" }).text, "already installed"))
+	h.sandbox.deletePlugin("Fling_Kit.iy")
+	check("a saved plugin that is not loaded is loaded", has(run("iy_plugin_install", { plugin = "3" }).text, "now loaded") and h.sandbox.findCmd("flingall") ~= nil)
+	h.files["Fling_Kit.iy"] = "return {} -- mine"
+	check("overwrite brings back the store's copy", run("iy_plugin_install", { plugin = "3", overwrite = true }).data.updated and h.files["Fling_Kit.iy"] == bodies["plugins/3/Fling%20Kit.iy"])
+	result = run("iy_plugin_install", { plugin = "Dotted", load = false })
+	check("a filename IY cannot address is made plain", result.ok and h.files["V1_1_Tool.iy"] ~= nil and h.sandbox.findCmd("tool") == nil)
+	check("and can be removed by its store name", run("iy_plugin_uninstall", { plugin = "V1.1_Tool.iy" }).ok and h.files["V1_1_Tool.iy"] == nil)
+	result = run("iy_plugin_install", { plugin = "Broken" })
+	check("a plugin that fails to start is not reported as installed", not result.ok and has(result.text, "could not load") and h.files["bad.iy"] == nil)
+	rich = false; store.catalog = nil
+	check("the short index stands in", has(run("iy_plugin_search", { query = "dotted" }).text, "Dotted by Plain"))
+end)
+
 print(string.format("IY control: %d checks passed, %d scenarios failed", passed, failed))
 if failed > 0 then os.exit(1) end

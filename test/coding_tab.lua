@@ -350,4 +350,78 @@ case("automatic outgoing capture falls back when the namecall hook fails", funct
 	hooks.stop(); f.healthy(); f.close()
 end)
 
+case("observers cannot change which method a namecall hook forwards", function()
+	for _, restores in ipairs({ true, false }) do
+		local f = F.new(); local caps = f.env.require("runtime/caps"); local hooks = f.env.require("runtime/remote_hooks")
+		-- One name for each thread, as the engine keeps it.
+		local main, names, hook, forwarded = {}, setmetatable({}, { __mode = "k" }), nil, {}
+		local function key() return coroutine.running() or main end
+		local function call(object, method, ...) names[key()] = method; return hook(object, ...) end
+		caps.fn.getnamecallmethod = function() return names[key()] end
+		caps.fn.setnamecallmethod = restores and function(method) names[key()] = method end or nil
+		caps.fn.newcclosure = nil
+		caps.fn.hookmetamethod = function(_, _, closure) hook = closure; return function() forwarded[#forwarded + 1] = names[key()] end end
+		local nativeNew = f.h.Instance.new
+		f.h.sandbox.Instance = { new = function(class, parent)
+			local item = nativeNew(class, parent)
+			item.FireServer = function(self, ...) return call(self, "FireServer", ...) end
+			item.InvokeServer = function(self, ...) return call(self, "InvokeServer", ...) end
+			return item
+		end }
+		local caller, seen
+		local state = assert(hooks.start(function(kind, object, _, _, _, owner)
+			if kind ~= "begin" then return end
+			seen = owner; call(object, "IsDescendantOf", object); return true
+		end, function(object) call(object, "GetFullName"); return false end, "namecall"))
+		local remote = nativeNew("RemoteEvent")
+		local routine = coroutine.create(function() caller = coroutine.running(); call(remote, "FireServer", 1) end)
+		assert(coroutine.resume(routine))
+		check("the remote still receives FireServer" .. (restores and "" or " without a restore function"),
+			state.backend == "namecall" and forwarded[#forwarded] == "FireServer")
+		check("the observer is told which thread called", seen == caller)
+		hooks.stop(); f.healthy(); f.close()
+	end
+end)
+
+case("outdenting keeps the caret on its own line", function()
+	local f = ui(680, 460); local store = f.env.require("runtime/code_store")
+	local doc = store.active(); assert(store.update(doc.id, "if a then\n\tprint(1)\n\tprint(2)\nend"))
+	local editor = f.env.require("ui/code/editor").new(f.host); local box = editor.box
+	box:CaptureFocus(); box.CursorPosition, box.SelectionStart = 11, -1
+	editor.indent(true)
+	check("a caret at the start of the line stays there", box.Text == "if a then\nprint(1)\n\tprint(2)\nend" and box.CursorPosition == 11)
+	box.CursorPosition = 24; editor.indent(true)
+	check("a caret inside the line moves with its text", box.Text == "if a then\nprint(1)\nprint(2)\nend" and box.CursorPosition == 23)
+	assert(store.update(doc.id, "\ta\n\tb\nc")); f.h.sched.advance(0.1)
+	box.SelectionStart, box.CursorPosition = 1, 7
+	editor.indent(true)
+	check("a selection still covers the same lines", box.Text == "a\nb\nc" and box.SelectionStart == 1 and box.CursorPosition == 5)
+	f.healthy(); editor.destroy(); f.close()
+end)
+
+case("the workspace redraws only what an event can change", function()
+	local f = ui(900, 620); local store = f.env.require("runtime/code_store")
+	assert(store.update(store.activeId(), "local a = 1\nlocal b = 2"))
+	local tabs = f.env.require("ui/code/tabs"); local new, sets = tabs.new, 0
+	tabs.new = function(...) local handle = new(...); local set = handle.set; handle.set = function(...) sets = sets + 1; return set(...) end; return handle end
+	local panel = f.env.require("ui/panels/code").new(f.host); tabs.new = new
+	panel.navigate("Editor"); f.h.sched.advance(1); f.h.settle(0.2)
+	sets = 0
+	panel.views.Editor.box:CaptureFocus(); panel.views.Editor.box.CursorPosition = 14
+	check("moving the caret updates the position", f.h.byName("CodePosition", panel.root).Text == "Ln 2, Col 2")
+	check("and leaves the tabs alone", sets == 0)
+	panel.setVisible(false); sets = 0
+	local doc = assert(store.create("While hidden.lua", "return 1", { select = true })); f.h.settle(0.2)
+	check("a hidden workspace waits", sets == 0)
+	panel.setVisible(true)
+	check("and is current when shown", sets > 0 and f.h.textOf(f.h.byName("OpenDocumentTabs", panel.root)):find("While hidden.lua", 1, true) ~= nil and panel.views.Editor.box.Text == doc.source)
+	-- Untitled names count up from the library, and skip one that is still in use.
+	local before = #store.list()
+	f.h.click(f.h.byName("TabButton", panel.views.Editor and f.h.byName("OpenDocumentTabs", panel.root)))
+	assert(store.create("Untitled " .. (before + 2) .. ".lua", "")); panel.navigate("Editor")
+	tab(f.h, f.h.byName("OpenDocumentTabs", panel.root), "New")
+	check("a new script never repeats a name", store.active().name == "Untitled " .. (before + 3) .. ".lua")
+	f.healthy(); panel.destroy(); f.close()
+end)
+
 suite.finish()

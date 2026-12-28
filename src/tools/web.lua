@@ -20,6 +20,46 @@ return function(env)
 	local function cancelled(ctx) return ctx and ctx.aborted and ctx.aborted() end
 	env.require("runtime/dispose").add(function() pages, order, retained = {}, {}, 0 end, "Web text pages")
 
+	-- Closing tags that end a line in the readable text. The rest become a space.
+	local BREAKS = { p = "\n\n", li = "\n", tr = "\n", div = "\n", dt = "\n", dd = "\n",
+		section = "\n\n", article = "\n\n", table = "\n\n", ul = "\n", ol = "\n",
+		h1 = "\n\n", h2 = "\n\n", h3 = "\n\n", h4 = "\n\n", h5 = "\n\n", h6 = "\n\n" }
+
+	-- Both scans go forward once. A page with thousands of unclosed tags otherwise has
+	-- each of them searched to the end of the page, which can hang the client.
+	local function anyCase(name)
+		return (name:gsub("%a", function(letter) return "[" .. letter:lower() .. letter:upper() .. "]" end))
+	end
+	-- Replaces each `opening ... closing` pair. `replace` receives what is between them.
+	local function pairsOf(text, opening, closing, replace)
+		local out, at = {}, 1
+		while true do
+			local first, inner = text:find(opening, at)
+			if not first then break end
+			-- A comment opens at once; a tag opens at its next ">".
+			if opening ~= "<!%-%-" then inner = text:find(">", inner + 1, true) end
+			if not inner then break end
+			local last, finish = text:find(closing, inner + 1)
+			-- Every later opening would look for the same missing end.
+			if not last then break end
+			out[#out + 1] = text:sub(at, first - 1)
+			out[#out + 1] = type(replace) == "function" and replace(text:sub(inner + 1, last - 1)) or replace
+			at = finish + 1
+		end
+		if at == 1 then return text end
+		out[#out + 1] = text:sub(at)
+		return table.concat(out)
+	end
+	local function element(text, name, replace, edge)
+		return pairsOf(text, "<" .. anyCase(name) .. (edge or ""), "</" .. anyCase(name) .. "%s*>", replace)
+	end
+	-- A tag needs a ">", so nothing after the last one is searched.
+	local function tags(text, pattern, replacement)
+		local last = text:match("^.*()>")
+		if not last then return text end
+		return (text:sub(1, last):gsub(pattern, replacement)) .. text:sub(last + 1)
+	end
+
 	-- Sanitised at the end, not only at encode time.
 	--
 	-- A third-party page can be served as Latin-1, CP1252 or nothing at all, and
@@ -28,19 +68,20 @@ return function(env)
 	-- paints, what the Logs panel keeps and what the bridge uploads, and a raw 0xA0 in
 	-- a TextLabel is a visible replacement glyph rather than an error anyone can trace.
 	local function toText(html)
-		local text = tostring(html)
-			:gsub("<!%-%-.-%-%->", " ")
-			:gsub("<[sS][cC][rR][iI][pP][tT][^>]*>.-</[sS][cC][rR][iI][pP][tT]%s*>", " ")
-			:gsub("<[sS][tT][yY][lL][eE][^>]*>.-</[sS][tT][yY][lL][eE]%s*>", " ")
-			:gsub("<[nN][oO][sS][cC][rR][iI][pP][tT][^>]*>.-</[nN][oO][sS][cC][rR][iI][pP][tT]%s*>", " ")
-			:gsub("<[sS][vV][gG][^>]*>.-</[sS][vV][gG]%s*>", " ")
-			:gsub("<br%s*/?>", "\n")
-			:gsub("</p>", "\n\n")
-			:gsub("</h%d>", "\n\n")
-			:gsub("</li>", "\n")
-			:gsub("<[^>]+>", " ")
+		-- A code sample keeps its line breaks and indentation.
+		local samples = {}
+		local text = element((tostring(html):gsub("%z", "")), "pre", function(code)
+			samples[#samples + 1] = util.htmlEntities(tags(tags(code, "<[bB][rR]%f[%A][^>]*>", "\n"), "<[^>]+>", ""))
+			return "\n\0" .. #samples .. "\0\n"
+		end, "%f[%A]")
+		text = pairsOf(text, "<!%-%-", "%-%->", " ")
+		for _, name in ipairs({ "script", "style", "noscript", "svg" }) do text = element(text, name, " ") end
+		text = tags(text, "<[bB][rR]%f[%A][^>]*>", "\n")
+			:gsub("</(%w+)%s*>", function(tag) return BREAKS[tag:lower()] end)
+		text = tags(text, "<[^>]+>", " ")
 		text = util.htmlEntities(text)
 		text = text:gsub("[ \t]+", " "):gsub(" ?\n ?", "\n"):gsub("\n\n\n+", "\n\n")
+		text = text:gsub("%z(%d+)%z", function(index) return samples[tonumber(index)] or "" end)
 		return (util.sanitise(util.trim(text)))
 	end
 
@@ -82,25 +123,26 @@ return function(env)
 
 				local limit = H.limit(args.limit, 5, 10)
 				local records = {}
-				for attributes, title in res.body:gmatch('<a%s+([^>]*)>(.-)</a>') do
-					if #records >= limit then break end
+				-- A snippet belongs to the link above it. Counted on their own, every
+				-- result after a skipped advert got its neighbour's text.
+				local current
+				-- Cut at the last closed link: an unclosed one has nothing to find.
+				for attributes, title in (res.body:match('^.*</a>') or ''):gmatch('<a%s+([^>]*)>(.-)</a>') do
 					local href = attributes:match('href="([^"]*)"') or attributes:match("href='([^']*)'")
 					local class = attributes:match('class="([^"]*)"') or attributes:match("class='([^']*)'") or ""
-					if href and (" " .. class .. " "):find(" result__a ", 1, true) then
+					class = " " .. class .. " "
+					if class:find(" result__snippet ", 1, true) then
+						if current and not current.snippet then current.snippet = util.ellipsis(toText(title), 260) end
+					elseif href and class:find(" result__a ", 1, true) then
+						if #records >= limit then break end
+						current, href = nil, util.htmlEntities(href)
 						-- Results are wrapped in a redirect; the real URL is the uddg param.
 						local link = href:match("[?&]uddg=([^&]+)")
 						link = link and util.urlDecode(link) or href
 						if link:match("^https?://") and not link:find("^https://duckduckgo%.com") then
-							records[#records + 1] = { title = util.ellipsis(toText(title), 240), url = util.htmlEntities(link) }
+							current = { title = util.ellipsis(toText(title), 240), url = link }
+							records[#records + 1] = current
 						end
-					end
-				end
-
-				local index = 1
-				for snippet in res.body:gmatch('<a[^>]+class="result__snippet"[^>]*>(.-)</a>') do
-					if records[index] then
-						records[index].snippet = util.ellipsis(toText(snippet), 260)
-						index = index + 1
 					end
 				end
 
@@ -160,11 +202,17 @@ return function(env)
 					-- JSON text does not pass through an HTML stripper.
 					local trimmed = util.trim(body)
 					local looksJson = trimmed:sub(1, 1) == "{" or trimmed:sub(1, 1) == "["
-					local text = looksJson and util.sanitise(trimmed) or toText(body)
+					-- Source code and Markdown are full of "<", and stripping tags from them
+					-- deletes whatever stands between one and the next ">".
+					local kind = tostring(env.require("net/headers").get(res.headers or {}, "content-type") or ""):lower()
+					local plain = kind:find("^text/") and not kind:find("html", 1, true) and not kind:find("xml", 1, true)
+						or not kind:find("html", 1, true) and not body:find("<[!/]?%a")
+					local text = (looksJson or plain) and util.sanitise(trimmed) or toText(body)
 					if text == "" then return "The page returned no readable text." end
 					if #text > 4 * 1024 * 1024 then return H.fail("Readable text exceeds the 4 MiB snapshot limit") end
 
-					local title = body:match("<[tT][iI][tT][lL][eE][^>]*>(.-)</[tT][iI][tT][lL][eE]>")
+					local title
+					element(body, "title", function(value) title = title or value; return "" end)
 					serial = serial + 1
 					page = { id = "web-page:" .. serial, url = url, title = title and util.ellipsis(toText(title), 200), text = text, at = clock.ms() }
 					pages[page.id], order[#order + 1], retained = page, page.id, retained + #text

@@ -486,6 +486,8 @@ return function(env)
 				view.query, view.error = merged, not merged and plain(mergeWhy) or nil
 				refresh()
 			end)
+			-- A large game takes several frames; the old rows stay until there are new ones.
+			if busy and generation == searchGeneration then status.Text = "Searching…"; clearSearchButton.instance.Visible = true end
 		end
 		local divider = env.require("ui/code/splitter").new(root, function(position)
 			view.treeWidth = math.max(common.pixels(240), math.min(root.AbsoluteSize.X - common.pixels(280), position.X - root.AbsolutePosition.X)); layout()

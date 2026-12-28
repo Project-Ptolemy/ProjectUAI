@@ -26,7 +26,6 @@ return function(env)
 		})
 
 		page.header(scroll.instance, {
-			title = "Cowork",
 			caption = mobile
 				and "Pair with UAI Relay on this phone. Messages, tools and permissions stay in this Roblox session."
 				or "Work from the UAI Bridge desktop app. Messages, tools and permissions stay in this Roblox session.",
@@ -57,7 +56,7 @@ return function(env)
 		local relayCard = P.card(container, { name = "RelayCompanion", gap = theme.space.md,
 			layoutOrder = mobile and nextOrder() or order + 3 })
 		local relayIntro = P.column(relayCard, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xxs, layoutOrder = 1 })
-		P.text(relayIntro, { text = "Mobile relay (companion app)", role = "label", wrap = true, auto = "Y", layoutOrder = 1 })
+		P.text(relayIntro, { text = "Mobile relay (companion app)", role = "bodyStrong", wrap = true, auto = "Y", layoutOrder = 1 })
 		P.text(relayIntro, {
 			text = "Start UAI Relay on the phone that runs this script. Long provider requests go through it, so the executor's "
 				.. "request limit cannot cut them off. Pairing is automatic; no token copying.",
@@ -138,7 +137,7 @@ return function(env)
 		-- it, and whether to look for it.
 		local desktopCard = P.card(container, { name = "DesktopBridge", layoutOrder = nextOrder(), gap = theme.space.md })
 		local desktopIntro = P.column(desktopCard, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xxs, layoutOrder = 1 })
-		P.text(desktopIntro, { text = "UAI Bridge desktop app", role = "label", wrap = true, auto = "Y", layoutOrder = 1 })
+		P.text(desktopIntro, { text = "UAI Bridge desktop app", role = "bodyStrong", wrap = true, auto = "Y", layoutOrder = 1 })
 		P.text(desktopIntro, { text = "Click Start Cowork in UAI Bridge.exe. This script connects automatically and reconnects when the app restarts.",
 			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y", layoutOrder = 2 })
 		P.divider(desktopCard, { layoutOrder = 5 })
@@ -224,7 +223,7 @@ return function(env)
 		end
 
 		local runtimeCard = P.card(container, { layoutOrder = nextOrder(), gap = theme.space.xxs })
-		P.text(runtimeCard, { text = "Automatic runtime", role = "label", wrap = true, auto = "Y", layoutOrder = 1 })
+		P.text(runtimeCard, { text = "Automatic runtime", role = "bodyStrong", wrap = true, auto = "Y", layoutOrder = 1 })
 		runtimeText = P.text(runtimeCard, { name = "BridgeRuntimeStatus", text = "", role = "small", wrap = true, auto = "Y", layoutOrder = 2 })
 		P.text(runtimeCard, { text = "Connecting to Cowork selects Web for live replies. Disconnecting returns new requests to Game. Tools and permissions stay in Roblox. "
 			.. "Bridge replies have no time limit. Use Stop to cancel a reply.",

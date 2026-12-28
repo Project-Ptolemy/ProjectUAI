@@ -136,6 +136,8 @@ scenario("engine changes validate together and call native lifecycle handlers", 
 	check("start uses the real handler", run("gravity_control", { action = "start", position = { x = 5, y = 6, z = 7 } }).ok and context.x6.o and calls.position.Y == 6)
 	check("stop releases through the real handler", run("gravity_control", { action = "stop" }).ok and calls.stops == 1 and not context.x6.o)
 	check("session-only settings do not save", run("gravity_configure", { values = { TimeScale = -1 }, persist = false }).ok and calls.saves == 1)
+	check("a session-only pause does not save either", run("gravity_control", { action = "pause", persist = false }).ok and context.x1.Paused == true and calls.saves == 1)
+	check("and neither does its resume", run("gravity_control", { action = "resume", persist = false }).ok and context.x1.Paused == false and calls.saves == 1)
 	check("readonly mode omits writes", (function() env.require("runtime/config").set("permissions.mode", "readonly"); return not run("gravity_control", { action = "start" }).ok end)())
 end)
 

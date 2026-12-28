@@ -33,9 +33,7 @@ return function(env)
 	}
 
 	function M.hash(text)
-		local value = 5381
-		for index = 1, #text do value = (value * 33 + text:byte(index)) % 4294967296 end
-		return string.format("%08x", value)
+		return string.format("%08x", util.checksum(text))
 	end
 
 	local function policy()
@@ -162,6 +160,16 @@ return function(env)
 	end
 	M.flush = flush
 
+	-- One flush writes one batch. A reader has to see everything already recorded.
+	local function drain()
+		while #queue > 0 do
+			local before = #queue
+			flush()
+			if #queue >= before then break end
+		end
+		M.stats.queued = #queue
+	end
+
 	local function enqueue(item)
 		local itemBytes = cost(item)
 		if #queue >= M.queueLimits.items or queueBytes + itemBytes > M.queueLimits.bytes then
@@ -178,11 +186,17 @@ return function(env)
 	local function clip(value, limit)
 		value = type(value) == "string" and value or ""
 		if #value <= limit then return value, false end
+		-- Never through a character: the JSON writer refuses the whole record.
+		while limit > 0 and value:byte(limit + 1) >= 128 and value:byte(limit + 1) < 192 do limit = limit - 1 end
 		return value:sub(1, limit), true
 	end
 
 	function M.record(session, tool, text, data, info)
 		if not M.enabled or type(session) ~= "table" then return nil end
+		-- An unsaved conversation writes nothing, a deleted one must not come back
+		-- through a tool that was still running, and a subagent's folder would outlive
+		-- it with nothing left to find or remove it.
+		if session.ephemeral or session.removed or session.headless then return nil end
 		local id = clean(session.id)
 		if not id then return nil end
 		tool = tostring(tool or "unknown")
@@ -229,7 +243,7 @@ return function(env)
 		args = args or {}
 		local id = clean(session and session.id)
 		if not id then return nil, "evidence is unavailable without a conversation identity" end
-		flush()
+		drain()
 		local index = indexFor(id) or {}
 		local query = util.trim(tostring(args.query or "")):lower()
 		local matched = {}
@@ -254,7 +268,9 @@ return function(env)
 		local id = clean(session and session.id)
 		if not id then return nil, "evidence is unavailable without a conversation identity" end
 		if type(recordId) ~= "string" or recordId == "" then return nil, "record_id is required" end
-		flush()
+		-- The ID becomes a file name; a path in it would reach another conversation.
+		if not clean(recordId) then return nil, "invalid evidence record" end
+		drain()
 		local path = recordPath(id, recordId)
 		if not path then return nil, "invalid evidence record" end
 		local record = fs.readJson(path, nil)
@@ -294,6 +310,7 @@ return function(env)
 				local path = type(file) == "table" and file.path or file
 				if type(path) == "string" then pcall(fs.delete, dir .. "/" .. path:gsub("^.*/", "")) end
 			end
+			if #files > 0 then pcall(fs.delete, dir) end
 		end
 		return true
 	end
@@ -302,7 +319,7 @@ return function(env)
 		local mode, minimum = policy()
 		local id = clean(session and session.id)
 		if not id then return { enabled = M.enabled, records = 0, bytes = 0, mode = mode, minBytes = minimum } end
-		flush()
+		drain()
 		local index = indexFor(id) or {}
 		local bytes = 0
 		for _, entry in ipairs(index) do bytes = bytes + (entry.bytes or 0) end
@@ -311,7 +328,7 @@ return function(env)
 	end
 
 	env.require("runtime/dispose").add(function()
-		if #queue > 0 then pcall(flush) end
+		pcall(drain)
 		queue, queueBytes, scheduled = {}, 0, false
 		indexes, totals, hashes, loaded = {}, {}, {}, {}
 	end, "evidence queue")

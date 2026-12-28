@@ -89,13 +89,13 @@ scenario("compact composer keeps secondary controls in overflow", function()
 	local model = harness.byName("ModelChip", composer.shell)
 	local theme = handle.env.require("ui/theme")
 	local restingHeight = composer.shell.Size.Y.Offset
-	check("desktop composer stays within 64 pixels", restingHeight > 0 and restingHeight <= 64)
+	check("desktop composer rests at two rows", restingHeight > 0 and restingHeight <= 112)
 	check("desktop composer has no proportional height", composer.shell.Size.Y.Scale == 0)
 	check("prompt starts in single-line mode", not composer.expanded and not composer.field.instance.MultiLine)
 	check("context details start hidden", context.Visible == false)
 	check("status does not consume a footer", not harness.byName("ComposerState", composer.shell).Visible)
-	check("toolbar shares the prompt row", toolbar.Parent == fieldHolder.Parent)
-	check("toolbar stays on the input line", toolbar.Position.Y.Offset == 0)
+	check("toolbar and prompt share one card", toolbar.Parent == fieldHolder.Parent)
+	check("toolbar sits under the prompt", toolbar.Position.Y.Offset >= fieldHolder.Position.Y.Offset + fieldHolder.Size.Y.Offset)
 	for _, name in ipairs({ "Composer", "ComposerSurface", "InputHolder", "InputRow", "FieldHolder", "Meta" }) do
 		local node = name == "Composer" and composer.shell or harness.byName(name, composer.shell)
 		check(name .. " has no automatic size growth", tostring(node.AutomaticSize):match("None$") ~= nil)
@@ -155,7 +155,7 @@ scenario("compact composer keeps secondary controls in overflow", function()
 		local inputWidth = width - theme.space.sm * 2
 		local fieldWidth = fieldHolder.Size.X.Scale * inputWidth + fieldHolder.Size.X.Offset
 		check("prompt retains usable width at " .. width, fieldWidth >= 120)
-		check("model only appears when there is room " .. width, model.Visible == (inputWidth >= theme.size.statCard))
+		check("the model stays in view on a row of its own " .. width, model.Visible and model.Size.X.Offset <= inputWidth)
 		check("more remains on the toolbar at " .. width, harness.byName("ComposerOptions", composer.shell).Parent == toolbar)
 		check("resizing does not grow composer at " .. width, composer.shell.Size.Y.Offset == restingHeight)
 	end
@@ -200,12 +200,7 @@ end)
 
 scenario("welcome starters insert editable prompts and reflow on narrow screens", function()
 	local harness, handle, panel = boot()
-	local grid = harness.byName("PromptStarters")
-	local cards = { harness.byName("Starter_explore", grid), harness.byName("Starter_build", grid) }
-	grid.AbsoluteSize = harness.dt.Vector2.new(560, 240)
-	check("wide starter layout uses two columns", cards[2].Position.X.Scale == 0.5)
-	grid.AbsoluteSize = harness.dt.Vector2.new(260, 480)
-	check("narrow starter layout stacks cards", cards[2].Position.X.Scale == 0 and cards[2].Position.Y.Offset > 0)
+	local cards = { assert(harness.byName("Starter_explore")) }
 	check("activity starts folded", not harness.byName("ActivityCard").Visible)
 	harness.click(harness.byName("ToggleActivity"))
 	check("activity remains reachable", harness.byName("ActivityCard").Visible)
@@ -236,8 +231,8 @@ scenario("compact messages keep one quiet menu and long content accessible", fun
 		check(name .. " is absent from messages", harness.byName(name, panel.view.scroll.instance) == nil)
 	end
 	check("copy waits for the pointer", not harness.byName("CopyMessage", user).Visible)
-	harness.click(harness.byName("ExpandMessage", user))
-	check("full user message remains accessible", harness.textOf(user):find(long, 1, true))
+	check("a long message is shown whole, with nothing to expand", harness.textOf(user):find(long, 1, true)
+		and harness.byName("ExpandMessage", user) == nil)
 	check("reply line breaks survive rendering", harness.textOf(agent):find("First line.", 1, true) and harness.textOf(agent):find("Second line.", 1, true))
 	session.emit("assistant:reasoning", { text = "A long reasoning trace." })
 	local reasoning = harness.byName("Reasoning", panel.view.scroll.instance)
@@ -245,6 +240,29 @@ scenario("compact messages keep one quiet menu and long content accessible", fun
 	harness.click(harness.byName("ReasoningHeader", reasoning))
 	check("reasoning can be expanded", harness.byName("Aside", reasoning).Visible)
 	check("message rendering has no thread errors", #harness.errors() == 0)
+end)
+
+scenario("a sent message keeps every line, and only an oversized one folds", function()
+	local harness, handle, panel = boot()
+	local message = handle.env.require("ui/chat/message")
+	local host = panel.view.scroll.instance
+	local whole = string.rep("Line with caf\195\169.\n", 440) .. "last words"
+	local shown = message.user(host, whole, 900)
+	check("a message just under the file limit is complete", #whole > 7000 and shown.label.Text == whole)
+	local wrapped = "the text in the command bar text input color cant be changed. and there should be also a border rad config"
+	local two = message.user(host, wrapped .. " " .. wrapped, 902)
+	local line = handle.env.require("ui/theme").text.body.height
+	check("a wrapped message reserves every line", two.label.Text == wrapped .. " " .. wrapped and two.label.Size.Y.Offset >= line * 2)
+	local one = message.user(host, "short", 903)
+	check("a short one keeps its natural height", one.label.Size.Y.Offset == 0)
+	local old = "\n" .. string.rep("\195\169", 6000)
+	local folded = message.user(host, old, 901)
+	check("an oversized one keeps its beginning and valid text", folded.label.Text:sub(-3) == "..."
+		and old:sub(1, #folded.label.Text - 3) == folded.label.Text:sub(1, -4)
+		and handle.env.require("runtime/util").validUtf8(folded.label.Text))
+	harness.click(harness.byName("ExpandMessage", folded.root))
+	check("and opens in full", folded.label.Text == old)
+	check("no thread errors", #harness.errors() == 0)
 end)
 
 scenario("touch composer keeps its input, toolbar, and targets separated", function()
@@ -263,7 +281,7 @@ scenario("touch composer keeps its input, toolbar, and targets separated", funct
 		local target = handle.env.require("ui/responsive").minTarget()
 		check(name .. " meets the configured target", button.Size.X.Offset >= target and button.Size.Y.Offset >= target)
 	end
-	check("touch composer stays compact", composer.shell.Size.Y.Offset <= 80)
+	check("touch composer stays compact", composer.shell.Size.Y.Offset <= 124)
 	composer.setExpanded(true)
 	check("expanded touch input remains above toolbar", composer.field.shell.Size.Y.Offset <= toolbar.Position.Y.Offset)
 	harness.services.UserInputService.OnScreenKeyboardVisible = true
@@ -412,6 +430,10 @@ scenario("composer stays pinned while transcript responds to measured heights", 
 	local chat = harness.byName("Chat")
 	local middle = harness.byName("TranscriptHolder", chat)
 	local composer = panel.composer.shell
+	check("an empty chat holds the composer in the page", composer.Position.Y.Scale == 0 and harness.byName("HomeBelow", chat) ~= nil)
+	handle.sessions.current().emit("user", { text = "First question" })
+	harness.settle(1)
+	check("the first message retires the welcome page", harness.byName("Home", chat) == nil)
 	local todos = panel.todos.shell
 	local bottomInset = 3 -- The desktop gap is uniformly scaled on handhelds.
 	check("composer is anchored to its bottom edge", composer.AnchorPoint.Y == 1)

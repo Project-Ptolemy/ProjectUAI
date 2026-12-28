@@ -5,7 +5,6 @@ return function(env)
 	local caps = env.require("runtime/caps")
 	local store = env.require("runtime/code_store")
 	local sources = env.require("runtime/script_sources")
-	local util = env.require("runtime/util")
 	local M = { root = fs.root, view = { expanded = { [""] = true }, pages = {}, y = 0 }, bindings = {} }
 	local function clean(path, allowRoot)
 		path = tostring(path or ""):gsub("\\", "/"):gsub("/+$", "")
@@ -79,7 +78,8 @@ return function(env)
 			if stillMissing ~= false then return nil, probeWhy or readWhy or "The file changed while checking its existence" end
 		end
 		if binding and binding.path == file then
-			if existing ~= binding.base then return nil, "The file changed on disk. Your draft is kept; reopen a disk copy or save to a different file." end
+			-- A file deleted outside the client holds nothing to overwrite, so make it again.
+			if existing ~= nil and existing ~= binding.base then return nil, "The file changed on disk. Your draft is kept; reopen a disk copy or save to a different file." end
 		elseif existing ~= nil then return nil, "That file already exists. Open it first or choose another name." end
 		local source, revision = doc.source, doc.revision
 		local saved, saveWhy = fs.write(file, source); if not saved then return nil, saveWhy end

@@ -291,7 +291,11 @@ return function(env)
 		end
 		local off = (gameChanges and changes.changed or store.changed):connect(render)
 		root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
-		function handle.setVisible(visible) handle.visible = visible; list.visible = visible; if visible then render() end; divider.root.Visible = visible and root.AbsoluteSize.X >= common.pixels(720) end
+		function handle.setVisible(visible)
+			-- The workspace calls this on every layout pass.
+			if handle.visible == visible then return end
+			handle.visible = visible; list.visible = visible; if visible then render() end; divider.root.Visible = visible and root.AbsoluteSize.X >= common.pixels(720)
+		end
 		local function cleanup()
 			if not handle.alive then return false end
 			handle.alive = false; off(); divider.destroy()

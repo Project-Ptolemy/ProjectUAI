@@ -101,7 +101,7 @@ return function(env)
 	end
 
 	local function pathOf(url)
-		local rest = tostring(url or ""):match("^%a[%w+.-]*://[^/]+(.*)$") or ""
+		local rest = tostring(url or ""):match("^%a[%w+.-]*://[^/?#]+(.*)$") or ""
 		rest = rest:gsub("[?#].*$", "")
 		return rest ~= "" and rest or "/"
 	end
@@ -471,7 +471,7 @@ return function(env)
 			startedAt = startedAt,
 			ownerSessionId = ctx and ctx.session and ctx.session.id or options.ownerSessionId,
 			filters = normaliseFilters(options),
-			expiresAt = options.persistent == true and nil or (startedAt + duration * 1000),
+			expiresAt = options.persistent ~= true and (startedAt + duration * 1000) or nil,
 		}
 		M.status, M.reason = "starting", nil
 		coverage = targets
@@ -550,7 +550,7 @@ return function(env)
 
 	function M.export(args)
 		args = args or {}
-		local records = store.export(args.record_ids)
+		local records = store.export(args.record_ids, args.session_id)
 		if #records == 0 then return nil, "No capture records to export." end
 		local envelope = { format = "uai-net-capture", version = 1, exportedAt = clock.ms(),
 			placeId = game and game.PlaceId or nil, sessionId = session and session.id or nil, records = records }

@@ -220,19 +220,29 @@ return function(env)
 
 		local key, token, scope = keyFor(record), {}, scopeFor(record)
 		pending[key] = token
-		local snapshot = registry.shareKeyRotation(record, util.deepCopy(record))
-		local nativeGemini = env.require("provider/chat").styleOf(snapshot) == "gemini"
-		if nativeGemini and (snapshot.query and snapshot.query.alt ~= nil or tostring(snapshot.baseUrl):find("[?&]alt=")) then
-			snapshot.query = util.copy(snapshot.query or {}); snapshot.query.alt = "json"
+		local snapshot, nativeGemini, url, cloudflare, headers, kilo, credential
+		-- Everything below follows the connection, so a recovery that moves it to
+		-- another address has to build all of it again, headers included.
+		local function target()
+			snapshot = registry.shareKeyRotation(record, util.deepCopy(record))
+			nativeGemini = env.require("provider/chat").styleOf(snapshot) == "gemini"
+			if nativeGemini and (snapshot.query and snapshot.query.alt ~= nil or tostring(snapshot.baseUrl):find("[?&]alt=")) then
+				snapshot.query = util.copy(snapshot.query or {}); snapshot.query.alt = "json"
+			end
+			url, cloudflare = cloudflareCatalog.endpoint(registry.endpoint(snapshot, "/models"))
+			-- One discovery uses one key of the pool, also when it is asked twice.
+			credential = credential or registry.nextKey(snapshot) or ""
+			local signed = util.copy(snapshot)
+			signed.apiKey, signed.keyIds, signed.keyPaused, signed.keyMode, signed.selectedKey = credential, nil, nil, nil, nil
+			headers = env.require("provider/chat").headers(signed)
+			kilo = kiloCatalog(url)
+			if kilo then
+				-- Some executor wrappers advertise Brotli without decoding the reply.
+				-- This public catalog supports plain JSON; explicit host headers still win.
+				headers = env.require("net/headers").merge({ Accept = "application/json", ["Accept-Encoding"] = "identity" }, headers)
+			end
 		end
-		local url, cloudflare = cloudflareCatalog.endpoint(registry.endpoint(snapshot, "/models"))
-		local headers = env.require("provider/chat").headers(snapshot)
-		local kilo = kiloCatalog(url)
-		if kilo then
-			-- Some executor wrappers advertise Brotli without decoding the reply.
-			-- This public catalog supports plain JSON; explicit host headers still win.
-			headers = env.require("net/headers").merge({ Accept = "application/json", ["Accept-Encoding"] = "identity" }, headers)
-		end
+		target()
 		local deadline = env.require("net/deadline").at(opts.timeout, opts.deadlineMs)
 		local recovery = proxy.new(record, { aborted = opts.aborted, onRetry = opts.onRetry, deadlineMs = deadline })
 		local function fetch()
@@ -263,8 +273,7 @@ return function(env)
 		end
 		if not cli and pending[key] == token and same(scope, scopeFor(record)) and recovery.recover(res, err) then
 			scope = scopeFor(record)
-			snapshot = util.deepCopy(record)
-			url = registry.endpoint(snapshot, "/models")
+			target()
 			if pending[key] == token then res, err = fetch() end
 		end
 		if res and not cli then decoded, decodeError = util.decode(res.body) end
@@ -310,14 +319,14 @@ return function(env)
 
 		if pending[key] ~= token or not same(scope, scopeFor(record)) then
 			if pending[key] == token then pending[key] = nil end
-			return {}, support.error("model discovery was superseded or the connection changed -- fetch again")
+			return {}, support.error("model discovery was superseded or the connection changed; fetch again")
 		end
 		pending[key] = nil
 		if not res or not res.ok or type(decoded) ~= "table" or decoded.error ~= nil then
 			if cli then return {}, support.error(err or "Could not read Cline's free model list.") end
 			local note = "could not read the model list"
 			if kilo and res and res.ok and decodeError then note = kiloDecodeProblem(res) end
-			if res and res.status == 404 then note = "this endpoint has no /models route -- add a model by hand" end
+			if res and res.status == 404 then note = "this endpoint has no /models route; add a model by hand" end
 			if res and res.status == 401 then note = "the API key was rejected" end
 			if res and res.status == 403 then note = "the key is not allowed to list models" end
 			if cloudflare and not res and err then
@@ -378,9 +387,9 @@ return function(env)
 		table.sort(found)
 		if #found == 0 then
 			M.cache[key] = nil
-			if invalid > 0 then return {}, support.error("the catalog returned invalid model ids -- enter an exact valid id manually") end
-			if excluded > 0 then return {}, support.error("the catalog has no compatible chat models -- check the provider's API documentation or add an id manually") end
-			return {}, support.error("the endpoint returned an empty list -- add a model by hand")
+			if invalid > 0 then return {}, support.error("the catalog returned invalid model ids; enter an exact valid id manually") end
+			if excluded > 0 then return {}, support.error("the catalog has no compatible chat models; check the provider's API documentation or add an id manually") end
+			return {}, support.error("the endpoint returned an empty list; add a model by hand")
 		end
 		M.cache[key] = { at = clock.ms(), models = found, scope = scope }
 		M.changed:fire(record.id, found)
@@ -389,7 +398,7 @@ return function(env)
 		if partial then note = note .. "; catalog page limit reached, additional IDs may be entered manually" end
 		if excluded > 0 then note = note .. string.format("; %d non-chat entries hidden", excluded) end
 		if invalid > 0 then note = note .. string.format("; %d invalid model ids hidden", invalid) end
-		if registry.isOpencodeGo(record) then note = note .. "; public list -- subscription access is checked when you send" end
+		if registry.isOpencodeGo(record) then note = note .. "; public list, subscription access is checked when you send" end
 		return found, note
 	end
 

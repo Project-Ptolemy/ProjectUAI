@@ -36,6 +36,7 @@ return function(env)
 		if args.remove then node = { kind = "nil" }
 		elseif not node then
 			local text = util.trim(args.value); local value = tonumber(text)
+			if not values.finite(value) then value = nil end -- "nan" and "inf" are ordinary text here
 			if value == nil then if text:lower() == "true" then value = true elseif text:lower() == "false" then value = false else value = text end end
 			node = values.node(value)
 		end

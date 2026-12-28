@@ -42,6 +42,15 @@ return function(env)
 		return historyIO(id, fsx.delete, THREAD_DIR .. "/" .. id .. ".json")
 	end
 
+	-- Retained tool results belong to the conversation and go when it does. The module
+	-- is loaded for this: a conversation from an earlier run can have results on disk
+	-- before any tool has run in this one.
+	local function forgetEvidence(session)
+		if not fsx.enabled then return end
+		local ok, why = pcall(function() env.require("runtime/evidence").clear(session) end)
+		if not ok then log.warn("session", "could not remove retained tool results", why) end
+	end
+
 	-- How long a pasted message may be before it stops being a message. A long script
 	-- pasted into the composer is reference material, not a request: sent whole it
 	-- drowns the turn, and the model's only use for it is file_read anyway. Over this
@@ -605,7 +614,7 @@ return function(env)
 			M.listChanged:fire()
 			task.spawn(function()
 				local ok, summary, reason = pcall(function()
-					local note, before, after, why = env.require("agent/loop").compact(session)
+					local note, _, _, why = env.require("agent/loop").compact(session)
 					return note, why
 				end)
 				running = math.max(0, running - 1)
@@ -691,11 +700,13 @@ return function(env)
 			session.turns = 0
 			session.toolEpoch = {}
 			session.abortFlag = false
-			session.title = "New chat"
+			-- The name described what was cleared, so the next message may set a new one.
+			session.title, session.named = "New chat", false
 			session.workflow = nil
 			session.goals = nil
 			-- The plan goes with the conversation it belonged to.
 			state.clearTodos(session)
+			forgetEvidence(session)
 			session.emit("cleared", {})
 			session.emit("status", { text = "Ready" })
 			M.persist(session)
@@ -824,6 +835,7 @@ return function(env)
 			session.ephemeral = value == true
 			if session.ephemeral and fsx.enabled then
 				deleteHistory(session.id)
+				forgetEvidence(session)
 			else
 				M.persist(session)
 			end
@@ -1093,8 +1105,7 @@ return function(env)
 		if subagents then subagents.stopAll(session) end
 		M.threads[id] = nil
 		if fsx.enabled then deleteHistory(id) end
-		local evidence = env.loadedModules and env.loadedModules["runtime/evidence"]
-		if evidence then pcall(evidence.clear, session) end
+		forgetEvidence(session)
 		if M.activeId == id then
 			local remaining = M.list()
 			M.activeId = remaining[1] and remaining[1].id or nil
@@ -1223,25 +1234,26 @@ return function(env)
 			end
 			return data
 		end
-		-- Keep only candidate metadata while finding the newest files; a host listing
-		-- is alphabetic, not ordered by conversation activity.
+		-- A host listing is alphabetic, not ordered by conversation activity, so every
+		-- file is read to find the newest. The decoded ones worth keeping are loaded
+		-- below as they are; the rest are released as soon as they fall off the end.
+		local slots = math.max(0, THREAD_LIMIT - #M.list())
 		for _, entry in ipairs(fsx.list(THREAD_DIR)) do
 			local data = readThread(entry)
 			if data and not M.threads[data.id] then
-				candidates[#candidates + 1] = { entry = entry, id = data.id, updatedAt = timestamp(data.updatedAt), pinned = metadata.restore(data.metadata).pinned }
+				candidates[#candidates + 1] = { data = data, id = data.id, updatedAt = timestamp(data.updatedAt), pinned = metadata.restore(data.metadata).pinned }
 				table.sort(candidates, function(a, b)
 					if a.pinned ~= b.pinned then return a.pinned end
 					if a.updatedAt ~= b.updatedAt then return a.updatedAt > b.updatedAt end
 					return a.id < b.id
 				end)
-				if #candidates > THREAD_LIMIT then table.remove(candidates) end
+				if #candidates > slots then table.remove(candidates) end
 			end
 		end
-		local slots = math.max(0, THREAD_LIMIT - #M.list())
-		for index = 1, math.min(slots, #candidates) do
-			local candidate = candidates[index]
-			local data = readThread(candidate.entry)
-			if data and data.id == candidate.id and not M.threads[data.id] then
+		for _, candidate in ipairs(candidates) do
+			local data = candidate.data
+			candidate.data = nil
+			if not M.threads[data.id] then
 				local options = data.policy or {}
 				options.id = data.id
 				options.title = type(data.title) == "string" and util.ellipsis(data.title, 60) or nil

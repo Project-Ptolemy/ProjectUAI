@@ -71,6 +71,7 @@ return function(env)
 		}
 		local calibration, promptEstimate, promptKey
 		local fragments = env.require("runtime/json_fragments").new()
+		local sameJson = env.require("runtime/json_fragments").same
 		ctx.fragments = fragments
 		local estimates, estimateMap, estimateTotal, estimateRoles = {}, {}, 0, {}
 		local function unchanged(entry, message)
@@ -224,6 +225,7 @@ return function(env)
 				-- see ctx.serialise -- so a reloaded conversation falls back to the
 				-- reconstructed form, which the API accepts.
 				raw = result.raw,
+				rawScope = result.rawScope,
 				geminiParts = result.geminiParts and util.deepCopy(result.geminiParts),
 				geminiScope = result.geminiScope,
 				responsesItems = result.responsesItems and util.deepCopy(result.responsesItems),
@@ -291,9 +293,17 @@ return function(env)
 			return history + overheadFor(record, history)
 		end
 
+		-- A turn sends the same tool definitions with every step.
+		local knownTools, knownToolTokens
+		local function estimateTools(tools)
+			if knownTools and sameJson(knownTools, tools) then return knownToolTokens end
+			knownTools, knownToolTokens = util.deepCopy(tools), usage.estimateText(util.encode(tools))
+			return knownToolTokens
+		end
+
 		function ctx.observeRequest(messages, tools, record)
 			local history = ctx.tokens()
-			local toolTokens = tools and #tools > 0 and usage.estimateText(util.encode(tools)) or 0
+			local toolTokens = tools and #tools > 0 and estimateTools(tools) or 0
 			promptEstimate = math.max(0, preparedEstimate(messages) + toolTokens - history)
 			promptKey = providerKey(record)
 			ctx.calibrated = calibration ~= nil and calibration.key == promptKey

@@ -67,7 +67,8 @@ for _, spec in ipairs({ { true, 844, 390 }, { true, 390, 844 }, { false, 1280, 7
 	app.app.chatPanel.view.refresh()
 	h.settle(0.5)
 	check(name .. "redrawing the conversation keeps one set of actions", count(h, "ContinueTurn", root) == 1)
-	check(name .. "the window opens below the platform's top buttons", root.AbsolutePosition.Y >= 48)
+	check(name .. "the window opens clear of the platform's top buttons", root.AbsolutePosition.Y >= 48
+		or root.AbsolutePosition.X >= app.env.require("ui/responsive").TOPBAR_BUTTONS - 16)
 	check(name .. "no asynchronous or property errors", #h.errors() == 0 and #h.instanceState.typeErrors == 0)
 	app.unload()
 end

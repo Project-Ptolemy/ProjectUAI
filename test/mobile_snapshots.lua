@@ -4,6 +4,13 @@
 -- lune run test/lune_runner.luau test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|failure|major-release]
 package.path = "test/?.lua;test/mock/?.lua;" .. package.path
 local envMock = require("env")
+-- The embedded icon files, as a host with getcustomasset shows them. Without it every
+-- picture falls back to the shapes the client draws from frames.
+local function newHost()
+	local h = envMock.new()
+	h.sandbox.getcustomasset = function(path) return "rbxasset://" .. path end
+	return h
+end
 local bundle, directory = arg[1] or "dist/uai.lua", arg[2] or "refer/mobile-20260921/current"
 local engine = type(jit) == "table" and "LuaJIT" or (_VERSION == "Luau" and "Lune" or (_VERSION or "Lua"))
 
@@ -65,7 +72,7 @@ end
 if arg[3] == "boot" then
 	for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 844, 390 }, { 1280, 720 } }) do
 		local width, height = size[1], size[2]
-		local h = envMock.new(); h.setViewport(width, height)
+		local h = newHost(); h.setViewport(width, height)
 		local app = assert(h.boot(bundle)); h.settle(2)
 		-- Preview time follows the virtual scheduler for elapsed/slow-state scenes.
 		h.sandbox.os = setmetatable({ clock = function() return h.sched.now end }, { __index = os })
@@ -90,7 +97,7 @@ end
 if arg[3] == "changelog" then
 	for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 1280, 720 } }) do
 		local width, height = size[1], size[2]
-		local h = envMock.new(); h.setViewport(width, height)
+		local h = newHost(); h.setViewport(width, height)
 		h.services.UserInputService.TouchEnabled = width < 600
 		local app = assert(h.boot(bundle))
 		app.config.set("ui.tutorial.seen", true, { quiet = true })
@@ -116,7 +123,7 @@ end
 if arg[3] == "failure" then
 	for _, size in ipairs({ { 390, 844 }, { 844, 390 }, { 1280, 720 } }) do
 		local width, height = size[1], size[2]
-		local h = envMock.new(); h.setViewport(width, height)
+		local h = newHost(); h.setViewport(width, height)
 		local input, touch = h.services.UserInputService, width < 900
 		input.TouchEnabled, input.MouseEnabled, input.KeyboardEnabled = touch, not touch, not touch
 		h.services.GuiService.GetGuiInset = function() return h.dt.Vector2.new(0, 48), h.dt.Vector2.new(0, 0) end
@@ -145,7 +152,7 @@ end
 if arg[3] == "conversations" then
 	for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 844, 390 }, { 1280, 720 } }) do
 		local width, height = size[1], size[2]
-		local h = envMock.new(); h.setViewport(width, height)
+		local h = newHost(); h.setViewport(width, height)
 		h.services.UserInputService.TouchEnabled = width < 900
 		local app = assert(h.boot(bundle))
 		app.config.set("ui.tutorial.seen", true, { quiet = true })
@@ -242,7 +249,7 @@ end
 		} }
 	for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 1280, 900 } }) do
 		local width, height = size[1], size[2]
-		local h = envMock.new(); h.setViewport(width, height)
+		local h = newHost(); h.setViewport(width, height)
 		local uis = h.services.UserInputService
 		uis.TouchEnabled, uis.MouseEnabled, uis.KeyboardEnabled = width < 600, width >= 600, width >= 600
 		local client = assert(h.boot(bundle))
@@ -353,7 +360,7 @@ end
 
 for _, size in ipairs({ { 844, 390 }, { 932, 430 }, { 1194, 834 }, { 390, 844 }, { 1280, 720, true }, { 1920, 1080, true } }) do
 	local width, height, desktop = size[1], size[2], size[3]
-	local h = envMock.new()
+	local h = newHost()
 	local uis = h.services.UserInputService
 	uis.TouchEnabled, uis.MouseEnabled, uis.KeyboardEnabled = not desktop, desktop == true, desktop == true
 	h.setViewport(width, height)

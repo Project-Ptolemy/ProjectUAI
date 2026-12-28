@@ -52,6 +52,20 @@ case("models documented to reject sampling omit ordinary preferences", function(
 	end
 end)
 
+case("Claude versions written with a dot follow the same rules as Anthropic's IDs", function()
+	local f = F.new(); local traits = f.env.require("provider/traits")
+	for _, version in ipairs({ "opus-4.6", "opus-4.7", "opus-4.8", "sonnet-4.6", "fable-5.1", "opus-5.5", "sonnet-5.5", "haiku-5.5", "opus-5.6", "sonnet-5.6", "fable-5.2" }) do
+		local dotted, plain = "anthropic/claude-" .. version, "claude-" .. version:gsub("%.", "-")
+		check(version .. " has an effort scale", #assert(traits.effortLevels(dotted)) == #traits.effortLevels(plain))
+		check(version .. " agrees on sampling, default and thinking", traits.allowsSampling(dotted) == traits.allowsSampling(plain)
+			and traits.defaultEffort(dotted) == traits.defaultEffort(plain) and traits.thinkingStyle(dotted) == "adaptive")
+	end
+	check("5.5 defaults", traits.defaultEffort("claude-opus-5-5") == "medium" and traits.defaultEffort("claude-sonnet-5-5") == "high"
+		and traits.defaultEffort("claude-haiku-5-5") == "medium" and not traits.allowsSampling("claude-haiku-5-5"))
+	check("Haiku 4.5 still takes a temperature", traits.allowsSampling("anthropic/claude-haiku-4.5") and not traits.effortLevels("anthropic/claude-haiku-4.5"))
+	f.close()
+end)
+
 case("explicit raw parameter overrides retain their existing precedence", function()
 	for _, style in ipairs({ "openai", "anthropic" }) do
 		local f, record = fixture(style)

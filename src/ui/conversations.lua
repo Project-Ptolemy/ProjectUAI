@@ -6,8 +6,67 @@ return function(env)
 	local theme = env.require("ui/theme")
 	local P = env.require("ui/primitives")
 	local overlay = env.require("ui/overlay")
+	local metadata = env.require("runtime/conversation_metadata")
 	local M = {}
 	function M.browse(app) return env.require("ui/conversation_browser").open(app) end
+
+	function M.rename(session)
+		return overlay.prompt({
+			title = "Rename this conversation",
+			description = "The transcript is untouched; only what the list calls it changes.",
+			placeholder = "a short title",
+			value = session.title,
+			confirmText = "Rename",
+			onConfirm = function(text)
+				local ok, why = session.rename(text)
+				if not ok then overlay.toast(tostring(why), "warn", 3) end
+			end,
+		})
+	end
+
+	-- Everything that can be done to one conversation, from wherever it is listed.
+	function M.menu(app, session, target)
+		local options = {
+			{ isHeader = true, title = session.title, subtitle = sessions.folderLabel(session) },
+			{ label = "Open", value = "open", icon = "arrowRight" },
+			{ label = session.metadata.pinned and "Unpin conversation" or "Pin conversation", value = "pin", icon = "pin" },
+			{ label = "Rename", value = "rename", icon = "pencil" },
+			{ label = "Move to folder", value = "move", icon = "folder" },
+			{ label = "Conversation details", value = "details", icon = "info" },
+			{ label = "Export Markdown", value = "export", icon = "download" },
+			{ divider = true },
+			{ label = "Delete", value = "delete", icon = "trash", tone = "bad" },
+		}
+		if metadata.waiting(session.metadata) ~= "" then
+			table.insert(options, 6, { label = "Mark read", value = "read", icon = "check" })
+		end
+		return overlay.menu({
+			target = target,
+			width = theme.size.menu,
+			options = options,
+			onSelect = function(value)
+				if value == "open" then app.openSession(session.id)
+				elseif value == "pin" then session.setPinned(not session.metadata.pinned)
+				elseif value == "read" then session.markRead(); session.persist()
+				elseif value == "details" then env.require("ui/conversation_details").open(session)
+				elseif value == "rename" then M.rename(session)
+				elseif value == "move" then app.moveConversation(session)
+				elseif value == "export" then app.exportConversation(session)
+				elseif value == "delete" then
+					overlay.confirm({
+						title = "Delete this conversation?",
+						description = "The transcript and its file are both removed. This cannot be undone.",
+						confirmText = "Delete",
+						danger = true,
+						onConfirm = function()
+							sessions.remove(session.id)
+							app.openSession(sessions.current().id)
+						end,
+					})
+				end
+			end,
+		})
+	end
 
 	local function errorLabel(parent, order)
 		return P.text(parent, { name = "FolderError", text = "", role = "small", wrap = true,

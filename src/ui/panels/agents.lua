@@ -68,7 +68,7 @@ return function(env)
 			local calls, finished = counts(record)
 			local pending = calls - finished
 			if pending > 1 then return tostring(pending) .. " tool calls in progress" end
-			if pending > 0 and record.currentTool then return "Running " .. record.currentTool end
+			if pending > 0 and record.currentTool then return env.require("runtime/tool_labels").describe(record.currentTool).active end
 			if pending > 0 then return "A tool call is still in progress" end
 			if record.preview and record.preview.text ~= "" then return "Writing a response" end
 			if record.preview and record.preview.reasoning ~= "" then return "Reasoning" end
@@ -83,7 +83,6 @@ return function(env)
 		})
 
 		page.header(scroll.instance, {
-			title = "Subagents",
 			caption = "Delegated work in this session. Open Details for progress, reports and follow-ups.",
 			layoutOrder = 1,
 		})
@@ -429,7 +428,8 @@ return function(env)
 			end
 			if #records == 0 and not emptyState then
 				emptyState = page.empty(list, {
-					text = "Nothing is delegated right now. Subagents appear here while they run, and their reports stay when they finish.",
+					icon = "bot", title = "Nothing is delegated right now",
+					text = "Subagents appear here while they run, and their reports stay when they finish.",
 					layoutOrder = 1,
 				})
 			elseif #records > 0 and emptyState then
@@ -447,7 +447,7 @@ return function(env)
 		P.text(limits, {
 			name = "LimitsTitle",
 			text = "Limits",
-			role = "label",
+			role = "bodyStrong",
 			color = theme.color.text,
 			layoutOrder = 1,
 		})
@@ -531,7 +531,7 @@ return function(env)
 		P.text(presets, {
 			name = "PresetsTitle",
 			text = "What a subagent is given",
-			role = "label",
+			role = "bodyStrong",
 			color = theme.color.text,
 			layoutOrder = 1,
 		})

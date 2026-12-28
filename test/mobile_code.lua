@@ -47,7 +47,7 @@ for _, dimensions in ipairs({ { 320, 100 }, { 844, 100 }, { 320, 500 }, { 844, 2
 			check(name .. " is visible at the compact control size", visible(button, panel.root) and button.AbsoluteSize.X >= target and button.AbsoluteSize.Y >= target)
 		end
 		check("no alternate mobile navigation is built", f.h.byName("MobileCodeNavigation", panel.root) == nil and f.h.byName("CodeDestinationPicker", panel.root) == nil)
-		check("the source keeps useful vertical space", editor.root.AbsoluteSize.Y >= math.max(target * 3, dimensions[2] - 100))
+		check("the source keeps useful vertical space", editor.root.AbsoluteSize.Y >= math.max(target * 3, dimensions[2] - 118))
 		if dimensions[2] == 100 then
 			local scroll = panel.surfaceScroll
 			check("the full original workspace scrolls in keyboard-height space", scroll.ScrollingEnabled and scroll.CanvasSize.Y.Offset > scroll.AbsoluteSize.Y)

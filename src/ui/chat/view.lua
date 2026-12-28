@@ -104,6 +104,13 @@ return function(env)
 			end
 			handle.setText(table.concat(text, "\n\n"), truncated)
 		end
+		local function dropWelcome()
+			local card = view.welcomeCard
+			if not card then return end
+			view.welcomeCard = nil
+			pcall(function() card:Destroy() end)
+			if props.onHome then props.onHome(nil) end
+		end
 		-- Tracking is local to this view. No shared renderer or other chat is mutated.
 		local builders = message
 		local message = {}
@@ -384,7 +391,16 @@ return function(env)
 			return options
 		end
 
+		local closeRun
+		-- A reply in the middle of a turn, such as the text before a question, ends the
+		-- block above it. Later work starts a new block below, so the conversation reads
+		-- in the order it happened and two replies never end up next to each other.
 		local function openRun()
+			local answeredAt = view.run and view.run.answeredAt
+			if answeredAt then
+				closeRun(answeredAt)
+				if view.turnAt then view.turnAt = answeredAt end
+			end
 			if not view.run then
 				view.run = message.toolRun(scroll.instance, nextOrder(), view.turnAt or (view.renderingEvent and view.renderingEvent.at), activityOptions)
 			end
@@ -398,7 +414,7 @@ return function(env)
 			return false
 		end
 
-		local function closeRun(at, stopped)
+		function closeRun(at, stopped)
 			local run = view.run
 			view.run = nil
 			if not run then return end
@@ -500,15 +516,19 @@ return function(env)
 			follow()
 		end
 
+		local function showWelcome()
+			local dock = props.homeDock and props.homeDock() or nil
+			props.dock = dock
+			view.welcomeCard = env.require("ui/panels/home").card(scroll.instance, nextOrder(), props)
+			if props.onHome then props.onHome(view.welcomeCard, dock ~= nil) end
+		end
+
 		function view.empty()
 			view.generation = view.generation + 1
 			if view.replay then view.replay.events, view.replay.pending = {}, {} end
 			view.replaying, view.replay = false, nil
 			clearPreview()
-			if view.welcomeCard then
-				pcall(function() view.welcomeCard:Destroy() end)
-				view.welcomeCard = nil
-			end
+			dropWelcome()
 			scroll.clear()
 			view.order = 0
 			view.lastRenderedId = 0
@@ -537,11 +557,8 @@ return function(env)
 		-- stays beside the composer, where it remains visible after messages exist.
 		function view.greeting()
 			if destroyed or not visible then return end
-			if view.welcomeCard then
-				pcall(function() view.welcomeCard:Destroy() end)
-				view.welcomeCard = nil
-			end
-			view.welcomeCard = env.require("ui/panels/home").card(scroll.instance, nextOrder(), props)
+			dropWelcome()
+			showWelcome()
 			move(0)
 		end
 
@@ -679,6 +696,10 @@ return function(env)
 		function view.render(event)
 			if destroyed or not visible then return end
 			view.renderingEvent = event
+			-- Home gives way to whatever the conversation says first. A reply can come
+			-- before any prompt, and would otherwise share Home's short strip.
+			if view.welcomeCard and (event.kind == "assistant:text" or event.kind == "assistant:preview")
+				and util.trim(event.text or event.reasoning or "") ~= "" then dropWelcome() end
 			if (event.kind == "user" or event.kind == "turn:start") and newest(event) then clearRecovery(); clearSuggestions() end
 			if event.kind == "user" then
 				clearPreview()
@@ -686,8 +707,7 @@ return function(env)
 				closeRun(event.at)
 				view.turnAt = view.turnAt and event.queued == true and (event.at or clock.ms()) or nil
 				if view.welcomeCard then
-					pcall(function() view.welcomeCard:Destroy() end)
-					view.welcomeCard = nil
+					dropWelcome()
 				end
 				view.agentHandle = nil
 				clearUnreadMark()
@@ -763,6 +783,9 @@ return function(env)
 						view.agentHandle = message.agent(scroll.instance, event.text, nextOrder(), view.model, arriving())
 						view.agentHandle.setRequestMetrics(event.outputTokens, event.requestMs)
 					end
+					if event.intermediate ~= true and event.final ~= true and view.run then
+						view.run.answeredAt = event.at or clock.ms()
+					end
 					if event.intermediate ~= true and view.agentHandle.setEvent then view.agentHandle.setEvent(event.transcriptId) end
 					if event.intermediate ~= true and not view.replaying and not view.pinned then
 						if unread == 0 and view.agentHandle then markUnread(view.agentHandle) end
@@ -794,13 +817,13 @@ return function(env)
 				if handle then
 					handle.finish(event)
 					track(handle, event)
-					if handle.run then handle.run.closed(not failed, handle) end
+					if handle.run then handle.run.closed(not failed) end
 					view.tools[event.id] = nil
 				else
 					local run = openRun()
 					handle = message.toolCall(run.rows, { name = event.name, arguments = "" }, run.slot(), activityOptions)
 					handle.run = run
-					run.opened(event); handle.finish(event); track(handle, event); run.closed(not failed, handle)
+					run.opened(event); handle.finish(event); track(handle, event); run.closed(not failed)
 				end
 				if failed and not view.replaying and not view.pinned then unreadFailures = unreadFailures + 1 end
 				follow()

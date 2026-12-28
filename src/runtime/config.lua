@@ -28,6 +28,8 @@ return function(env)
 			seasonalThemes = true,
 			seasonalEffects = true,
 			layout = "auto",
+			-- Phones and tablets only: a 1:1 window in place of the large one.
+			squareWindow = false,
 			panel = "chat",
 			fontScale = 1,
 			showReasoning = true,
@@ -49,7 +51,7 @@ return function(env)
 			interfaceFont = "builder",
 			codeFont = "code",
 			codeTheme = "dark",
-			transcriptWidth = "wide",
+			transcriptWidth = "medium",
 			-- The sidebar, the home card and the range the card opens on. Remembered
 			-- because each is a place the user put something.
 			sidebarCollapsed = false,

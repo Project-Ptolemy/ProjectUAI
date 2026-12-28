@@ -40,7 +40,10 @@ return function(env)
 		end
 		tool.risk = tool.risk or "write"
 		tool.group = tool.group or "misc"
+		-- Without a declaration there is nothing to say an argument is wrong by.
+		tool.schemaless = tool.parameters == nil or tool.schemaless
 		tool.parameters = tool.parameters or { type = "object", properties = util.emptyObject(), required = {} }
+		env.require("agent/tool_vocabulary").describe(tool.parameters)
 		M.tools[tool.name] = tool
 		sequence = sequence + 1
 		registrations[tool.name] = sequence
@@ -204,7 +207,7 @@ return function(env)
 		for key, value in pairs(node) do
 			if type(value) ~= "table" or util.isEmptyObject(value) then
 				out[key] = value
-			elseif util.count(value) == 0 and not SCHEMA_ARRAYS[key] then
+			elseif next(value) == nil and not SCHEMA_ARRAYS[key] then
 				out[key] = util.emptyObject()
 			else
 				out[key] = normaliseSchema(value, depth)
@@ -226,7 +229,7 @@ return function(env)
 		if opts.profile and opts.profile ~= "all" then
 			profile = env.require("agent/tool_profiles").get(opts.profile)
 		end
-		local out = {}
+		local out, verdict, disabled = {}, permissions.checker(), disabledGroups()
 		for _, name in ipairs(M.order) do
 			local tool = M.tools[name]
 			local allow = true
@@ -236,8 +239,8 @@ return function(env)
 			local toolbox = name == "tool_search"
 			if profile and not toolbox and not profile.tools[name] and not profile.groups[tool.group] then allow = false end
 			if M.missingCapability(tool) then allow = false end
-			if permissions.check(tool) == "deny" then allow = false end
-			if not M.groupEnabled(tool.group) then allow = false end
+			if verdict(tool) == "deny" then allow = false end
+			if disabled[tostring(tool.group)] == true then allow = false end
 			if opts.only and not opts.only[name] then allow = false end
 			-- A tool that must not exist for this conversation at all -- ask_user in a
 			-- subagent, which has no user to ask. Omission rather than refusal: a model
@@ -341,6 +344,22 @@ return function(env)
 		return message .. " No tools are available in this conversation."
 	end
 
+	-- A tool may state its own timeout, as a number or as a function of its arguments --
+	-- dispatch_agent computes one from the subagent budget, which is a setting and
+	-- so cannot be a constant on the definition.
+	function M.timeoutFor(tool, args, ctx)
+		local timeout = tool.timeout
+		if type(timeout) == "function" then
+			local ok, value = pcall(timeout, args, ctx)
+			timeout = ok and tonumber(value) or nil
+		end
+		local function valid(value)
+			value = tonumber(value)
+			return value and value > 0 and value < math.huge and value or nil
+		end
+		return valid(timeout) or valid(config.get("agent.toolTimeout", 25)) or 25
+	end
+
 	-- One call. Always returns a result table; never raises.
 	local function dispatch(call, ctx)
 		local fn = call["function"] or {}
@@ -434,10 +453,11 @@ return function(env)
 		end
 		if repairNote then log.debug("tools", name .. ": " .. repairNote) end
 
-		local coerced, errors = schema.validate(tool.parameters, args)
+		local coerced, errors, _, unknown = schema.validate(tool.parameters, args)
+		local stray = not tool.schemaless and schema.unknownNote(tool.parameters, unknown) or nil
 		if #errors > 0 then
 			result.text = string.format("%s was called with invalid arguments: %s",
-				name, table.concat(errors, "; "))
+				name, table.concat(errors, "; ")) .. (stray and (". " .. stray) or "")
 			result.error = "invalid arguments"
 			result.args = coerced
 			result.ms = clock.since(started)
@@ -499,19 +519,7 @@ return function(env)
 			return result
 		end
 
-		-- A tool may state its own timeout, as a number or as a function of nothing --
-		-- dispatch_agent computes one from the subagent budget, which is a setting and
-		-- so cannot be a constant on the definition.
-		local timeout = tool.timeout
-		if type(timeout) == "function" then
-			local okTimeout, value = pcall(timeout, coerced, ctx)
-			timeout = okTimeout and tonumber(value) or nil
-		end
-		local function validTimeout(value)
-			value = tonumber(value)
-			return value and value > 0 and value < math.huge and value or nil
-		end
-		timeout = validTimeout(timeout) or validTimeout(config.get("agent.toolTimeout", 25)) or 25
+		local timeout = M.timeoutFor(tool, coerced, ctx)
 		if blocked() then return result end
 
 		-- The call's id travels with the context so a tool that emits events of its own
@@ -614,6 +622,12 @@ return function(env)
 		local modelOk, modelText = pcall(formatter.render, text, after.data, cap, tool.group, readerAvailable, referenceAllowed)
 		if modelOk then result.modelText = modelText
 		else result.modelText = "Structured tool result could not be formatted. Narrow the original query; the original receipt remains in the UI." end
+		-- After the cap, so a long result cannot push the correction out.
+		if stray then
+			-- modelText is absent when the model reads the same text as the user.
+			if result.modelText then result.modelText = result.modelText .. "\n" .. stray end
+			result.text = result.text .. "\n" .. stray
+		end
 		result.ms = clock.since(started)
 		if ctx and ctx.session and ctx.session.id then
 			local okEvidence, evidence = pcall(env.require, "runtime/evidence")

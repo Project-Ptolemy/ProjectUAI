@@ -45,13 +45,15 @@ return function(env)
 	local function skipExpression(code, at)
 		local depth = 1
 		while at <= #code do
+			at = code:find("['\"`{}%-%[]", at)
+			if not at then return #code + 1 end
 			local char = code:sub(at, at)
 			if char == "'" or char == '"' or char == "`" then
 				at = skipQuoted(code, at)
 			elseif code:sub(at, at + 1) == "--" then
 				at = skipComment(code, at)
-			elseif char == "[" and skipLong(code, at) then
-				at = skipLong(code, at)
+			elseif char == "[" then
+				at = skipLong(code, at) or at + 1
 			elseif char == "{" then
 				depth = depth + 1
 				at = at + 1
@@ -67,17 +69,18 @@ return function(env)
 	end
 	function skipQuoted(code, at)
 		local quote = code:sub(at, at)
+		local stops = quote == "`" and "[\\`{]" or "[\\" .. quote .. "]"
 		at = at + 1
 		while at <= #code do
+			at = code:find(stops, at)
+			if not at then return #code + 1 end
 			local char = code:sub(at, at)
 			if char == "\\" then
 				at = at + 2
 			elseif char == quote then
 				return at + 1
-			elseif quote == "`" and char == "{" then
-				at = skipExpression(code, at + 1)
 			else
-				at = at + 1
+				at = skipExpression(code, at + 1)
 			end
 		end
 		return at
@@ -88,13 +91,17 @@ return function(env)
 		while code:find(name, 1, true) do name = name .. "_" end
 		local parts, at, copied = {}, 1, 1
 		while at <= #code do
+			-- Jump straight to the next character that can start a word, string or
+			-- comment instead of testing every byte of the source.
+			at = code:find("[%a_'\"`%-%[]", at)
+			if not at then break end
 			local char = code:sub(at, at)
 			if char == "'" or char == '"' or char == "`" then
 				at = skipQuoted(code, at)
 			elseif code:sub(at, at + 1) == "--" then
 				at = skipComment(code, at)
-			elseif char == "[" and skipLong(code, at) then
-				at = skipLong(code, at)
+			elseif char == "[" then
+				at = skipLong(code, at) or at + 1
 			elseif char:match("[%a_]") then
 				local _, last = code:find("^[%w_]+", at)
 				local word = code:sub(at, last)

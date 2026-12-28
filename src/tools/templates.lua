@@ -152,7 +152,7 @@ return "Fired " .. count .. " times."
 			params = {
 				REMOTE = "Luau expression for the RemoteEvent, e.g. game:GetService(\"ReplicatedStorage\").Remotes.Purchase",
 				ACTION = "String, number or boolean to send each time. Strings are quoted as data.",
-				SECONDS = "How long to keep firing, in seconds",
+				SECONDS = "How long to keep firing, in seconds, up to 55",
 			},
 			literals = { ACTION = true },
 			types = { REMOTE = "string", SECONDS = "number" },
@@ -182,6 +182,16 @@ return HttpService:JSONEncode(data)
 			if t.id == id then return t end
 		end
 		return nil
+	end
+
+	-- A timed template needs a deadline longer than the time it was asked to run.
+	local LONGEST_RUN = 55
+	local function deadline(args)
+		if args.timeout ~= nil then return args.timeout end
+		local values = type(args.values) == "table" and args.values or {}
+		local seconds = util.trim(tostring(args.id or "")) == "remote_spam" and values.SECONDS
+		if type(seconds) ~= "number" or seconds <= 5 or seconds > LONGEST_RUN then return nil end
+		return math.ceil(seconds) + 5
 	end
 
 	return {
@@ -236,7 +246,7 @@ return HttpService:JSONEncode(data)
 			name = "template_run",
 			risk = "danger",
 			needs = { "exec" },
-			timeout = function(args) return env.require("tools/execution").timeout(args) + 5 end,
+			timeout = function(args) return env.require("tools/execution").timeout({ timeout = deadline(args or {}) }) + 5 end,
 			description = "Run a script template by id with the given values. The expanded code appears in the permission prompt before it runs -- what you approve is what runs, because placeholders are filled before the permission decision, not after.",
 			parameters = {
 				type = "object",
@@ -246,7 +256,7 @@ return HttpService:JSONEncode(data)
 						type = "object",
 						description = "The template's values. Keys are the parameter names template_list showed.",
 					},
-					timeout = { type = "number", minimum = 1, maximum = 60, description = "Shared managed execution deadline, default 10 seconds." },
+					timeout = { type = "number", minimum = 1, maximum = 60, description = "Shared managed execution deadline. Default 10 seconds, or 5 more than a timed template's SECONDS." },
 				},
 				required = { "id" },
 			},
@@ -258,7 +268,9 @@ return HttpService:JSONEncode(data)
 					if not t.params[key] then return H.fail("unknown template parameter: " .. tostring(key)) end
 					if t.types and t.types[key] and type(value) ~= t.types[key] then return H.fail(key .. " must be a " .. t.types[key]) end
 				end
-				if t.id == "remote_spam" and type(values.SECONDS) == "number" and (values.SECONDS <= 0 or values.SECONDS > 60) then return H.fail("SECONDS must be greater than zero and at most 60") end
+				if t.id == "remote_spam" and type(values.SECONDS) == "number" and (values.SECONDS <= 0 or values.SECONDS > LONGEST_RUN) then
+					return H.fail("SECONDS must be greater than zero and at most " .. LONGEST_RUN)
+				end
 				local final = {}
 				for key, pattern in pairs(t.arguments) do
 					if type(pattern) == "string" and pattern:find("{", 1, true) then
@@ -269,7 +281,7 @@ return HttpService:JSONEncode(data)
 						final[key] = pattern
 					end
 				end
-				if args.timeout ~= nil then final.timeout = args.timeout end
+				final.timeout = deadline(args)
 				local call = {
 					id = "template:" .. t.id,
 					["function"] = { name = t.tool, arguments = util.encode(final) },

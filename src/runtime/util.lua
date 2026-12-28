@@ -6,7 +6,11 @@ return function(env)
 	-- Strings ---------------------------------------------------------------
 
 	function M.trim(text)
-		return (tostring(text or ""):match("^%s*(.-)%s*$"))
+		text = tostring(text or "")
+		-- Finds each end directly. The usual `^%s*(.-)%s*$` retries the end at every
+		-- character, and a long run of spaces inside a file or a reply froze the client.
+		local first = text:find("%S")
+		return first and text:match(".*%S", first) or ""
 	end
 
 	function M.startsWith(text, prefix)
@@ -21,6 +25,59 @@ return function(env)
 	-- classic source of "why does searching for a dot match everything".
 	function M.escapePattern(text)
 		return (tostring(text):gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%1"))
+	end
+
+	-- A Lua pattern for text that was lowercased first. Lowering the whole pattern
+	-- would turn a class into its opposite: "%S" into "%s".
+	function M.lowerPattern(pattern)
+		return (tostring(pattern):gsub("(%%?)(.)", function(escape, char)
+			if escape == "" then return char:lower() end
+			return escape .. (char == "u" and "a" or char == "U" and "A" or char)
+		end))
+	end
+
+	-- Whether Lua can run this pattern. Matching it against an empty string is not
+	-- enough: "a[" fails only once the text contains an "a".
+	function M.validPattern(pattern)
+		local at, open, captures = pattern:sub(1, 1) == "^" and 2 or 1, {}, {}
+		local function class()
+			at = at + 1
+			if pattern:sub(at, at) == "^" then at = at + 1 end
+			repeat
+				if at > #pattern then return false end
+				at = at + (pattern:sub(at, at) == "%" and 2 or 1)
+			until pattern:sub(at, at) == "]"
+			at = at + 1
+			return true
+		end
+		while at <= #pattern do
+			local char, after = pattern:sub(at, at), pattern:sub(at + 1, at + 1)
+			if char == "%" then
+				if after == "" then return false
+				elseif after == "b" then
+					if at + 3 > #pattern then return false end
+					at = at + 4
+				elseif after == "f" then
+					at = at + 2
+					if pattern:sub(at, at) ~= "[" or not class() then return false end
+				elseif after:find("%d") then
+					if captures[tonumber(after)] ~= true then return false end
+					at = at + 2
+				else at = at + 2 end
+			elseif char == "[" then
+				if not class() then return false end
+			elseif char == "(" then
+				if #captures >= 32 then return false end
+				captures[#captures + 1] = false
+				open[#open + 1] = #captures
+				at = at + 1
+			elseif char == ")" then
+				if #open == 0 then return false end
+				captures[table.remove(open)] = true
+				at = at + 1
+			else at = at + 1 end
+		end
+		return #open == 0
 	end
 
 	function M.split(text, separator)
@@ -39,9 +96,9 @@ return function(env)
 
 	-- UTF-8 -----------------------------------------------------------------
 
-	-- Written by hand rather than against the `utf8` library, which is a 5.3 addition:
-	-- the client has it, the LuaJIT the test suite runs under does not, and a helper
-	-- this far down the tree has to work in both.
+	-- Written by hand because the LuaJIT the test suite runs under has no `utf8` library,
+	-- and a helper this far down the tree has to work in both. The client's own library
+	-- only speeds up the valid case (`nativeLength` below).
 	--
 	-- Why any of this exists: HttpService:JSONEncode raises "Can't convert to JSON" the
 	-- moment a single string anywhere in the payload is not valid UTF-8. It is a C
@@ -58,20 +115,22 @@ return function(env)
 	-- Retain bounded repair outcomes so long Unicode strings are not rescanned
 	-- for each wrapper, state pulse, retry and save. Small identity/key strings
 	-- never enter this cache; both original and changed bytes count toward it.
-	local TEXT_CACHE_BYTES, TEXT_CACHE_ITEMS, TEXT_CACHE_MIN = 4 * 1024 * 1024, 256, 256
-	local textCache, textCacheOrder, textCacheBytes = {}, {}, 0
+	-- Two generations hold them: a conversation longer than either one still hits
+	-- every time, where evicting the oldest entry would always miss the next string.
+	local TEXT_CACHE_BYTES, TEXT_CACHE_ITEMS, TEXT_CACHE_MIN = 2 * 1024 * 1024, 1024, 256
+	local textCache, textCacheOld, textCacheCount, textCacheBytes = {}, {}, 0, 0
+	local function remember(source, entry)
+		if textCacheCount >= TEXT_CACHE_ITEMS or textCacheBytes + entry.bytes > TEXT_CACHE_BYTES then
+			textCacheOld, textCache, textCacheCount, textCacheBytes = textCache, {}, 0, 0
+		end
+		textCache[source] = entry
+		textCacheCount, textCacheBytes = textCacheCount + 1, textCacheBytes + entry.bytes
+	end
 	local function cacheText(source, text, changed)
 		local bytes = #source + (changed and #text or 0)
-		if #source < TEXT_CACHE_MIN or bytes > TEXT_CACHE_BYTES / 2 then return text, changed end
-		while #textCacheOrder >= TEXT_CACHE_ITEMS or textCacheBytes + bytes > TEXT_CACHE_BYTES do
-			local key = table.remove(textCacheOrder, 1)
-			local entry = textCache[key]
-			textCache[key] = nil
-			textCacheBytes = textCacheBytes - entry.bytes
+		if #source >= TEXT_CACHE_MIN and bytes <= TEXT_CACHE_BYTES then
+			remember(source, { text = text, changed = changed, bytes = bytes })
 		end
-		textCache[source] = { text = text, changed = changed, bytes = bytes }
-		textCacheOrder[#textCacheOrder + 1] = source
-		textCacheBytes = textCacheBytes + bytes
 		return text, changed
 	end
 
@@ -113,8 +172,23 @@ return function(env)
 		return width
 	end
 
+	-- Luau's own scanner is many times faster, and it answers for the valid case. It is
+	-- used only after it has refused what this module refuses: a stray continuation, an
+	-- overlong form, a surrogate, a cut character and a codepoint past U+10FFFF.
+	local nativeLength = type(utf8) == "table" and type(utf8.len) == "function" and utf8.len or nil
+	if nativeLength then
+		local ok, strict = pcall(function()
+			for _, bad in ipairs({ "a\128", "\192\128", "\224\128\128", "\237\160\128", "\226\130", "\244\144\128\128", "\255" }) do
+				if nativeLength(bad) then return false end
+			end
+			return nativeLength("") == 0 and nativeLength("a\226\130\172\240\159\152\128") == 3
+		end)
+		if not ok or not strict then nativeLength = nil end
+	end
+
 	function M.validUtf8(text)
 		text = tostring(text or "")
+		if nativeLength and nativeLength(text) then return true end
 		local size = #text
 		-- The native pattern scan skips ordinary source/prose runs in one call.
 		local index = text:find("[\128-\255]")
@@ -131,7 +205,12 @@ return function(env)
 	function M.sanitise(text)
 		text = tostring(text or "")
 		local cached = textCache[text]
+		if not cached then
+			cached = textCacheOld[text]
+			if cached then remember(text, cached) end
+		end
 		if cached then return cached.text, cached.changed end
+		if nativeLength and nativeLength(text) then return cacheText(text, text, false) end
 		local size = #text
 		local index = text:find("[\128-\255]")
 		local start = 1
@@ -151,7 +230,21 @@ return function(env)
 		return cacheText(text, table.concat(out), true)
 	end
 	function M.clearTextCache()
-		textCache, textCacheOrder, textCacheBytes = {}, {}, 0
+		textCache, textCacheOld, textCacheCount, textCacheBytes = {}, {}, 0, 0
+	end
+
+	-- 32-bit DJB2, continued from `value` when given. Four bytes fit in a double
+	-- between reductions, so a large source costs a quarter of the steps.
+	function M.checksum(text, value)
+		value = value or 5381
+		local size = #text
+		local whole = size - size % 4
+		for index = 1, whole, 4 do
+			local a, b, c, d = text:byte(index, index + 3)
+			value = (value * 1185921 + a * 35937 + b * 1089 + c * 33 + d) % 4294967296
+		end
+		for index = whole + 1, size do value = (value * 33 + text:byte(index)) % 4294967296 end
+		return value
 	end
 
 	-- The largest cut point at or below `index` that does not land inside a character.
@@ -221,7 +314,13 @@ return function(env)
 	end
 
 	function M.pluralise(count, word)
-		return tostring(count) .. " " .. word .. (count == 1 and "" or "s")
+		local many = word
+		if count ~= 1 then
+			if word:match("child$") then many = word .. "ren"
+			elseif word:match("[^aeiou]y$") then many = word:sub(1, -2) .. "ies"
+			else many = word .. "s" end
+		end
+		return tostring(count) .. " " .. many
 	end
 
 	function M.urlEncode(text)
@@ -265,22 +364,25 @@ return function(env)
 			0x80 + (code % 0x40))
 	end
 
+	local ENTITIES = { nbsp = " ", lt = "<", gt = ">", quot = '"', apos = "'", ndash = 0x2013, mdash = 0x2014,
+		lsquo = 0x2018, rsquo = 0x2019, ldquo = 0x201C, rdquo = 0x201D, bull = 0x2022, hellip = 0x2026,
+		middot = 0xB7, copy = 0xA9, reg = 0xAE, trade = 0x2122, times = 0xD7, deg = 0xB0, laquo = 0xAB, raquo = 0xBB,
+		rarr = 0x2192, larr = 0x2190 }
 	function M.htmlEntities(text)
 		return (tostring(text)
-			:gsub("&nbsp;", " ")
-			:gsub("&amp;", "&")
-			:gsub("&lt;", "<")
-			:gsub("&gt;", ">")
-			:gsub("&quot;", '"')
-			:gsub("&#x27;", "'")
-			:gsub("&#39;", "'")
+			:gsub("&(%a+);", function(name)
+				local value = ENTITIES[name]
+				return type(value) == "number" and M.utf8Char(value) or value
+			end)
 			-- Both numeric forms, encoded properly. This was `string.char(code)` under a
 			-- `code < 256` guard, which is exactly backwards: 128..255 became a single
 			-- raw byte -- never valid UTF-8 on its own, and `&#160;` alone was enough to
 			-- take down every subsequent request in the conversation -- while anything
 			-- above 255, such as a curly apostrophe, was silently deleted.
 			:gsub("&#x(%x+);", function(hex) return M.utf8Char(tonumber(hex, 16)) end)
-			:gsub("&#(%d+);", function(digits) return M.utf8Char(tonumber(digits)) end))
+			:gsub("&#(%d+);", function(digits) return M.utf8Char(tonumber(digits)) end)
+			-- Last, or a page explaining "&amp;lt;" would lose what it is explaining.
+			:gsub("&amp;", "&"))
 	end
 
 	-- Tables ----------------------------------------------------------------
@@ -398,7 +500,15 @@ return function(env)
 		return from + (to - from) * alpha
 	end
 
+	-- A provider or a saved file can supply NaN or an infinity, and "%d" raises on both.
+	local function finite(value)
+		local number = tonumber(value) or 0
+		if number ~= number or number == math.huge or number == -math.huge then return 0 end
+		return number
+	end
+
 	function M.formatNumber(value)
+		value = finite(value)
 		local text = string.format("%d", math.floor(value))
 		local sign, digits = text:match("^(%-?)(%d+)$")
 		local grouped = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
@@ -410,7 +520,7 @@ return function(env)
 	-- as thirteen characters of digits is a number nobody parses at a glance, and it
 	-- is what a fixed-width tile has to fit.
 	function M.formatCompact(value)
-		local number = tonumber(value) or 0
+		local number = finite(value)
 		local sign = ""
 		if number < 0 then
 			sign = "-"
@@ -419,10 +529,11 @@ return function(env)
 		local function trim(text)
 			return (text:gsub("%.0$", ""))
 		end
-		if number >= 1000000000 then
+		-- The thresholds sit at the value that rounds up, so 999,960 is "1M", not "1000K".
+		if number >= 999950000 then
 			return sign .. trim(string.format("%.1f", number / 1000000000)) .. "B"
 		end
-		if number >= 1000000 then
+		if number >= 999950 then
 			return sign .. trim(string.format("%.1f", number / 1000000)) .. "M"
 		end
 		if number >= 10000 then
@@ -432,8 +543,10 @@ return function(env)
 	end
 
 	function M.formatDuration(ms)
+		ms = math.max(0, finite(ms))
 		if ms < 1000 then return string.format("%dms", math.floor(ms)) end
-		if ms < 60000 then return string.format("%.1fs", ms / 1000) end
+		if ms < 59950 then return string.format("%.1fs", ms / 1000) end
+		ms = math.max(ms, 60000)
 		return string.format("%dm %ds", math.floor(ms / 60000), math.floor((ms % 60000) / 1000))
 	end
 
@@ -537,10 +650,24 @@ return function(env)
 		return result
 	end
 
+	-- Settings are read by dotted path on every loop step and most redraws, nearly
+	-- always with the same few hundred names, so each is split once.
+	local paths, pathCount = {}, 0
+	local function pathParts(path)
+		local parts = paths[path]
+		if parts then return parts end
+		parts = M.split(path, ".")
+		if type(path) == "string" then
+			if pathCount >= 1024 then paths, pathCount = {}, 0 end
+			paths[path], pathCount = parts, pathCount + 1
+		end
+		return parts
+	end
+
 	-- Best-effort read of a value at a dotted path: get(cfg, "ui.window.width").
 	function M.get(source, path, fallback)
 		local node = source
-		for _, part in ipairs(M.split(path, ".")) do
+		for _, part in ipairs(pathParts(path)) do
 			if type(node) ~= "table" then return fallback end
 			node = node[part]
 		end
@@ -549,7 +676,7 @@ return function(env)
 	end
 
 	function M.set(source, path, value)
-		local parts = M.split(path, ".")
+		local parts = pathParts(path)
 		local node = source
 		for index = 1, #parts - 1 do
 			local key = parts[index]

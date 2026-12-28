@@ -29,7 +29,7 @@ return function(env)
 		end
 		local modal = overlay.modal({ title = "Up next", width = theme.size.modalWide,
 			description = "Follow-ups run in this order after the current response or tool batch. Your draft stays in the composer, and the active turn is never interrupted.",
-			scroll = true, onClose = cleanup })
+			scroll = true, fitContent = true, onClose = cleanup })
 		if not modal then return end
 		opened = modal
 		modal.card.Name = "MessageQueue"
@@ -46,12 +46,11 @@ return function(env)
 		local rows = P.column(modal.content, { name = "QueuedItems", auto = "Y", gap = theme.space.sm,
 			size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
 
-		-- Shown instead of the list when nothing is waiting. The line above says that it
-		-- is empty; this says how something gets here.
-		local empty = P.column(modal.content, { name = "QueueEmpty", size = UDim2.new(1, 0, 0, 0),
-			auto = "Y", layoutOrder = 3, visible = false })
-		P.text(empty, { text = "Send a follow-up while UAI is working and it will wait here, in order.",
-			role = "small", color = theme.color.textSecondary, auto = "Y", wrap = true, layoutOrder = 1 })
+		-- Shown instead of the list when nothing is waiting: that, and how something gets
+		-- here.
+		local empty = env.require("ui/panels/page").empty(modal.content, { name = "QueueEmpty", icon = "list", title = "Nothing is waiting",
+			text = "Send a follow-up while UAI is working and it will wait here, in order.", layoutOrder = 3 })
+		empty.Visible = false
 
 		local resume = P.button(modal.footer, { name = "ResumeQueue", text = "Resume queued", variant = "primary", size = "sm",
 			onClick = function()
@@ -150,8 +149,8 @@ return function(env)
 			local current = sessions.current()
 			if session.removed or not current or current.id ~= session.id then modal.close(); return end
 			local pending = session.queueSnapshot()
-			status.Text = pending.count == 0 and "Nothing is waiting. The active turn keeps running."
-				or pending.held and ("Paused: " .. tostring(pending.reason or "work stopped") .. ". Resume when you are ready.")
+			summary.Visible = pending.count > 0
+			status.Text = pending.held and ("Paused: " .. tostring(pending.reason or "work stopped") .. ". Resume when you are ready.")
 				or (tostring(pending.count) .. " of " .. tostring(pending.limit) .. " queued. The active agent keeps working.")
 			status.TextColor3 = pending.held and theme.color.warn or theme.color.textSecondary
 			statusDot.BackgroundColor3 = pending.held and theme.color.warn

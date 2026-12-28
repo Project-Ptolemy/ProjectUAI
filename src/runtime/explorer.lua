@@ -32,7 +32,7 @@ return function(env)
 		return item
 	end
 	local function querySignature(args)
-		return util.encode({ args.rootId or refs.id(game), tostring(args.name or ""):lower(), args.class or "", args.tag or "", args.pattern == true, args.kind or "" })
+		return util.encode({ args.rootId or refs.id(game), args.pattern and tostring(args.name or "") or tostring(args.name or ""):lower(), args.class or "", args.tag or "", args.pattern == true, args.kind or "" })
 	end
 	local function prune(map, max)
 		local list = {}; for key, item in pairs(map) do
@@ -161,9 +161,8 @@ return function(env)
 				-- Skip internal artifacts like FilteredSelection if at game root
 				if not (isGameRoot and (name == "FilteredSelection" or class == "FilteredSelection" or name == "")) then
 					local key = refs.id(object, true)
-					sortable[#sortable + 1] = { object = object, name = name, class = class, id = key }
-					local identity = key .. ":" .. class .. ":" .. name
-					for j = 1, #identity do signature = (signature * 33 + identity:byte(j)) % 4294967296 end
+					sortable[#sortable + 1] = { object = object, name = name, class = class, id = key, folded = tostring(name or ""):lower() }
+					signature = util.checksum(key .. ":" .. class .. ":" .. name, signature)
 				else filtered = filtered + 1 end
 			else unreadable = unreadable + 1 end
 		end
@@ -172,14 +171,12 @@ return function(env)
 				local aOrder = SERVICE_ORDER[a.name] or SERVICE_ORDER[a.class] or 9999
 				local bOrder = SERVICE_ORDER[b.name] or SERVICE_ORDER[b.class] or 9999
 				if aOrder ~= bOrder then return aOrder < bOrder end
-				if a.name:lower() ~= b.name:lower() then return a.name:lower() < b.name:lower() end
+				if a.folded ~= b.folded then return a.folded < b.folded end
 				return a.id < b.id
 			end)
 		else
 			table.sort(sortable, function(a, b)
-				local aName = tostring(a.name or ""):lower()
-				local bName = tostring(b.name or ""):lower()
-				if aName ~= bName then return aName < bName end
+				if a.folded ~= b.folded then return a.folded < b.folded end
 				if a.class ~= b.class then return a.class < b.class end
 				return a.id < b.id
 			end)
@@ -217,7 +214,7 @@ return function(env)
 		else
 			local root, why = refs.resolve(args.rootId or refs.id(game)); if not root then return nil, why end
 			local needle, class, tag = tostring(args.name or ""):lower(), tostring(args.class or ""), args.tag
-			if args.pattern then local good = pcall(string.find, "", needle); if not good then return nil, "Invalid name pattern" end end
+			if args.pattern then needle = util.lowerPattern(args.name or ""); if not util.validPattern(needle) then return nil, "Invalid name pattern" end end
 			query = { id = token("query"), at = clock.ms(), items = {}, signature = signature, seen = {}, generation = args.generation }; queries[query.id] = query; at = 1
 			query.stats = scan.descendants(root, { aborted = function() return not alive or query.cancelled or (ctx and ctx.aborted and ctx.aborted()) end }, function(object)
 				local ok, matches = pcall(function()

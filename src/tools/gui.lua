@@ -164,15 +164,18 @@ return function(env)
 					if index < offset then return end
 					local readable, value, visible = pcall(function()
 						if not (node:IsA("TextLabel") or node:IsA("TextButton") or node:IsA("TextBox")) then return nil end
+						-- Compare the text first: the ancestor walk is the slow part.
+						local text = node.Text
+						if type(text) ~= "string" or not text:find("%S") or not text:lower():find(needle, 1, true) then return nil end
 						local ancestor, depth = node, 0
 						while ancestor and depth < 128 do
-							if (ancestor:IsA("GuiObject") and not ancestor.Visible) or (ancestor:IsA("LayerCollector") and not ancestor.Enabled) then return node.Text, false end
+							if (ancestor:IsA("GuiObject") and not ancestor.Visible) or (ancestor:IsA("LayerCollector") and not ancestor.Enabled) then return text, false end
 							ancestor, depth = ancestor.Parent, depth + 1
 						end
-						return node.Text, ancestor == nil
+						return text, ancestor == nil
 					end)
 					if not readable then unreadable = unreadable + 1; return end
-					if type(value) ~= "string" or not value:find("%S") or (not visible and not args.include_hidden) or not value:lower():find(needle, 1, true) then return end
+					if not value or (not visible and not args.include_hidden) then return end
 					local line = string.format("%q %s[%s] %s", util.ellipsis(value, 160), visible and "" or "(hidden) ", node.ClassName, H.pathOf(node))
 					if used + #line + 1 > budget then nextOffset = index; return false end
 					rows[#rows + 1] = line; used = used + #line + 1
@@ -207,7 +210,7 @@ return function(env)
 					signal = {
 						type = "string",
 						enum = { "Activated", "MouseButton1Click", "MouseButton1Down" },
-						description = "Which signal to fire. Default Activated, which most modern interfaces use.",
+						description = "Which signal to fire. Default Activated, or MouseButton1Click then MouseButton1Down when the button has no Activated handler.",
 					},
 				},
 				required = { "path" },
@@ -220,16 +223,21 @@ return function(env)
 					return H.fail(button.ClassName .. " is not a button")
 				end
 
-				local signalName = args.signal or "Activated"
-				local okSignal, signal = pcall(function() return button[signalName] end)
-				if not okSignal or not signal then return H.fail("no signal named " .. signalName) end
-
-				local okConn, connections = pcall(caps.fn.getconnections, signal)
-				if not okConn or type(connections) ~= "table" then
-					return H.fail("could not read the connections on that signal")
+				-- Older interfaces listen on MouseButton1Click only. Without an explicit
+				-- choice, the first signal that has a handler is the one a click reaches.
+				local signalName, connections
+				for _, name in ipairs(args.signal and { args.signal } or { "Activated", "MouseButton1Click", "MouseButton1Down" }) do
+					local okSignal, signal = pcall(function() return button[name] end)
+					if not okSignal or not signal then return H.fail("no signal named " .. name) end
+					local okConn, found = pcall(caps.fn.getconnections, signal)
+					if not okConn or type(found) ~= "table" then
+						return H.fail("could not read the connections on that signal")
+					end
+					signalName, connections = name, found
+					if #found > 0 then break end
 				end
 				if #connections == 0 then
-					return H.fail(string.format("%s has no %s handlers; nothing was fired", H.pathOf(button), signalName))
+					return H.fail(string.format("%s has no %s handlers; nothing was fired", H.pathOf(button), args.signal or "click"))
 				end
 				if #connections > 256 then return H.fail("more than 256 handlers; select a more specific button or signal") end
 

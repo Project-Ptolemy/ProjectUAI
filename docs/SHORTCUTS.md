@@ -17,8 +17,10 @@ Search results do not run model inference.
 | / in an empty message box | Show message commands |
 | @ in a message | Name a player, object, file or note |
 | Up / Down, Enter or Tab in suggestions | Choose a suggestion |
-| Up / Down in command search | Select the previous / next result |
-| Enter in command search | Open the selected result |
+| Up / Down in any search dialog | Select the previous / next result |
+| Enter in any search dialog | Open the selected result |
+| Up / Down, Enter in a menu | Choose an option |
+| Double-click the window header | Maximise or restore the window |
 | Escape | Dismiss the current dialog or menu |
 
 Global shortcuts apply while the UAI window is visible, access is unlocked, and no

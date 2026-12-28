@@ -3,7 +3,7 @@ return function(env)
 	local clock = env.require("runtime/clock")
 	local M = {}
 
-	function M.descendants(root, ctx, visit, limit, offset)
+	function M.descendants(root, ctx, visit, limit, offset, maxDepth)
 		local stats = { scanned = 0, unreadable = 0, complete = true }
 		local stack, seen = {}, { [root] = true }
 		local function children(node)
@@ -53,7 +53,8 @@ return function(env)
 						if not ok then stats.complete, stats.reason = false, "visitor error"; break end
 						if keep == false then stats.complete, stats.reason = false, "page full"; break end
 					end
-					children(node)
+					-- The stack holds one frame per level, so its size is this node's depth.
+					if not maxDepth or #stack < maxDepth then children(node) end
 				else stats.duplicates = (stats.duplicates or 0) + 1 end
 			end
 		end

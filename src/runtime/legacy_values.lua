@@ -41,7 +41,11 @@ return function(env)
 		if kind == "BrickColor" then return tostring(value.Name) end
 		if kind == "number" then
 			if value == math.floor(value) and math.abs(value) < 1e12 then return string.format("%d", value) end
-			return string.format("%.4g", value)
+			-- %g switches to an exponent from 10,000 up, and 1.235e+04 cannot be written
+			-- back as the 12345.678 it stood for.
+			local size = math.abs(value)
+			if size < 1 or size >= 1e12 or value ~= value then return string.format("%.4g", value) end
+			return (string.format("%.4f", value):gsub("0+$", ""):gsub("%.$", ""))
 		end
 		if kind == "boolean" then return value and "true" or "false" end
 		if kind == "string" then return value end
@@ -63,6 +67,14 @@ return function(env)
 		return out
 	end
 
+	-- A new position with the old facing. CFrame.new(position) alone turns the
+	-- object to face north, which nobody asked for.
+	function M.moved(current, position)
+		local ok, result = pcall(function() return current - current.Position + position end)
+		if ok and typeof(result) == "CFrame" then return result end
+		return CFrame.new(position)
+	end
+
 	-- Text (or a JSON object) -> a Roblox value of the same type as `current`.
 	--
 	-- Typing off the existing value is what makes one set_property tool work for
@@ -77,6 +89,12 @@ return function(env)
 			local parts = input
 			if wanted == "Vector3" then
 				return Vector3.new(tonumber(parts.x or parts.X) or 0, tonumber(parts.y or parts.Y) or 0, tonumber(parts.z or parts.Z) or 0)
+			end
+			if wanted == "CFrame" then
+				local position = {}
+				for index, key in ipairs({ "x", "y", "z" }) do position[index] = tonumber(parts[key] or parts[key:upper()]) end
+				if not (position[1] and position[2] and position[3]) then return nil, "expected x, y and z for a position" end
+				return M.moved(current, Vector3.new(position[1], position[2], position[3]))
 			end
 			if wanted == "Vector2" then
 				return Vector2.new(tonumber(parts.x or parts.X) or 0, tonumber(parts.y or parts.Y) or 0)
@@ -124,7 +142,7 @@ return function(env)
 		if wanted == "CFrame" then
 			local list = numbers(text, 3)
 			if not list then return nil, "expected three numbers for a position" end
-			return CFrame.new(list[1], list[2], list[3])
+			return M.moved(current, Vector3.new(list[1], list[2], list[3]))
 		end
 		if wanted == "Color3" then
 			local hex = text:match("^#?(%x%x%x%x%x%x)$")
@@ -172,9 +190,11 @@ return function(env)
 			return nil, err
 		end
 		if wanted == "BrickColor" then
-			local ok, colour = pcall(function() return BrickColor.new(text) end)
-			if ok then return colour end
-			return nil, "unknown BrickColor"
+			-- BrickColor.new never fails: a name it does not know becomes grey.
+			local code = tonumber(text)
+			local ok, colour = pcall(function() return BrickColor.new(code or text) end)
+			if ok and (code and colour.Number == code or not code and tostring(colour.Name):lower() == text:lower()) then return colour end
+			return nil, "unknown BrickColor '" .. text .. "'; names are case-sensitive, e.g. 'Bright red'"
 		end
 		return nil, "setting a " .. tostring(wanted) .. " is not supported"
 	end

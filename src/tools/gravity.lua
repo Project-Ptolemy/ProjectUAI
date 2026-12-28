@@ -36,7 +36,7 @@ return function(env)
 			parameters = { type = "object", properties = {
 				action = { type = "string", enum = { "start", "recenter", "stop", "pause", "resume", "enable", "disable", "reroll", "reset_settings", "launch", "charge" } },
 				position = { type = "object", properties = { x = { type = "number" }, y = { type = "number" }, z = { type = "number" } }, required = { "x", "y", "z" } },
-				persist = { type = "boolean", description = "For reset_settings: defaults to true." },
+				persist = { type = "boolean", description = "For pause, resume, enable, disable and reset_settings: default true saves the change, false keeps it for this session." },
 			}, required = { "action" } }, run = function(args, ctx) return result(gravity.control(args, ctx)) end },
 		{ name = "gravity_configure", risk = "write", needs = { "gravity" },
 			description = "Change Gravity engine, formation, interface, performance and Part Control panel defaults using native names. Validates the whole batch, applies native effects, refreshes controls and requests a save. PartCtl* are panel defaults; use gravity_part_control to change selected parts. Read gravity_status first.",

@@ -256,10 +256,10 @@ return function(env)
 			local alpha = util.clamp((input.Position.X - origin) / span, 0, 1)
 			if stops then
 				local index = math.floor(alpha * (#stops - 1) + 0.5) + 1
-				handle.set(stops[math.max(1, math.min(#stops, index))])
-			else
-				handle.set(min + alpha * (max - min))
-			end
+				alpha = stops[math.max(1, math.min(#stops, index))]
+			else alpha = quantise(min + alpha * (max - min)) end
+			-- Most pointer moves stay within one step; those change nothing.
+			if alpha ~= handle.value then handle.set(alpha) end
 		end
 
 		local hit = Instance.new("TextButton", shell)
@@ -276,7 +276,8 @@ return function(env)
 		local function paintInteraction()
 			if not alive then return end
 			local diameter = theme.size.knob + ((dragging or hovered or focused) and theme.space.hair or 0)
-			P.animate(knob, "press", { Size = UDim2.fromOffset(diameter, diameter) })
+			P.animate(knob, "press", { Size = UDim2.fromOffset(diameter, diameter),
+				BackgroundColor3 = handle.enabled and theme.color.solid or theme.color.textDisabled })
 			P.animate(knobOutline, "hover", { Transparency = (focused or dragging) and 0 or 1 })
 			P.animate(fill, "hover", { BackgroundColor3 = not handle.enabled and theme.color.textDisabled
 				or (hovered or dragging) and theme.color.accentHot or theme.color.accent })
@@ -513,15 +514,37 @@ return function(env)
 			local flex = Instance.new("UIFlexItem", button)
 			flex.FlexMode = Enum.UIFlexMode.Fill
 
-			local label = P.text(button, {
-				text = option.label or tostring(value),
+			local text = option.label or tostring(value)
+			local holder = button
+			if option.icon then
+				holder = P.row(button, { name = "SegmentBody", size = UDim2.fromScale(1, 1), gap = theme.space.xxs, alignX = "Center" })
+			end
+			local label = P.text(holder, {
+				text = text,
 				truncate = true,
 				padding = { x = theme.space.xs },
 				role = "label",
 				color = value == props.value and theme.color.text or theme.color.textSecondary,
 				align = "Center",
 				size = UDim2.new(1, 0, 1, 0),
+				layoutOrder = 2,
 			})
+			if option.icon then
+				-- The icon gives way when the segment has no room for both: a cut-off
+				-- label says less than one without a picture.
+				local slot = P.frame(holder, { name = "SegmentIcon", size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 })
+				env.require("ui/icons").draw(option.icon, slot, theme.size.icon, theme.color.textSecondary)
+				local needed = math.ceil(P.measureText(text, { role = "label" }).X) + theme.size.icon + theme.space.xxs + theme.space.xs * 2
+				local function fit()
+					local room = button.AbsoluteSize.X
+					local shown = room == 0 or room >= needed
+					slot.Visible = shown
+					label.AutomaticSize = shown and Enum.AutomaticSize.X or Enum.AutomaticSize.None
+					label.Size = shown and UDim2.fromScale(0, 1) or UDim2.fromScale(1, 1)
+				end
+				button:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+				fit()
+			end
 
 			local outline = P.stroke(button, theme.color.accent)
 			outline.Transparency = 1
@@ -617,52 +640,6 @@ return function(env)
 		row:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 		fit()
 		return row, value
-	end
-
-	-- One quiet sentence, an optional line of help and at most one action. The
-	-- wording carries the state, so there is no emblem and no heading above it.
-	function C.emptyState(parent, props)
-		props = props or {}
-		local column = P.column(parent, {
-			name = "Empty",
-			size = UDim2.new(1, 0, 0, 0),
-			auto = "Y",
-			gap = theme.space.xxs,
-			alignX = "Center",
-			padding = { y = theme.space.xxl, x = theme.space.lg },
-			layoutOrder = props.layoutOrder,
-		})
-		P.text(column, {
-			text = tostring(props.title or ""),
-			layoutOrder = 2,
-			role = "small",
-			color = theme.color.textSecondary,
-			align = "Center",
-			auto = "Y",
-			wrap = true,
-		})
-		if props.description then
-			P.text(column, {
-				text = props.description,
-				layoutOrder = 3,
-				maxSize = Vector2.new(theme.size.readingNarrow, math.huge),
-				role = "small",
-				color = theme.color.textTertiary,
-				align = "Center",
-				wrap = true,
-				auto = "Y",
-			})
-		end
-		if props.action then
-			local wrapper = P.row(column, { size = UDim2.new(1, 0, 0, 0), auto = "Y", alignX = "Center", layoutOrder = 4, padding = { top = theme.space.sm } })
-			P.button(wrapper, {
-				text = props.action,
-				variant = "secondary",
-				size = "sm",
-				onClick = props.onAction,
-			})
-		end
-		return column
 	end
 
 	return C

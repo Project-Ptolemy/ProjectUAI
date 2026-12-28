@@ -66,7 +66,7 @@ readfile writefile appendfile isfile isfolder makefolder listfiles delfile delfo
 setclipboard toclipboard request http_request syn fluxus http WebSocket websocket
 getconnections firesignal fireclickdetector firetouchinterest fireproximityprompt
 hookfunction hookmetamethod getrawmetatable setreadonly isreadonly cloneref clonefunction
-getnamecallmethod newcclosure
+getnamecallmethod setnamecallmethod newcclosure
 getnilinstances getinstances getscripts getloadedmodules getgc getsenv getcallingscript checkcaller
 decompile getscriptclosure getscriptbytecode getcustomasset setfflag queue_on_teleport setthreadidentity getthreadidentity
 crypt base64 lz4 messagebox rconsoleprint rconsoleclear setidentity getidentity

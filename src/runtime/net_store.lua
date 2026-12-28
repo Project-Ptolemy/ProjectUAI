@@ -49,9 +49,7 @@ return function(env)
 	end
 
 	function M.hash(text)
-		local value = 5381
-		for i = 1, #text do value = (value * 33 + text:byte(i)) % 4294967296 end
-		return string.format("%08x", value)
+		return string.format("%08x", util.checksum(text))
 	end
 
 	function M.summary(record)
@@ -121,11 +119,12 @@ return function(env)
 	function M.link(parentId, childId, link)
 		local parent, child = index[parentId], index[childId]
 		if not parent or not child then return false end
+		local before = parent.bytes + child.bytes
 		parent.childId, parent.link = childId, link
 		parent.revision = parent.revision + 1
 		child.parentId, child.link = parentId, link
 		child.revision = child.revision + 1
-		measure(parent)
+		bytes = bytes + measure(parent) + measure(child) - before
 		notify("link", childId)
 		return true
 	end
@@ -266,15 +265,17 @@ return function(env)
 		return { text = text, nodes = nodes, edges = edges, roots = roots, shown = shown, truncated = shown < #nodes }
 	end
 
-	function M.export(ids)
+	function M.export(ids, sessionId)
 		local list = {}
 		if type(ids) == "table" and #ids > 0 then
 			for _, id in ipairs(ids) do
 				local record = index[id]
-				if record then list[#list + 1] = util.deepCopy(record) end
+				if record and (not sessionId or record.sessionId == sessionId) then list[#list + 1] = util.deepCopy(record) end
 			end
 		else
-			for i = first, last do list[#list + 1] = util.deepCopy(records[i]) end
+			for i = first, last do
+				if not sessionId or records[i].sessionId == sessionId then list[#list + 1] = util.deepCopy(records[i]) end
+			end
 		end
 		return list
 	end

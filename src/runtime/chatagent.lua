@@ -188,6 +188,7 @@ return function(env)
 				speaker = agent.speaker, prefix = util.trim(agent.prefix), limit = agent.limit,
 				instructions = agent.instructions, channel = job.channel,
 				tools = request.tools, model = request.model, provider = request.provider, session = child,
+				snapshot = request.snapshot,
 			})
 		end
 		agent.disconnect = child.events:connect(function(event)

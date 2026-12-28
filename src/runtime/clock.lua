@@ -29,9 +29,10 @@ return function(env)
 		epochBase, tickBase = M.precise and value or wallTime(), runtimeTime()
 	end
 
+	local function preciseTime() return DateTime.now().UnixTimestampMillis end
 	function M.ms()
 		-- A transient host failure must not permanently disable the precise clock.
-		local ok, value = pcall(function() return DateTime.now().UnixTimestampMillis end)
+		local ok, value = pcall(preciseTime)
 		M.precise = ok and finite(value)
 		if M.precise then
 			epochBase, tickBase = value, runtimeTime()
@@ -185,6 +186,19 @@ return function(env)
 		local head = string.format("%s %d %s", WEEKDAYS[M.weekdayOfDayNumber(days)], day, MONTHS[month])
 		if year == thisYear then return head end
 		return head .. " " .. tostring(year)
+	end
+
+	-- "now", "12m", "5h", "3d", then the date: how long ago, short enough for a list row.
+	function M.describeAge(ms, now)
+		ms, now = tonumber(ms), tonumber(now) or M.ms()
+		if not ms or ms <= 0 then return "" end
+		local minutes = math.floor(math.max(0, now - ms) / MINUTE_MS)
+		if minutes < 1 then return "now" end
+		if minutes < 60 then return minutes .. "m" end
+		if minutes < 1440 then return math.floor(minutes / 60) .. "h" end
+		if minutes < 10080 then return math.floor(minutes / 1440) .. "d" end
+		local _, month, day = M.civilFromDays(M.dayNumber(ms))
+		return day .. " " .. MONTHS[month]
 	end
 
 	-- 12-hour clock with a meridiem, which is how a "peak hour" reads.

@@ -46,14 +46,15 @@ for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 844, 390 }, { 834, 1194 } 
 		local field = composer.field.instance
 		composer.field.set("A short draft\nWith a second line")
 		field.Focused:Fire()
-		check("focus and newlines keep the compact composer", composer.shell.Size.Y.Offset <= 56)
+		local resting = composer.shell.Size.Y.Offset
+		check("focus and newlines keep the compact composer", resting <= (size[2] >= 480 and 84 or 72))
 		field.CursorPosition, field.SelectionStart = 10, 4
 		composer.setExpanded(true, false)
-		check("expansion increases editable space", composer.shell.Size.Y.Offset > 56)
+		check("expansion increases editable space", composer.shell.Size.Y.Offset > resting)
 		check("expansion keeps the native input and selection", composer.field.instance == field
 			and field.CursorPosition == 10 and field.SelectionStart == 4)
 		composer.setExpanded(false, false)
-		check("compact input restores without editing the draft", composer.shell.Size.Y.Offset <= 56
+		check("compact input restores without editing the draft", composer.shell.Size.Y.Offset == resting
 			and composer.field.get() == "A short draft\nWith a second line" and field.MultiLine)
 		for _, name in ipairs({ "Send", "ComposerOptions" }) do
 			local button = h.byName(name, composer.shell)
@@ -105,6 +106,11 @@ scenario("quick chat keeps mobile newlines, selection and actions through rotati
 	check("quick send retains a compact target", send.AbsoluteSize.Y >= app.env.require("ui/responsive").minTarget())
 	keyboard(h, 230)
 	check("quick chat clears the keyboard", card.AbsolutePosition.Y + card.AbsoluteSize.Y <= 160)
+	local draft = field.Text
+	field.Text = "   "
+	check("Send is off with nothing to send", send.Active == false)
+	field.Text = draft
+	check("and on again with a message", send.Active == true)
 	h.click(send)
 	check("explicit Send submits once", sends == 1 and quick.field.get() == "" and not quick.visible)
 	healthy(h); app.unload()

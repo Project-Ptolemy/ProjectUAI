@@ -177,7 +177,7 @@ return function(env)
 			if env.require("net/http").terminal(problem) then return false, problem end
 		end
 		if M.available(record) then return true end
-		return false, "The current Zen catalog does not verify public free Chat access for this model. Fetch the model list and choose a free Chat model, or add your own API key."
+		return false, "The current Zen catalog does not verify public free Chat access for this model. Fetch the model list and choose a free Chat model, add your own API key, or use Kilo Code, whose free models need no key."
 	end
 	function M.invalidate(owner)
 		if owner == nil then catalogs = {}; return end

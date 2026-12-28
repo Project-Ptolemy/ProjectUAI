@@ -68,9 +68,11 @@ return function(env)
 		local out = {}
 		local current = sessions.activeId and sessions.threads and sessions.threads[sessions.activeId] or nil
 		for _, session in ipairs(safely(function() return sessions.list() end, {})) do
-			out[#out + 1] = { id = session.id, title = session.title, busy = session.busy == true,
-				removed = session.removed == true, model = session.model,
-				messages = type(session.messages) == "table" and #session.messages or 0,
+			-- No title: until it is renamed, that is the start of the first message.
+			local messages = type(session.ctx) == "table" and session.ctx.messages
+			out[#out + 1] = { id = session.id, busy = session.busy == true,
+				removed = session.removed == true, turns = session.turns,
+				messages = type(messages) == "table" and #messages or 0,
 				updatedAt = session.updatedAt }
 		end
 		return { available = true, currentId = current and current.id or nil, count = #out, items = out }
@@ -116,7 +118,7 @@ return function(env)
 			mouse = safely(function() return env.uis.MouseEnabled end, nil),
 			keyboard = safely(function() return env.uis.KeyboardEnabled end, nil),
 			console = caps and caps.console or gui, studio = caps and caps.studio or nil,
-			layout = config.get("ui.layout"), theme = config.get("ui.theme"), textScale = config.get("ui.textScale") }
+			layout = config.get("ui.layout"), theme = config.get("ui.theme"), textScale = config.get("ui.fontScale") }
 	end
 
 	function M.build()

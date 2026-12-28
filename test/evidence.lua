@@ -83,6 +83,34 @@ case("the default policy keeps large unique results only and can be cleared", fu
 	f.healthy(); f.close()
 end)
 
+case("retained results go with their conversation and never exist for an unsaved one", function()
+	local f = setup()
+	local sessions = f.env.require("agent/session")
+	local function files(id)
+		local count = 0
+		for _, entry in ipairs(f.env.require("runtime/fsx").list("evidence/" .. id) or {}) do if not entry.isDir then count = count + 1 end end
+		return count
+	end
+	local function run(thread) return f.dispatch("fixture_evidence", {}, { session = thread, aborted = function() return false end }) end
+	local thread = sessions.newThread()
+	run(thread); f.env.require("runtime/evidence").flush()
+	check("a saved conversation keeps its results", files(thread.id) > 0)
+	thread.clear()
+	check("clearing the conversation clears them", files(thread.id) == 0)
+	run(thread); f.env.require("runtime/evidence").flush()
+	-- What a fresh start looks like: files on disk, nothing loaded.
+	f.loaded["runtime/evidence"] = nil
+	sessions.remove(thread.id)
+	check("deleting removes them before any tool has run", files(thread.id) == 0)
+	check("a tool still running cannot bring them back", run(thread).evidenceId == nil)
+	local private = sessions.newThread()
+	run(private); f.env.require("runtime/evidence").flush()
+	private.setEphemeral(true)
+	check("turning saving off removes what was kept", files(private.id) == 0)
+	check("an unsaved conversation writes nothing", run(private).evidenceId == nil and files(private.id) == 0)
+	f.healthy(); f.close()
+end)
+
 case("a fast burst is bounded in memory instead of writing between every call", function()
 	local f = F.new(); f.tools({ "evidence" })
 	f.env.require("runtime/config").set("agent.evidence", "all")

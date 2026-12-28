@@ -128,8 +128,7 @@ return function(env)
 					if not finite(value) or value < 0 then return nil, "health_below must be a nonnegative number (0 matches any health)" end
 				elseif field == "message" then
 					if type(value) ~= "string" or #value > 500 then return nil, "message must be a Lua pattern of at most 500 bytes" end
-					local ok, err = pcall(string.find, "", value:lower())
-					if not ok then return nil, "invalid message pattern: " .. tostring(err) end
+					if not util.validPattern(value:lower()) then return nil, "message is not a valid Lua pattern" end
 					if value == "" then value = 0 end
 				end
 				out[index] = value

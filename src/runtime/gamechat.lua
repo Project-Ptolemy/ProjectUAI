@@ -57,14 +57,17 @@ return function(env)
 		if not service or not service.MessageReceived then return end
 		dispose.connection(service.MessageReceived:Connect(function(msg)
 			local userId = msg.TextSource and msg.TextSource.UserId
-			local name = msg.PrefixText and msg.PrefixText:gsub("<[^>]+>", ""):gsub(":$", "") or "System"
+			local name = msg.PrefixText and msg.PrefixText:gsub("<[^>]+>", ""):gsub(":$", "") or ""
+			-- Announcements arrive with an empty prefix.
+			if util.trim(name) == "" then name = "System" end
 			if userId then
 				pcall(function()
 					local player = env.players:GetPlayerByUserId(userId)
 					if player then name = player.Name end
 				end)
 			end
-			receive(name, msg.Text, msg.TextChannel and msg.TextChannel.Name, userId, msg.MessageId)
+			-- Displayed text is rich text, so a typed "<" arrives as "&lt;".
+			receive(util.htmlEntities(name), type(msg.Text) == "string" and util.htmlEntities(msg.Text) or nil, msg.TextChannel and msg.TextChannel.Name, userId, msg.MessageId)
 		end), "game chat listener")
 		modern = true
 	end)

@@ -16,20 +16,21 @@ return function(env)
 
 	-- Repair JSON punctuation and literals, never the source code or file contents
 	-- inside a quoted argument. An invalid outer object must not rewrite its data.
-	local function outsideStrings(text, transform)
+	local function outsideStrings(text, transform, inside)
 		local parts, at = {}, 1
 		while at <= #text do
 			local quote = text:find('"', at, true)
 			if not quote then parts[#parts + 1] = transform(text:sub(at)); break end
 			parts[#parts + 1] = transform(text:sub(at, quote - 1))
 			local finish = quote + 1
-			while finish <= #text do
-				local char = text:sub(finish, finish)
-				if char == "\\" then finish = finish + 2
-				elseif char == '"' then finish = finish + 1; break
-				else finish = finish + 1 end
+			while true do
+				local found = text:find('["\\]', finish)
+				if not found then finish = #text + 1; break end
+				if text:sub(found, found) == '"' then finish = found + 1; break end
+				finish = found + 2
 			end
-			parts[#parts + 1] = text:sub(quote, finish - 1)
+			local quoted = text:sub(quote, finish - 1)
+			parts[#parts + 1] = inside and inside(quoted) or quoted
 			at = finish
 		end
 		return table.concat(parts)
@@ -39,17 +40,14 @@ return function(env)
 	-- does not count towards the balance. Also returns the end of a complete outer
 	-- object/array; an inner edit's closing brace must never hide an unfinished tail.
 	local function scanBalance(text)
-		local stack, inString, escaped = {}, false, false
-		for index = 1, #text do
+		local stack, inString, index = {}, false, 0
+		while true do
+			index = text:find(inString and '["\\]' or '["{}%[%]]', index + 1)
+			if not index then break end
 			local char = text:sub(index, index)
 			if inString then
-				if escaped then
-					escaped = false
-				elseif char == "\\" then
-					escaped = true
-				elseif char == '"' then
-					inString = false
-				end
+				-- An escape also covers the character after it.
+				if char == "\\" then index = index + 1 else inString = false end
 			else
 				if char == '"' then
 					inString = true
@@ -113,6 +111,21 @@ return function(env)
 			text = pythonic
 		end
 
+		-- Code written with real line breaks and tabs inside the quotes. Escaping them
+		-- keeps every character the model wrote.
+		if text:find("[%z\1-\31]") then
+			local escaped = outsideStrings(text, function(part) return part end, function(part)
+				return (part:gsub("[%z\1-\31]", function(char)
+					return char == "\n" and "\\n" or char == "\r" and "\\r" or char == "\t" and "\\t" or string.format("\\u%04x", char:byte())
+				end))
+			end)
+			if escaped ~= text then
+				attempt = util.decode(escaped)
+				if type(attempt) == "table" then return attempt, "escaped line breaks inside quoted text" end
+				text = escaped
+			end
+		end
+
 		local closers, openString = scanBalance(text)
 		if openString then return nil, "arguments ended inside a string; send the complete JSON object" end
 		if closers == nil then return nil, "arguments contain mismatched JSON brackets" end
@@ -168,6 +181,11 @@ return function(env)
 			if value == "false" or value == 0 then return false, true end
 			return value, false
 		end
+		-- A list or object sent as its own JSON text is that list or object.
+		if (wanted == "array" or wanted == "object") and actual == "string" and value:find("^%s*[%[{]") then
+			local decoded = util.decode(value)
+			if type(decoded) == "table" and (typeOf(decoded) == wanted or next(decoded) == nil) then return decoded, true end
+		end
 		if wanted == "array" and actual ~= "table" then
 			return { value }, true
 		end
@@ -180,6 +198,32 @@ return function(env)
 	local function validationError(out, message)
 		if #out.errors < MAX_ERRORS then out.errors[#out.errors + 1] = message end
 		if #out.errors >= MAX_ERRORS then out.stopped = true end
+	end
+
+	local function plainKey(key) return (key:lower():gsub("[_%-%s]", "")) end
+
+	-- Reads instanceId as instance_id: the same letters under one undeclared name,
+	-- where the declared one is absent. Anything else undeclared is kept in place and
+	-- listed, because dropping it unsaid leaves the caller sure it was applied.
+	local function settleKeys(properties, value, path, out)
+		local strays = {}
+		for key in pairs(value) do
+			if type(key) == "string" and properties[key] == nil then strays[#strays + 1] = key end
+		end
+		if #strays == 0 then return end
+		table.sort(strays)
+		for _, key in ipairs(strays) do
+			local match
+			for name in pairs(properties) do
+				if type(name) == "string" and plainKey(name) == plainKey(key) then match = name; break end
+			end
+			if match and value[match] == nil then
+				value[match], value[key] = value[key], nil
+				out.coercions[#out.coercions + 1] = path .. "." .. key
+			else
+				out.unknown[#out.unknown + 1] = path == "arguments" and key or (path:gsub("^arguments%.", "") .. "." .. key)
+			end
+		end
 	end
 
 	local function checkValue(schema, value, path, out, depth)
@@ -261,6 +305,12 @@ return function(env)
 		end
 
 		if actual == "object" and type(schema.properties) == "table" then
+			-- A blank field list says nothing about what is accepted, so it is left open.
+			-- The marked empty object is a tool that takes no arguments.
+			local none = util.isEmptyObject(schema.properties)
+			if not schema.additionalProperties and next(schema.properties) ~= nil and (depth == 0 or not none) then
+				settleKeys(none and {} or schema.properties, value, path, out)
+			end
 			for _, key in ipairs(schema.required or {}) do
 				if #out.errors >= MAX_ERRORS then out.stopped = true; break end
 				if value[key] == nil then
@@ -294,13 +344,24 @@ return function(env)
 		return value
 	end
 
-	-- Returns coerced, errors, notes. The caller decides whether a non-empty error
-	-- list is fatal; for a tool call it is, and the message goes back to the model
-	-- as a tool error so it can correct itself on the next turn.
+	-- Returns coerced, errors, notes and undeclared names. The caller decides whether
+	-- a non-empty error list is fatal; for a tool call it is, and the message goes
+	-- back to the model as a tool error so it can correct itself on the next turn.
 	function M.validate(schema, value)
-		local out = { errors = {}, coercions = {}, values = 0 }
+		local out = { errors = {}, coercions = {}, unknown = {}, values = 0 }
 		local coerced = checkValue(schema or {}, value, "arguments", out, 0)
-		return coerced, out.errors, out.coercions
+		return coerced, out.errors, out.coercions, out.unknown
+	end
+
+	-- One sentence naming arguments the schema does not have, or nil.
+	function M.unknownNote(schema, unknown)
+		if not unknown or #unknown == 0 then return nil end
+		local shown = {}
+		for index = 1, math.min(#unknown, 6) do shown[index] = util.ellipsis(unknown[index], 60) end
+		local properties = type(schema) == "table" and schema.properties
+		local names = type(properties) == "table" and not util.isEmptyObject(properties) and util.keys(properties, true) or {}
+		return string.format("Ignored unknown argument%s %s. %s", #unknown == 1 and "" or "s", table.concat(shown, ", "),
+			#names > 0 and ("Accepted: " .. table.concat(names, ", ") .. ".") or "This tool takes no arguments.")
 	end
 
 	-- Human-readable parameter list, for the tools panel.

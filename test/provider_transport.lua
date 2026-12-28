@@ -76,6 +76,24 @@ case("tool argument objects survive and incompatible fragments fail", function()
 	check("empty object remains an object on wire", assembler.result().toolCalls[1]["function"].arguments == "{}")
 	assembler = sse.assembler(); assembler.feedChunk(tool("{\"value\":", "fixture_tool")); assembler.feedChunk(tool("\"hello\"}", nil))
 	check("normal string fragments still concatenate", assembler.result().toolCalls[1]["function"].arguments == "{\"value\":\"hello\"}")
+	local function part(id, name, arguments, index)
+		return { choices = { { delta = { tool_calls = { { index = index, id = id, ["function"] = { name = name, arguments = arguments } } } } } } }
+	end
+	assembler = sse.assembler()
+	assembler.feedChunk(part("one", "first_tool", "{\"a\":1}")); assembler.feedChunk(part("two", "second_tool", "{\"b\":")); assembler.feedChunk(part(nil, nil, "2}"))
+	local calls = assembler.result().toolCalls
+	check("calls sent without an index stay separate", #calls == 2 and calls[1].id == "one" and calls[1]["function"].arguments == "{\"a\":1}"
+		and calls[2]["function"].name == "second_tool" and calls[2]["function"].arguments == "{\"b\":2}")
+	assembler = sse.assembler()
+	assembler.feedChunk(part("x1", "fixture_tool", "{\"value\":", 0)); assembler.feedChunk(part("x2", "fixture_tool", "1}", 0))
+	check("a new ID on each fragment does not split one call", #assembler.result().toolCalls == 1)
+	local ids = {}
+	for index = 1, 2 do
+		assembler = sse.assembler(); assembler.feedChunk(part(nil, "fixture_tool", "{}", 0))
+		ids[index] = assembler.result().toolCalls[1].id
+		check("a made-up ID is stable", assembler.result().toolCalls[1].id == ids[index])
+	end
+	check("made-up IDs differ between steps", ids[1] ~= ids[2])
 	assembler = sse.assembler(); check("nonempty arrays are not argument objects", not assembler.feedChunk(tool({ "bad" }, "fixture_tool")))
 	assembler = sse.assembler(); sse.limits.arguments = 32
 	check("object arguments respect the byte limit", not assembler.feedChunk(tool({ value = string.rep("x", 33) }, "fixture_tool")))

@@ -25,7 +25,7 @@ return function(env)
 	}
 	function M.new(parent)
 		store.init()
-		local root, surface, surfaceScroll = common.surface(parent, { name = "CodeWorkspace", size = UDim2.fromScale(1, 1), bg = theme.color.canvas, clip = true },
+		local root, surface, surfaceScroll = common.surface(parent, { name = "CodeWorkspace", size = UDim2.fromScale(1, 1), clip = true },
 			function() return math.max(common.pixels(360), common.barHeight() * 2 + theme.size.codeStatus + common.controlHeight() * 3) end)
 		local panel = { root = surface, surfaceScroll = surfaceScroll, alive = true, visible = true }
 		local sourceGeneration = 0
@@ -36,10 +36,10 @@ return function(env)
 		local views, containers, constructing, layingOut = {}, {}, {}, false
 		local viewErrors, viewBlocked, setVisibleErrors = {}, {}, {}
 		local fallbackNotice, initializing, lastLayoutError = nil, true, nil
-		local navigate, layout, sync
+		local navigate, layout, sync, paintStatus
 		local navigation = tabs.new(root, { name = "CodeDestinations", primary = true, size = UDim2.new(1, 0, 0, common.barHeight()), onSelect = function(id) navigate(id) end })
 		local chooseDocument
-		local body = P.frame(root, { name = "WorkspaceContent", clip = true, bg = theme.color.canvas })
+		local body = P.frame(root, { name = "WorkspaceContent", clip = true })
 		P.frame(root, { name = "CodeDestinationRule", size = UDim2.new(1, 0, 0, theme.stroke.hair), position = UDim2.fromOffset(0, common.barHeight() - theme.stroke.hair), bg = theme.color.borderSubtle })
 		local status = P.text(root, { name = "CodeStatus", text = "", role = "caption", truncate = true, color = theme.color.textSecondary })
 		local positionStatus = P.text(root, { name = "CodePosition", text = "", role = "caption", align = "Right", truncate = true, color = theme.color.textSecondary })
@@ -64,7 +64,11 @@ return function(env)
 		end
 		local function editorRoom() return body.AbsoluteSize.Y - (store.workspace.destination == "Editor" and editorChrome() or 0) end
 		local function newDocument()
-			local doc, why = store.create("Untitled " .. (#store.list() + 1) .. ".lua", "", { select = true })
+			-- Counting alone repeats a name once a script has been deleted.
+			local taken, number = {}, #store.list() + 1
+			for _, doc in ipairs(store.list()) do taken[doc.name] = true end
+			while taken["Untitled " .. number .. ".lua"] do number = number + 1 end
+			local doc, why = store.create("Untitled " .. number .. ".lua", "", { select = true })
 			if common.message(doc, why) then store.workspace.sourceId = nil; navigate("Editor"); if editor() then editor().gotoLine(1) end end
 		end
 		chooseDocument = function(button)
@@ -243,7 +247,7 @@ return function(env)
 			local ok, created = pcall(function()
 				local host = P.frame(body, { name = id, size = UDim2.fromScale(1, 1), bg = theme.color.surface, clip = true, visible = false })
 				containers[id] = host
-				if id == "Editor" then return env.require("ui/code/editor").new(host, { onStatus = function() if sync then sync() end end }) end
+				if id == "Editor" then return env.require("ui/code/editor").new(host, { onStatus = function() if paintStatus then paintStatus() end end }) end
 				if id == "Large source" then return env.require("ui/code/large_source").new(host, navigate) end
 				if id == "Output" then return env.require("ui/code/output").new(host) end
 				if id == "History" or id == "Game changes" then return env.require("ui/code/history").new(host, id == "Game changes", navigate) end
@@ -396,8 +400,28 @@ return function(env)
 				lastLayoutError = nil
 			end
 		end
+		-- The footer follows the caret and the syntax check. Tabs and actions do not, so
+		-- moving through a script leaves them alone.
+		paintStatus = function()
+			if not panel.alive or not panel.visible then return end
+			local doc = store.active()
+			local states = { saved = "Workspace saved", dirty = "Autosave pending", saving = "Saving workspace…", session_only = "Session only", failed = "Retry required", conflict = "Conflict · external workspace change", protected = "Workspace protected" }
+			local text = states[store.storage.state] or store.storage.state
+			local at = ""
+			if store.workspace.destination == "Editor" and doc then
+				local line, column = 1, 1; if editor() then line, column = editor().position() end
+				at = "Ln " .. line .. ", Col " .. column
+				text = files.dirty(doc.id) and "File has unsaved changes" or text
+				if not caps.exec then text = text .. "  ·  Run unavailable" elseif editor() then text = text .. "  ·  " .. editor().syntax end
+			elseif store.workspace.destination == "Remotes" then
+				local state = capture.state(); text = util.pluralise(state.retained, "retained call") .. "  ·  " .. (state.status == "idle" and "stopped" or state.status) .. (#capture.rules > 0 and ("  ·  " .. util.pluralise(#capture.rules, "traffic rule")) or "")
+			end
+			status.Text = text
+			if positionStatus.Text ~= at then positionStatus.Text = at; placeStatus() end
+		end
 		sync = function()
-			if not panel.alive then return end
+			-- Everything here is read again when the panel is shown.
+			if not panel.alive or not panel.visible then return end
 			local doc = store.active()
 			navigation.set(destinations, store.workspace.destination)
 			local documents = {}
@@ -413,19 +437,7 @@ return function(env)
 			if stopButton.instance.Visible ~= stopping then stopButton.instance.Visible = stopping; layout() end
 			local binding = doc and files.binding(doc.id)
 			filePath.Text = store.workspace.sourceId and "Read-only source · extract a selection to edit" or binding and (files.root .. " › " .. binding.path:gsub("/", " › ")) or doc and (doc.provenance or ("Workspace draft › " .. doc.name)) or "No script open"
-			local states = { saved = "Workspace saved", dirty = "Autosave pending", saving = "Saving workspace…", session_only = "Session only", failed = "Retry required", conflict = "Conflict · external workspace change", protected = "Workspace protected" }
-			local text = states[store.storage.state] or store.storage.state
-			positionStatus.Text = ""
-			if store.workspace.destination == "Editor" and doc then
-				local line, column = 1, 1; if editor() then line, column = editor().position() end
-				positionStatus.Text = "Ln " .. line .. ", Col " .. column
-				text = files.dirty(doc.id) and "File has unsaved changes" or text
-				if not caps.exec then text = text .. "  ·  Run unavailable" elseif editor() then text = text .. "  ·  " .. editor().syntax end
-			elseif store.workspace.destination == "Remotes" then
-				local state = capture.state(); text = util.pluralise(state.retained, "retained call") .. "  ·  " .. (state.status == "idle" and "stopped" or state.status) .. (#capture.rules > 0 and ("  ·  " .. util.pluralise(#capture.rules, "traffic rule")) or "")
-			end
-			status.Text = text
-			placeStatus()
+			paintStatus()
 		end
 		navigate = function(id)
 			local known = false; for _, item in ipairs(destinations) do if item.id == id then known = true; break end end

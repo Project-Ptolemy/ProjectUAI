@@ -73,8 +73,7 @@ return function(env)
 			order = order + 1
 			return order
 		end
-		-- Rows sit on the page itself: a heading, its rows, and a hairline between
-		-- them. A pane whose first section would only repeat the pane's own title
+		-- A heading, then its rows in one card with a hairline between them. A pane whose first section would only repeat the pane's own title
 		-- passes no title, and its description then reads as the pane's caption.
 		function api.section(title, description)
 			local heading = not title and description and container:FindFirstChild("SettingsPaneHeading")
@@ -85,7 +84,7 @@ return function(env)
 			return R.section(container, {
 				title = title,
 				description = description,
-				flat = true,
+				grouped = true,
 				layoutOrder = api.order(),
 			})
 		end
@@ -154,6 +153,14 @@ return function(env)
 				{ value = "window", label = "Window" },
 			},
 		})
+		if responsive.isMobile() then
+			R.toggle(appearance, {
+				name = "SquareWindow",
+				label = "Square window",
+				hint = "A smaller 1:1 window that leaves more of the game in view. Used while Layout is Auto.",
+				path = "ui.squareWindow",
+			})
+		end
 		R.number(appearance, "Text scale", nil, "ui.fontScale", 0.85, 1.4, 0.05)
 
 		local conversation = build.section("Conversation")
@@ -196,7 +203,7 @@ return function(env)
 		local shortcuts = build.section("Shortcuts")
 		local slot = R.setting(shortcuts, {
 			label = "Quick chat key",
-			hint = "Opens a small box that sends one message to the current conversation. Select the button, then press a key.",
+			hint = "Opens a small box that sends one message to the current conversation. Select the button, then press a key. Esc keeps the current one.",
 		})
 		local holder = P.row(slot, { size = UDim2.new(1, 0, 0, 0), auto = "Y", alignX = "Right" })
 		local keyButton
@@ -216,6 +223,8 @@ return function(env)
 				end)
 			end,
 		})
+		-- Leaving this page must not let a later keypress become the shortcut.
+		keyButton.instance.Destroying:Connect(quickchat.cancelCapture)
 	end
 
 	-- Privacy -----------------------------------------------------------------
@@ -649,7 +658,10 @@ return function(env)
 
 	local function paneCowork(container)
 		local build = builder(container)
-		build.section(nil, "Continue this conversation in a browser on the same computer, through a small local bridge.")
+		-- The page draws its own cards, so this is a caption and no card of rows.
+		R.paragraph(container:FindFirstChild("SettingsPaneHeading") or container,
+			"Continue this conversation in a browser on the same computer, through a small local bridge.",
+			{ layoutOrder = build.order() + 1 })
 		env.require("ui/panels/cowork").rows(container, { layoutOrder = build.order() })
 		build.order()
 	end
@@ -994,7 +1006,8 @@ return function(env)
 		local checked, missing = env.require("runtime/host_check").assess(), {}
 		for index, item in ipairs(checked.missing) do missing[index] = item.name end
 		local facts = {
-			{ key = "Client", value = tostring(env.info and env.info.version or "") },
+			{ key = "Client", value = tostring(env.info and env.info.version or "")
+				.. (env.info and env.info.channel == "beta" and " Beta" or "") },
 			{ key = "Transport", value = caps.http .. (caps.requestName and (" (" .. caps.requestName .. ")") or "") },
 			{ key = "Identity", value = caps.uaSupported and "can be sent" or "cannot be sent here", tone = caps.uaSupported and "good" or "warn" },
 			{ key = "Filesystem", value = caps.fs and "yes" or "no", tone = caps.fs and "good" or "warn" },
@@ -1163,28 +1176,7 @@ return function(env)
 				name = "UnloadUai",
 				text = "Unload UAI",
 				variant = "danger",
-				onClick = function()
-					overlay.confirm({
-						title = "Unload UAI?",
-						description = "Stops the current turn, drains every timer and input handler, saves your settings and removes the interface. Run the loader again to come back.",
-						confirmText = "Unload",
-						danger = true,
-						onConfirm = function()
-							-- The handle the bootstrap published, which is the only thing
-							-- holding the disposer registry and the ScreenGui together.
-							local globals = (type(getgenv) == "function") and getgenv() or nil
-							local live = globals and globals.UAI
-							if live and live.destroy then
-								local finished, why = live.destroy()
-								if finished == false then overlay.toast(why or "UAI could not finish unloading. Try again.", "warn", 5) end
-							else
-								if config.vaultStatus().busy then overlay.toast("Finish or cancel credential storage before unloading UAI.", "warn", 5); return end
-								env.require("runtime/dispose").drain()
-								pcall(function() env.require("ui/app").screen:Destroy() end)
-							end
-						end,
-					})
-				end,
+				onClick = function() env.require("ui/unload").confirm() end,
 			},
 		})
 	end
@@ -1212,7 +1204,7 @@ return function(env)
 
 		local agent = build.section("Tools and execution")
 		R.number(agent, "Step limit", "Tool rounds allowed in one turn.",
-			"agent.maxTurns", 4, 60, 1)
+			"agent.maxTurns", 4, 60, 1, "agent.unlimitedTurns")
 		R.toggle(agent, {
 			label = "Unlimited tool calls",
 			hint = "Ignore the step limit and the fifteen-minute turn deadline. The repeat breaker, tool timeouts and Stop still apply; subagents keep their own budgets.",
@@ -1259,7 +1251,7 @@ return function(env)
 		})
 		R.number(requests, "Request timeout",
 			"Seconds to wait for a model. Direct requests cap at 300; hosts and providers may stop sooner. Cowork bridge requests have no limit.",
-			"agent.requestTimeout", REQUEST_STOPS)
+			"agent.requestTimeout", REQUEST_STOPS, nil, nil, "agent.requestUnlimited")
 		R.toggle(requests, {
 			label = "Maximum request wait",
 			hint = "Ignore the timeout and wait as long as the transport allows, up to 300 seconds for direct requests.",
@@ -1281,7 +1273,7 @@ return function(env)
 		local delegation = build.section("Subagents")
 		R.number(delegation, "Subagent budget",
 			"Seconds one subagent may work before it wraps up.",
-			"agent.subagentBudget", 30, 900, 30)
+			"agent.subagentBudget", 30, 900, 30, "agent.subagentUnlimited")
 		-- The switch the step-limit message asks for. A subagent that stops mid-job and
 		-- says "I reached this session's step limit" has spent the whole dispatch and
 		-- answered nothing, and until this existed the only way past it was to edit
@@ -1300,7 +1292,7 @@ return function(env)
 		-- turn delegation off entirely was unreachable.
 		R.number(delegation, "Subagent steps",
 			"Tool rounds one subagent may take before it reports what it has.",
-			"agent.subagentTurns", 1, 30, 1)
+			"agent.subagentTurns", 1, 30, 1, "agent.subagentUnlimited")
 		R.number(delegation, "Delegation depth",
 			"How many levels deep subagents can start their own. 0 turns delegation off.",
 			"agent.subagentDepth", 0, 4, 1)
@@ -1353,7 +1345,7 @@ return function(env)
 			name = "CustomInstructions",
 			path = "agent.customInstructions",
 			height = theme.size.formTextarea,
-			placeholder = "e.g. Reply short. I build obby games. My alt account is DaveAlt99 -- ignore it when counting players.",
+			placeholder = "e.g. Reply short. I build obby games. My alt account is DaveAlt99, so ignore it when counting players.",
 			hint = "Saved when you leave the box. Applies from the next turn, subagents included.",
 		})
 		R.actions(custom, { {
@@ -1707,6 +1699,12 @@ return function(env)
 				refresh()
 			end,
 		})
+		R.actions(card, { {
+			name = "OpenInfiniteYield",
+			text = "Open Infinite Yield",
+			variant = "secondary",
+			onClick = function() env.require("ui/app").show("infinite") end,
+		} }, { layoutOrder = 4 })
 		facts = P.column(card, {
 			name = "IyStatus",
 			size = UDim2.new(1, 0, 0, 0),

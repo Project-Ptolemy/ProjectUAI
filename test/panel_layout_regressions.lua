@@ -35,11 +35,11 @@ function config.set(path, value)
 end
 cache["runtime/config"] = config
 local target = 44
-local responsive = { mode = "panel", reduceMotion = true, changed = signal.new("responsive"),
+local responsive = { mode = "panel", reduceMotion = true, isShort = function() return false end, changed = signal.new("responsive"),
 	minTarget = function() return target end, isMobile = function() return false end,
 	describe = function() return "test viewport" end }
 cache["ui/responsive"] = responsive
-cache["ui/icons"] = { draw = function() end, chevron = function() return h.Instance.new("Frame") end, check = function() end }
+cache["ui/icons"] = { draw = function() end, brand = function() end, chevron = function() return h.Instance.new("Frame") end, check = function() end }
 local warnings = {}
 cache["runtime/log"] = { entries = {}, changed = signal.new("log"),
 	warn = function(...) warnings[#warnings + 1] = { ... } end,
@@ -100,7 +100,7 @@ local records = {
 }
 local active = records[1]
 local providers = { changed = signal.new("providers"),
-	list = function() return records end, active = function() return active end,
+	list = function() return records end, active = function() return active end, admissionProblem = function() return active == nil and "Set up a provider" or nil end,
 	get = function(id) for _, record in ipairs(records) do if record.id == id then return record end end end,
 	count = function() return #records end, cooling = function() return false end,
 	isCline = function() return false end,

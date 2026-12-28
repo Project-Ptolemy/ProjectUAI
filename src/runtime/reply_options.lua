@@ -13,7 +13,8 @@ return function(env)
 	local function capital(value) return (value:gsub("^%l", string.upper)) end
 	-- "Use tweens: smoother but slower" is answered with "Use tweens".
 	local function head(value)
-		value = clean(value)
+		-- Longer than any label or answer made from it.
+		value = clean(value):sub(1, 400)
 		local first = value:match("^(.-):%s") or value:match("^(.-)%s+%-%s") or value:match("^(.-)%s+\226\128[\147\148]%s") or value
 		return util.trim(first:gsub("[%.%?;:]+$", ""))
 	end
@@ -52,6 +53,7 @@ return function(env)
 	end
 
 	local function offered(line)
+		if clean(line):sub(-1) ~= "?" then return nil end
 		-- The final sentence only. A question earlier in the paragraph was rhetorical.
 		local sentence = clean(line:match("[%.%!%?:]%s+([^%?]-%?)%s*$") or line)
 		local again = sentence:match("^.*[%.%!:]%s+(.-)$")
@@ -78,7 +80,7 @@ return function(env)
 	function M.parse(text)
 		text = tostring(text or "")
 		if #text > 65536 then text = text:sub(-65536) end
-		local _, fences = ("\n" .. text):gsub("\n%s*```", "")
+		local _, fences = ("\n" .. text):gsub("\n[ \t\r]*```", "")
 		if fences % 2 == 1 then return {} end
 		local lines = {}
 		for _, line in ipairs(util.lines(text)) do if util.trim(line) ~= "" then lines[#lines + 1] = line end end

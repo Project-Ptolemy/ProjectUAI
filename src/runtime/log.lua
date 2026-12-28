@@ -47,10 +47,16 @@ return function(env)
 		text = text:gsub('("([%w_%-]+)"%s*:%s*")([^"]*)(")', function(open, key, value, close)
 			return open .. (secretField(key) and masked(value) or value) .. close
 		end)
+		-- A body cut to fit the log can end inside the secret, before its closing quote.
+		text = text:gsub('("([%w_%-]+)"%s*:%s*")([^"]*)$', function(open, key, value)
+			return open .. (secretField(key) and masked(value) or value)
+		end)
 		text = text:gsub("([?&]([%w_%-]+)=)([^&#%s]+)", function(open, key, value)
 			return open .. (secretField(key) and masked(value) or value)
 		end)
-		text = text:gsub("([%w_%-]+)(%s*[:=]%s*)([^%s,;]+)", function(key, separator, value)
+		-- Only from the start of a word: a long hex or encoded run was tried from every
+		-- one of its characters, and 24 KB of it took seconds.
+		text = text:gsub("%f[%w_%-]([%w_%-]+)(%s*[:=]%s*)([^%s,;]+)", function(key, separator, value)
 			if secretField(key) and value:lower() ~= "bearer" then return key .. separator .. masked(value) end
 			return key .. separator .. value
 		end)

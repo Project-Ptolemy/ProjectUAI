@@ -4,10 +4,11 @@ return function(env)
 	local replay = env.require("tools/remote_replay")
 	local exports = env.require("runtime/native_exports")
 	local N = env.require("tools/native_helpers").forGroup("remotes")
-	local util = env.require("runtime/util")
 	local tools = {}
 	local str, num, boolean = { type = "string" }, { type = "integer" }, { type = "boolean" }
 	local ids = { type = "array", items = str, maxItems = 128 }
+	local function filterIds(description) return { type = "array", items = str, maxItems = 128, description = description } end
+	local packed = { type = "object", description = "Packed typed graph: count, slots, nodes. Omit to use the record's own arguments." }
 	local watching
 	local function watchRevocation()
 		if watching then return end; watching = true
@@ -59,12 +60,12 @@ return function(env)
 		local data, why = records.readBytes(args); return N.result(data, why or "Retained value byte page")
 	end)
 	N.add(tools, "remotes_filter", "write", "Change admission filtering for future recordings. Excluded past calls cannot be recovered. This never blocks traffic.",
-		{ session_id = str, expected_revision = num, include = ids, exclude = ids, method = str }, { "session_id", "expected_revision" }, function(args)
+		{ session_id = str, expected_revision = num, include = filterIds("Remote instance IDs to record; omitted records every remote."), exclude = filterIds("Remote instance IDs to skip; omitted clears earlier exclusions."), method = str }, { "session_id", "expected_revision" }, function(args)
 		if args.session_id ~= capture.sessionId then return N.fail("stale capture session") end
 		local data, why = capture.setFilter(args, args.expected_revision); return N.result(data, why or "Admission filter updated; ignored past calls cannot be recovered")
 	end)
 	N.add(tools, "remote_replay_prepare", "write", "Prepare an immutable five-minute replay plan from a captured revision or explicit remote/method and packed typed arguments. Preparation sends nothing.",
-		{ record_id = str, record_revision = num, instance_id = str, method = str, arguments = { type = "object" } }, {}, function(args)
+		{ record_id = str, record_revision = num, instance_id = str, method = str, arguments = packed }, {}, function(args)
 		local plan, why = replay.prepare({ recordId = args.record_id, recordRevision = args.record_revision, remoteId = args.instance_id, method = args.method, arguments = args.arguments })
 		if not plan then return N.fail(why) end
 		return N.result({ planId = plan.id, digest = plan.digest, remoteId = plan.remoteId, method = plan.method, argumentCount = plan.arguments.count, expiresAt = plan.at + 300000, target = N.projection(plan.target), status = "prepared" }, "Replay prepared; no traffic sent")
@@ -81,7 +82,7 @@ return function(env)
 		local count, why = exports.import(args.path); if not count then return N.fail(why) end; return N.result({ imported = count, offline = true, sessionId = records.state().offlineSessionId }, "Imported offline captures")
 	end); import.needs = { "fs" }
 	N.add(tools, "remote_rule", "danger", "Explicit exact-target outgoing blocking rule. InvokeServer requires local_error policy. Stop disarms all rules; excluding logs is a separate operation.",
-		{ action = str, session_id = str, expected_revision = num, instance_id = str, method = str, policy = str, rule_id = str }, { "action", "session_id", "expected_revision" }, function(args, ctx)
+		{ action = str, session_id = str, expected_revision = num, instance_id = str, method = str, policy = str, rule_id = { type = "string", description = "remove only: rule ID from remotes_state." } }, { "action", "session_id", "expected_revision" }, function(args, ctx)
 		watchRevocation(); local state, why = capture.setRule(args.action, { sessionId = args.session_id, revision = args.expected_revision, remoteId = args.instance_id, method = args.method, policy = args.policy, ruleId = args.rule_id, ownerSessionId = ctx.session and ctx.session.id }, "tool")
 		return N.result(state, why or "Traffic rules updated")
 	end)
@@ -90,7 +91,7 @@ return function(env)
 		local result, why = env.require("tools/source_documents").caller(args.record_id, args, ctx); return N.result(result, why or "Caller source provenance captured")
 	end)
 	N.add(tools, "remote_script_prepare", "read", "Prepare a portable Luau script for review. The script uses an exact game path and typed arguments, and requires no UAI binding. Preparation sends no traffic.",
-		{ record_id = str, record_revision = num, instance_id = str, method = str, arguments = { type = "object" } }, {}, function(args)
+		{ record_id = str, record_revision = num, instance_id = str, method = str, arguments = packed }, {}, function(args)
 		local review, why = replay.reviewSource({ recordId = args.record_id, recordRevision = args.record_revision, remoteId = args.instance_id, method = args.method, arguments = args.arguments })
 		if not review then return N.fail(why) end
 		return N.result({ reviewId = review.id, digest = review.digest, sourceId = review.sourceId, bytes = #review.source, expiresAt = review.at + 300000 }, "Read the source_id with script_source before exporting this reviewed script")

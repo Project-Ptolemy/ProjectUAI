@@ -3,7 +3,8 @@
 // Same grid and stroke as the Lucide icons beside them (24 units, 2-unit round
 // stroke), but kept here as source, so adding one needs no network.
 //
-// Usage: node tools/draw_icons.js && luajit tools/pack_icons.lua
+// Usage: node tools/draw_icons.js [name...] && luajit tools/pack_icons.lua
+// With names, only those are redrawn.
 // Needs `sharp`; set SHARP_MODULE when it is not resolvable from here.
 const fs = require('fs');
 const path = require('path');
@@ -39,7 +40,15 @@ const ICONS = {
   download: p('M12 3v12', 'm7 10 5 5 5-5', 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'),
   refresh: p('M21 12a9 9 0 0 1-15.5 6.2L3 16', 'M3 21v-5h5', 'M3 12a9 9 0 0 1 15.5-6.2L21 8', 'M21 3v5h-5'),
   list: p('M9 6h12', 'M9 12h12', 'M9 18h12') + dot(4, 6, 1.3) + dot(4, 12, 1.3) + dot(4, 18, 1.3),
+  windowRestore: p('M4 14h6v6', 'M20 10h-6V4', 'M14 10l7-7', 'M3 21l7-7'),
+  pin: p('M12 17v5', 'M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.3V17h14v-1.7a2 2 0 0 0-1.1-1.8l-1.8-.9a2 2 0 0 1-1.1-1.8V3H9z', 'M7 3h10'),
   star: p('m12 2.5 2.9 6 6.6.9-4.8 4.6 1.2 6.5-5.9-3.1-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z'),
+  infinity: p('M12 12c-2-2.7-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.3 6-4zm0 0c2 2.7 4 4 6 4a4 4 0 1 0 0-8c-2 0-4 1.3-6 4z'),
+  play: p('M7 4.2v15.6L20 12z'),
+  store: p('M6 2.5 3.5 6v13.5a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2V6L18 2.5z', 'M3.5 6.5h17', 'M16 10.5a4 4 0 0 1-8 0'),
+  puzzle: p('M10 5.5a2 2 0 1 1 4 0V7h3.5a1.5 1.5 0 0 1 1.5 1.5V12h-1.2a2.2 2.2 0 1 0 0 4.4H19v3.1a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-11A1.5 1.5 0 0 1 6.5 7H10z'),
+  calendar: rect(3, 4, 18, 18, 2) + p('M8 2v4', 'M16 2v4', 'M3 10h18'),
+  user: circle(12, 7.5, 4) + p('M4.5 21a7.5 7.5 0 0 1 15 0'),
   // The seasons.
   snowflake: spin(p('M12 12V2', 'm9.4 4.2 2.6 2.6 2.6-2.6'), 6),
   ghost: p('M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z') + dot(9, 10, 1.3) + dot(15, 10, 1.3),
@@ -52,7 +61,10 @@ const ICONS = {
 
 async function main() {
   const out = path.join(__dirname, '..', 'assets', 'icons');
-  for (const [name, body] of Object.entries(ICONS)) {
+  const only = process.argv.slice(2);
+  for (const name of only) if (!ICONS[name]) throw new Error(`Unknown icon: ${name}`);
+  const wanted = Object.entries(ICONS).filter(([name]) => !only.length || only.includes(name));
+  for (const [name, body] of wanted) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
     // Every pixel is white and only alpha varies, so the client can tint it.
     const { data, info } = await sharp(Buffer.from(svg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -60,6 +72,6 @@ async function main() {
     fs.writeFileSync(path.join(out, `${name}.png`),
       await sharp(data, { raw: info }).png({ compressionLevel: 9 }).toBuffer());
   }
-  console.log(`Drew ${Object.keys(ICONS).length} icons.`);
+  console.log(`Drew ${wanted.length} icons.`);
 }
 main().catch((error) => { console.error(error); process.exit(1); });

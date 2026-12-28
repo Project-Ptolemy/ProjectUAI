@@ -17,7 +17,7 @@ return function(env)
 	}
 	local CHOICES = {
 		{ id = "stable", name = "Main", detail = "The released version" },
-		{ id = "beta", name = "Beta", detail = "The new design, for testing" },
+		{ id = "beta", name = "Beta", detail = "The next version, for testing" },
 	}
 
 	function M.valid(value)

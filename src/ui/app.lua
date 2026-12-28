@@ -35,6 +35,7 @@ return function(env)
 		{ id = "agents", label = "Subagents", icon = "bot" },
 		{ id = "providers", label = "Providers", icon = "plug" },
 		{ id = "tools", label = "Tools", icon = "wrench" },
+		{ id = "infinite", label = "Infinite Yield", icon = "infinity" },
 		{ id = "settings", label = "Settings", icon = "gear" },
 		{ id = "logs", label = "Logs", icon = "document" },
 	}
@@ -230,7 +231,7 @@ return function(env)
 		-- Both are registered for disposal, because after an unload a config write must
 		-- not rebuild an interface that is no longer there.
 		dispose.add(responsive.modeChanged:connect(function()
-			if theme.handheld ~= responsive.isMobile() then
+			if theme.handheld ~= responsive.isMobile() or theme.compactShell ~= (responsive.isMobile() and not responsive.isRoomy()) then
 				theme.rebuild()
 			else
 				M.layoutNavigation()
@@ -307,6 +308,7 @@ return function(env)
 			M.setLauncherBusy(sessions.busyCount() > 0 and not M.window.visible)
 			M.syncNav()
 		end), "app.busyPulse")
+		dispose.add(providers.changed:connect(function() M.syncSubtitle() end), "app.subtitle")
 		dispose.add(sessions.usageChanged:connect(function() M.syncRequestCount() end), "app.requestCount")
 
 		-- Notifications for background conversations -----------------------------
@@ -713,7 +715,13 @@ return function(env)
 		-- pay for it.
 		if env.onMountPhase then env.onMountPhase("building the interface") end
 		M.buildBody()
+		-- Rotation, a mode change and a double click all change this without the button.
+		local shownMaximised = M.window.maximised
 		M.window.onLayout = function()
+			if M.maximiseButton and shownMaximised ~= M.window.maximised then
+				shownMaximised = M.window.maximised
+				M.maximiseButton.setIcon(shownMaximised and "windowRestore" or "windowMaximize")
+			end
 			M.layoutNavigation()
 			M.syncNav()
 		end
@@ -768,39 +776,43 @@ return function(env)
 	-- explicit sidebar toggle hides it; rotation never replaces the composition.
 	-- `animated` is for the toggle itself. The conversation is measured once at its
 	-- final width and then only moves; the sidebar slides past the window's edge.
+	function M.pageEdge() return theme.handheld and theme.space.xs or theme.space.sm end
 	function M.layoutNavigation(animated)
 		if not M.window or not M.mainHolder then return end
 		local shown = M.sidebarVisible()
 		M.window.setMinWidth((shown and theme.size.sidebar or 0) + theme.size.modalMin + theme.space.xl * 2)
-		local offset = shown and theme.size.sidebar + theme.stroke.hair or 0
+		-- The page is a card: the desk shows as an even margin around it.
+		local edge = M.pageEdge()
+		local offset = shown and theme.size.sidebar or edge
 		local width = theme.size.sidebar
 		local from = M.mainHolder.Position.X.Offset
-		for _, part in ipairs({ M.sideHolder, M.sideDivider, M.mainHolder, M.window.header }) do P.rest(part) end
+		for _, part in ipairs({ M.sideHolder, M.mainHolder, M.window.header }) do P.rest(part) end
 		M.sideHolder.Position = UDim2.fromOffset(0, 0)
 		M.sideHolder.Visible = shown
-		M.sideDivider.Visible = shown
-		M.mainHolder.Position = UDim2.fromOffset(offset, 0)
-		M.mainHolder.Size = UDim2.new(1, -offset, 1, 0)
+		M.mainHolder.Position = UDim2.fromOffset(offset, edge)
+		M.mainHolder.Size = UDim2.new(1, -offset - edge, 1, -edge * 2)
 		local header, side = M.window.header, M.sideHolder
-		local place, size = UDim2.fromOffset(offset, 0), UDim2.new(1, -offset, 0, M.window.headerHeight)
+		local place, size = UDim2.fromOffset(offset, edge), UDim2.new(1, -offset - edge, 0, M.window.headerHeight)
 		if animated and from ~= offset then
 			local travel = from - offset
 			P.arrive(M.mainHolder, 0, travel)
 			-- The header holds the window's own buttons, which stay against its right edge.
-			header.Position, header.Size = UDim2.fromOffset(from, 0), UDim2.new(1, -from, 0, M.window.headerHeight)
+			header.Position, header.Size = UDim2.fromOffset(from, edge), UDim2.new(1, -from - edge, 0, M.window.headerHeight)
 			P.animate(header, "enter", { Position = place, Size = size })
 			if shown then
 				P.arrive(side, 0, travel)
-				P.arrive(M.sideDivider, 0, travel)
 			else
 				side.Visible = true
-				side.Position = UDim2.fromOffset(from - width - theme.stroke.hair, 0)
+				side.Position = UDim2.fromOffset(from - width, 0)
 				P.animate(side, "enter", { Position = UDim2.fromOffset(-width, 0) }, function()
 					side.Visible, side.Position = false, UDim2.fromOffset(0, 0)
 				end)
 			end
 		else header.Position, header.Size = place, size end
 		if M.navMenu then M.navMenu.instance.Visible = not shown end
+		-- The sidebar carries the name; the page shows the mark once that is closed.
+		if M.headerBrand then M.headerBrand.Visible = not shown
+			or theme.compactShell and responsive.orientation == "landscape" end
 		if M.navCollapse then
 			M.navCollapse.instance.Visible = responsive.isMobile() or responsive.mode == "window"
 		end
@@ -814,17 +826,6 @@ return function(env)
 	-- left a tablet in portrait and a console with no way to change panel at all.
 	function M.buildChrome()
 		local header = M.window.header
-		local sidebarWidth = theme.size.sidebar
-		local showSidebar = M.sidebarVisible()
-		local headerHeight = M.window.headerHeight or theme.size.header
-
-		if showSidebar then
-			header.Position = UDim2.new(0, sidebarWidth + 1, 0, 0)
-			header.Size = UDim2.new(1, -sidebarWidth - 1, 0, headerHeight)
-		else
-			header.Position = UDim2.new(0, 0, 0, 0)
-			header.Size = UDim2.new(1, 0, 0, headerHeight)
-		end
 
 		local left = P.row(header, {
 			name = "Left",
@@ -855,6 +856,16 @@ return function(env)
 			})
 			collapse.instance.LayoutOrder = 2
 			M.navCollapse = collapse
+			-- Where you were, beside what you are looking at. A phone keeps this pair in
+			-- its sidebar, where there is room.
+			M.navBack, M.navForward = nil, nil
+			if not theme.compactShell then
+				M.navBack = P.iconButton(left, { name = "Nav_back", icon = "arrowLeft", diameter = theme.size.controlSmall,
+					enabled = M.canBack(), onClick = function() M.back() end })
+				M.navForward = P.iconButton(left, { name = "Nav_forward", icon = "arrowRight", diameter = theme.size.controlSmall,
+					enabled = M.canForward(), onClick = function() M.forward() end })
+				M.navBack.instance.LayoutOrder, M.navForward.instance.LayoutOrder = 2, 2
+			end
 		end
 
 		-- What is on screen, named. The title is the conversation on the chat panel and
@@ -876,6 +887,7 @@ return function(env)
 			layoutOrder = 3,
 		})
 		icons.brand(brandSlot, theme.size.icon)
+		M.headerBrand = brandSlot
 
 		local titleColumn = P.column(left, {
 			name = "Title",
@@ -916,6 +928,14 @@ return function(env)
 			layoutOrder = 2,
 		})
 		titleDetail:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() M.syncRequestCount() end)
+		-- A window dragged narrow keeps its title; the history arrows and the mark yield.
+		local function fitHeader()
+			if not M.navBack or header.AbsoluteSize.X <= 0 then return end
+			local wide = header.AbsoluteSize.X >= theme.size.modalMin * 1.6
+			M.navBack.instance.Visible, M.navForward.instance.Visible = wide, wide
+		end
+		header:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitHeader)
+		fitHeader()
 
 		local right = P.row(header, {
 			name = "Right",
@@ -942,16 +962,13 @@ return function(env)
 
 			local maximise = P.iconButton(right, {
 				name = "Maximise",
-				icon = M.window.maximised and "minus" or "windowMaximize",
+				icon = M.window.maximised and "windowRestore" or "windowMaximize",
 				diameter = theme.size.control,
 				layoutOrder = 2,
 			})
 			maximise.instance.LayoutOrder = 2
 			M.maximiseButton = maximise
-			maximise.instance.Activated:Connect(function()
-				M.window.toggleMaximised()
-				maximise.setIcon(M.window.maximised and "minus" or "windowMaximize")
-			end)
+			maximise.instance.Activated:Connect(function() M.window.toggleMaximised() end)
 		end
 
 		local close = P.iconButton(right, {
@@ -986,51 +1003,28 @@ return function(env)
 				name = "SidebarHolder",
 				size = UDim2.new(0, sidebarWidth, 1, 0),
 				position = UDim2.new(0, 0, 0, 0),
-				bg = theme.color.sidebar,
-				radius = theme.radius.xl,
 			})
-			local season = env.require("ui/season")
-			season.wash(sideHolder, theme.color.sidebar)
-			M.weather = { season.weather(sideHolder, theme.color.sidebar, 0.3) }
-			-- UICorner rounds a Frame's own fill, not its descendants. The full-height
-			-- sidebar therefore needs the shell's radius too. Fill only its internal
-			-- right edge so the divider stays square and the outer left corners stay clear.
-			season.wash(P.frame(sideHolder, {
-				name = "SidebarEdgeFill",
-				size = UDim2.new(0, theme.radius.xl, 1, 0),
-				position = UDim2.new(1, -theme.radius.xl, 0, 0),
-				bg = theme.color.sidebar,
-			}), theme.color.sidebar)
+			-- The window behind it is the sidebar's colour, so it needs no fill of its own
+			-- and the window's rounded corners stay clear.
+			M.weather = { env.require("ui/season").weather(sideHolder, theme.color.sidebar, 0.3) }
 			M.sidebar = sidebarModule.new(sideHolder, M)
 			M.sideHolder = sideHolder
 
-			M.sideDivider = P.frame(host, {
-				name = "SidebarDivider",
-				size = UDim2.new(0, 1, 1, 0),
-				position = UDim2.new(0, sidebarWidth, 0, 0),
-				bg = theme.color.borderSubtle,
-			})
-
 			host = P.frame(host, {
 				name = "MainHolder",
-				size = UDim2.new(1, -sidebarWidth - 1, 1, 0),
-				position = UDim2.new(0, sidebarWidth + 1, 0, 0),
+				bg = theme.color.canvas,
+				radius = theme.radius.lg,
 			})
+			env.require("ui/season").outline(P.stroke(host, theme.color.borderSubtle), theme.color.borderSubtle)
 		end
 		M.mainHolder = host
 		M.layoutNavigation()
 
 		local headerHeight = M.window.headerHeight or theme.size.header
-		env.require("ui/season").rule(P.frame(host, {
-			name = "HeaderDivider",
-			size = UDim2.new(1, 0, 0, theme.stroke.hair),
-			position = UDim2.new(0, 0, 0, headerHeight - theme.stroke.hair),
-			bg = theme.color.borderSubtle,
-		}), theme.color.borderSubtle)
+		-- No fill: the card's rounded corners are its own.
 		M.body = P.frame(host, {
 			name = "Panels",
 			size = UDim2.new(1, 0, 1, -headerHeight),
-			bg = theme.color.canvas,
 			position = UDim2.fromOffset(0, headerHeight),
 		})
 
@@ -1055,6 +1049,11 @@ return function(env)
 			session = sessions.current(),
 		})
 		panel.loops = env.require("ui/chat/loops").new(column)
+		-- What the home page shows under the message box while that box is in the middle.
+		local dock = P.scroll(column, { name = "HomeDock", visible = false, gap = 0,
+			padding = { x = theme.space.page, top = theme.space.md, bottom = theme.space.md } })
+		local home, sizeTranscript = nil, nil
+		local function wantsDock() return not theme.compactShell and column.AbsoluteSize.Y >= theme.size.homeDock end
 
 		local middle = P.frame(column, {
 			name = "TranscriptHolder",
@@ -1071,6 +1070,18 @@ return function(env)
 		panel.view = env.require("ui/chat/view").new(middle, {
 			visible = M.window and M.window.visible and M.panel == "chat",
 			actions = panel.actions,
+			homeDock = function() return wantsDock() and dock.instance or nil end,
+			onHome = function(card, docked)
+				local before = home
+				home = card and docked and card or nil
+				dock.instance.Visible = home ~= nil
+				if home then
+					dock.instance.CanvasPosition = Vector2.new(0, 0)
+					home:GetPropertyChangedSignal("Size"):Connect(function() if sizeTranscript then sizeTranscript() end end)
+				end
+				-- The first message sends the box down to where it stays.
+				if sizeTranscript then sizeTranscript(before ~= nil and home == nil) end
+			end,
 			onInsert = function(text) if panel.composer then panel.composer.insert(text) end end,
 			-- Sent on its own: whatever is being written in the composer stays there.
 			onContinue = function()
@@ -1086,6 +1097,7 @@ return function(env)
 			layoutOrder = 3,
 			actions = panel.actions,
 			placeholder = not responsive.isMobile() and "Message UAI, / for commands, @ to mention" or nil,
+			shortPlaceholder = "Message UAI…",
 			onRefresh = function() panel.view.refresh() end,
 			onSend = function(text, files)
 				local session = sessions.current()
@@ -1110,24 +1122,47 @@ return function(env)
 		-- rather than sitting flush against the window edge below it.
 		local BOTTOM_GAP = math.max(1, math.floor(3 * theme.metricScale + 0.5))
 		panel.composer.shell.AnchorPoint = Vector2.new(0, 1)
-		panel.composer.shell.Position = UDim2.new(0, 0, 1, -BOTTOM_GAP)
 
 		-- Pin the input to the panel edge. Auto-height rows inside a filling list
 		-- can grow the flex basis and leave a dead region beneath the composer.
-		local function sizeTranscript()
+		function sizeTranscript(settle)
 			if not middle.Parent then return end
 			local planHeight = panel.todos.shell.Visible and panel.todos.shell.AbsoluteSize.Y or 0
 			local loopHeight = panel.loops.shell.Visible and panel.loops.shell.Size.Y.Offset or 0
 			panel.loops.shell.Position = UDim2.fromOffset(0, planHeight)
 			planHeight = planHeight + loopHeight
-			local composerHeight = panel.composer.shell.AbsoluteSize.Y + BOTTOM_GAP
+			local shell = panel.composer.shell
+			local composerHeight = shell.AbsoluteSize.Y + BOTTOM_GAP
+			P.rest(shell)
+			if home and home.Parent then
+				-- Greeting, message box and starters read as one block, high enough that
+				-- recent conversations fit under it.
+				local greeting = home.Size.Y.Offset + theme.space.lg * 2
+				local room = column.AbsoluteSize.Y - planHeight
+				local top = math.floor(math.max(greeting, math.min(room * 0.35, room - composerHeight - theme.size.promptCard * 2)))
+				middle.Position = UDim2.fromOffset(0, planHeight + top - greeting)
+				middle.Size = UDim2.new(1, 0, 0, greeting)
+				shell.Position = UDim2.fromOffset(0, planHeight + top + composerHeight)
+				dock.instance.Position = UDim2.fromOffset(0, planHeight + top + composerHeight)
+				dock.instance.Size = UDim2.new(1, 0, 1, -(planHeight + top + composerHeight))
+				return
+			end
+			local resting = UDim2.new(0, 0, 1, -BOTTOM_GAP)
+			local travel = settle and shell.AbsolutePosition.Y - (column.AbsolutePosition.Y + column.AbsoluteSize.Y - composerHeight) or 0
+			shell.Position = resting
+			if travel < 0 then P.arrive(shell, travel) end
 			middle.Position = UDim2.fromOffset(0, planHeight)
 			middle.Size = UDim2.new(1, 0, 1, -(planHeight + composerHeight))
 		end
-		panel.composer.shell:GetPropertyChangedSignal("AbsoluteSize"):Connect(sizeTranscript)
-		panel.todos.shell:GetPropertyChangedSignal("AbsoluteSize"):Connect(sizeTranscript)
-		panel.todos.shell:GetPropertyChangedSignal("Visible"):Connect(sizeTranscript)
-		panel.loops.shell:GetPropertyChangedSignal("Visible"):Connect(sizeTranscript)
+		panel.composer.shell:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() sizeTranscript() end)
+		panel.todos.shell:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() sizeTranscript() end)
+		panel.todos.shell:GetPropertyChangedSignal("Visible"):Connect(function() sizeTranscript() end)
+		panel.loops.shell:GetPropertyChangedSignal("Visible"):Connect(function() sizeTranscript() end)
+		column:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			-- A window that grows or shrinks past the line gets the other arrangement.
+			if panel.view.welcomeCard and wantsDock() ~= (home ~= nil) then panel.view.greeting() end
+			sizeTranscript()
+		end)
 		sizeTranscript()
 
 		function panel.destroy()
@@ -1147,6 +1182,7 @@ return function(env)
 		agents = function(parent) return env.require("ui/panels/agents").new(parent) end,
 		providers = function(parent) return env.require("ui/panels/providers").new(parent) end,
 		tools = function(parent) return env.require("ui/panels/tools").new(parent) end,
+		infinite = function(parent) return env.require("ui/panels/infinite").new(parent) end,
 		settings = function(parent) return env.require("ui/panels/settings").new(parent) end,
 		logs = function(parent) return env.require("ui/panels/logs").new(parent) end,
 	}
@@ -1180,7 +1216,7 @@ return function(env)
 			local holder = P.frame(body, {
 				name = "Panel_" .. id,
 				size = UDim2.fromScale(1, 1),
-				maxSize = not full and Vector2.new(theme.size.reading, math.huge) or nil,
+				maxSize = not full and Vector2.new(id == "chat" and theme.size.reading or theme.size.panel, math.huge) or nil,
 				anchor = not full and Vector2.new(0.5, 0) or nil,
 				position = not full and UDim2.fromScale(0.5, 0) or nil,
 				visible = false,
@@ -1216,7 +1252,7 @@ return function(env)
 		end
 		-- The chosen panel settles into place.
 		if M.panel ~= id and M.window and M.window.visible then
-			P.unveil(M.body, theme.color.canvas, { radius = theme.radius.xl })
+			P.unveil(M.body, theme.color.canvas, { radius = theme.radius.lg })
 			P.arrive(M.panels[id].root, theme.space.lg)
 		end
 		M.panel = id
@@ -1326,26 +1362,54 @@ return function(env)
 		if M.sidebar then M.sidebar.refresh() end
 	end
 
-	function M.canBack()
-		return M.history.index > 1
+	-- The nearest place in that direction that still exists and is not already on
+	-- screen. A deleted conversation, or what is left either side of one, is neither.
+	local function nextPlace(step)
+		local index = M.history.index + step
+		while M.history.entries[index] do
+			local entry = M.history.entries[index]
+			local gone = entry.panel == "chat" and entry.sessionId and not sessions.threads[entry.sessionId]
+			local here = entry.panel == M.panel and (entry.panel ~= "chat" or entry.sessionId == sessions.activeId)
+			if not gone and not here then return index end
+			index = index + step
+		end
+		return nil
 	end
 
-	function M.canForward()
-		return M.history.index < #M.history.entries
-	end
-
-	function M.back()
-		if not M.canBack() then return false end
-		M.history.index = M.history.index - 1
-		applyHistory(M.history.entries[M.history.index])
+	local function travel(step)
+		local index = nextPlace(step)
+		if not index then return false end
+		M.history.index = index
+		applyHistory(M.history.entries[index])
 		return true
 	end
 
-	function M.forward()
-		if not M.canForward() then return false end
-		M.history.index = M.history.index + 1
-		applyHistory(M.history.entries[M.history.index])
-		return true
+	function M.canBack() return nextPlace(-1) ~= nil end
+	function M.canForward() return nextPlace(1) ~= nil end
+	function M.back() return travel(-1) end
+	function M.forward() return travel(1) end
+
+	function M.syncSubtitle()
+		if not M.subtitleLabel then return end
+		local parts = { place.label() }
+		local record = providers.active()
+		if record then
+			local model = util.trim(tostring(record.model or ""))
+			-- In a conversation the message box names the model already.
+			if M.panel ~= "chat" then
+				parts[#parts + 1] = model ~= "" and (record.label .. "  " .. model) or record.label
+			end
+		else
+			parts[#parts + 1] = "no provider"
+		end
+		-- More than one conversation running is the fact this header was missing:
+		-- with the transcript showing one of them, nothing else on screen said the
+		-- others were still going.
+		local working = sessions.busyCount()
+		if working > 1 or (working == 1 and not sessions.current().busy) then
+			parts[#parts + 1] = util.pluralise(working, "conversation") .. " working"
+		end
+		M.subtitleLabel.Text = table.concat(parts, "  \194\183  ")
 	end
 
 	function M.syncNav()
@@ -1358,27 +1422,8 @@ return function(env)
 				M.titleLabel.Text = M.panelLabel(M.panel)
 			end
 		end
-		if M.subtitleLabel then
-			local parts = { place.label() }
-			local record = providers.active()
-			if record then
-				local model = util.trim(tostring(record.model or ""))
-				-- In a conversation the message box names the model already.
-				if M.panel ~= "chat" then
-					parts[#parts + 1] = model ~= "" and (record.label .. "  " .. model) or record.label
-				end
-			else
-				parts[#parts + 1] = "no provider"
-			end
-			-- More than one conversation running is the fact this header was missing:
-			-- with the transcript showing one of them, nothing else on screen said the
-			-- others were still going.
-			local working = sessions.busyCount()
-			if working > 1 or (working == 1 and not session.busy) then
-				parts[#parts + 1] = util.pluralise(working, "conversation") .. " working"
-			end
-			M.subtitleLabel.Text = table.concat(parts, "  \194\183  ")
-		end
+		M.syncSubtitle()
+		if M.navBack then M.navBack.setEnabled(M.canBack()); M.navForward.setEnabled(M.canForward()) end
 		if M.sidebar then M.sidebar.refresh() end
 	end
 
@@ -1460,7 +1505,7 @@ return function(env)
 	-- conversation and the search.
 	function M.showAppMenu(target)
 		if not M.syncCredentialAccess() then return end
-		local options = {}
+		local options = { { label = "New conversation", value = "new", icon = "plus" }, { divider = true } }
 		for _, entry in ipairs(PANELS) do
 			options[#options + 1] = {
 				label = entry.label,
@@ -1473,7 +1518,6 @@ return function(env)
 		options[#options + 1] = { label = "Find a command", value = "commands", icon = "command", shortcut = "Ctrl+K" }
 		options[#options + 1] = { label = "Micro-goals", value = "microGoals", icon = "target" }
 		options[#options + 1] = { label = "Manage UI mods", value = "uiMods", icon = "palette" }
-		options[#options + 1] = { label = "New conversation", value = "new", icon = "plus" }
 		options[#options + 1] = { label = "Search conversations", value = "search", icon = "search" }
 		options[#options + 1] = { label = "Conversation folders", value = "folders", icon = "folder" }
 		options[#options + 1] = { label = "Export conversation", value = "export", icon = "download" }
@@ -1504,57 +1548,6 @@ return function(env)
 			end
 		end
 
-		-- A conversation row with a chevron opens its own menu: the same actions the
-		-- sidebar's ellipsis offers, from the place a phone has them. Renaming and
-		-- deleting are not desktop-only features; a phone is where the history is
-		-- most likely to need pruning.
-		local function sessionActions(session, target)
-			overlay.menu({
-				target = target,
-				width = theme.size.menu,
-				options = {
-					{ isHeader = true, title = session.title, subtitle = sessions.folderLabel(session) },
-					{ label = "Open", value = "open", icon = "arrowRight" },
-					{ label = "Rename", value = "rename", icon = "pencil" },
-					{ label = "Move to folder", value = "move" },
-					{ label = "Export Markdown", value = "export", icon = "download" },
-					{ label = "Delete", value = "delete", icon = "trash", tone = "bad" },
-				},
-				onSelect = function(value)
-					if value == "open" then
-						M.openSession(session.id)
-					elseif value == "rename" then
-						overlay.prompt({
-							title = "Rename this conversation",
-							description = "The transcript is untouched; only what the list calls it changes.",
-							placeholder = "a short title",
-							value = session.title,
-							confirmText = "Rename",
-							onConfirm = function(text)
-								local ok, why = session.rename(text)
-								if not ok then overlay.toast(tostring(why), "warn", 2) end
-							end,
-						})
-					elseif value == "move" then
-						M.moveConversation(session)
-					elseif value == "export" then
-						M.exportConversation(session)
-					elseif value == "delete" then
-						overlay.confirm({
-							title = "Delete this conversation?",
-							description = "The transcript and its file are both removed. This cannot be undone.",
-							confirmText = "Delete",
-							danger = true,
-							onConfirm = function()
-								sessions.remove(session.id)
-								M.openSession(sessions.current().id)
-							end,
-						})
-					end
-				end,
-			})
-		end
-
 		overlay.menu({
 			target = target,
 			width = theme.size.menuWide,
@@ -1575,33 +1568,14 @@ return function(env)
 				elseif value == "export" then
 					M.exportConversation()
 				elseif value == "unload" then
-					overlay.confirm({
-						title = "Unload UAI?",
-						description = "Stops the current turn, drains every timer and input handler, "
-							.. "saves your settings and removes the interface. Run the loader again to come back.",
-						confirmText = "Unload",
-						danger = true,
-						onConfirm = function()
-							local globals = (type(getgenv) == "function") and getgenv() or nil
-							local live = globals and globals.UAI
-							local exit = env.exitClient or (live and live.destroy)
-							if type(exit) == "function" then
-								local finished, why = exit()
-								if finished == false then overlay.toast(why or "UAI could not finish unloading. Try again.", "warn", 5) end
-							else
-								if config.vaultStatus().busy then overlay.toast("Finish or cancel credential storage before unloading UAI.", "warn", 5); return end
-								dispose.drain()
-								pcall(function() M.screen:Destroy() end)
-							end
-						end,
-					})
+					env.require("ui/unload").confirm()
 				elseif util.startsWith(tostring(value), "session:") then
 					local id = tostring(value):sub(9)
 					local session = sessions.threads[id]
 					-- A row with a chevron is a folder of actions rather than a straight
 					-- open; the menu it opens is anchored to this one, so it has a target.
 					if session and option and option.chevron and target then
-						sessionActions(session, target)
+						env.require("ui/conversations").menu(M, session, target)
 					else
 						M.openSession(id)
 					end
@@ -1660,26 +1634,7 @@ return function(env)
 				elseif value == "donate" then
 					M.donate()
 				elseif value == "unload" then
-					overlay.confirm({
-						title = "Unload UAI?",
-						description = "Stops the current turn, drains every timer and input handler, "
-							.. "saves your settings and removes the interface. Run the loader again to come back.",
-						confirmText = "Unload",
-						danger = true,
-						onConfirm = function()
-							local globals = (type(getgenv) == "function") and getgenv() or nil
-							local live = globals and globals.UAI
-							local exit = env.exitClient or (live and live.destroy)
-							if type(exit) == "function" then
-								local finished, why = exit()
-								if finished == false then overlay.toast(why or "UAI could not finish unloading. Try again.", "warn", 5) end
-							else
-								if config.vaultStatus().busy then overlay.toast("Finish or cancel credential storage before unloading UAI.", "warn", 5); return end
-								dispose.drain()
-								pcall(function() M.screen:Destroy() end)
-							end
-						end,
-					})
+					env.require("ui/unload").confirm()
 				end
 			end,
 		})
@@ -1861,12 +1816,17 @@ return function(env)
 			end
 		end
 
+		-- Every saved transcript is read for a search, so wait for a pause in typing.
+		local searchSoon, stopSearch = clock.debounce(render, theme.motion.fast)
+		modal.scrim.Destroying:Connect(stopSearch)
 		local field = P.field(modal.content, {
 			name = "SearchField",
 			placeholder = "Search",
 			layoutOrder = 1,
-			onChange = function(text) render(text) end,
-			onSubmit = function(text) render(text) end,
+			onChange = function(text)
+				if util.trim(text) == "" then stopSearch(); render(text) else searchSoon(text) end
+			end,
+			onSubmit = function(text) stopSearch(); render(text) end,
 		})
 		render("")
 		local focusSoon, stopFocus = clock.debounce(function() if not modal.closed then field.focus() end end, theme.motion.fast)

@@ -28,7 +28,7 @@ return function(env)
 				at = finish and finish + 1 or #selected + 1
 			until at > #selected
 			for i, row in ipairs(rows) do
-				if action == "trim" then row = row:gsub("[ \t]+$", "")
+				if action == "trim" then row = row:gsub("%f[ \t][ \t]+$", "")
 				elseif action == "spaces" then row = row:gsub("^[ \t]*", function(indent) return indent:gsub("\t", "    ") end)
 				elseif action == "tabs" then row = row:gsub("^[ \t]*", function(indent) return indent:gsub("    ", "\t") end)
 				elseif allCommented then row = row:gsub("^(%s*)%-%- ?", "%1", 1)

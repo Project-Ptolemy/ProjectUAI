@@ -35,8 +35,17 @@ accent and mark.
   conversation title in the top bar, coloured code and better lists, in light and dark.
 - **Desktop app:** new title bar, icon navigation, status card and controls.
 - **UAI Relay:** live status, clearer cards, whole-row expanders and a new icon.
-- **Roblox client on phones:** larger text and touch targets, more of the screen used,
+- **Roblox client:** a new look with a centred message box on Home, a two-row message
+  box, a shorter sidebar, and settings in cards.
+- **Roblox client on phones:** a window nearly twice as large when held sideways, larger text and touch targets, more of the screen used,
   and a window that opens clear of Roblox's own top buttons.
+
+## Finding your way
+
+In the Roblox client, the window opens larger and its header can be double-clicked to
+maximise. The sidebar is shorter, with waiting work shown at the end of each
+conversation. Find a command, Browse conversations, the outline, settings search and
+every menu can be used with Up, Down and Enter.
 
 ## UAI Relay: reinstall once
 

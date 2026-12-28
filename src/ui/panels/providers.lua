@@ -687,6 +687,7 @@ return function(env)
 		end)
 
 		render()
+		return dialog
 	end
 
 	-- The connection modal: preset, name, URL, protocol, auth, key and model.
@@ -701,7 +702,8 @@ return function(env)
 		local adding = util.trim(editing.id) == ""
 		local retainDraft = adding
 		local keyManager, unsubscribeVault
-		local modal = overlay.modal({
+		local modal, presetPicker
+		modal = overlay.modal({
 			title = adding and "Connect a provider" or "Edit connection",
 			description = adding and "Add access, choose a model, and save when you're ready."
 				or "Update this provider's connection and model.",
@@ -717,6 +719,8 @@ return function(env)
 			onClose = function()
 				if unsubscribeVault then unsubscribeVault(); unsubscribeVault = nil end
 				if keyManager and not keyManager.closed then keyManager.close() end
+				-- A gallery left open would change a form that is gone.
+				if presetPicker and not presetPicker.closed then presetPicker.close() end
 				if retainDraft and util.trim(editing.id) == "" then
 					addDraft = draftDirty(editing) and util.deepCopy(editing) or nil
 				end
@@ -1029,7 +1033,7 @@ return function(env)
 					-- workable at nine vendors and is unusable at seventy: it cannot be
 					-- searched, it cannot say what a vendor costs, and it scrolls in a
 					-- 320-pixel column.
-					M.picker({
+					presetPicker = M.picker({
 						tier = catalog.tierOf(catalog.get(editing.preset)),
 						onPick = function(preset) applyPreset(preset.id) end,
 					})
@@ -1248,7 +1252,7 @@ return function(env)
 			local target = util.deepCopy(editing)
 			target.baseUrl = registry.normaliseBaseUrl(target.baseUrl)
 			if target.baseUrl == "" then
-				setModelNote("Add the base URL first -- there is nothing to ask.", true)
+				setModelNote("Add the base URL first, so there is an endpoint to ask.", true)
 				return
 			end
 			modelRevision = modelRevision + 1
@@ -1680,7 +1684,6 @@ return function(env)
 			name = "ProviderRail",
 			size = wide and UDim2.new(0, theme.size.dialogNav, 1, 0)
 				or UDim2.new(1, 0, 0, railHeight + theme.space.xs * 2 + theme.size.scrollbar),
-			bg = theme.color.sidebar,
 			layoutOrder = 1,
 		})
 		local rail = P.column(railHolder, {
@@ -2191,10 +2194,7 @@ return function(env)
 					strokeWidth = free and 1 or nil,
 					selected = id == record.model,
 					layoutOrder = 100 + index,
-					onClick = function()
-						registry.setModel(record.id, id)
-						panel.select(record.id)
-					end,
+					onClick = function() registry.setModel(record.id, id) end,
 				})
 				local slot = P.frame(row.row, {
 					size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
@@ -2459,16 +2459,26 @@ return function(env)
 
 		panel.select(nil)
 
+		-- Every completion reports health. Out of sight that waits for the next look.
+		local visible, stale = true, false
+		function panel.setVisible(value)
+			visible = value == true
+			if visible and stale then stale = false; panel.select(selected) end
+		end
 		panel.unsubscribe = registry.changed:connect(function(reason)
 			if not root.Parent then return end
-			if reason == "health" then
+			if not visible then stale = true
+			elseif reason == "health" then
 				repaintHealth()
 			else
 				panel.select(selected)
 			end
 		end)
 		local unsubscribeVault = config.changed:connect(function(path)
-			if root.Parent and (path == nil or path == "security" or path == "security.vault") then panel.select(selected) end
+			if root.Parent and (path == nil or path == "security" or path == "security.vault") then
+				stale = false
+				panel.select(selected)
+			end
 		end)
 		root.Destroying:Connect(function()
 			pcall(panel.unsubscribe)

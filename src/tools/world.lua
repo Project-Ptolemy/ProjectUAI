@@ -199,6 +199,13 @@ return function(env)
 				if not okRead then return H.fail("Lighting has no property '" .. name .. "'") end
 				local value, err = H.coerce(args.value, current)
 				if value == nil then return H.fail(err or "could not convert that value") end
+				-- Lighting always reads the time back as HH:MM:SS.
+				if name == "TimeOfDay" then
+					local hour, minute, second = value:match("^(%d%d?):?(%d*):?(%d*)$")
+					hour, minute, second = tonumber(hour), tonumber(minute ~= "" and minute or 0), tonumber(second ~= "" and second or 0)
+					if not hour or hour > 24 or minute > 59 or second > 59 then return H.fail("TimeOfDay must look like '14:30:00'") end
+					value = string.format("%02d:%02d:%02d", hour % 24, minute, second)
+				end
 				return H.writeProperties(lighting, { { property = name, value = value } }, "Lighting", ctx)
 			end,
 		},
@@ -250,7 +257,7 @@ return function(env)
 				if args.position and util.trim(args.position) ~= "" then
 					local target = H.coerce(args.position, Vector3.new(0, 0, 0))
 					if not target then return H.fail("position must be three numbers") end
-					edits[#edits + 1] = { property = "CFrame", value = CFrame.new(target) }
+					edits[#edits + 1] = { property = "CFrame", value = H.moved(camera.CFrame, target) }
 				end
 
 				local result = H.writeProperties(camera, edits, "Camera", ctx)

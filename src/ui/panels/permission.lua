@@ -19,6 +19,7 @@ return function(env)
 	local message = env.require("ui/chat/message")
 	local toolLabels = env.require("runtime/tool_labels")
 	local sessions = env.require("agent/session")
+	local permissions = env.require("agent/permissions")
 
 	local M = { queue = {}, showing = false }
 
@@ -30,7 +31,18 @@ return function(env)
 		danger = "This runs code, deletes data, or reaches the server. It cannot be undone.",
 	}
 
-	local function present(request)
+	local present
+	-- The next prompt opens on the same frame, so a batch of tool calls does not make
+	-- the user wait between decisions. One whose call has ended meanwhile is skipped.
+	local function advance()
+		M.sync, M.withdraw, M.showing = nil, nil, false
+		while not M.showing and #M.queue > 0 do
+			local request = table.remove(M.queue, 1)
+			if not request.tracked or permissions.pending[request.id] then present(request) end
+		end
+	end
+
+	present = function(request)
 		M.showing = true
 
 		local remember = false
@@ -42,14 +54,16 @@ return function(env)
 		local function answer(allowed, dismissed)
 			if resolved then return end
 			resolved = true
-			M.sync = nil
 			pcall(request.resolve, allowed, remember and not dismissed)
 			if modal then modal.close(true) end
-			M.showing = false
-			-- Drain the next prompt on the same frame so a batch of tool calls does
-			-- not make the user wait between decisions.
-			local next_request = table.remove(M.queue, 1)
-			if next_request then present(next_request) end
+			advance()
+		end
+		-- The turn stopped, the wait ran out or a new rule decided it.
+		M.withdraw = function(id)
+			if resolved or id ~= request.id then return end
+			resolved = true
+			if modal then modal.close(true) end
+			advance()
 		end
 
 		modal = overlay.modal({
@@ -213,6 +227,7 @@ return function(env)
 			args = event.args,
 			resolve = event.resolve,
 			sessionTitle = session and session.title or nil,
+			tracked = permissions.pending[event.id] ~= nil,
 		}
 		if M.showing then
 			M.queue[#M.queue + 1] = request
@@ -226,6 +241,13 @@ return function(env)
 		if M.watching then return M end
 		M.watching = env.require("runtime/dispose").add(
 			sessions.anyEvent:connect(onEvent), "permission.watch")
+		env.require("runtime/dispose").add(permissions.settled:connect(function(id)
+			for index = #M.queue, 1, -1 do
+				if M.queue[index].id == id then table.remove(M.queue, index) end
+			end
+			if M.withdraw then M.withdraw(id) end
+			if M.sync then M.sync() end
+		end), "permission.settled")
 		return M
 	end
 

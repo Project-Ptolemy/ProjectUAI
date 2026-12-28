@@ -51,6 +51,15 @@ case("the bundle contains diagnostics but no credentials or conversation text", 
 	check("capabilities and tools are present", type(bundle.capabilities.summary) == "string"
 		and bundle.tools.stats.total > 0 and bundle.tools.profile == "focused")
 	check("sessions report metadata only", bundle.sessions.available == true and bundle.sessions.items ~= nil)
+	local sessions = f.env.require("agent/session")
+	local thread = sessions.newThread()
+	thread.title = "Opening words"
+	thread.ctx.pushUser("Opening words of a private request")
+	local built = f.env.require("runtime/support_bundle").build()
+	local counted
+	for _, item in ipairs(built.sessions.items) do if item.id == thread.id then counted = item.messages end end
+	check("messages are counted but not quoted, titles included", counted == 1
+		and f.env.require("runtime/util").encode(built):find("Opening words", 1, true) == nil)
 	check("conversation text is not collected", raw:find("A local preference", 1, true) == nil)
 	check("logs are retained in redacted form", #bundle.logs > 0 and raw:find("sk-...", 1, true) ~= nil)
 	f.healthy(); f.close()

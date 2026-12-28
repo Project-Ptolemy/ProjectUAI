@@ -12,12 +12,19 @@ APK and pair again. Later versions update themselves as before.
 
 ### Fixed
 
+- Installing a store plugin that is already saved but not loaded now loads it. A plugin that
+  fails to start is reported and removed instead of being called installed, and plugins with
+  a dot in their filename can be installed.
+- Closing the provider editor also closes the provider gallery opened from it. Choosing
+  a provider there afterwards caused an error.
 - The Code tab opens again when the active script is 200,000 bytes or longer, which
   is more than a Roblox text box accepts. The editor shows the start of the script
   as read-only and says so. The complete script stays saved and still runs.
 - The Code tab opens faster with many files or large ones. Each open folder is listed
   once instead of again on every layout change and every opened file, and a large file
   highlights and measures only the lines on screen.
+- Nested Markdown lists keep their levels in replies, and an unclosed bold, italic or
+  code mark no longer affects the text after it.
 - UAI Relay and the bridge no longer keep using a Kilo tunnel that has failed.
   Requests kept going to it for up to an hour and each ended with "The provider
   connection ended before a complete response arrived (599)", although nothing had
@@ -28,8 +35,107 @@ APK and pair again. Later versions update themselves as before.
   a request is less likely to start on a connection the provider already closed.
 - Relay connection errors say whether the request was sent and what to do next.
 
+- Claude models that check their earlier reasoning no longer refuse a long tool task
+  because the clock in the instructions moved on, and a refused signature costs one
+  retry instead of the whole conversation.
+- Claude replies that think, act and think again are sent back in that order, with tool
+  input exactly as written. A gateway that leaves out a tool call's ID still works.
+- A background subagent waits for a free slot instead of giving up after 45 seconds. A
+  blocking one that finds no slot says so, not that it was stopped.
+- Editing or retrying a message updates a connected browser. It used to fail silently.
+- A persistent network capture stays on. It used to stop when its duration ran out.
+- Setting Gravity's part mode to **normal** clears the override.
+- A tool call refused for repeating itself now appears in the conversation.
+- Output limits written like "1,048,576" in a provider's error are read correctly.
+- Setting a number or colour in the game is no longer reported as failed because Roblox
+  rounded it. A walk speed of 16.7 reads back as 16.700001, which is the value asked for.
+- Teleporting, moving the camera or setting a position keeps the way it was facing.
+- A long walk continues to its target. Roblox drops the order after 8 seconds, so it is
+  given again. Stopping the reply stops the character.
+- Large numbers are shown in full, such as 12345.678 instead of 1.235e+04.
+- An unknown BrickColor name is refused instead of turning the part grey.
+- A property that is infinite, such as a mover's force, can be edited in the Explorer.
+- A tool called through tool search gets its own time limit, plus the time you need to
+  approve it. It used to be cut off after 25 seconds.
+- Web search no longer shows a result with its neighbour's description. Pages with source
+  code keep all their text, line breaks and indentation.
+- Skills install from a repository or folder page, from any default branch and from names
+  with underscores. Quoted and multi-line descriptions are read correctly.
+- The Infinite Yield store installs the exact plugin you name, and says so when a removed
+  plugin's file could not be deleted. A failed download is tried again after a minute.
+- Pressing a button works for older interfaces that only listen for a plain click.
+- The evidence list shows every recorded result, and cannot read another conversation's.
+- Saving works again after a folder was deleted outside the client.
+- When you answer a question late, the agent's further work and its final message appear
+  below the question. The work used to join the block above it, with both messages stacked
+  underneath.
+- Waiting for your answer or approval no longer uses up the reply's 15 minutes. A late
+  answer could end the reply right after you gave it.
+- A question you did not answer says "No answer" or "Dismissed" instead of "Done".
+- Claude models named with a dot, such as claude-opus-4.8 on OpenRouter, get their effort
+  levels and no longer receive a temperature they refuse. Opus, Sonnet and Haiku 5.5 have
+  their own defaults.
+- Dragging with the agent's mouse lets go where the pointer was moved to. It used to let
+  go where the button was pressed. Punctuation keys such as / and ; can be pressed.
+- A renamed conversation that is cleared can get a new title from its next message.
+- The remote template keeps firing for the time you set. It used to stop after 10 seconds.
+- Game chat containing <, > or & is read as it was typed, so quiz answers and keyword
+  replies match it.
+- A pattern search that ignores case keeps classes such as %S and %D. They used to match
+  the opposite.
+- The plugin store no longer saves a web page as a plugin when a file is missing. Stopping
+  a chat loop that does not exist says so.
+- The status line says "Reading a file" instead of "Running file_read".
+- Fetching models after an automatic proxy switch uses the new address's settings.
+- Remote captures cost less, and checking a large settings import is much faster.
+- 999,960 shows as "1M" instead of "1000K", and one minute as "1m 0s".
+- The log hides an API key even when the entry is cut off in the middle of it.
+- Providers can always be moved up and down, also after one was removed. Removing the active
+  provider switches to the next enabled one in your list.
+- Updating an older memory changes that memory. The new text could be saved beside it
+  and never read.
+- A pattern search that starts with `^` matches the start of the script only once.
+- Tool input with real line breaks inside quotes is read instead of refused.
+- Reading a conversation by title no longer picks an internal subagent, and a list offset
+  past the end says so.
+- A player who has left the game can be removed from Gravity's targets.
+- Long text in emoji or non-Latin scripts stays readable in the Explorer and remote
+  captures. It could turn into hex when it was cut off in the middle of a character.
+- Script projects with large tables of numbers can be inspected and built. Every digit
+  used to count toward the size limit.
+- Web pages with uppercase tags, tables or plain blocks keep their line breaks.
+- An attribute can be set to the text "nan" or "inf".
+- Watching outgoing remotes no longer risks changing the game's own calls. While a capture
+  or block rule was on, a `FireServer` could be sent on as a different method.
+- A script saved to a file can be saved again after that file was deleted outside the client.
+- A blank to fill in, such as "Name: ______", keeps its line in replies.
+- Several tool calls in one reply run separately with providers that do not number them.
+- Tool calls a provider sends without an ID keep their own results from step to step.
+- Permission prompts close when the turn stops or the wait runs out, instead of staying to be
+  answered one by one. A remembered answer or a new mode also settles the calls already waiting.
+- A list the model sends as text is read as a list, instead of failing the tool call.
+- System messages in the game chat are named "System" when the game sends them without a name.
+- Outdenting with the caret at the start of a line no longer moves it to the line above.
+- A new script in the Code tab never repeats the name of one you still have.
+- Explorer says it is searching while a large game is searched.
+- A shallow object export of a large model is no longer marked as partial.
+- An invalid search pattern such as `a[` is refused with a clear message in code search and
+  Explorer, instead of stopping the search with an error.
+- Back and Forward skip conversations you have deleted.
+- When you choose the Quick Chat key, Esc keeps the current one and Shift, Ctrl or Alt alone is
+  ignored. Leaving the page stops waiting for a key.
+
 ### Added
 
+- **Infinite Yield has its own screen**, under More in the sidebar. Run commands and see
+  what each one did, search every command, manage plugins, install community plugins and
+  run Luau beside Infinite Yield's own functions.
+- **Plugin maker.** Make an Infinite Yield plugin by filling in a form: commands with typed
+  arguments, on and off switches, repeating commands and reactions to events. Switching off,
+  error messages and cleanup are included. Start from an example, reopen a plugin to change
+  it, or edit its source.
+- The agent can read and change Infinite Yield's live values, run code inside it and build
+  or change plugins one command at a time.
 - The loader asks whether to start **Main** or **Beta**, remembers the answer and starts it
   after 10 seconds. Set `getgenv().UAI_CHANNEL` to skip the question. Scripts that pass their
   own context are not asked.
@@ -53,6 +159,77 @@ APK and pair again. Later versions update themselves as before.
 
 ### Improved
 
+- A conversation set not to be saved no longer keeps large tool results in the workspace,
+  and clearing or deleting a conversation removes the results kept for it. Results kept by
+  subagents are no longer left behind.
+- The support bundle counts the messages in each conversation instead of always reporting
+  zero, and leaves out conversation titles, which can quote the first message.
+- Tools say so when the agent sends an argument they do not have, and read `instanceId` as
+  `instance_id`. A misspelled filter or option used to be dropped without a word.
+- 178 tool parameters that reached the agent as a bare name now say what they mean.
+- When OpenCode refuses a free Zen model, the error says why and offers a one-tap switch to Kilo Code, which has free models over its API with no key, account or bridge.
+- Resizing the window no longer recolours every visible code block.
+- The model picker opens quickly for providers with hundreds of models.
+- Quick Chat's Send button stays off until there is something to send.
+- Remote capture status lists each blocking rule with its ID, so the agent can remove one
+  rule without clearing them all. Code, capture and filter tools explain more of their inputs.
+- A conversation you chose not to save is no longer listed, searched or read by the agent
+  in your other conversations.
+- Long replies take less work to draw while they arrive, and text with long runs of spaces,
+  digits or brackets no longer freezes the client.
+- Logging a long token, hash or encoded value no longer freezes the client, and neither does
+  a reply with many unfinished links. Secrets are hidden in logs exactly as before.
+- Reading a web page with many unclosed tags no longer hangs the client.
+- When the agent searches its archived context, it now gets up to 12 matches and is told
+  when there are more.
+- Failed tool calls are counted in the header line, after the number of calls, instead of
+  on a separate button. Open the line to see which calls failed.
+- Your account at the bottom of the sidebar lines up with the chat panel and fills
+  only when hovered, pressed or open. A dot on your photo is green when a provider is ready and amber when it needs setup.
+- The window header stops saying "no provider" as soon as one is set up.
+- A sent message that wraps no longer loses its second and later lines in the chat. Messages
+  over 1,200 characters are shown whole too, instead of with "characters omitted" in the
+  middle. The model always received the full text.
+- Pausing, resuming, enabling or disabling Gravity for this session only no longer saves it.
+- Network capture uses the capture ID it accepts: stopping or clearing refuses when another
+  capture has started since, and an export can be limited to one capture.
+- The Infinite Yield screen has icons on its tabs, rows and actions. A store plugin's page
+  lists its author, date, file and links, with a button to copy each link.
+- The Infinite Yield plugin store shows each plugin's description, usage, date, size and links,
+  and searches descriptions and authors. The source can be read before installing, an installed
+  plugin can be replaced with the store's copy, and an install lists the commands it added.
+- Infinite Yield commands from the agent report whether they finished, failed or are still
+  running, with any message Infinite Yield showed. Unknown commands suggest similar names.
+- Tool tasks on Anthropic's own API can reuse Claude's prompt cache for the tools,
+  instructions and conversation so far, which lowers the cost of each step. Set a raw
+  `cache_control` parameter to `false` to turn it off.
+- Streaming does less work for each token, settings are read about five times faster, and
+  starting the client reads each saved conversation once instead of twice.
+- Conversation search waits for a pause in typing before it reads your saved chats, so
+  typing stays smooth with long histories.
+- Agent steps, long conversations and an idle window use less processing time. Provider keys,
+  tool definitions, permissions and message text are no longer checked again from scratch
+  on every step.
+- Dragging a slider updates the setting once per step, not on every pointer move, and long
+  code blocks in JavaScript, Python and JSON colour faster.
+- The Logs, Tools and Providers panels no longer redraw while another panel is open, and the home
+  screen opens faster because activity figures are drawn only when you open them.
+- Moving the caret in the Code tab only updates its status line. The tab, its library and its
+  history wait while they are out of sight.
+- File search, code search and reading on-screen text do less work, and a file search over
+  many files needs fewer pages.
+- The Roblox client has a new look. The page is a rounded card on a darker window, with
+  coral kept for the main action.
+- Home centres the message box, with things to start with and recent
+  conversations as two lists below it. The first message glides the box to the bottom.
+- The message box has two rows: the prompt, then permissions, model and a round send
+  button. Short windows keep the single row.
+- The sidebar has the Project UAI name, a coral **New conversation** button and one row for
+  Vault, Goals, Settings and More.
+- Settings sit in cards, and main buttons use the accent. Conversations use the medium width by default
+  (`ui.transcriptWidth`).
+- Replies reserve closer to their real height before they are drawn, so long
+  conversations move less while scrolling.
 - One design across the client, bridge, desktop app and companion: the same
   surfaces, text colours, coral accent and mark.
 - The bridge web interface is rebuilt visually: larger text, clearer navigation,
@@ -74,8 +251,8 @@ APK and pair again. Later versions update themselves as before.
   "Remember this answer".
 - Questions from the agent are set as readable text, and an empty Send no longer
   dismisses them.
-- The phone sidebar opens on your conversations: one row of controls, the tools folded
-  under **Workspace**, and full-width names. Hold a conversation for its menu. The jump
+- The phone sidebar opens on your conversations: one row of controls, a row of
+  tool icons, and full-width names. Hold a conversation for its menu. The jump
   button no longer covers the buttons under a reply.
 - Micro-goals keep Start and Complete on each task and move the rest into **More**.
   Tasks to finish first are picked by name instead of by ID.
@@ -84,8 +261,28 @@ APK and pair again. Later versions update themselves as before.
 - Motion across the whole client: the window, sidebar, panels, settings pages, Code
   tabs, menus, dialogs, folders, tool details and new messages move into place with
   shared timings.
-- The Roblox client on phones uses larger text and touch targets, fills more of the
-  screen, and opens clear of Roblox's own top buttons.
+- On a phone held sideways the window takes the full height beside Roblox's own buttons
+  and most of the width, nearly twice its former area. Text, buttons and spacing are
+  larger on every phone and tablet, and tablets open a larger window.
+- Phones and tablets use the desktop arrangement: a full-height window held sideways,
+  named buttons in the sidebar and the message box in the middle of Home. Mobile text
+  and spacing are smaller by default; Text scale still adjusts them.
+- **Settings > General > Square window** on phones and tablets opens a smaller 1:1 window
+  that leaves more of the game in view. It remembers its own size and place.
+- The Roblox client on phones fills more of the screen and opens clear of Roblox's own
+  top buttons.
+- The desktop window opens larger, so toolbars and Home keep to one line, and
+  double-clicking its header maximises or restores it.
+- Dialogs give the row that only held **Close** to their content. The Mod workspace says when no mod is active, and card titles are larger.
+- A shorter sidebar: one search button, folders beside **Browse conversations**, UI mods
+  under **More**, a pin on pinned conversations and waiting work at the end of the row.
+- Find a command, Browse conversations, the outline and settings search share one result
+  list with icons. Up and Down select and Enter opens.
+- Menus follow Up, Down and Enter, open on the current choice and align their labels.
+  One conversation menu serves the sidebar, header and `/` commands, with **Pin** and
+  **Mark read**.
+- Pages no longer repeat the title already in the header. Limits that are switched off
+  read **None** with a dimmed slider.
 
 ## 4.3.0 - Long conversations and a refined look
 

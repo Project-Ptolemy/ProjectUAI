@@ -58,16 +58,32 @@ return function(env)
 		if not afterOpen then return header, source end
 
 		-- The closing marker: the next line that is only dashes.
-		local closeStart = afterOpen:find("\n%s*%-%-%-%s*\r?\n")
+		-- or the last one, for a file that is only a header.
+		local closeStart, closeEnd = afterOpen:find("\n%s*%-%-%-[ \t]*\r?\n")
+		if not closeStart then closeStart, closeEnd = afterOpen:find("\n%s*%-%-%-%s*$") end
 		if not closeStart then return header, source end
 
 		local block = afterOpen:sub(1, closeStart - 1)
-		local closeEnd = afterOpen:find("\n", closeStart + 1) or #afterOpen
 		local body = afterOpen:sub(closeEnd + 1)
 
-		for line in block:gmatch("[^\r\n]+") do
-			local key, value = line:match("^%s*([%w%-_]+)%s*:%s*(.-)%s*$")
-			if key and value ~= "" then header[key:lower()] = value end
+		-- Enough YAML for real skill files: plain and quoted values, and `>` or `|`
+		-- blocks whose text is on the indented lines below the key.
+		local open
+		for line in (block .. "\n"):gmatch("(.-)\r?\n") do
+			local indented = line:match("^%s") ~= nil
+			local key, value = line:match("^([%w%-_]+)%s*:%s*(.-)%s*$")
+			if not key and not open then key, value = line:match("^%s*([%w%-_]+)%s*:%s*(.-)%s*$") end
+			if open and (indented or util.trim(line) == "") then
+				local text = util.trim(line)
+				if text ~= "" then header[open] = header[open] and header[open] .. " " .. text or text end
+			elseif key then
+				open = nil
+				local quote, inner = value:match("^([\"'])(.*)%1$")
+				if value:match("^[>|][%+%-%d]*$") then open = key:lower()
+				elseif quote == '"' then value = util.decode(value) or inner
+				elseif quote then value = inner:gsub("''", "'") end
+				if not open and value ~= "" then header[key:lower()] = tostring(value) end
+			end
 		end
 		return header, body
 	end
@@ -199,7 +215,8 @@ return function(env)
 		local clean, err = safeName(name)
 		if not clean then return false, err end
 		local header = "name: " .. clean .. "\n"
-		local descriptionText = util.trim(tostring(description or ""))
+		-- One line, or the rest would end up as broken header fields.
+		local descriptionText = util.trim(tostring(description or ""):gsub("%s+", " "))
 		if descriptionText ~= "" then
 			header = header .. "description: " .. util.ellipsis(descriptionText, 400) .. "\n"
 		end
@@ -236,22 +253,38 @@ return function(env)
 
 		local raw, name
 		if text:find("^https://") or text:find("^http://") then
-			raw = text:gsub("^http://", "https://")
+			raw = text:gsub("^http://", "https://"):gsub("[?#].*$", "")
+			-- A repository or folder page is what people copy from the address bar.
+			local owner, repo, rest = raw:match("^https://github%.com/([^/]+)/([^/]+)(.*)$")
+			if owner then
+				local branch, folder = rest:match("^/tree/([^/]+)/?(.-)/?$")
+				if rest == "" or rest == "/" then branch, folder = "HEAD", "" end
+				if branch then
+					raw = string.format("https://raw.githubusercontent.com/%s/%s/%s/%sSKILL.md",
+						owner, repo:gsub("%.git$", ""), branch, folder ~= "" and folder .. "/" or "")
+				end
+			end
+			raw = raw
 				:gsub("^https://github%.com/([^/]+)/([^/]+)/blob/(.+)$", "https://raw.githubusercontent.com/%1/%2/%3")
 			if not raw:find("^https://raw%.githubusercontent%.com/") then
 				return false, "give a github.com URL or owner/repo"
 			end
-			name = text:match("[^/]+$"):gsub("%.md$", "")
 		else
-			local owner, repo = text:match("^([%w%.%-]+)/([%w%.%-]+)$")
+			local owner, repo = text:match("^([%w%.%-_]+)/([%w%.%-_]+)$")
 			if not owner then
 				return false, "give the repository as owner/repo or a GitHub URL"
 			end
 			local wanted = util.trim(tostring(path or ""))
 			if wanted == "" then wanted = "SKILL.md" end
-			raw = string.format("https://raw.githubusercontent.com/%s/%s/main/%s",
+			-- HEAD is the default branch, whatever the repository calls it.
+			raw = string.format("https://raw.githubusercontent.com/%s/%s/HEAD/%s",
 				owner, repo, wanted)
-			name = repo
+		end
+		name = tostring(raw:match("[^/]+$")):gsub("%.[mM][dD]$", "")
+		-- Skill repositories call the file SKILL.md; its folder has the name.
+		if name:lower() == "skill" then
+			local repo, inside = raw:match("^https://[^/]+/[^/]+/([^/]+)/(.+)/[^/]+$")
+			name = inside and inside:match("/([^/]+)$") or repo or name
 		end
 
 		local http = env.require("net/http")
@@ -265,7 +298,7 @@ return function(env)
 		if not res then return false, "could not reach the repository: " .. tostring(err) end
 		if not res.ok then
 			return false, string.format(
-				"the repository answered HTTP %d -- the file may sit on a branch other than main, or at a path other than the one given",
+				"the repository answered HTTP %d; the repository may be private, or the file may be at another path",
 				res.status)
 		end
 		local content = tostring(res.body or "")

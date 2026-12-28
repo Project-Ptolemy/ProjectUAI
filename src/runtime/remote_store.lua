@@ -19,9 +19,14 @@ return function(env)
 		return record
 	end
 	local function measure(record)
-		local size = #util.encode(record)
-		repeat record.bytes = size; size = #util.encode(record) until size == record.bytes
-		return record.bytes
+		-- The size counts its own digits. Encoding once and working those out saves
+		-- encoding every captured call two or three times.
+		record.bytes = 0
+		local base = #util.encode(record) - 1
+		local size = base + 1
+		while base + #string.format("%d", size) ~= size do size = base + #string.format("%d", size) end
+		record.bytes = size
+		return size
 	end
 	local function counters() return { admitted = 0, ignored = 0, evicted = 0, truncated = 0, observerFailed = 0, pendingOverflow = 0 } end
 	M.counters, M.lifetime = counters(), counters()

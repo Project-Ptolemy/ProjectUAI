@@ -13,8 +13,12 @@ return function(env)
 	local ASK_TIMEOUT = 180
 
 	local M = {
+		ASK_TIMEOUT = ASK_TIMEOUT,
 		pending = {},
 		changed = signal.new("permissions"),
+		-- Fires with a prompt's id once nothing is waiting on it, however that came
+		-- about, so a dialog never outlives the call it asks for.
+		settled = signal.new("permission settled"),
 	}
 
 	-- mode -> what each risk level resolves to before rules are consulted.
@@ -61,9 +65,9 @@ return function(env)
 	-- A rule may name a tool exactly or end in '*' to cover a group. The most
 	-- specific match wins, so `instance_*` = allow with `instance_destroy` = deny
 	-- behaves the way it reads.
-	function M.ruleFor(name)
+	function M.ruleFor(name, list)
 		local best, bestLength = nil, -1
-		for pattern, verdict in pairs(rules()) do
+		for pattern, verdict in pairs(list or rules()) do
 			local matches = false
 			local length = #pattern
 			if pattern == name then
@@ -106,10 +110,18 @@ return function(env)
 
 	-- "allow" | "ask" | "deny", without any user interaction.
 	function M.check(tool)
-		local rule = M.ruleFor(tool.name)
-		if rule == "allow" or rule == "deny" or rule == "ask" then return rule, "rule" end
-		local risk = tool.risk or "write"
-		return (MATRIX[M.mode()][risk] or "ask"), "mode"
+		return M.checker()(tool)
+	end
+
+	-- The same verdict for many tools: the mode and the rules are read once. Use it
+	-- within one synchronous pass, since it does not see a later change.
+	function M.checker()
+		local list, byRisk = rules(), MATRIX[M.mode()]
+		return function(tool)
+			local rule = M.ruleFor(tool.name, list)
+			if rule == "allow" or rule == "deny" or rule == "ask" then return rule, "rule" end
+			return byRisk[tool.risk or "write"] or "ask", "mode"
+		end
 	end
 
 	-- Yields until answered. `emit` is the session's event emitter; the interface
@@ -129,16 +141,19 @@ return function(env)
 		-- parked on it belongs to one turn -- and sweeping the whole table when any
 		-- turn ended is what made a second conversation unusable.
 		local session = ctx and ctx.session or nil
+		local release = env.require("agent/user_wait").begin(session)
 
 		local function settle(decision, remember, reason)
 			if answered then return end
 			answered = true
+			release()
 			allowed = decision == true
 			answerSource = reason
 			M.pending[id] = nil
 			if remember == true and config.get("permissions.remember", true) then
 				M.setRule(tool.name, allowed and "allow" or "deny")
 			end
+			M.settled:fire(id)
 		end
 		local function resolve(decision, remember)
 			settle(decision, remember, remember == true and "remembered" or "asked")
@@ -154,6 +169,7 @@ return function(env)
 			session = session,
 			resolve = resolve,
 			cancel = cancel,
+			settle = settle,
 		}
 
 		if ctx and ctx.emit then
@@ -195,19 +211,36 @@ return function(env)
 	-- stops asking and works around a refusal that never happened. A nil session
 	-- still clears everything, which is what an unload wants.
 	function M.denyAll(reason, session)
-		local swept = 0
+		-- All of them leave the table before any is announced, so a dialog closing on
+		-- the first cannot open the next one that is about to go too.
+		local taken = {}
 		for id, entry in pairs(M.pending) do
-			if session == nil or entry.session == session then
-				M.pending[id] = nil
-				entry.cancel()
-				swept = swept + 1
-			end
+			if session == nil or entry.session == session then taken[#taken + 1], M.pending[id] = entry, nil end
 		end
+		for _, entry in ipairs(taken) do entry.cancel() end
+		local swept = #taken
 		if reason and swept > 0 then
 			log.info("permissions", "cleared " .. tostring(swept) .. " pending prompt(s): " .. reason)
 		end
 		return swept
 	end
+
+	-- A new mode or rule also answers the prompts it covers: remembering one of four
+	-- parallel calls settles the other three. Only a change to the permissions can
+	-- allow a waiting call; replacing the whole configuration can only refuse it.
+	local unsubscribe = config.changed:connect(function(path)
+		local direct = tostring(path):match("^permissions") ~= nil
+		if path ~= nil and not direct or next(M.pending) == nil then return end
+		local verdict, decided = M.checker(), {}
+		for id, entry in pairs(M.pending) do
+			local now, source = verdict(entry.tool)
+			if now == "deny" or now == "allow" and direct then
+				decided[#decided + 1], M.pending[id] = { entry = entry, allowed = now == "allow", source = source }, nil
+			end
+		end
+		for _, item in ipairs(decided) do item.entry.settle(item.allowed, false, item.source) end
+	end)
+	env.require("runtime/dispose").add(unsubscribe, "permission prompts")
 
 	function M.pendingCount(session)
 		if session == nil then return util.count(M.pending) end

@@ -406,9 +406,10 @@ local mobile = windowModule.new(root, { minHeight = 300 })
 mobile.show()
 bounds = responsive.usableRect(root, theme.space.sm, false)
 local startX, startY = mobile.root.Position.X.Offset, mobile.root.Position.Y.Offset
-check("landscape mobile panel leaves room to move without resizing", mobile.root.Size.Y.Offset < bounds.height)
+check("landscape mobile panel takes the height and leaves the game its left edge", mobile.root.Size.Y.Offset == bounds.height
+	and startX >= responsive.TOPBAR_BUTTONS - theme.space.sm)
 h.drag(mobile.header, 600, 30, 450, 60)
-check("mobile panel moves on both axes before resizing", mobile.root.Position.X.Offset ~= startX and mobile.root.Position.Y.Offset ~= startY)
+check("mobile panel moves sideways before resizing", mobile.root.Position.X.Offset ~= startX)
 local mobileGrip = mobile.root:FindFirstChild("ResizeGrip")
 local gripPosition = mobileGrip.AbsolutePosition
 h.drag(mobileGrip, gripPosition.X, gripPosition.Y, gripPosition.X - 60, gripPosition.Y - 40)

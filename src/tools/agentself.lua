@@ -130,6 +130,12 @@ return function(env)
 		return result
 	end
 
+	-- The user chose not to save an ephemeral conversation. Quoting it anywhere else
+	-- would write it into that chat's history, so only the conversation itself sees it.
+	local function private(session, ctx)
+		return session.ephemeral == true and session ~= (ctx and ctx.session)
+	end
+
 	-- A previous conversation rendered for review by the agent. Built from the
 	-- durable transcript (the full persisted history), falling back to the model
 	-- context for a thread that predates stored logs. Condensed by default: long
@@ -253,7 +259,7 @@ return function(env)
 			for _, session in ipairs(sessions.list()) do
 				if aborted(ctx) then return H.fail("conversation search was aborted") end
 				if #matches >= limit or events > SEARCH_EVENTS or messageBytes >= SEARCH_BYTES then limited = true; break end
-				if session ~= (ctx and ctx.session) and not session.headless then
+				if session ~= (ctx and ctx.session) and not session.headless and not private(session, ctx) then
 					local found = false
 					for _, message in ipairs(session.ctx.messages or {}) do
 						local role = not message.internal and (message.role == "user" and "the user" or message.role == "assistant" and "you")
@@ -371,7 +377,7 @@ return function(env)
 				local needle = util.trim(tostring(args.query or "")):lower()
 				local all = {}
 				for _, session in ipairs(sessions.list()) do
-					if not session.headless then
+					if not session.headless and not private(session, ctx) then
 						local preview = openingLine(session)
 						-- A thread with no user message is an untouched chat: nothing to review.
 						if preview and (needle == "" or tostring(session.title):lower():find(needle, 1, true)
@@ -386,6 +392,10 @@ return function(env)
 				end
 				local offset = math.max(1, math.floor(tonumber(args.offset) or 1))
 				local limit = util.clamp(tonumber(args.limit) or 10, 1, 30)
+				if offset > #all then
+					return { text = string.format("Offset %d is past the end of %s.", offset, util.pluralise(#all, "conversation")),
+						data = { total = #all, conversations = {} } }
+				end
 				local now = clock.ms()
 				local lines, shown = {}, {}
 				for index = offset, math.min(#all, offset + limit - 1) do
@@ -430,11 +440,12 @@ return function(env)
 				local session = sessions.threads[id]
 				if not session then
 					for _, candidate in ipairs(sessions.list()) do
-						if candidate.title == args.id then session = candidate; break end
+						if candidate.title == id and not candidate.headless and not private(candidate, ctx) then session = candidate; break end
 					end
 				end
 				if not session then return H.fail("no conversation with id '" .. id .. "'. Use conversation_list for current ids.") end
 				if session.headless then return H.fail("that id is an internal subagent session, not a conversation.") end
+				if private(session, ctx) then return H.fail("that conversation is not saved, so it stays private and cannot be read from another one.") end
 				local full = args.full == true
 				local body = readableTranscript(session, full)
 				if util.trim(body) == "" then body = "(this conversation has no readable messages yet)" end
@@ -460,7 +471,7 @@ return function(env)
 					query = { type = "string", description = "Literal text to find; required for search." },
 					segment_id = { type = "string", description = "Archive segment id from list or search, such as c2; required for read." },
 					offset = { type = "integer", minimum = 1, description = "UTF-8 byte offset for read; begin at 1 and follow nextOffset." },
-					limit = { type = "integer", minimum = 200, maximum = 6000, description = "Maximum bytes for read." },
+					limit = { type = "integer", minimum = 200, maximum = 6000, description = "Maximum bytes for read. Search returns up to 12 matches." },
 				},
 				required = { "action" },
 			},
@@ -484,14 +495,17 @@ return function(env)
 				elseif args.action == "search" then
 					local needle = util.trim(tostring(args.query or "")):lower()
 					if needle == "" then return H.fail("query is required for search") end
-					local limit = util.clamp(tonumber(args.limit) or 5, 1, 12)
+					-- `limit` counts bytes and belongs to read.
+					local limit, more = 12, false
 					local codeText = env.require("runtime/code_text")
 					local matches, lines = {}, {}
 					for _, segment in ipairs(archive) do
-						local from = 1
-						while #matches < limit do
-							local at = segment.text:lower():find(needle, from, true)
+						if more then break end
+						local from, lowered = 1, segment.text:lower()
+						while true do
+							local at = lowered:find(needle, from, true)
 							if not at then break end
+							if #matches >= limit then more = true; break end
 							local start = codeText.clamp(segment.text, math.max(at - 60, 1))
 							local snippet = util.ellipsis(segment.text:sub(start), 320)
 							matches[#matches + 1] = { segment = segment.id, offset = at, text = snippet }
@@ -501,7 +515,8 @@ return function(env)
 					end
 					local text = #matches == 0 and ("No archived text matches '" .. tostring(args.query) .. "'.")
 						or string.format("%d archived match%s:\n%s", #matches, #matches == 1 and "" or "es", table.concat(lines, "\n"))
-					return { text = text, data = { matches = matches, count = #matches } }
+					if more then text = text .. "\nMore matches exist. Search for a longer phrase, or read a segment." end
+					return { text = text, data = { matches = matches, count = #matches, more = more } }
 				elseif args.action == "read" then
 					local id = util.trim(tostring(args.segment_id or ""))
 					if id == "" then return H.fail("segment_id is required for read; list the archive first") end
@@ -605,9 +620,12 @@ return function(env)
 				-- none, the wall is the timeout and the model is told nobody answered.
 				local settled, reply, reason = false, nil, nil
 				local observers, beganAt = {}, clock.ms()
+				-- The turn's time budget does not run while the user is deciding.
+				local release = env.require("agent/user_wait").begin(session)
 				local function settle(why, text)
 					if settled then return false end
 					settled, reply, reason = true, text, why
+					release()
 					-- This request-local channel survives the registry ending its scoped
 					-- emitter. Detach observers before notifying synchronous listeners.
 					local pending = observers

@@ -30,13 +30,13 @@ return function(env)
 	local function describeCell(cell, todayKey)
 		local when = clock.describeDay(cell.key, todayKey)
 		if not cell.active then
-			return when .. " -- nothing recorded", "info"
+			return when .. ": nothing recorded", "info"
 		end
 		local parts = {}
 		if cell.messages > 0 then parts[#parts + 1] = util.pluralise(cell.messages, "message") end
 		if cell.requests > 0 then parts[#parts + 1] = util.pluralise(cell.requests, "request") end
 		if cell.tokens > 0 then parts[#parts + 1] = util.formatCompact(cell.tokens) .. " tokens" end
-		return when .. " -- " .. table.concat(parts, ", "), "good"
+		return when .. ": " .. table.concat(parts, ", "), "good"
 	end
 
 	-- One metric. The tile shows the short form; the exact figure and what it counts
@@ -289,7 +289,7 @@ return function(env)
 					layoutOrder = column,
 					onClick = function()
 						if cell.future then
-							overlay.toast(clock.describeDay(cell.key, todayKey) .. " -- not yet", "info", 2)
+							overlay.toast(clock.describeDay(cell.key, todayKey) .. " is still to come", "info", 2)
 							return
 						end
 						local text, tone = describeCell(cell, todayKey)
@@ -325,10 +325,19 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
 			alignX = "Center",
-			gap = theme.space.xl,
-			padding = { top = theme.space.xl, bottom = theme.space.lg },
+			gap = theme.space.lg,
+			padding = not props.dock and { top = theme.space.xl, bottom = theme.space.lg } or nil,
 			layoutOrder = order,
 		})
+		-- With the message box in the middle of the page, everything after the greeting
+		-- belongs below that box.
+		local below = holder
+		if props.dock then
+			below = P.column(props.dock, { name = "HomeBelow", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+				alignX = "Center", gap = theme.space.lg })
+			local shelf = below
+			holder.Destroying:Connect(function() shelf:Destroy() end)
+		end
 
 		local greeting = P.column(holder, {
 			name = "Greeting",
@@ -338,7 +347,6 @@ return function(env)
 			gap = theme.space.sm,
 			layoutOrder = 1,
 		})
-		env.require("ui/conversation_resume").build(holder, 4)
 		local hero = P.frame(greeting, { name = "HomeHero", layoutOrder = 1, maxSize = Vector2.new(theme.size.statCard, math.huge),
 			size = UDim2.new(1, 0, 0, theme.size.controlLarge * (theme.motif and 2.6 or 1)) })
 		env.require("ui/season").motif(hero)
@@ -348,6 +356,8 @@ return function(env)
 			anchor = Vector2.new(0.5, 0.5), position = UDim2.fromScale(0.5, 0.5), zIndex = 2,
 		})
 		icons.brand(brandSlot, theme.size.controlLarge)
+		-- The header carries the mark on a phone; held sideways, the lists need its room.
+		hero.Visible = theme.motif ~= nil or not env.require("ui/responsive").isShort()
 		if theme.greeting then
 			local season = env.require("ui/season")
 			local line = P.row(greeting, { name = "SeasonLine", size = UDim2.new(1, 0, 0, 0), auto = "Y",
@@ -369,64 +379,72 @@ return function(env)
 			auto = "Y",
 			layoutOrder = 2,
 		})
+		if props.dock then
+			-- The page places the message box right under this, so its height is worked out
+			-- here instead of read back after the engine has laid it out.
+			local line = string.format("What will we create, %s?", name)
+			local function fitGreeting()
+				local width = holder.AbsoluteSize.X > 0 and holder.AbsoluteSize.X or parent.AbsoluteSize.X
+				local height = hero.Size.Y.Offset + theme.space.sm
+					+ math.max(theme.text.display.height, math.ceil(P.measureText(line, { role = "display", width = math.max(1, width) }).Y))
+				if theme.greeting then height = height + theme.space.sm + math.max(theme.text.label.height, theme.size.icon) end
+				holder.AutomaticSize = Enum.AutomaticSize.None
+				holder.Size = UDim2.new(1, 0, 0, height)
+			end
+			local lastWidth = -1
+			holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				if holder.AbsoluteSize.X == lastWidth then return end
+				lastWidth = holder.AbsoluteSize.X
+				fitGreeting()
+			end)
+			fitGreeting()
+		end
 		-- The composer below already says when no provider is set up, and holds the one
 		-- button that fixes it, so this page does not repeat it.
+		-- What to start with and what was open last, as two plain lists: side by side where
+		-- there is room, one after the other where there is not.
+		local lists, listLayout = P.row(below, { name = "HomeLists", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+			alignX = "Left", alignY = "Top", gap = theme.space.xl, layoutOrder = 2 })
+		local starters, details, labelWidth, detailWidth = nil, {}, 0, 0
 		if props.onInsert then
-			local grid = P.frame(holder, {
-				name = "PromptStarters", size = UDim2.new(1, 0, 0, 0),
-				maxSize = Vector2.new(theme.size.statCard, math.huge), layoutOrder = 2,
-			})
-			local cards = {}
-			local minStarterWidth = 0
+			starters = P.column(lists, { name = "PromptStarters", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+				gap = theme.space.hair, layoutOrder = 1 })
+			local head = P.row(starters, { name = "StartHead", size = UDim2.new(1, 0, 0, theme.size.controlSmall),
+				padding = { left = theme.space.sm }, layoutOrder = 0 })
+			P.text(head, { text = "Start with", role = "label", color = theme.color.textTertiary,
+				size = UDim2.new(1, 0, 0, theme.text.label.height) })
 			for index, entry in ipairs(env.require("ui/chat/prompts").items) do
-				minStarterWidth = math.max(minStarterWidth, P.measureText(entry.label, { role = "label" }).X
-					+ theme.size.icon + theme.space.sm + theme.space.md * 2)
-				local card = P.rowButton(grid, {
-					name = "Starter_" .. entry.id, vertical = true, size = UDim2.fromOffset(0, theme.size.promptCard),
-					bg = theme.color.surfaceRaised,
-					radius = theme.radius.lg, gap = theme.space.xxs,
-					padding = theme.space.md,
-					alignX = "Left", alignY = "Center",
-					onClick = function() props.onInsert(entry.text) end,
-				})
-				local head = P.row(card.row, {
-					name = "StarterHead", size = UDim2.new(1, 0, 0, math.max(theme.size.icon, theme.text.label.height)),
-					gap = theme.space.sm, layoutOrder = 1,
-				})
-				local icon = P.frame(head, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 })
-				icons.draw(entry.icon, icon, theme.size.icon, theme.color.textSecondary)
-				P.text(head, { text = entry.label, role = "label", layoutOrder = 2,
-					size = UDim2.new(0, 0, 0, theme.text.label.height), flex = "Fill", truncate = true })
-				P.text(card.row, { text = entry.detail, role = "caption", color = theme.color.textSecondary,
-					layoutOrder = 2, size = UDim2.new(1, 0, 0, 0), auto = "Y", wrap = true })
-				cards[index] = { instance = card.instance, detail = entry.detail }
+				local row = P.rowButton(starters, { name = "Starter_" .. entry.id, height = theme.size.row,
+					padding = { x = theme.space.sm }, gap = theme.space.sm, radius = theme.radius.md, layoutOrder = index,
+					onClick = function() props.onInsert(entry.text) end })
+				row.icon(entry.icon, 1, theme.color.textTertiary)
+				row.label(entry.label, 2, theme.color.text, "small")
+				details[index] = P.text(row.row, { name = "Detail", text = entry.detail, role = "caption", auto = "X",
+					color = theme.color.textTertiary, size = UDim2.fromOffset(0, theme.text.caption.height), layoutOrder = 3 })
+				labelWidth = math.max(labelWidth, P.measureText(entry.label, { role = "small" }).X + theme.size.icon + theme.space.sm * 4)
+				detailWidth = math.max(detailWidth, P.measureText(entry.detail, { role = "caption" }).X)
 			end
-			local function fitStarters()
-				local gap = theme.space.sm
-				local columns = grid.AbsoluteSize.X >= math.max(minStarterWidth * 2 + gap, theme.size.promptColumns) and 2 or 1
-				local width = math.max(1, (grid.AbsoluteSize.X - gap * (columns - 1)) / columns - theme.space.md * 2)
-				local detailHeight = theme.text.caption.height
-				for _, card in ipairs(cards) do
-					detailHeight = math.max(detailHeight, P.measureText(card.detail, { role = "caption", width = width }).Y)
-				end
-				-- As tall as its two lines of type and no taller.
-				local height = math.max(responsive.minTarget(),
-					math.max(theme.size.icon, theme.text.label.height) + detailHeight + theme.space.md * 2 + theme.space.xxs)
-				for index, card in ipairs(cards) do
-					local col = (index - 1) % columns
-					local row = math.floor((index - 1) / columns)
-					card.instance.Size = UDim2.new(1 / columns, -gap * (columns - 1) / columns, 0, height)
-					card.instance.Position = UDim2.new(col / columns, col * gap / columns, 0, row * (height + gap))
-				end
-				grid.Size = UDim2.new(1, 0, 0, math.ceil(#cards / columns) * (height + gap) - gap)
-			end
-			grid:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStarters)
-			fitStarters()
 		end
+		local recents = env.require("ui/conversation_resume").build(lists, 2)
+		local function fitLists()
+			local room = lists.AbsoluteSize.X
+			local both = starters ~= nil and recents.Visible
+			local beside = both and room >= theme.size.promptColumns + theme.space.xl
+			listLayout.FillDirection = beside and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
+			listLayout.Padding = UDim.new(0, beside and theme.space.xl or theme.space.md)
+			local size = beside and UDim2.new(0.5, -theme.space.xl / 2, 0, 0) or UDim2.new(1, 0, 0, 0)
+			recents.Size = size
+			if starters then starters.Size = size end
+			-- A list that has the whole width also says what each one does.
+			for _, detail in ipairs(details) do detail.Visible = not beside and room >= labelWidth + detailWidth end
+		end
+		lists:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitLists)
+		recents:GetPropertyChangedSignal("Visible"):Connect(fitLists)
+		fitLists()
 
 		if config.get("ui.showActivity", true) ~= true then return holder end
 
-		local card = P.column(holder, {
+		local card = P.column(below, {
 			name = "ActivityCard",
 			-- Fills the column up to the card's own width, rather than being a fixed
 			-- 560 that overflows a phone.
@@ -440,13 +458,17 @@ return function(env)
 			layoutOrder = 6,
 		})
 		card.Visible = false
-		local cardOpen = false
-		P.button(holder, {
+		-- Folded away, the figures and the grid's 182 cells are not built, and a turn
+		-- that changes them does no work here. Opening the card draws what is current.
+		local cardOpen, stale = false, true
+		local render
+		P.button(below, {
 			name = "ToggleActivity", text = "Your activity", icon = "chevron", iconDirection = "down",
 			variant = "ghost", size = "sm", layoutOrder = 5,
 			onClick = function(button)
 				local shown = not cardOpen
 				cardOpen = shown
+				if shown and stale then render() end
 				P.fold(card, shown)
 				button.setText(shown and "Hide activity" or "Your activity")
 				local chevron = button.instance:FindFirstChild("IconSlot", true)
@@ -460,7 +482,9 @@ return function(env)
 		}
 		local body = nil
 
-		local function render()
+		render = function()
+			stale = not cardOpen
+			if stale then return end
 			if body then pcall(function() body:Destroy() end) end
 			body = P.column(card, {
 				name = "ActivityBody",

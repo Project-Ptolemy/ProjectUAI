@@ -76,11 +76,7 @@ return function(env)
 			local object, why = refs.resolve(key); if not object then return nil, why end
 			include(object)
 			if depth > 0 then
-				local stats = scan.descendants(object, ctx, function(child)
-					local level, ancestor = 0, child
-					while ancestor and ancestor ~= object and level <= depth do level, ancestor = level + 1, ancestor.Parent end
-					if ancestor == object and level <= depth then return include(child) end
-				end, 20000)
+				local stats = scan.descendants(object, ctx, include, 20000, nil, depth)
 				if not stats.complete then omitted = omitted + 1 end
 			end
 		end

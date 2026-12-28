@@ -191,7 +191,7 @@ return function(env)
 	-- `id` and `function.name` arrive once (usually on the first fragment) and
 	-- `function.arguments` arrives as string fragments that must be concatenated
 	-- in order. Providers also disagree about whether index starts at 0, so the
-	-- slots are keyed by the raw index and only flattened at the end.
+	-- newest slot is found by the raw index and all are flattened at the end.
 	function M.assembler(opts)
 		local collectCalls = not opts or opts.toolCalls ~= false
 		local self = {
@@ -208,24 +208,49 @@ return function(env)
 			streamError = nil,
 		}
 
-		local function slotFor(index)
-			local key = tostring(index or 0)
-			if not self.slots[key] then
-				if #self.order >= M.limits.calls then error("too many tool calls", 0) end
-				self.slots[key] = { id = nil, name = nil, args = {}, bytes = 0, index = tonumber(index) or 0 }
-				self.order[#self.order + 1] = key
-			end
-			return self.slots[key]
+		-- Some gateways leave out the index or send 0 for every call. A new ID and name
+		-- after a finished argument object is then the next call, not more of this one.
+		local function begins(slot, call)
+			local fn = call["function"]
+			return slot.id ~= nil and type(call.id) == "string" and call.id ~= "" and call.id ~= slot.id
+				and type(fn) == "table" and type(fn.name) == "string" and fn.name ~= ""
+				and slot.bytes > 0 and type(util.decode(table.concat(slot.args))) == "table"
 		end
 
-		local function feed(chunk)
+		local function slotFor(index, call)
+			local key = tostring(index or 0)
+			local slot = self.slots[key]
+			if not slot or begins(slot, call) then
+				if #self.order >= M.limits.calls then error("too many tool calls", 0) end
+				slot = { id = nil, name = nil, args = {}, bytes = 0, index = tonumber(index) or 0, serial = #self.order + 1 }
+				self.slots[key], self.order[#self.order + 1] = slot, slot
+			end
+			return slot
+		end
+
+		-- Approximate wire size of a decoded chunk: the budget needs a bound, not the
+		-- exact bytes, and encoding every token's frame again cost more than reading it.
+		local function measure(value, depth)
+			local kind = type(value)
+			if kind == "string" then return #value + 3 end
+			if kind ~= "table" then return 6 end
+			if depth > 48 then error("chunk is nested too deeply", 0) end
+			local size = 2
+			for key, item in pairs(value) do
+				size = size + (type(key) == "string" and #key + 4 or 0) + measure(item, depth + 1)
+				if size > M.limits.frame then return size end
+			end
+			return size
+		end
+
+		local function feed(chunk, size)
 			if type(chunk) ~= "table" then error("chunk is not an object", 0) end
-			local size = #util.encode(chunk)
+			size = size or measure(chunk, 0)
 			if size > M.limits.frame or self.bytes + size > M.limits.body or self.chunks >= M.limits.chunks then error("stream budget exceeded", 0) end
 			self.bytes = self.bytes + size
 			self.chunks = self.chunks + 1
-			self.id = self.id or chunk.id
-			self.model = self.model or chunk.model
+			self.id = self.id or type(chunk.id) == "string" and chunk.id or nil
+			self.model = self.model or type(chunk.model) == "string" and chunk.model or nil
 			if type(chunk.usage) == "table" then self.usage = chunk.usage end
 
 			if chunk.choices ~= nil and type(chunk.choices) ~= "table" then error("choices is not an array", 0) end
@@ -276,7 +301,7 @@ return function(env)
 					if type(call) ~= "table" then error("tool call is not an object", 0) end
 					local index = call.index or (position - 1)
 					if type(index) ~= "number" or index < 0 or index > 1024 or index ~= math.floor(index) then error("tool call index is invalid", 0) end
-					local slot = slotFor(index)
+					local slot = slotFor(index, call)
 					if call.id and (type(call.id) ~= "string" or #call.id > 256) then error("tool call ID is invalid", 0) end
 					if call.id and call.id ~= "" then slot.id = call.id end
 					local fn = call["function"]
@@ -306,11 +331,12 @@ return function(env)
 			end
 		end
 
-		function self.feedChunk(chunk)
+		-- `size` is the frame's length when the caller still has its text.
+		function self.feedChunk(chunk, size)
 			if self.streamError then return false, self.streamError end
 			self.streamError = M.providerError(chunk)
 			if self.streamError then return false, self.streamError end
-			local ok = pcall(feed, chunk)
+			local ok = pcall(feed, chunk, size)
 			if not ok then self.streamError = "malformed_stream: invalid chunk or stream budget exceeded" end
 			return ok, self.streamError
 		end
@@ -320,13 +346,15 @@ return function(env)
 		function self.result()
 			local calls = {}
 			table.sort(self.order, function(a, b)
-				return (self.slots[a].index or 0) < (self.slots[b].index or 0)
+				if a.index ~= b.index then return a.index < b.index end
+				return a.serial < b.serial
 			end)
-			for _, key in ipairs(self.order) do
-				local slot = self.slots[key]
+			for _, slot in ipairs(self.order) do
 				if slot.name then
+					-- The result has to name the call, also after later steps made their own.
+					slot.id = slot.id or util.uid("call")
 					calls[#calls + 1] = {
-						id = slot.id or ("call_" .. tostring(slot.index) .. "_" .. tostring(#calls + 1)),
+						id = slot.id,
 						type = "function",
 						["function"] = {
 							name = slot.name,
@@ -375,7 +403,7 @@ return function(env)
 			if payload ~= "" then
 				if type(decoded) == "table" then
 					completion.observe(decoded, frame.event)
-					assembler.feedChunk(decoded)
+					assembler.feedChunk(decoded, #payload)
 				else streamError = streamError or "malformed_stream: invalid JSON frame" end
 			end
 			return true

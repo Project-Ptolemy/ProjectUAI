@@ -2461,6 +2461,21 @@ scenario("the window and its controls respond to input", function()
 	handle.app.forward()
 	check("and forward returns", handle.app.panel, "chat")
 
+	-- A deleted conversation is not a place to return to.
+	local threads = handle.env.require("agent/session")
+	local first = threads.activeId
+	local second = threads.newThread({ title = "Second" }).id
+	local third = threads.newThread({ title = "Third" }).id
+	for _, id in ipairs({ first, second, third }) do handle.app.openSession(id); handle.app.record() end
+	threads.remove(second)
+	handle.app.back()
+	check("back skips a deleted conversation", threads.activeId, first)
+	handle.app.forward()
+	check("and so does forward", threads.activeId, third)
+	threads.remove(first)
+	truthy("the panel before it is still reachable", handle.app.canBack())
+	handle.app.openSession(third)
+
 	-- Drag. The header is the handle; the body deliberately is not, so the
 	-- transcript can still be dragged to scroll.
 	local before = window.root.Position.X.Offset
@@ -2645,7 +2660,8 @@ scenario("the Anthropic Messages API is spoken natively", function()
 
 	local first = json.decode(requests[1].body)
 	truthy("the system prompt is hoisted to a top-level field",
-		type(first.system) == "string" and #first.system > 0)
+		type(first.system) == "table" and first.system[1].type == "text" and #first.system[1].text > 0
+			and first.system[1].cache_control.type == "ephemeral")
 	check("so no message carries the system role", (function()
 		for _, message in ipairs(first.messages or {}) do
 			if message.role == "system" then return "found one" end
@@ -3521,7 +3537,13 @@ scenario("quick chat opens on a keypress and sends to the same conversation", fu
 	contains("and the reply", harness.textOf(), "Quick answer.")
 
 	-- Rebinding captures the next key rather than parsing a typed character.
+	local kept
+	quick.captureNext(function(name) kept = name end)
+	harness.press("Escape")
+	check("Escape keeps the current key", kept, "Semicolon")
 	quick.captureNext(function() end)
+	harness.press("LeftShift")
+	check("a modifier on its own is not a shortcut", quick.keyName(), "Semicolon")
 	harness.press("Q")
 	check("the captured key was stored", quick.keyName(), "Q")
 	check("and persisted", handle.config.get("ui.quickKey"), "Q")
@@ -4211,7 +4233,12 @@ scenario("the home card reports the record and nothing else", function()
 	-- client that had never sent a request.
 	truthy("with no invented figures on it",
 		not blank:find("5,387") and not blank:find("1.5B"), blank)
-	contains("and says why it is empty", blank, "Your activity will appear here as you work")
+	-- An empty desktop chat keeps the activity card below the message box.
+	local function activity() return harness.textOf(harness.byName("HomeBelow")) end
+	truthy("a folded card draws no grid", harness.byName("Heatmap") == nil)
+	harness.click(harness.byName("ToggleActivity"))
+	harness.settle(1)
+	contains("and says why it is empty", activity(), "Your activity will appear here as you work")
 
 	local today = clock.dayNumber()
 	stats.data.days[clock.keyFromDayNumber(today)] = {
@@ -4224,7 +4251,7 @@ scenario("the home card reports the record and nothing else", function()
 	stats.changed:fire(stats.data)
 	harness.settle(2)
 
-	local filled = harness.textOf(harness.byName("Home"))
+	local filled = activity()
 	contains("the message count is the recorded one", filled, "40")
 	contains("the tokens are the recorded ones", filled, "1M")
 	contains("the peak hour is the recorded one", filled, "9 AM")
@@ -4234,7 +4261,18 @@ scenario("the home card reports the record and nothing else", function()
 	-- The range pills are a real window over the same record.
 	harness.click(harness.byName("Pill_7d"))
 	harness.settle(1)
-	contains("a week still contains today", harness.textOf(harness.byName("Home")), "40")
+	contains("a week still contains today", activity(), "40")
+
+	-- Closed again it stops redrawing, and opening it catches up.
+	harness.click(harness.byName("ToggleActivity"))
+	harness.settle(1)
+	stats.data.days[clock.keyFromDayNumber(today)].messages = 77
+	stats.changed:fire(stats.data)
+	harness.settle(2)
+	truthy("a closed card is not redrawn", not activity():find("77", 1, true), activity())
+	harness.click(harness.byName("ToggleActivity"))
+	harness.settle(1)
+	contains("and is current when opened", activity(), "77")
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
 end)
@@ -4363,7 +4401,7 @@ scenario("the sidebar collapses and comes back", function()
 	truthy("the sidebar starts open", app.sidebarVisible())
 	truthy("and is on screen", harness.byName("Sidebar") ~= nil)
 
-	harness.click(harness.byName("Nav_sidebar"))
+	harness.click(harness.byName("Nav_collapse"))
 	harness.settle(2)
 	check("pressing the toggle collapses it", app.sidebarVisible(), false)
 	truthy("and takes it off screen without destroying it", harness.byName("Sidebar") ~= nil and not app.sideHolder.Visible)
@@ -5306,14 +5344,14 @@ scenario("a place group folds and says what it is hiding", function()
 	check("and the header opens it again",
 		harness.byName("PlaceSessions", harness.byName("Sidebar")).Visible, true)
 
-	-- A row's leading glyph is gone: the circle-and-dot pair said which row was
-	-- selected, which the row's own highlight says better. The slot stays so every
-	-- title shares one left edge with the group name above it, and so a spinner can
-	-- appear without moving the text.
+	-- Titles stand flush with each other. Only a pinned or busy row has a leading
+	-- slot, so an idle one spends no width on an empty column.
 	local row = harness.allByName("SessionRow", harness.byName("Sidebar"))[1]
-	truthy("a session row still has its leading slot", harness.byName("IconSlot", row) ~= nil)
-	check("and nothing is drawn in it",
-		#harness.byName("IconSlot", row):GetChildren(), 0)
+	local idle = true
+	for _, slot in ipairs(harness.allByName("IconSlot", row)) do
+		if slot.Parent.Name ~= "SessionMenu" and not slot:FindFirstAncestor("SessionMenu") then idle = false end
+	end
+	truthy("an idle session row has no leading slot", idle, harness.dump(row))
 
 	-- The trailing menu button is three dots, not a move-horizontal arrow. The
 	-- Lucide name for the glyph was once mapped to the wrong icon -- "ellipsis"
@@ -7352,12 +7390,12 @@ scenario("skills install from github resolves, fetches and saves", function()
 	local harness, handle = bootWith({ provider = false, handler = handler })
 	local skills = handle.env.require("runtime/skills")
 
-	-- owner/repo form: resolves to raw.githubusercontent, main, SKILL.md.
+	-- owner/repo form: resolves to raw.githubusercontent, the default branch, SKILL.md.
 	local ok, name = skills.fromGitHub("DietrichGebert/ponytail", nil)
 	truthy("the install succeeds", ok, name)
 	check("the skill is named", name, "Ponytail")
 	check("one fetch was made", #fetched, 1)
-	contains("at the raw host", fetched[1], "raw.githubusercontent.com/DietrichGebert/ponytail/main/SKILL.md")
+	contains("at the raw host", fetched[1], "raw.githubusercontent.com/DietrichGebert/ponytail/HEAD/SKILL.md")
 
 	local list = skills.list()
 	check("the installed skill is listed", #list, 1)
@@ -7596,6 +7634,33 @@ scenario("universal model pricing resolves across inference providers", function
 	local pickle = usage.priceFor("big-pickle", zen)
 	check("big-pickle on OpenCode costs nothing", pickle and pickle[1], 0)
 	check("big-pickle completion costs nothing", pickle and pickle[2], 0)
+end)
+
+scenario("the account card shows whether a provider is ready", function()
+	for _, ready in ipairs({ false, true }) do
+		local harness, handle = bootWith(ready and {} or { provider = false })
+		local colour = handle.env.require("ui/theme").color
+		local card = harness.byName("ProfileBar")
+		local wanted = ready and colour.success or colour.warn
+		check("the account is clear at rest", card.BackgroundTransparency, 1)
+		card.MouseEnter:Fire(); harness.settle(0.5)
+		check("it fills under the pointer", card.BackgroundTransparency, 0)
+		card.MouseLeave:Fire(); harness.settle(0.5)
+		check("and clears again", card.BackgroundTransparency, 1)
+		harness.click(card); harness.settle(0.5)
+		check("it stays filled while its menu is open", card.BackgroundTransparency, 0)
+		handle.env.require("ui/overlay").closeAll(); harness.settle(0.5)
+		check("and clears when the menu closes", card.BackgroundTransparency, 1)
+		truthy("its dot matches the provider", harness.byName("ProfileStatus", card).BackgroundColor3 == wanted)
+		truthy("a missing provider is amber in words too", (harness.byName("ProfileProvider", card).TextColor3 == colour.warn) == not ready)
+		if ready then
+			for _, record in ipairs(handle.providers.list()) do handle.providers.remove(record.id) end
+			harness.settle(0.3)
+			contains("removing the provider updates the header at once", handle.app.subtitleLabel.Text, "no provider")
+			truthy("and the dot", harness.byName("ProfileStatus", card).BackgroundColor3 == colour.warn)
+		end
+		handle.unload()
+	end
 end)
 
 -- The profile menu's donation entry. The Roblox route asks first, because a

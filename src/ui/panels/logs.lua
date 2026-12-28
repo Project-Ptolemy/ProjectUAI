@@ -185,7 +185,7 @@ return function(env)
 		local scroll
 		local function render() end
 
-		page.header(head, { title = "Logs", caption = "Requests and application events from this session. Select one for its details.", layoutOrder = 1 })
+		page.header(head, { caption = "Requests and application events from this session. Select one for its details.", layoutOrder = 1 })
 		C.segmented(head, {
 			layoutOrder = 2,
 			options = {
@@ -423,9 +423,9 @@ return function(env)
 				end
 				countLabel.Text = util.pluralise(#entries, "request") .. (filter ~= "" and (" matched / " .. #http.history .. " kept") or " kept")
 				if #entries == 0 then
-					page.empty(scroll.instance, { text = filter ~= ""
+					page.empty(scroll.instance, { icon = filter == "" and "globe" or nil, title = filter == "" and "No requests yet" or nil, text = filter ~= ""
 						and "No matching requests. Try fewer words, an HTTP status or a provider host."
-						or "No requests yet. They appear here with their status and duration after you send a message.", layoutOrder = 1 })
+						or "They appear here with their status and duration after you send a message.", layoutOrder = 1 })
 					return
 				end
 				local list = page.list(scroll.instance, { layoutOrder = 1 })
@@ -436,9 +436,9 @@ return function(env)
 				local entries = util.reverse(log.filter(nil, filter))
 				countLabel.Text = util.pluralise(#entries, "line") .. (filter ~= "" and (" matched / " .. #log.entries .. " kept") or " kept")
 				if #entries == 0 then
-					page.empty(scroll.instance, { text = filter ~= ""
+					page.empty(scroll.instance, { icon = filter == "" and "list" or nil, title = filter == "" and "No log entries yet" or nil, text = filter ~= ""
 						and "No matching log entries. Try a source, level or a word from the details."
-						or "No log entries yet. Application events appear here as they occur.", layoutOrder = 1 })
+						or "Application events appear here as they occur.", layoutOrder = 1 })
 					return
 				end
 				local list = page.list(scroll.instance, { layoutOrder = 1 })
@@ -451,9 +451,18 @@ return function(env)
 
 		render()
 		panel.refresh = render
+		-- Hidden, the panel only notes that it is behind: a busy turn would otherwise
+		-- rebuild every row for each request nobody is looking at.
+		local visible, stale = true, false
 		-- Coalesce a burst while retaining its final entry. A leading-only throttle
 		-- silently left the last requests absent until another event happened.
-		local refreshLater, cancelRefresh = clock.debounce(render, 0.2)
+		local refreshLater, cancelRefresh = clock.debounce(function()
+			if visible then render() else stale = true end
+		end, 0.2)
+		function panel.setVisible(value)
+			visible = value == true
+			if visible and stale then stale = false; render() end
+		end
 		panel.unsubscribeLog = log.changed:connect(function()
 			if panel.view == "log" then refreshLater() end
 		end)

@@ -20,7 +20,6 @@
 -- parks its ScreenGui, "visible" leaves it exactly as IY drew it. Either way
 -- the agent gets every command through the same execCmd.
 return function(env)
-	local util = env.require("runtime/util")
 	local caps = env.require("runtime/caps")
 	local config = env.require("runtime/config")
 	local clock = env.require("runtime/clock")
@@ -32,8 +31,11 @@ return function(env)
 	-- source is around a megabyte, and parsing it on a slow client is seconds
 	-- rather than the tens the HTTP transport alone might suggest.
 	local LOAD_TIMEOUT = 45
+	local RETRY_MS = 60000
 
 	local M = {
+		-- Loading, the mode, the plugin list or a finished command moved.
+		changed = env.require("runtime/signal").new("iy"),
 		-- "off" | "hidden" | "visible" -- what the user asked for in Settings.
 		-- "off" is not stored state, it is the absence of a request.
 		mode = nil,
@@ -178,7 +180,7 @@ return function(env)
 		end
 	end
 
-	env.require("runtime/dispose").add(stopGuard, "iy.guard")
+	env.require("runtime/dispose").add(function() stopGuard(); M.changed:clear() end, "iy.guard")
 
 	function M.applyGui()
 		local gui = M.value("PARENT")
@@ -254,6 +256,7 @@ return function(env)
 		-- on the next look.
 		local captured = setfenv and pcall(setfenv, fn, sandbox)
 
+		M.started = true
 		local ok, runErr = pcall(fn)
 		if not ok then return nil, "the source raised: " .. tostring(runErr) end
 
@@ -306,7 +309,9 @@ return function(env)
 			end
 			return true, nil
 		end
-		if M.loadTried then
+		-- A failed download is worth another try once the network is back. A script
+		-- that already ran is not: a second copy would run beside the first.
+		if M.loadTried and (M.started or clock.since(M.failedAt or 0) < RETRY_MS) then
 			return false, M.loadError or "an earlier load attempt failed"
 		end
 		M.loadTried = true
@@ -315,7 +320,7 @@ return function(env)
 		M.loading = false
 		if not ran then err, ok = ok, false end
 		if not ok then
-			M.loadError = err
+			M.loadError, M.failedAt = err, clock.ms()
 			log.warn("iy", "internal load failed", err)
 			return false, err
 		end
@@ -325,6 +330,7 @@ return function(env)
 		log.info("iy", "Infinite Yield loaded internally (" .. M.mode .. ")")
 		local guiOk, guiErr = M.applyGui()
 		if not guiOk then log.warn("iy", "GUI mode could not be applied", guiErr) end
+		M.changed:fire("loaded")
 		if M.mode == "off" then return false, "Infinite Yield integration was switched off while loading" end
 		return true, nil
 	end
@@ -343,6 +349,7 @@ return function(env)
 			local ok, err = M.applyGui()
 			if not ok then log.warn("iy", "could not apply the GUI mode", err) end
 		end
+		M.changed:fire("mode")
 		return true
 	end
 

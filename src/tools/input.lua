@@ -38,6 +38,17 @@ return function(env)
 		down = "Down",
 		left = "Left",
 		right = "Right",
+		["/"] = "Slash",
+		["\\"] = "BackSlash",
+		["."] = "Period",
+		[","] = "Comma",
+		[";"] = "Semicolon",
+		["'"] = "Quote",
+		["`"] = "Backquote",
+		["-"] = "Minus",
+		["="] = "Equals",
+		["["] = "LeftBracket",
+		["]"] = "RightBracket",
 	}
 
 	local validKeyCodes = nil
@@ -163,7 +174,7 @@ return function(env)
 	-- A known false return allows another provider. An exception after entering
 	-- input injection has an unknown outcome: release through that same provider
 	-- and stop, rather than issuing a second key-down or click elsewhere.
-	local function inject(id, action, duration, routes, ctx, label)
+	local function inject(id, action, duration, routes, ctx, label, point)
 		if stopped(ctx) then return H.fail("input was cancelled before dispatch") end
 		local prior = held[id]
 		if prior then
@@ -188,7 +199,7 @@ return function(env)
 					if ok and value ~= false then return outcome(true, label .. ": released", route, id, "released") end
 				elseif action ~= "up" and route.down and route.up then
 					if util.count(held) >= 32 then return H.fail("held-input limit reached; release existing inputs first") end
-					local entry = { id = id, route = route, ctx = ctx, pendingDown = true }
+					local entry = { id = id, route = route, ctx = ctx, point = point, pendingDown = true }
 					held[id] = entry
 					watch()
 					local ok, value = pcall(route.down)
@@ -252,24 +263,26 @@ return function(env)
 		return routes
 	end
 
-	local function mouseRoutes(button, action, x, y, positioned)
+	-- Routes read the point when they run: a held button is released where the
+	-- pointer was dragged to, not where it was pressed.
+	local function mouseRoutes(button, action, point, positioned)
 		local routes, vim, vu = {}, getVim(), getVu()
 		local index = button == "right" and 1 or button == "middle" and 2 or 0
 		if action == "move" then
-			if vim and type(vim.SendMouseMoveEvent) == "function" then routes[#routes + 1] = { name = "VirtualInputManager", tap = function() return vim:SendMouseMoveEvent(x, y, game) end } end
-			if type(mousemoveabs) == "function" then local move = mousemoveabs; routes[#routes + 1] = { name = "executor", tap = function() return move(x, y) end } end
+			if vim and type(vim.SendMouseMoveEvent) == "function" then routes[#routes + 1] = { name = "VirtualInputManager", tap = function() return vim:SendMouseMoveEvent(point.x, point.y, game) end } end
+			if type(mousemoveabs) == "function" then local move = mousemoveabs; routes[#routes + 1] = { name = "executor", tap = function() return move(point.x, point.y) end } end
 			return routes
 		end
 		if vim and type(vim.SendMouseButtonEvent) == "function" then
 			routes[#routes + 1] = { name = "VirtualInputManager",
-				down = function() return vim:SendMouseButtonEvent(x, y, index, true, game, 0) end,
-				up = function() return vim:SendMouseButtonEvent(x, y, index, false, game, 0) end }
+				down = function() return vim:SendMouseButtonEvent(point.x, point.y, index, true, game, 0) end,
+				up = function() return vim:SendMouseButtonEvent(point.x, point.y, index, false, game, 0) end }
 		end
 		local click = button == "left" and mouse1click or button == "right" and mouse2click
 		if type(click) == "function" and (not positioned or type(mousemoveabs) == "function") then
 			local move = mousemoveabs
 			routes[#routes + 1] = { name = "executor", tap = function()
-				if positioned and move(x, y) == false then return false end
+				if positioned and move(point.x, point.y) == false then return false end
 				return click()
 			end }
 		end
@@ -278,12 +291,20 @@ return function(env)
 			if button == "right" then down, up = vu.Button2Down, vu.Button2Up
 			else down, up = vu.Button1Down, vu.Button1Up end
 			if type(down) == "function" and type(up) == "function" then
-				local pos = Vector2.new(x, y)
 				routes[#routes + 1] = { name = "VirtualUser", prepare = function() return vu:CaptureController() end,
-					down = function() return down(vu, pos) end, up = function() return up(vu, pos) end }
+					down = function() return down(vu, Vector2.new(point.x, point.y)) end, up = function() return up(vu, Vector2.new(point.x, point.y)) end }
 			end
 		end
 		return routes
+	end
+	-- The point of each mouse button this conversation still holds.
+	local function heldPoints(ctx)
+		local out = {}
+		for _, name in ipairs({ "left", "right", "middle" }) do
+			local entry = held["mouse:" .. name]
+			if entry and entry.point and (not entry.ctx or entry.ctx.session == (ctx and ctx.session)) then out[name] = entry.point end
+		end
+		return out
 	end
 	return {
 		{
@@ -337,7 +358,7 @@ return function(env)
 					action = {
 						type = "string",
 						enum = { "click", "down", "up", "move" },
-						description = "'click' clicks down and up. 'down' holds button. 'up' releases button. 'move' positions cursor. Default 'click'.",
+						description = "'click' clicks down and up. 'down' holds button. 'up' releases button, at the last 'move' unless x and y are given. 'move' positions cursor. Default 'click'.",
 					},
 					x = {
 						type = "number",
@@ -354,10 +375,19 @@ return function(env)
 				local button, action = args.button or "left", args.action or "click"
 				if button ~= "left" and button ~= "right" and button ~= "middle" then return H.fail("unknown mouse button") end
 				if action ~= "click" and action ~= "down" and action ~= "up" and action ~= "move" then return H.fail("unknown mouse action") end
-				local x, y = getMousePos(args.x, args.y)
-				local label = string.format("Mouse %s %s at (%.0f, %.0f)", button, action, x, y)
-				return inject(action == "move" and "pointer" or ("mouse:" .. button), action, 0.05,
-					mouseRoutes(button, action, x, y, args.x ~= nil or args.y ~= nil), ctx, label)
+				local points = heldPoints(ctx)
+				local owned = action == "up" and points[button]
+				local point = owned or {}
+				if owned then
+					owned.x, owned.y = tonumber(args.x) or owned.x, tonumber(args.y) or owned.y
+				else point.x, point.y = getMousePos(args.x, args.y) end
+				local label = string.format("Mouse %s %s at (%.0f, %.0f)", button, action, point.x, point.y)
+				local result = inject(action == "move" and "pointer" or ("mouse:" .. button), action, 0.05,
+					mouseRoutes(button, action, point, args.x ~= nil or args.y ~= nil), ctx, label, point)
+				if action == "move" and result.ok then
+					for _, dragged in pairs(points) do dragged.x, dragged.y = point.x, point.y end
+				end
+				return result
 			end,
 		},
 	}

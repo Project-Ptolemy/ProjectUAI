@@ -159,7 +159,7 @@ return function(env)
 			padding = { x = page.padding(), top = page.padding(), bottom = theme.space.sm },
 			layoutOrder = 1,
 		})
-		page.header(head, { title = "Tool catalog", caption = "What the agent can call. Switch a group off to keep the agent out of it.",
+		page.header(head, { optional = true, caption = "What the agent can call. Switch a group off to keep the agent out of it.",
 			layoutOrder = 1 })
 		local unavailable = #registry.stats().unavailable
 		local scroll, results
@@ -281,7 +281,7 @@ return function(env)
 		results = P.text(toolbar, { name = "ToolSearchCount", text = "", role = "small",
 			color = theme.color.textSecondary, auto = "X", layoutOrder = 1 })
 		P.spacer(toolbar, { grow = true, layoutOrder = 2 })
-		P.button(toolbar, { name = "ManageChatLoops", text = "Chat loops and quiz scores", variant = "ghost", size = "sm",
+		P.button(toolbar, { name = "ManageChatLoops", text = env.require("ui/responsive").isShort() and "Chat loops" or "Chat loops and quiz scores", variant = "ghost", size = "sm",
 			layoutOrder = 3, onClick = function(button) env.require("ui/chat/loops").open(button.instance) end })
 
 		local holder = P.frame(column, { name = "ToolListHolder", size = UDim2.new(1, 0, 0, 0),
@@ -295,7 +295,14 @@ return function(env)
 
 		rebuild()
 		panel.refresh = rebuild
-		panel.unsubscribe = permissions.changed:connect(rebuild)
+		local visible, stale = true, false
+		panel.unsubscribe = permissions.changed:connect(function()
+			if visible then rebuild() else stale = true end
+		end)
+		function panel.setVisible(value)
+			visible = value == true
+			if visible and stale then stale = false; rebuild() end
+		end
 		column.Destroying:Connect(function() pcall(panel.unsubscribe) end)
 		return panel
 	end

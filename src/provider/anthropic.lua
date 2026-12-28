@@ -69,6 +69,26 @@ return function(env)
 
 	local VERSION = "2023-06-01"
 
+	-- These models tie a thinking block's signature to the system prompt, tools and
+	-- messages before it. Compaction and a new turn's environment change that text on
+	-- purpose, so the API is asked to drop a stale block rather than refuse the request.
+	local BINDING_BETA = "thinking-binding-controls-2026-08-01"
+	local BOUND_THINKING = {
+		["claude-fable-5-1"] = true, ["claude-mythos-5-1"] = true, ["claude-fable-5-2"] = true,
+		["claude-mythos-5-2"] = true, ["claude-opus-5-5"] = true, ["claude-sonnet-5-5"] = true,
+		["claude-haiku-5-5"] = true, ["claude-opus-5-6"] = true, ["claude-sonnet-5-6"] = true,
+	}
+	local function isNative(record) return env.require("provider/model_info").provider(record) == "anthropic" end
+	-- Anthropic decides per block which of its models can read it and quietly drops the
+	-- rest, so a model switch there replays everything. Anywhere else the pair of
+	-- endpoint and model is all that is known to understand a signature.
+	local function replayScope(record)
+		return isNative(record) and "anthropic" or registry.compatibilityKey(record)
+	end
+	local function isThinking(block)
+		return type(block) == "table" and (block.type == "thinking" or block.type == "redacted_thinking")
+	end
+
 	-- Anthropic stop reasons mapped onto the finish reasons the loop already reads,
 	-- so nothing downstream has to learn a second vocabulary.
 	local FINISH = {
@@ -99,7 +119,10 @@ return function(env)
 	-- out, tool results carried inside user turns, and every result for one assistant
 	-- turn merged into a SINGLE user message -- splitting them across several is
 	-- documented to train the model out of calling tools in parallel.
-	function M.wireMessages(messages)
+	--
+	-- `scope` names the route about to receive them. A signature only means something to
+	-- the route that issued it, so another route gets the text and calls without it.
+	function M.wireMessages(messages, scope)
 		local system, out = {}, {}
 
 		local function push(role, content)
@@ -129,18 +152,31 @@ return function(env)
 					-- Replayed verbatim. Thinking blocks in particular have to come back
 					-- unchanged on the same model -- they carry a signature that cannot
 					-- be rebuilt -- and reassembling them from text would not be
-					-- unchanged. The one repair is a tool_use input that decoded to an
-					-- empty table, which would re-encode as [] and be rejected.
+					-- unchanged. Tool input is sent back as the text the model wrote:
+					-- decoding and encoding it again can reorder keys and turns a nested
+					-- {} into [].
+					local signed = message.rawStale ~= true
+						and (scope == nil or message.rawScope == nil or message.rawScope == scope)
+					local written = {}
+					for _, call in ipairs(message.toolCalls or {}) do
+						if call.id then written[call.id] = (call["function"] or {}).arguments end
+					end
 					local blocks = {}
-					for index, block in ipairs(message.raw) do
-						if type(block) == "table" and block.type == "tool_use"
-							and (type(block.input) ~= "table" or util.count(block.input) == 0) then
-							blocks[index] = util.merge(block, { input = util.emptyObject() })
-						else
-							blocks[index] = block
+					for _, block in ipairs(message.raw) do
+						if type(block) == "table" and block.type == "tool_use" then
+							local text = written[block.id]
+							local decoded = type(text) == "string" and util.decode(text) or nil
+							if type(decoded) == "table" and util.trim(text):sub(1, 1) == "{" then
+								block = util.copy(block); block.input = util.rawJson((util.sanitise(text)))
+							elseif type(block.input) ~= "table" or util.count(block.input) == 0 then
+								block = util.copy(block); block.input = util.emptyObject()
+							end
+							blocks[#blocks + 1] = block
+						elseif signed or not isThinking(block) then
+							blocks[#blocks + 1] = block
 						end
 					end
-					push("assistant", blocks)
+					if #blocks > 0 then push("assistant", blocks) end
 				else
 					local blocks = {}
 					local text = tostring(message.content or "")
@@ -209,7 +245,7 @@ return function(env)
 		local model = tostring(record.model or ""):lower()
 		if model ~= "claude-fable-5-2" and model ~= "claude-mythos-5-2"
 			and model ~= "claude-opus-5-6" and model ~= "claude-sonnet-5-6" then return end
-		if env.require("provider/model_info").provider(record) ~= "anthropic" then return end
+		if not isNative(record) then return end
 		-- 5.6 models also allow omitting thinking entirely; non-nil overrides must be adaptive.
 		if body.thinking ~= nil and (type(body.thinking) ~= "table" or body.thinking.type ~= "adaptive"
 			or body.thinking.budget_tokens ~= nil) then
@@ -221,8 +257,38 @@ return function(env)
 		end
 	end
 
+	-- An agent step resends everything before it. Marking the tools, the system prompt
+	-- and the end of the conversation lets Anthropic charge a repeat of each at its
+	-- cache-read rate. The three are separate because they change at different rates.
+	-- Only the documented API: a compatible gateway may refuse the field. A raw
+	-- `cache_control` parameter on the record replaces this, and false turns it off.
+	local function cachePrefix(record, body)
+		if body.cache_control ~= nil then
+			if body.cache_control == false then body.cache_control = nil end
+			return
+		end
+		if not isNative(record) or type(body.tools) ~= "table" or #body.tools == 0 then return end
+		local last = body.tools[#body.tools]
+		if type(last) ~= "table" or last.cache_control ~= nil then return end
+		body.tools = util.copy(body.tools)
+		body.tools[#body.tools] = util.copy(last)
+		body.tools[#body.tools].cache_control = { type = "ephemeral" }
+		if type(body.system) == "string" and body.system ~= "" then
+			body.system = { { type = "text", text = body.system, cache_control = { type = "ephemeral" } } }
+		end
+		body.cache_control = { type = "ephemeral" }
+	end
+
+	local function bindThinking(record, body)
+		if not BOUND_THINKING[tostring(record.model or ""):lower()] or not isNative(record) then return end
+		local thinking = body.thinking
+		if type(thinking) ~= "table" or thinking.type ~= "adaptive" or thinking.block_binding ~= nil then return end
+		body.thinking = util.copy(thinking)
+		body.thinking.block_binding = { prefix_mismatch_behavior = "drop_block" }
+	end
+
 	function M.buildBody(record, request)
-		local messages, system = M.wireMessages(request.messages)
+		local messages, system = M.wireMessages(request.messages, replayScope(record))
 		-- Clamped to whatever this record's model was last told it allows, which is
 		-- shared with the chat-completions adapter because the lesson is the same one.
 		local maxTokens = openai.cappedMaxTokens(record,
@@ -262,6 +328,8 @@ return function(env)
 		env.require("provider/sampling").apply(record, request, body)
 		openai.enforceOutputCeiling(record, body, request.outputCeiling)
 		nativeThinkingContract(record, body)
+		bindThinking(record, body)
+		cachePrefix(record, body)
 		-- This adapter has no WebSocket path; SSE here still arrives over HTTP.
 		return body
 	end
@@ -298,13 +366,15 @@ return function(env)
 	-- One whole Anthropic message -> the result shape provider/openai returns.
 	function M.fromMessage(decoded)
 		local content, reasoning, calls = {}, {}, {}
-		for _, block in ipairs(decoded.content or {}) do
+		for _, block in ipairs(type(decoded.content) == "table" and decoded.content or {}) do
 			if type(block) == "table" then
 				if block.type == "text" and type(block.text) == "string" then
 					content[#content + 1] = block.text
 				elseif block.type == "thinking" and type(block.thinking) == "string" then
 					reasoning[#reasoning + 1] = block.thinking
 				elseif block.type == "tool_use" then
+					-- The result has to name the call, and ids are unique per conversation.
+					if type(block.id) ~= "string" or block.id == "" then block.id = util.uid("toolu") end
 					calls[#calls + 1] = {
 						id = block.id,
 						type = "function",
@@ -365,6 +435,22 @@ return function(env)
 		-- the API cannot verify, and dropping it -- which this path used to do -- makes
 		-- extended thinking unusable the moment a turn calls a tool.
 		local thinking, thinkingOrder = {}, {}
+		-- Text is also kept per block, for the same replay. A stream of many short blocks
+		-- continues the last one, so this cannot grow without bound.
+		local texts, textOrder = {}, {}
+		local function addText(index, text)
+			content[#content + 1] = text
+			local key = tostring(type(index) == "number" and index or 0)
+			if not texts[key] then
+				if #textOrder >= sse.limits.calls then key = textOrder[#textOrder]
+				else
+					texts[key] = { index = tonumber(key) or 0, text = {} }
+					textOrder[#textOrder + 1] = key
+				end
+			end
+			local parts = texts[key].text
+			parts[#parts + 1] = text
+		end
 
 		local function thinkingFor(index)
 			validIndex(index)
@@ -400,7 +486,7 @@ return function(env)
 								if #slot.input > sse.limits.arguments then error("tool argument limit", 0) end
 							end
 						elseif block.type == "text" and type(block.text) == "string" and block.text ~= "" then
-							content[#content + 1] = block.text
+							addText(event.index, block.text)
 						elseif block.type == "thinking" then
 							local slot = thinkingFor(event.index)
 							if type(block.thinking) == "string" and block.thinking ~= "" then
@@ -416,7 +502,7 @@ return function(env)
 					elseif kind == "content_block_delta" and type(event.delta) == "table" then
 						local delta = event.delta
 						if delta.type == "text_delta" and type(delta.text) == "string" then
-							content[#content + 1] = delta.text
+							addText(event.index, delta.text)
 						elseif delta.type == "thinking_delta" and type(delta.thinking) == "string" then
 							reasoning[#reasoning + 1] = delta.thinking
 							local slot = thinkingFor(event.index)
@@ -451,44 +537,58 @@ return function(env)
 		streamError = streamError or why
 
 		local text = table.concat(content)
-		local calls, raw = {}, {}
+		local calls, blocks = {}, {}
 
-		-- Thinking leads the content array, and the order is not cosmetic: a replayed
-		-- assistant turn has to present its thinking before its text and its tool calls.
-		table.sort(thinkingOrder, function(a, b) return thinking[a].index < thinking[b].index end)
+		-- Blocks go back in the order they arrived. A model can think, call a tool or
+		-- speak, and think again, and a rearranged turn is not the one it signed. A
+		-- gateway that omits the index gets thinking, then text, then calls.
+		local function keep(rank, index, block)
+			blocks[#blocks + 1] = { index = index, rank = rank, serial = #blocks, block = block }
+		end
 		for _, key in ipairs(thinkingOrder) do
 			local slot = thinking[key]
 			if slot.redacted ~= nil then
-				raw[#raw + 1] = { type = "redacted_thinking", data = slot.redacted }
+				keep(1, slot.index, { type = "redacted_thinking", data = slot.redacted })
 			elseif slot.signature and slot.signature ~= "" then
 				-- Only a signed block is worth replaying. An unsigned one cannot be
 				-- verified, so sending it back is a refusal where omitting it is merely
 				-- an incomplete record of the turn.
-				raw[#raw + 1] = {
+				keep(1, slot.index, {
 					type = "thinking",
 					thinking = table.concat(slot.text),
 					signature = slot.signature,
-				}
+				})
 			end
 		end
 
-		if util.trim(text) ~= "" then raw[#raw + 1] = { type = "text", text = text } end
+		for _, key in ipairs(textOrder) do
+			local said = table.concat(texts[key].text)
+			if util.trim(said) ~= "" then keep(2, texts[key].index, { type = "text", text = said }) end
+		end
 		table.sort(order, function(a, b) return slots[a].index < slots[b].index end)
 		for _, key in ipairs(order) do
 			local slot = slots[key]
 			if slot.name then
 				local arguments = slot.input or table.concat(slot.json)
 				if util.trim(arguments) == "" then arguments = "{}" end
+				local callId = type(slot.id) == "string" and slot.id ~= "" and slot.id or util.uid("toolu")
 				calls[#calls + 1] = {
-					id = slot.id or ("toolu_" .. tostring(slot.index)),
+					id = callId,
 					type = "function",
 					["function"] = { name = slot.name, arguments = arguments },
 				}
 				local input = util.decode(arguments)
 				if type(input) ~= "table" or util.count(input) == 0 then input = util.emptyObject() end
-				raw[#raw + 1] = { type = "tool_use", id = slot.id, name = slot.name, input = input }
+				keep(3, slot.index, { type = "tool_use", id = callId, name = slot.name, input = input })
 			end
 		end
+		table.sort(blocks, function(a, b)
+			if a.index ~= b.index then return a.index < b.index end
+			if a.rank ~= b.rank then return a.rank < b.rank end
+			return a.serial < b.serial
+		end)
+		local raw = {}
+		for index, entry in ipairs(blocks) do raw[index] = entry.block end
 
 		local normalizedUsage = normaliseUsage(usage)
 		-- message_start counts precede generation; only later usage measures output.
@@ -535,6 +635,11 @@ return function(env)
 		return false
 	end
 
+	function M.isSignatureRefusal(message)
+		local text = tostring(message or ""):lower()
+		return text:find("signature", 1, true) ~= nil and text:find("thinking", 1, true) ~= nil
+	end
+
 	function M.complete(record, request)
 		local owns = env.require("provider/sampling").owner(record)
 		local problem = registry.protocolProblem(record)
@@ -561,8 +666,15 @@ return function(env)
 		local function rebuildHeaders()
 			local accept = body.stream and "text/event-stream" or "application/json"
 			if registry.isOpencode(record) then accept = headerMap.get(record.headers, "Accept") or "*/*" end
-			return headerMap.merge(M.headers(record, currentKey), registry.opencodeHeaders(record, request),
+			local merged = headerMap.merge(M.headers(record, currentKey), registry.opencodeHeaders(record, request),
 				record.headers, { Accept = accept })
+			if type(body.thinking) == "table" and body.thinking.block_binding ~= nil then
+				local betas = tostring(headerMap.get(merged, "anthropic-beta") or "")
+				if not betas:find(BINDING_BETA, 1, true) then
+					merged = headerMap.merge(merged, { ["anthropic-beta"] = util.trim(betas) ~= "" and (betas .. "," .. BINDING_BETA) or BINDING_BETA })
+				end
+			end
+			return merged
 		end
 
 		local headers = rebuildHeaders()
@@ -645,6 +757,29 @@ return function(env)
 			res, err = fireWithRotation(body)
 		end
 
+		-- A route that cannot verify a replayed signature refuses the same history every
+		-- time, so the conversation would stay broken. Continue without the old
+		-- reasoning, once, and remember it on those messages.
+		if res and res.status == 400 and not http.terminal(err) and M.isSignatureRefusal(M.errorText(res, nil)) then
+			local dropped = false
+			for _, message in ipairs(request.messages or {}) do
+				if message.role == "assistant" and message.rawStale ~= true and type(message.raw) == "table" then
+					for _, block in ipairs(message.raw) do
+						if isThinking(block) then message.rawStale, dropped = true, true; break end
+					end
+				end
+			end
+			if dropped then
+				body.messages = M.wireMessages(request.messages, replayScope(record))
+				log.info("provider", record.label .. ": earlier reasoning could not be verified, retrying without it")
+				if request.onRetry then
+					request.onRetry({ attempt = 1, attempts = 2, wait = 0, reason = "continuing without earlier reasoning", status = 400 })
+				end
+				res, err = fireWithRotation(body)
+				if request.aborted and request.aborted() then return nil, "aborted" end
+			end
+		end
+
 		-- max_tokens is mandatory on this API and its limit is per model, so a reply
 		-- ceiling chosen for the widest Claude is a hard 400 on a narrower one -- and
 		-- there is no alternative shape to fall back to, the way chat completions can
@@ -710,6 +845,7 @@ return function(env)
 			parsed = M.fromMessage(decoded)
 		end
 
+		parsed.rawScope = replayScope(record)
 		accounting.attach(parsed)
 		if parsed.streamError then
 			registry.markFail(record, parsed.streamError)

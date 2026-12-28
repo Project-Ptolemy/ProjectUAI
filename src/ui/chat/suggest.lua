@@ -6,7 +6,6 @@ return function(env)
 	local util = env.require("runtime/util")
 	local clock = env.require("runtime/clock")
 	local fsx = env.require("runtime/fsx")
-	local overlay = env.require("ui/overlay")
 	local responsive = env.require("ui/responsive")
 	local theme = env.require("ui/theme")
 	local P = env.require("ui/primitives")
@@ -38,14 +37,7 @@ return function(env)
 			{ id = "compact", detail = "Summarise older messages to free context", icon = "sliders", run = function() composer.compact() end },
 			{ id = "goals", detail = "Open micro-goals", icon = "target", run = function() app().showGoals() end },
 			{ id = "export", detail = "Copy or save as Markdown", icon = "download", run = function() app().exportConversation() end },
-			{ id = "rename", detail = "Give this conversation a title", icon = "pencil", run = function()
-				local session = sessions.current()
-				overlay.prompt({ title = "Rename this conversation", placeholder = "a short title", value = session.title, confirmText = "Rename",
-					onConfirm = function(text)
-						local ok, why = session.rename(text)
-						if not ok then overlay.toast(tostring(why), "warn", 3) end
-					end })
-			end },
+			{ id = "rename", detail = "Give this conversation a title", icon = "pencil", run = function() env.require("ui/conversations").rename(sessions.current()) end },
 			{ id = "clear", detail = "Discard this conversation's messages", icon = "trash", run = function() composer.clearConversation() end },
 		}
 		for _, item in ipairs(env.require("ui/chat/prompts").items) do

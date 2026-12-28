@@ -482,6 +482,13 @@ model and messages; Responses bodies never receive this default token. Current
 catalog Chat models retain Chat even if old learned metadata selected Responses.
 Other models retain their documented adapter and authentication requirements.
 
+OpenCode documents its free Chat models as available only inside OpenCode, so a
+direct request can be refused at any time. `support.opencodeFreeRefusal` recognizes
+that refusal. The newest failed turn then offers `provider/keyless_route`, which adds
+or reuses the official keyless Kilo Code connection, selects a free model, makes it
+active and retries. It runs only when pressed, because the conversation goes to a
+different company.
+
 Exact Zen Chat and Responses requests include reusable truthful `<env>` context
 with `Working directory: Roblox runtime` and `Platform: Roblox`. It is added in
 system/instructions context without mutating original conversation history. The
@@ -558,6 +565,8 @@ keys, and migrate legacy personal HCNSEC entries to custom providers. Surviving
 keys keep their aligned names, pauses, accounting IDs and selection policy; unrelated
 provider configuration is preserved. Removing a pinned community key requires
 an explicit reviewed connection Save before using surviving personal keys.
+Each candidate key is hashed once; the answer stays in memory for at most two
+passes over the settings and is dropped when the vault clears its credentials.
 Provider IDs, active selection, fallback
 references and model shortcuts remain valid after filtering. Repeated migration
 is idempotent and never adds a replacement provider or sends network requests.
@@ -903,7 +912,18 @@ so the settings do not reserve a permanent block above the model list.
 
 Main and subagent prompts place standing rules before changing environment facts,
 keeping a stable prefix eligible for provider caching without guaranteeing cache
-support. Shared rules favor direct action, relevant skill reads and focused checks.
+support. The date and player count are read once per turn, so a step resends the
+exact text before it; permission mode, goals, todos and tools still apply at once.
+Requests to Anthropic's documented endpoint that carry tools mark the last tool, the
+system prompt and the conversation end with `cache_control`; compatible gateways
+receive the plain request. A raw `cache_control` parameter replaces these markers and
+`false` removes them. Models that tie reasoning to the text before it are asked to
+drop stale thinking blocks (`thinking.block_binding`) because compaction and a new
+turn change that text on purpose.
+Replayed Messages turns keep their block order and the tool input text the model
+wrote. Signatures return only to Anthropic, or to the same endpoint and model
+elsewhere. A 400 that names an unverifiable signature is retried once without earlier
+reasoning, and those messages stay without it. Shared rules favor direct action, relevant skill reads and focused checks.
 Ponytail guidance requires the smallest complete change, affected-caller inspection,
 existing shared components, retained validation/cleanup and the project's manual
 review/build/output-inspection/verification order. The adaptation and MIT notice
@@ -981,7 +1001,9 @@ other as an excerpt; legacy producers supplying only `limited` remain supported.
 Native chat and Cowork put a collapsed work disclosure before the final answer.
 It contains reasoning, tool activity and intermediate assistant updates in
 arrival order. Assistant text sent with `ask_user` stays visible in the transcript
-through the question, its answer and later replay. Completed disclosures use
+through the question, its answer and later replay. A reply that does not end the
+turn closes the disclosure above it: later work opens a new one below the reply, so
+rows stay in the order they happened. Completed disclosures use
 retained turn timestamps for elapsed time. Each tool opens separately to show its
 inputs and result. Live updates and settlement respect the reader's disclosure choice.
 
@@ -1014,6 +1036,13 @@ error, not a crash. Returning `{ ok = false, text = "..." }` reports a semantic
 failure without raising. Dispatch rechecks disabled groups and the session's tool
 filters before execution, including after a pending approval resolves.
 
+`registry.timeoutFor(tool, args, ctx)` resolves a tool's own limit. A tool that runs
+another tool, as `tool_search action=call` does, declares that limit plus the approval
+wait. `helpers.writeProperties` compares its readback with `helpers.sameValue`, which
+allows for 32-bit numbers and 8-bit colours; a value the engine clamped still fails.
+An edit marked `momentary` (such as `Humanoid.Jump`) may read back as cleared.
+Position-only writes go through `legacy_values.moved` and keep the current rotation.
+
 The default `agent.toolProfile` is `focused`. It exposes at most nine families
 (`uai_files`, `uai_code`, `uai_instances`, `uai_game`, `uai_inspect`, `uai_connect`,
 `uai_automate`, `uai_context`, `uai_other`) plus seven eligible direct tools:
@@ -1031,7 +1060,13 @@ when a schema is requested or a call runs. Existing profiles and `all` remain
 selectable; consolidation changes declarations without deleting tools.
 
 Schema validation preserves already-valid union types and bounds recursive work
-to depth 32, 8,192 visited values and 16 reported errors. Declared oversized
+to depth 32, 8,192 visited values and 16 reported errors. A name the schema does not
+declare is read as the declared one it matches without case, dashes and underscores,
+unless that one was sent too. Any other undeclared name does not stop the call; the
+result ends with the ignored names and the accepted ones. Objects that declare no
+fields, and schemas with `additionalProperties`, are left alone. `agent/tool_vocabulary`
+describes the paging, capture and revision parameters many tools share when a tool
+declares them without words of its own. Declared oversized
 arrays fail before member coercion. Invalid worker counts fall back to eight;
 tool result order remains the original call order. Fitting native summary/detail
 receipts reach the model immediately. References are exposed only for the
@@ -1044,12 +1079,16 @@ continuation. Oversized or expired details are reported as unavailable.
 not issue another request. `json_api.keys` selects exact keys, including dots and
 numeric-looking strings, and preserves `false`. `web_read` accepts a URL or an
 immutable `page_id`, retains four readable-text snapshots/4 MiB for five minutes,
-and rejects responses over 2 MiB or sanitized text over its snapshot limit.
+and rejects responses over 2 MiB or sanitized text over its snapshot limit. Only
+HTML loses its tags: other `text/*` replies are returned as sent, and `<pre>` blocks
+keep their whitespace. `<br>` and closing block tags end a line in any letter case.
+A `web_search` snippet belongs to the link that precedes it.
 
 Metadata tools share a 32-entry product cache for 60 seconds and accept explicit
 `refresh=true`. Counts and uptime remain live. Failed or empty API documents are
 errors, and the native `place_info` path does not require executor HTTP.
 
+The conversation tools never show an unsaved conversation to another one.
 `conversation_search` accepts `scope=all|conversations|pastes`. Each pass reads at
 most 128 paste files/8 MiB and scans at most 12,000 conversation entries/8 MiB.
 The last whole value may cross the byte budget. Limited or unreadable searches
@@ -1070,7 +1109,8 @@ Capability and conversation-scope checks still apply. A rejected tool result
 distinguishes saved rules, the mode, a user's decision, an unanswered approval
 timeout and cancellation. Timeout/cancellation never claims the user declined,
 executes the pending call, or saves a denial rule. Late answers cannot revive a
-settled prompt. The agent continues other allowed work without a redundant question.
+settled prompt. A settled call withdraws its prompt from the screen and the queue, and
+a saved rule or a mode change settles every waiting call it covers. The agent continues other allowed work without a redundant question.
 
 Stop and scope/permission revocation release tool waiters on the next scheduler
 check without closing native continuations. Cancelled calls suppress late progress
@@ -1237,6 +1277,37 @@ description for a token and limiting descriptions to 120 bytes. Older engines
 without `CMDs` retain name/alias/plugin output. Filtering and result limits remain
 available.
 
+`iy_cmd` watches the command's registered function for one call and IY's `notify`
+for up to `wait` seconds (default 1.5), then puts both back. It reports `finished`,
+`failed`, `running`, `repeating` or, when IY gave no sign, `accepted`. A name missing
+from the registry is refused with similar ones. `iy_value` reads live globals by
+dotted path or lists their names. `iy_script` compiles Luau against IY's environment
+through `setfenv`: reads and global assignments reach IY's own table, `speaker` is the
+local player, and prints are captured until the script returns.
+
+`iy_plugin_build` (`runtime/iy_builder`) turns a command description into a standalone
+`.iy` file. Kinds are `once`, `toggle`, `repeat` and `event`; all but `once` also
+register `un<command>`. Generated code parses typed arguments, reports errors through
+`notify`, releases everything given to `track`, and stops when the plugin is reloaded,
+uninstalled or missing from `PluginsTable` for two checks a second apart. The
+description is embedded in the file; `M.open` returns it only when regenerating it
+gives the same bytes, so an edited or handwritten file is never rebuilt over.
+`update=true` merges commands by name. Files are written through `iy_plugins.write`.
+
+The plugin store reads `data/plugins.json`, falling back to the shorter `data/api.json`,
+and keeps author name and handle, date, description, usage blocks, links, post address,
+every `.iy` file and `loadstring_urls`. `iy_plugin_search` filters by author and sorts;
+`iy_plugin_info` returns the details or, with `source=true`, the code. A repeated name
+means its newest upload. `iy_plugin_install` accepts `file`, `overwrite` and `load`,
+installs the bytes that were read, normalizes filenames IY cannot address and verifies
+registration; a failed load restores the previous file or removes the new one.
+
+The Infinite Yield panel (`ui/panels/infinite`, plugin editor in
+`ui/iy_plugin_editor`) uses the same runtime. It shows engine state and mode, a
+command bar with outcomes and recent commands, and Commands, Plugins, Store and Script
+tabs. `iy.changed` announces loading, mode, plugin and command changes. An editor closed
+without saving keeps its work until another editor opens.
+
 `iy_players` is a read tool with no extra host capability requirement. It delegates
 `selector` to IY's `getPlayer(selector, localPlayer)` and returns `{ names, count }`
 alongside text limited to 50 names by default (maximum 200). Empty matches and
@@ -1294,7 +1365,8 @@ their members.
   `pastes/` path, supporting
   filename globs and a case-sensitive option. Its inventory caps are 128
   directories, 1,000 files, and 6,000 entries. It skips binary files and files
-  over 2 MB and scans at most 8 MB and 50,000 new lines per page. The read budget
+  over 2 MB and scans at most 8 MB and 50,000 new lines per page. Files without a match are
+  settled in one pass and do not use the line budget. The read budget
   counts skipped data and is checked between whole-file reads: hosts expose no
   portable stat/range API, so the final read can exceed it. Returned cursors
   include a path, line, and (where available) direct byte offset. Continue with
@@ -1346,7 +1418,8 @@ partial bytes and removes only files whose recorded current content still matche
 
 Analysis explicitly distinguishes host syntax compilation, lexical outlines and
 literal dependency checks from unsupported type/API inference. Missing compilers
-are reported; build/test require one. Lexical scanning caps at 50,000 tokens and
+are reported; build/test require one. Lexical scanning caps at 50,000 tokens (a
+number is one token) and
 256 symbols/imports each, reports omissions, and treats interpolation as opaque.
 Columns are byte positions. Literal cycles are conservatively rejected; shadowed
 requires can produce false dependency reports. Bundled require resolves only
@@ -1580,6 +1653,10 @@ screen or its own deadline denies every call behind it. Subscribers must skip
 `session.headless` -- a subagent's prompts are forwarded onto its parent's stream,
 so the child's own copy is a duplicate.
 
+The time budget of a user's own turn stops while `ask_user` or a permission prompt
+waits for that conversation (`agent/user_wait`). Overlapping prompts count once. A
+subagent keeps the plain clock, because its caller's tool limit does not stop.
+
 Pending permission requests are per-session too. `permissions.request` records the
 asking session on the entry, `denyAll(reason, session)` sweeps only that
 conversation's prompts, and `pendingCount(session)` counts them. `denyAll()` with
@@ -1806,9 +1883,17 @@ The palette is one warm neutral ramp of twelve steps plus one accent. Surfaces a
 separated by two or three steps of lightness and a hairline, never by a shadow or a
 heavy fill; the code surface sits *below* the canvas rather than above it -- except
 under the light code palette, which inverts that pair deliberately and separates the
-block from the page with its own border instead. The accent is reserved for meaning
--- inline code, a running turn, a risk level -- and the single loud control per view
-is `color.solid`, a cream fill with dark text, which is deliberately not the accent.
+block from the page with its own border instead. The accent fills the one
+loud button per view (`primary`) and the send button.
+`color.solid`, the brightest neutral, is for slider knobs and focused switches only.
+Navigation icons are neutral, and surfaces are flat: no
+gradients or per-page colours outside a season.
+
+The window root is the darkest step and the page is a card inset on it. An empty
+desktop chat centres the greeting and composer, with starters, recents and activity in
+`HomeDock` below; the first message pins the composer to the bottom. The composer
+stacks its prompt over its toolbar from `size.composerRoomy` upward and keeps one row
+in shorter windows.
 `test/run.lua` computes WCAG contrast over every pair the interface actually puts
 together, for every accent and every code palette, and fails the build under 4.5:1
 for text, so a token cannot be retuned into something unreadable.
@@ -1819,7 +1904,7 @@ Seasonal appearance adds `ui.theme` (`default`, `halloween`, `christmas`,
 the same inclusive local-date schedule as UI LIB; a named theme applies
 year-round. Each season is a hue and tint applied to the standard ramp at equal
 brightness, plus an accent, a second colour, a colour sequence, a greeting and a set
-of icons. `ui/season` draws the window outline, header rule, sidebar tint, home scene
+of icons. `ui/season` draws the window outline, sidebar tint, home scene
 and weather as input-free decoration, and nothing outside a season. Weather sits
 behind the sidebar and panel content; each piece is one engine tween, the count is
 fixed (at most 40 per layer, half on handhelds), and `setRunning(false)` cancels all
@@ -1910,7 +1995,15 @@ built before old content is released; a failed block falls back to readable text
 Breakpoints: `xs < 520`, `sm < 900`, `md < 1280`, `lg < 1700`, `xl`. Layout modes:
 `sheet` (xs), `panel` (sm, touch-only input, and any portrait orientation), `window` (md+), plus `tv`
 when `GuiService:IsTenFootInterface()`. These modes control placement and bounds;
-phones use the same application components and navigation as desktop.
+phones use the same application components and navigation as desktop. Handheld metrics
+are 0.62 of the desktop's in either orientation. A phone whose
+shorter side is at least `responsive.ROOMY_HEIGHT` (340), and any tablet, is roomy in
+either orientation, so rotation never rebuilds the interface: it
+uses the desktop arrangement (`theme.compactShell` is false), and Auto centres a
+full-height window in a desktop shape. Handheld text is 11px
+for reading and 9 to 10px in controls and navigation before the user's text scale. In Auto, a phone under 480 tall held sideways
+(`responsive.isShort()`) gets the full height to the right of Roblox's top bar buttons,
+and pages drop their introductory sentence.
 `runtime/device` identifies handhelds independently of layout: available Android/iOS
 platform identity, or touch input without a native pointer or keyboard, keeps compact
 metrics through rotation, synthetic mouse capabilities and explicit Window mode.
@@ -1929,7 +2022,8 @@ large type and compact density are combined. Compact multiline fields reduce
 their vertical inset as needed to keep the first line readable, preserving the
 same field, draft and selection through expansion and keyboard changes.
 
-The model and saved-provider pickers use 40px touch targets for their primary
+The model picker draws rows 40 at a time as its list is scrolled; search, filters and
+the count cover the whole catalogue. The model and saved-provider pickers use 40px touch targets for their primary
 controls and may use more available vertical space for the catalogue. This
 does not reposition or rescale the main window. The model catalogue always has
 its own scrolling viewport; provider, search and footer controls stay fixed.
@@ -1942,6 +2036,9 @@ Catalogue modals use the shared modal's `pinFooter` option to keep actions out
 of the body scroll. Other forms retain the normal scrolling-footer fallback.
 
 The shared header retains its brand, detail and Minimize/Maximise/Close actions.
+It names the open page, so a page shows its own title only when that says more. A
+double click on its empty area toggles maximise; touch keeps the button. A desktop
+window starts at 56% by 72% of the viewport, within 620-980 by 360-740.
 The shared welcome view, composer, Quick Chat, Code tabs and document tabs remain
 present, including the normal sidebar. Its collapse control and regular app menu
 remain available. Settings categories and provider lists use their normal
@@ -2029,8 +2126,14 @@ mobile launcher is visible only while the main window is minimized.
 Ctrl+K opens commands, Ctrl+Shift+P searches dialogue, Ctrl+, opens settings and
 Ctrl+L focuses the composer. Ctrl+Shift+O opens the conversation outline and
 Ctrl+Up/Down step between prompts. Only a visible, unlocked window with no focused
-field, handled input or other overlay accepts these shortcuts. Command Up/Down
-and Enter operate on the selected result; touch has the same row actions.
+field, handled input or other overlay accepts these shortcuts. `ui/results` owns the
+row and the keys of every search dialog (commands, conversations, outline, settings):
+Up/Down move the selection while the field keeps focus, Enter opens it, and touch has
+the same row actions. `ui/overlay` menus follow Up/Down/Enter as well, skip dividers
+and `disabled` options, reveal the current choice on open, and yield to native gamepad
+selection once it is inside the menu. `ui/conversations.menu` is the one conversation
+menu and `ui/unload.confirm` the one unload dialog; surfaces call them rather than
+building their own.
 Window destruction/unload releases its global listener. Conversation search
 reveals matches in pages of 12, keeps UTF-8 excerpt boundaries, and excludes
 system/tool context from fallback dialogue results.
@@ -2226,7 +2329,7 @@ Capture holds at most 1,000 records within 4 MiB, 128 pending outcomes, 2,048 in
 subscriptions, 10 pins within an additional 1 MiB, and 32 KiB per typed graph
 (16 KiB per string, 256 slots/table nodes, depth 12, 1,024 values). Summaries report
 omissions/eviction gaps; details/bytes paginate. View filters, admission filters and
-exact-target blocking rules are separate. Pause stops recording; Stop also disarms
+exact-target blocking rules are separate; capture state lists each rule and its ID. Pause stops recording; Stop also disarms
 rules. Native and tool Start default to 30 seconds; persistence is explicit. The UI
 requires a selected remote by default; all-game and subtree capture are explicit.
 Private queue eviction preserves public ordering, cursor gaps, pins and late
@@ -2285,7 +2388,10 @@ luajit test/check.lua --native # lint, parse and link native modules
 luajit test/code_workspace.lua # shared source/history/actions and UI fixtures
 luajit test/native_workspace.lua # identities, typed edits, capture/replay
 luajit test/run.lua --native # load dist/uai.lua against the mock client, native scenarios
-luajit test/iy_control.lua   # IY selectors, native configuration and plugin contracts
+luajit test/iy_control.lua   # IY selectors, native configuration, command outcomes, live access and plugin building
+luajit test/remote_rules.lua # outgoing blocking rules through the agent tools
+luajit test/text_cost.lua # cleaning and drawing awkward text stays linear
+luajit test/infinite_panel.lua # Infinite Yield panel, plugin maker, store and script tab
 luajit test/tool_workflows.lua # batch tools, pagination, scopes, cancellation
 luajit test/attachments.lua    # exact saved inputs, compact payloads, upload recovery
 luajit test/gravity.lua        # live adapter and plugin registration contracts

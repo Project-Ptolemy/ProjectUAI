@@ -116,7 +116,11 @@ return function(env)
 		session.emit(result.ok and "tool:result" or "tool:error", result)
 		local answer = { id = result.id, name = result.name, ok = result.ok == true,
 			text = util.truncate(result.modelText or result.text or "", 128000), error = result.error, ms = result.ms }
-		if type(result.data) == "table" and #util.encode(result.data) <= 64000 then answer.data = result.data end
+		-- Data that cannot be encoded is left out: raising here would leave the session busy.
+		if type(result.data) == "table" then
+			local encodes, encoded = pcall(util.encode, result.data)
+			if encodes and #encoded <= 64000 then answer.data = result.data end
+		end
 		call.running, call.result = false, answer
 		call.bytes = #arguments + #util.encode(answer)
 		owner.bytes = owner.bytes + call.bytes

@@ -23,6 +23,14 @@ suite.case("search filters requests and log details without changing retained ev
 	log.clear(); log.info("provider", "request stopped", "fixture detail 503"); log.info("other", "ready")
 	h.click(h.byName("Segment_log", panel)); h.type(field, "provider 503")
 	check("log search includes detail fields", rows("LogEntry") == 1)
+	h.type(field, "")
+	local before = rows("LogEntry")
+	app.app.showPanel("chat"); h.settle(0.3)
+	log.info("hidden", "arrived while hidden"); h.settle(0.5)
+	check("a hidden panel does not rebuild its rows", rows("LogEntry") == before)
+	app.app.showPanel("logs")
+	check("opening the panel again shows what arrived", rows("LogEntry") == #log.entries
+		and h.textOf(panel):find("arrived while hidden", 1, true) ~= nil)
 	app.env.require("runtime/caps").fn.clipboard = function() return false end
 	h.click(h.byName("CopyDiagnostics", panel)); h.settle(0.1)
 	check("clipboard refusal is reported", h.textOf(h.byName("CopyDiagnostics", panel)):find("Retry", 1, true) ~= nil)

@@ -57,7 +57,8 @@ return function(env)
 	end
 
 	-- A heading with an optional description, followed by the card its rows go in.
-	-- `flat = true` drops the card: the rows sit directly on the page.
+	-- `grouped = true` rules its rows apart with hairlines; `flat = true` does that
+	-- without a card, so the rows sit directly on the page.
 	--
 	-- Both go inside one wrapper with a tight gap between them, so the heading is
 	-- visibly closer to the card it labels than to whatever is above it. As two loose
@@ -72,7 +73,7 @@ return function(env)
 			gap = theme.space.xs,
 			layoutOrder = props.layoutOrder,
 		})
-		if props.flat then
+		if props.flat or props.grouped then
 			local headed = props.title or props.description
 			if headed then
 				local heading = P.column(group, { name = "SectionHeading", size = UDim2.new(1, 0, 0, 0), auto = "Y",
@@ -83,7 +84,11 @@ return function(env)
 				if props.description then R.paragraph(heading, props.description, { layoutOrder = 2 }) end
 			end
 			local rows = P.column(group, { name = props.name or "Rows", size = UDim2.new(1, 0, 0, 0), auto = "Y",
-				gap = theme.space.md, layoutOrder = 2 })
+				gap = theme.space.md, layoutOrder = 2,
+				bg = props.grouped and theme.color.surfaceRaised or nil,
+				radius = props.grouped and theme.radius.lg or nil,
+				padding = props.grouped and { x = theme.space.lg, y = theme.space.md } or nil })
+			if props.grouped then P.stroke(rows, theme.color.borderSubtle) end
 			flatSections[rows] = true
 			return rows
 		end
@@ -181,7 +186,10 @@ return function(env)
 	-- counts tokens uses one: the range those rows have to cover is three orders of
 	-- magnitude, and a linear track across it cannot resolve the low end where the
 	-- useful settings are.
-	function R.number(parent, label, hint, path, min, max, step)
+	--
+	-- `unless` names a switch that lifts this limit. While it is on the row says so,
+	-- rather than showing a number nothing reads.
+	function R.number(parent, label, hint, path, min, max, step, unless)
 		local stops
 		if type(min) == "table" then
 			stops, min, max, step = min, min[1], min[#min], nil
@@ -190,9 +198,9 @@ return function(env)
 			return (step and step < 1) and string.format("%.2f", number) or formatCount(number)
 		end
 		local slot, row = R.setting(parent, { label = label, hint = hint, path = path })
-		local track, value = scale(slot, { display(min), display(max), "0000" })
+		local track, value = scale(slot, { display(min), display(max), "0000", unless and "None" or "" })
 		value.Text = display(tonumber(config.get(path, min)) or min)
-		C.slider(track, {
+		local slider = C.slider(track, {
 			-- Named after the setting it writes, so the tree says which slider is
 			-- which -- eight of them called "Slider" is unreadable from a dump and
 			-- unreachable from a test.
@@ -209,6 +217,18 @@ return function(env)
 				config.set(path, (step and step < 1) and util.round(number, 2) or math.floor(number))
 			end,
 		})
+		if unless then
+			local function sync()
+				local lifted = config.get(unless, false) == true
+				slider.setEnabled(not lifted)
+				value.Text = lifted and "None" or display(slider.value)
+				value.TextColor3 = lifted and theme.color.textTertiary or theme.color.textSecondary
+			end
+			sync()
+			row.Destroying:Connect(config.changed:connect(function(changed)
+				if changed == nil or changed == unless or unless:sub(1, #changed + 1) == changed .. "." then sync() end
+			end))
+		end
 		return row
 	end
 

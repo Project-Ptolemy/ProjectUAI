@@ -69,6 +69,33 @@ check("picker search survives changing input devices", h.byName("ModelFilter"):F
 check("provider selector grows to touch floor", h.byName("Section_Endpoint").Size.Y.Offset >= 44)
 check("model rows grow to touch floor", h.byName("Model_vendor/paid").Size.Y.Offset >= 44)
 picker.close(); h.settle(1)
+
+-- A gateway's whole catalogue is searchable, but only what can be seen is drawn.
+local many = {}
+for index = 1, 300 do many[index] = "bulk/model-" .. string.format("%03d", index) .. (index % 100 == 0 and ":free" or "") end
+record.models, record.model = many, many[1]; assert(providers.save(record, { force = true }))
+picker = app.env.require("ui/panels/modelpicker").open(); h.settle(1)
+local function drawn()
+	local total = 0
+	for _, child in ipairs(h.byName("ModelScroll"):GetChildren()) do
+		if child.Name:sub(1, 6) == "Model_" and child.Visible then total = total + 1 end
+	end
+	return total
+end
+check("the count covers every model", h.byName("ModelCount").Text == "300 models")
+check("only the first rows are drawn", drawn() >= 20 and drawn() < 100 and h.byName("Model_bulk/model-250") == nil)
+search = h.byName("ModelFilter"):FindFirstChildOfClass("TextBox")
+search.Text = "model-250"
+check("search reaches a model that was not drawn", h.byName("Model_bulk/model-250").Visible and drawn() == 1)
+search.Text = ""
+h.click(h.byName("FreeOnly"))
+check("so do the filters", drawn() == 3 and h.byName("Model_bulk/model-300:free").Visible)
+h.click(h.byName("FreeOnly"))
+local first, scroll = drawn(), h.byName("ModelScroll")
+scroll.AbsoluteCanvasSize, scroll.AbsoluteWindowSize = h.dt.Vector2.new(300, first * 50), h.dt.Vector2.new(300, 400)
+scroll.CanvasPosition = h.dt.Vector2.new(0, first * 50 - 400)
+check("scrolling near the end draws more", drawn() > first)
+picker.close(); h.settle(1)
 check("no asynchronous errors", #h.errors() == 0)
 check("no property type errors", #h.instanceState.typeErrors == 0)
 print("model picker: " .. passed .. " checks passed")

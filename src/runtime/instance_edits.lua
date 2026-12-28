@@ -19,8 +19,11 @@ return function(env)
 			seen[identity], targets[target] = true, true
 			if util.count(targets) > 20 then return fail("invalid_arguments", "Use at most 20 target objects") end
 			local read, before = fields.read(target, kind, key); if not read then return fail("unavailable", "Cannot read " .. tostring(key)) end
-			local expectedOK, expected = values.decodeNode(op.expected)
-			if not expectedOK or not values.equal(expected, before) then return fail("conflict", "Observed value changed for " .. tostring(key) .. "; no fields were written") end
+			-- The expected value is only compared, so what the engine already holds may be
+			-- infinite even though a new value may not.
+			local expectedOK, expected = values.decodeNode(op.expected, { allowSpecial = true })
+			if not expectedOK then return fail("invalid_arguments", "The expected value for " .. tostring(key) .. " cannot be compared (" .. tostring(expected) .. "); no fields were written") end
+			if not values.equal(expected, before) then return fail("conflict", "Observed value changed for " .. tostring(key) .. "; no fields were written") end
 			local decoded, value = values.decodeNode(op.remove and { kind = "nil" } or op.value)
 			if not decoded then return fail("invalid_arguments", value) end
 			local valid, reason = fields.validate(kind, key, value, before); if not valid then return fail("invalid_arguments", reason) end

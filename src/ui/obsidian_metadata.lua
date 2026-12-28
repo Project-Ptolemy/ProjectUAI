@@ -6,7 +6,7 @@ return function(env)
 	local util = env.require("runtime/util")
 	local M = {}
 	function M.open(document)
-		local modal = overlay.modal({ title = "Note details", description = document.path, width = theme.size.modalWide, scroll = true })
+		local modal = overlay.modal({ title = "Note details", description = document.path, width = theme.size.modalWide, scroll = true, fitContent = true })
 		if not modal then return nil end
 		local metadata = type(document.metadata) == "table" and document.metadata or {}
 		local sections = { { "Revision", document.revision or "New note" }, { "Size", tostring(document.bytes or #document.content) .. " bytes" } }

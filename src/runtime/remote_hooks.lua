@@ -42,7 +42,17 @@ return function(env)
 			if not cell then
 				cell = { key = key, method = method, observing = setmetatable({}, { __mode = "k" }), mainThread = {} }
 				local namecall = mode == "namecall"
-				local getMethod = caps.fn.getnamecallmethod
+				local getMethod, setMethod = caps.fn.getnamecallmethod, caps.fn.setnamecallmethod
+				-- The engine keeps one namecall name for each thread, and any method an
+				-- observer calls replaces it. Forwarding would then run that method on the
+				-- remote instead of FireServer. Put the name back, or observe on a separate
+				-- thread where the host cannot.
+				local function aside(fn, ...)
+					if not namecall or setMethod then return pcall(fn, ...) end
+					local worker = coroutine.create(fn)
+					cell.observing[worker] = true
+					return coroutine.resume(worker, ...)
+				end
 				local function forward(receiver, ...)
 					-- Read namecall identity before any observer or engine call.
 					local called = namecall and getMethod() or method
@@ -56,16 +66,17 @@ return function(env)
 					if not valid or (class ~= "RemoteEvent" and class ~= "UnreliableRemoteEvent" and class ~= "RemoteFunction") then return cell.previous(receiver, ...) end
 					if (called == "InvokeServer") ~= (class == "RemoteFunction") then return cell.previous(receiver, ...) end
 					local token, blocked
-					if block then local ok, result = pcall(block, receiver, called); if ok then blocked = result end end
+					if block then local ok, result = aside(block, receiver, called); if ok then blocked = result end end
 					if observe then
 						cell.observing[ownerThread] = true
-						local ok, result = pcall(observe, "begin", receiver, called, pack(...), blocked)
+						local ok, result = aside(observe, "begin", receiver, called, pack(...), blocked, ownerThread)
 						cell.observing[ownerThread] = nil; if ok then token = result end
 					end
 					if blocked then
 						if called == "InvokeServer" then error("UAI blocked this InvokeServer call by an explicit local-error rule", 0) end
 						return
 					end
+					if namecall and setMethod then pcall(setMethod, called) end
 					if called == "InvokeServer" and not cell.invokeVerified then return cell.previous(receiver, ...) end
 					-- This wrapper is used for non-yielding events; yielding invokes are
 					-- enabled only by a separately verified backend contract.

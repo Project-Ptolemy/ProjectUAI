@@ -169,7 +169,7 @@ scenario("shared conversation search opens a result without losing drafts or sum
 	check("search finds its unique matching conversation", h.textOf(h.byName("Result_1", search.card)):find("Project 14", 1, true) ~= nil
 		and h.byName("Result_2", search.card) == nil)
 	-- Unquoted words also match Project 12; select the intended title as a phrase.
-	field.Text = '"Project 2"'
+	field.Text = '"Project 2"'; h.settle(0.2)
 	check("quoted search selects only the intended conversation", h.textOf(h.byName("Result_1", search.card)):match("^[^\n]+") == "Project 2"
 		and h.byName("Result_2", search.card) == nil)
 	local focusCalls = 0

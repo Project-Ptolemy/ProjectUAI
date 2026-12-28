@@ -5,6 +5,7 @@ return function(env)
 	local theme = env.require("ui/theme")
 	local P = env.require("ui/primitives")
 	local overlay = env.require("ui/overlay")
+	local results = env.require("ui/results")
 	local outline = env.require("runtime/conversation_outline")
 	local M = { pageSize = 30 }
 
@@ -27,9 +28,12 @@ return function(env)
 		if not modal then return nil end
 		local entries = outline.build(session.log)
 		local query, limit, older = "", M.pageSize, nil
-		local render
+		local render, draw, keys
+		local shown, stale = {}, false
 		local field = P.field(modal.content, { name = "OutlineFilter", placeholder = "Filter prompts and replies", layoutOrder = 1,
-			onChange = function(value) query, limit = value, M.pageSize; if render then render() end end })
+			onChange = function(value) query, limit, stale = value, M.pageSize, true; if render then render() end end,
+			onSubmit = function() if stale then draw() end; keys.take() end })
+		keys = results.keys(modal, field, function(index) modal.close(); onJump(shown[index].id) end)
 		local status = P.text(modal.content, { name = "OutlineStatus", text = "", role = "caption", wrap = true, auto = "Y",
 			color = theme.color.textTertiary, size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
 		local list = P.column(modal.content, { name = "OutlineList", auto = "Y", size = UDim2.new(1, 0, 0, 0),
@@ -40,6 +44,7 @@ return function(env)
 				size = UDim2.new(1, 0, 0, 0), padding = { x = theme.space.md, y = theme.space.sm }, gap = theme.space.xxs,
 				radius = theme.radius.md, selected = selected, layoutOrder = order,
 				onClick = function() modal.close(); onJump(entry.id) end })
+			shown[#shown + 1] = entry
 			local head = P.row(row.row, { size = UDim2.new(1, 0, 0, theme.text.caption.height), gap = theme.space.sm, layoutOrder = 1 })
 			P.text(head, { name = "PromptIndex", text = "#" .. tostring(entry.index) .. (selected and "  \194\183  Reading" or ""),
 				role = "caption", auto = "X", color = selected and theme.color.text or theme.color.textTertiary, size = UDim2.new(0, 0, 1, 0), layoutOrder = 1 })
@@ -52,13 +57,21 @@ return function(env)
 			P.text(row.row, { name = "PromptReply", text = state and state[1] or util.ellipsis(entry.reply, 160), role = "small",
 				truncate = true, color = theme.color[state and state[2] or "textSecondary"],
 				size = UDim2.new(1, 0, 0, theme.text.small.height), layoutOrder = 3 })
+			return row
 		end
-		local function draw()
+		function draw()
 			if modal.closed then return end
+			stale, shown = false, {}
 			for _, child in ipairs(list:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
 			local matches = outline.filter(entries, query)
 			local count = math.min(limit, #matches)
-			for offset = 0, count - 1 do entryRow(matches[#matches - offset], offset + 1) end
+			local rows, reading = {}, nil
+			for offset = 0, count - 1 do
+				local entry = matches[#matches - offset]
+				rows[offset + 1] = entryRow(entry, offset + 1)
+				if entry.id == currentId then reading = offset + 1 end
+			end
+			keys.set(rows, reading)
 			status.Text = #matches == 0 and (#entries == 0 and "No prompts yet." or "No prompts match this filter.")
 				or string.format("Showing %d of %s", count, util.pluralise(#matches, "prompt"))
 			older.setEnabled(#matches > count)

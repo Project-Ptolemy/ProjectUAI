@@ -328,17 +328,20 @@ return function(env)
 		if #body > MAX_BYTES then return nil, "This configuration is larger than the 8 MB transfer limit" end
 		-- Null is not a persisted setting. JSONDecode drops null object fields,
 		-- which would otherwise silently turn an invalid value into a default.
-		local quoted, escaped = false, false
-		for index = 1, #body do
-			local character = body:sub(index, index)
-			if quoted then
-				if escaped then escaped = false
-				elseif character == "\\" then escaped = true
-				elseif character == '"' then quoted = false end
-			elseif character == '"' then quoted = true
-			elseif body:sub(index, index + 3) == "null" then
-				return nil, "Null is not a valid configuration value"
-			end
+		-- Jumps from string to string; an export can be 8 MB and this runs on the UI.
+		local at, null = 1, body:find("null", 1, true)
+		while null do
+			local quote = body:find('"', at, true)
+			if not quote or null < quote then return nil, "Null is not a valid configuration value" end
+			local mark = quote
+			repeat
+				mark = body:find('["\\]', mark + 1)
+				local escape = mark and body:byte(mark) == 92
+				if escape then mark = mark + 1 end
+			until not escape
+			if not mark then break end
+			at = mark + 1
+			if null < at then null = body:find("null", at, true) end
 		end
 		local envelope = util.decode(body)
 		if type(envelope) ~= "table" then return nil, "That is not valid configuration JSON" end

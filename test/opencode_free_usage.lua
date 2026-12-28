@@ -81,8 +81,8 @@ for _, protocol in ipairs({ "chat", "responses" }) do
 			check("current key is not cooled or replaced", f.seen[1].key == "Bearer fixture-one"
 				and next(f.env.require("provider/registry").keyCooldowns(f.record) or {}) == nil)
 			check("tunnel advice survives both adapters", why:find("installed OpenCode tunnel", 1, true))
-			check("direct API and transport advice survive both adapters", why:find("Direct free Chat API access", 1, true)
-				and why:find("compatible API-key transport", 1, true))
+			check("both adapters say who the free models are for and what works instead", why:find("keeps its free Chat models for OpenCode itself", 1, true)
+				and why:find("use Kilo Code", 1, true))
 			check("refusal does not teach a protocol switch", not f.env.require("provider/responses").remembered(f.record))
 			f.healthy(); f.close()
 		end)

@@ -177,7 +177,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
 			bg = theme.color.codeSurface,
-			radius = theme.radius.md,
+			radius = theme.radius.lg,
 			gap = 0,
 			layoutOrder = props.layoutOrder,
 			clip = true,
@@ -188,7 +188,6 @@ return function(env)
 			name = "Bar",
 			-- Match the actual copy button height, including the hit-target minimum.
 			size = UDim2.new(1, 0, 0, math.max(theme.size.controlSmall, responsive.minTarget())),
-			bg = theme.color.codeBar,
 			gap = theme.space.xs,
 			-- The same left inset the gutter gets, so the language names the column of code
 			-- underneath it rather than floating four pixels to the left of it. The right is
@@ -317,6 +316,8 @@ return function(env)
 			flex = "Fill",
 			gap = 0,
 			bar = theme.size.scrollbar,
+			-- After the gutter: without an order the code sorted ahead of its own numbers.
+			layoutOrder = 2,
 		})
 		viewport.instance.ScrollingDirection = Enum.ScrollingDirection.XY
 		viewport.instance.AutomaticCanvasSize = Enum.AutomaticSize.XY
@@ -347,16 +348,21 @@ return function(env)
 		-- call's listing passes its own, because there are several of them per turn.
 		local foldAt = math.max(tonumber(props.maxLines) or CODE_LINES, 1)
 
+		local painted
 		local function paint()
 			local shown = lines
 			if not expanded and #lines > foldAt then
 				shown = util.slice(lines, 1, foldAt)
 			end
-			body.Text = markdown.highlight(table.concat(shown, "\n"), props.lang)
-			if gutterLabel then
-				local numbers = {}
-				for index = 1, #shown do numbers[index] = tostring(index) end
-				gutterLabel.Text = table.concat(numbers, "\n")
+			-- A resize changes the box, not the code: only a fold needs new markup.
+			if painted ~= #shown then
+				painted = #shown
+				body.Text = markdown.highlight(table.concat(shown, "\n"), props.lang)
+				if gutterLabel then
+					local numbers = {}
+					for index = 1, #shown do numbers[index] = tostring(index) end
+					gutterLabel.Text = table.concat(numbers, "\n")
+				end
 			end
 			local height = #shown * lineHeight
 			local fullHeight = height + padY * 2 + theme.size.scrollbar
@@ -575,6 +581,28 @@ return function(env)
 		end
 	end
 
+	-- The height a block will take, before it is drawn. The engine's own measurement
+	-- replaces it, so a close guess is what keeps the text still while scrolling.
+	local function blockHeight(block, plain, width)
+		local estimate = env.require("ui/chat/viewport").estimate
+		local body = theme.text.body.height
+		if block.kind == "table" then return (body + theme.space.sm * 2) * math.min(9, #(block.rows or {}) + 1) end
+		if block.kind == "code" then
+			local mono = theme.textRole("mono")
+			local _, breaks = plain:gsub("\n", "")
+			local lines = math.min(breaks + 1, CODE_LINES)
+			local room = responsive.isMobile() and responsive.usableRect(env.root, 0).height or responsive.viewport.Y
+			return math.max(theme.size.controlSmall, responsive.minTarget())
+				+ math.min(lines * math.ceil(mono.size * theme.line.code) + theme.space.md * 2 + theme.size.scrollbar,
+					math.max(mono.height * 4, math.min(theme.size.codeViewport, room * 0.45)))
+		end
+		if block.kind == "bullets" then
+			return estimate(plain, width - theme.space.lg - theme.space.sm, (#block.items - 1) * theme.space.xs)
+		end
+		if block.kind == "heading" then return estimate(plain, width, theme.space.md) end
+		return estimate(plain, width, 0)
+	end
+
 	-- Adds parsed blocks after `order` existing ones and returns the new last order.
 	-- `ready` draws the final few at once, for text that is already being read.
 	local function appendBlocks(target, blocks, order, viewport, ready, onOpenCode)
@@ -600,11 +628,7 @@ return function(env)
 				plain = table.concat(lines, "\n")
 			end
 			viewport.add(target, { order = slot, fallback = plain, immediate = ready and index > #pieces - 4,
-				estimate = function(width)
-					if block.kind == "table" then return theme.text.body.height * math.min(12, #(block.rows or {}) + 2) end
-					local height = env.require("ui/chat/viewport").estimate(plain, width, theme.space.sm)
-					return block.kind == "code" and math.min(height, theme.text.body.height * 14) or height
-				end,
+				estimate = function(width) return blockHeight(block, plain, width) end,
 				build = function(parent)
 					local chunk = P.column(parent, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = 0 })
 					renderBlocks(chunk, "", { block }, slot, onOpenCode)
@@ -622,10 +646,10 @@ return function(env)
 		local role = theme.textRole("mono")
 		local lineHeight = math.ceil(role.size * theme.line.code)
 		local card = P.column(parent, { name = "LiveCode", size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = 0, clip = true,
-			bg = theme.color.codeSurface, radius = theme.radius.md, layoutOrder = order, visible = false })
+			bg = theme.color.codeSurface, radius = theme.radius.lg, layoutOrder = order, visible = false })
 		P.stroke(card, theme.color.codeBorder)
 		local bar = P.row(card, { name = "Bar", size = UDim2.new(1, 0, 0, math.max(theme.size.controlSmall, responsive.minTarget())),
-			bg = theme.color.codeBar, padding = { x = theme.space.lg }, gap = theme.space.sm, layoutOrder = 1 })
+			padding = { x = theme.space.lg }, gap = theme.space.sm, layoutOrder = 1 })
 		local title = P.text(bar, { name = "Language", text = "", role = "caption", color = theme.color.codeGutter, truncate = true,
 			size = UDim2.new(0, 0, 1, 0), flex = "Fill", layoutOrder = 1 })
 		local meta = P.text(bar, { name = "Meta", text = "", role = "caption", color = theme.color.accent, auto = "X",
@@ -716,11 +740,19 @@ return function(env)
 
 	-- A sent prompt is a bubble at the right edge, as wide as its text needs.
 	local BUBBLE = 0.86
+	-- A sent message is shown whole. Longer ones travel as a file, so only an old or
+	-- imported message can pass this; it folds after its beginning, never in the middle.
+	local SHOWN = env.require("runtime/attachments").INLINE_LIMIT
+	local function folded(text)
+		text = tostring(text)
+		if #text <= SHOWN then return text end
+		return text:sub(1, env.require("runtime/code_text").clamp(text, SHOWN) - 1) .. "..."
+	end
 	function M.user(parent, text, order, props)
 		if props and props.viewport and not props.mounted then
 			local options = util.copy(props); options.mounted, options.messageState = true, {}
 			return props.viewport.add(parent, { name = "User", order = order, fallback = tostring(text), enter = props.enter,
-				estimate = function(width) return env.require("ui/chat/viewport").estimate(util.truncate(promptText.title(text), 1200), width * BUBBLE - theme.space.lg * 2, theme.space.sm * 2) end,
+				estimate = function(width) return env.require("ui/chat/viewport").estimate(folded(promptText.title(text)), width * BUBBLE - theme.space.lg * 2, theme.space.sm * 2) end,
 				build = function(into) return M.user(into, text, 1, options) end })
 		end
 		local state = props and props.messageState or {}
@@ -759,7 +791,7 @@ return function(env)
 		text = question
 		local label = P.text(body, {
 			visible = #files == 0 or util.trim(question) ~= "",
-			text = state.expanded and tostring(text) or util.truncate(tostring(text), 1200),
+			text = state.expanded and tostring(text) or folded(text),
 			role = "body",
 			layoutOrder = 2,
 			wrap = true,
@@ -768,27 +800,32 @@ return function(env)
 		label.Size = UDim2.new(1, 0, 0, 0)
 		-- The engine cannot size a wrapping label to its longest line, so measure it.
 		local fitted
-		local function fit()
+		local function fit(changed)
 			local room = math.floor(holder.AbsoluteSize.X * BUBBLE)
-			if room <= 0 or fitted == room then return end
+			if room <= 0 or (fitted == room and changed ~= true) then return end
 			fitted = room
 			local inner = room - theme.space.lg * 2
-			local wanted = P.measureText(label.Text, { role = "body", width = inner }).X
+			local measured = P.measureText(label.Text, { role = "body", width = inner })
+			local wanted = measured.X
 			local strip = 0
 			for _, file in ipairs(files) do
 				strip = strip + P.measureText(util.ellipsis(file.name, 40), { role = "caption" }).X
 					+ theme.size.icon + theme.space.xxs + theme.space.xs * 3
 			end
-			if #tostring(text) > 1200 then wanted = inner end
+			-- Shrinking around text that wraps can wrap it again, so it keeps the full width.
+			if P.measureText(label.Text, { role = "body" }).X > inner then wanted = inner end
 			-- One spare step, so rounding can never wrap the last word.
-			local single = P.measureText(label.Text, { role = "body", width = inner }).Y <= theme.text.body.height * 1.5
+			local single = measured.Y <= theme.text.body.height * 1.5
 			-- The measurement runs a little wide; centring one line splits what is left over.
 			label.TextXAlignment = single and #files == 0 and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
 			body.Size = UDim2.new(0, math.ceil(math.min(inner, math.max(wanted, strip) + theme.space.xs)) + theme.space.lg * 2, 0, 0)
+			-- Automatic height can stay at one line after the width changes, and a label
+			-- does not draw wrapped lines that do not fit. Reserve the measured height.
+			label.Size = UDim2.new(1, 0, 0, single and 0 or measured.Y)
 		end
-		holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fit() end)
 		fit()
-		if #tostring(text) > 1200 then
+		if #tostring(text) > SHOWN then
 			P.button(body, {
 				name = "ExpandMessage",
 				text = state.expanded and "Show less" or "Show full message",
@@ -800,7 +837,8 @@ return function(env)
 				layoutOrder = 4,
 				onClick = function(button)
 					state.expanded = not state.expanded
-					label.Text = state.expanded and tostring(text) or util.truncate(tostring(text), 1200)
+					label.Text = state.expanded and tostring(text) or folded(text)
+					fit(true)
 					button.setText(state.expanded and "Show less" or "Show full message")
 				end,
 			})
@@ -1376,9 +1414,22 @@ return function(env)
 		-- The next step, where the reader already is. Only the newest failure has one.
 		local actions
 		if props.onContinue then
+			local freeHelp = bad and env.require("runtime/support").opencodeFreeRefusal(props.text)
 			actions = P.row(holder, { name = "RecoveryActions", size = UDim2.new(1, 0, 0, 0), auto = "Y",
 				wrap = true, gap = theme.space.xs, layoutOrder = 3 })
-			P.button(actions, { name = "ContinueTurn", text = "Continue", variant = "primary", size = "sm",
+			-- Continuing would only be refused again, so another free model comes first.
+			if freeHelp then
+				local route = env.require("provider/keyless_route")
+				P.button(actions, { name = "UseKeylessRoute", text = "Use " .. route.label .. " for free", variant = "primary", size = "sm",
+					layoutOrder = 0, onClick = function()
+						local ok, why = route.use()
+						local overlay = env.require("ui/overlay")
+						if not ok then overlay.toast(tostring(why), "warn", 4); return end
+						overlay.toast("Now using " .. route.label .. ". Your messages go to its gateway.", "good", 4)
+						if props.onRetry then props.onRetry() end
+					end })
+			end
+			P.button(actions, { name = "ContinueTurn", text = "Continue", variant = freeHelp and "secondary" or "primary", size = "sm",
 				layoutOrder = 1, onClick = props.onContinue })
 			if props.onRetry then
 				P.button(actions, { name = "RetryTurn", text = "Retry", variant = "secondary", size = "sm",

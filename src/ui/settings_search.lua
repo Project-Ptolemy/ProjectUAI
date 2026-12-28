@@ -5,6 +5,7 @@ return function(env)
 	local theme = env.require("ui/theme")
 	local responsive = env.require("ui/responsive")
 	local P = env.require("ui/primitives")
+	local list = env.require("ui/results")
 	local M = {}
 
 	function M.find(root, path)
@@ -34,7 +35,7 @@ return function(env)
 			handle.field.instance:ReleaseFocus()
 			if props.onChoose then props.onChoose(item) end
 		end
-		local clear
+		local clear, keys
 		local function render(query)
 			handle.query = query:sub(1, 160)
 			for _, child in ipairs(results:GetChildren()) do
@@ -46,25 +47,26 @@ return function(env)
 			if props.onQuery then props.onQuery(searching) end
 			local matches, total = catalog.search(handle.query)
 			handle.matches = matches
-			if not searching then return end
+			local rows = {}
+			if not searching then if keys then keys.set(rows) end; return end
 			P.text(results, { name = "SettingsSearchCount", text = total == 0 and "No settings found."
 				or (total > #matches and string.format("Showing %d of %d settings", #matches, total)
 					or string.format("%d setting%s", total, total == 1 and "" or "s")),
 				role = "caption", color = theme.color.textSecondary, auto = "Y", wrap = true, layoutOrder = 0 })
 			for index, item in ipairs(matches) do
-				local row = P.rowButton(results, { name = "SettingResult_" .. (item.path or item.category),
-					vertical = true, size = UDim2.new(1, 0, 0, 0), auto = "Y", padding = theme.space.sm,
+				local pane = env.require("ui/settingspanes").pane(item.category)
+				rows[index] = list.row(results, { name = "SettingResult_" .. (item.path or item.category),
+					icon = pane and pane.icon, label = item.label, fact = item.categoryLabel,
 					layoutOrder = index, onClick = function() choose(item) end })
-				P.text(row.row, { text = item.label, role = "small", auto = "Y", wrap = true,
-					size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
-				P.text(row.row, { text = item.categoryLabel, role = "caption", color = theme.color.textTertiary,
-					auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
 			end
+			if keys then keys.set(rows) end
 		end
 		handle.field = P.field(toolbar, { name = "SettingsSearch", placeholder = "Find a setting",
 			size = UDim2.new(0, 0, 0, math.max(theme.size.control, responsive.minTarget())),
 			flex = "Fill", layoutOrder = 1, onChange = render,
-			onSubmit = function() if handle.matches[1] then choose(handle.matches[1]) end end })
+			onSubmit = function() keys.take() end })
+		keys = list.keys({ scroll = { instance = resultsParent }, scrim = toolbar }, handle.field,
+			function(index) choose(handle.matches[index]) end)
 		clear = P.button(toolbar, { name = "ClearSettingsSearch", text = "Clear", variant = "ghost", size = "sm",
 			layoutOrder = 2, onClick = function() handle.setQuery(""); handle.field.focus() end })
 		clear.instance.Visible = false
