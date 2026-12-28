@@ -1,4 +1,5 @@
--- A quiet, optional invitation. Never mounts UI from a headless runtime.
+-- The Discord invitation, and the idle watch that opens it or the donation dialog.
+-- Never mounts UI from a headless runtime.
 return function(env)
 	local community = env.require("runtime/community")
 	local clock = env.require("runtime/clock")
@@ -18,7 +19,7 @@ return function(env)
 			width = theme.size.modal, onClose = function() current = nil end })
 		if not modal then return nil end
 		current = modal
-		community.markShown()
+		community.markShown("discord")
 		local card = P.card(modal.content, { name = "CommunityCard", padding = theme.space.md,
 			gap = theme.space.sm, layoutOrder = 1 })
 		P.text(card, { name = "CommunityInviteLabel", text = "Discord invite", role = "label",
@@ -40,19 +41,17 @@ return function(env)
 		P.text(card, { name = "CommunityCopyHint", text = "Open this link in your browser or Discord.",
 			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y",
 			size = UDim2.new(1, 0, 0, 0), layoutOrder = 3 })
-		P.text(modal.content, { name = "CommunityReminderNote", text = "Joining is optional. Reminders appear at most once every two weeks and stop after you copy the invite.",
+		P.text(modal.content, { name = "CommunityReminderNote", text = "Joining is optional. Copying the invite pauses this reminder for a month.",
 			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y",
 			size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
-		P.button(modal.footer, { name = "CommunityNever", text = "Don't show again", variant = "ghost",
-			size = "sm", layoutOrder = 0, onClick = function() community.disable(); modal.close() end })
 		P.button(modal.footer, { name = "CommunityLater", text = "Not now", variant = "ghost", size = "sm", layoutOrder = 1,
 			onClick = function() modal.close() end })
 		P.button(modal.footer, { name = "CommunityCopy", text = "Copy invite", variant = "primary", size = "sm", layoutOrder = 2,
 			onClick = function()
 				if clipboard.write(community.invite) then
-					community.disable()
+					community.rest("discord")
 					modal.close()
-					overlay.toast("Discord invite copied. Reminders are off.", "good", 4)
+					overlay.toast("Discord invite copied. See you there!", "good", 4)
 				else
 					invite.selectAll()
 					overlay.toast("Select and copy the invite above.", "info", 4)
@@ -62,6 +61,7 @@ return function(env)
 	end
 
 	function M.watch(app)
+		local donation
 		local alive, started, lastInput = true, clock.ms(), clock.ms()
 		local windowFocused = true
 		local connections = {}
@@ -73,9 +73,10 @@ return function(env)
 		connections[#connections + 1] = env.uis.WindowFocused:Connect(function() windowFocused = true; activity() end)
 		local unwatchSessions = sessions.listChanged:connect(activity)
 		local stop = clock.interval(30, function()
-			if not alive or not community.due() then return end
+			local kind = alive and community.next()
+			if not kind then return end
 			local now = clock.ms()
-			if now - started < 300000 or now - lastInput < 30000 then return end
+			if now - started < 180000 or now - lastInput < 30000 then return end
 			if not windowFocused or not app.screen or not app.screen.Parent or app.screen.Enabled == false
 				or not app.window or not app.window.visible then activity(); return end
 			if app.panel ~= "chat" and app.panel ~= "home" then activity(); return end
@@ -89,7 +90,9 @@ return function(env)
 			if panel and panel.view and panel.view.pinned == false then activity(); return end
 			local runner = env.loadedModules and env.loadedModules["tools/code_runner"]
 			if runner and runner.busy() then activity(); return end
-			M.open()
+			if kind == "donate" then
+				if app.donate then donation = app.donate() or nil end
+			else M.open() end
 		end)
 		return function()
 			if not alive then return end
@@ -99,6 +102,8 @@ return function(env)
 			for _, connection in ipairs(connections) do connection:Disconnect() end
 			connections = {}
 			if current then current.close(); current = nil end
+			if donation and not donation.closed then donation.close() end
+			donation = nil
 		end
 	end
 

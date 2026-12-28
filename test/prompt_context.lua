@@ -118,7 +118,10 @@ case("the loop scopes prompt guidance to the same catalogue sent to the provider
 	check("the focused wire catalogue exposes only the scoped memory action", #captured.tools == 1
 		and declaration.name == "uai_context" and #names == 1 and names[1] == "memory_read")
 	local system = captured.messages[1].content
-	check("the same filter controls specialized prompt text", has(system, "Saved memory keys") and not has(system, "Private historical detail")
+	-- State that changes between requests travels with the newest message instead.
+	check("live state follows the filter outside the system prompt", has(captured.messages[2].content, "Saved memory keys")
+		and not has(captured.messages[2].content, "Private historical detail") and not has(system, "Saved memory keys"))
+	check("the same filter controls specialized prompt text", not has(system, "Private historical detail")
 		and not has(system, "Skills:") and not has(system, "Files and source") and not has(system, "Modular projects:"))
 	f.healthy(); f.close()
 end)

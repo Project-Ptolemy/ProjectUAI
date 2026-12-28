@@ -72,6 +72,10 @@ return function(env)
 	-- New requests rotate through ready keys. Selection advances before any
 	-- network yield, so overlapping requests share the pool in order. Quota
 	-- refusals additionally bench the rejected key until its cooldown expires.
+	--
+	-- One conversation stays on one key while that key is ready. Prompt caches
+	-- belong to an account, so moving a conversation to another key pays full price
+	-- for its whole history. Separate conversations and subagents still spread out.
 	local KEY_COOLDOWN_SECONDS = 30
 
 	function M.keysOf(record)
@@ -111,7 +115,8 @@ return function(env)
 	-- the one whose cooldown expires soonest -- a pool that is entirely spent
 	-- is a pool that was just load-balanced, and waiting out the shortest
 	-- remaining bench is faster than hammering any single key.
-	function M.nextKey(record)
+	local heldKeys = setmetatable({}, { __mode = "k" })
+	function M.nextKey(record, request)
 		local keys = M.requestKeys(record)
 		if #keys == 0 then return nil end
 		if #keys == 1 then return keys[1] end
@@ -123,11 +128,21 @@ return function(env)
 			return until_ == nil or until_ <= now
 		end
 
+		local session = type(request) == "table" and type(request.session) == "table" and request.session or nil
+		local held = session and heldKeys[session]
+		if session and not held then held = {}; heldKeys[session] = held end
+		if held and held[record.id] then
+			for index, key in ipairs(keys) do
+				if key == held[record.id] and ready(index) then return key end
+			end
+		end
+
 		-- Walk the pool from the current index, wrapping once.
 		for offset = 0, #keys - 1 do
 			local index = ((state.index - 1 + offset) % #keys) + 1
 			if ready(index) then
 				state.index = index % #keys + 1
+				if held then held[record.id] = keys[index] end
 				return keys[index]
 			end
 		end

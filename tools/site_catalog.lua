@@ -22,7 +22,7 @@ for _, tool in ipairs(registry.list()) do
 end
 local providers = {}
 for _, preset in ipairs(handle.env.require("provider/catalog").presets) do
-	providers[preset.tier] = (providers[preset.tier] or 0) + 1
+	if not preset.closed then providers[preset.tier] = (providers[preset.tier] or 0) + 1 end
 end
 table.sort(tools, function(a, b) return a.name < b.name end)
 assert(#tools > 0 and #harness.errors() == 0, "catalog could not be loaded cleanly")

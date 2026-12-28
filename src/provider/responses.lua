@@ -404,6 +404,7 @@ return function(env)
 		toolDefaults(record, body)
 		local sampling = env.require("provider/sampling")
 		sampling.apply(record, request, body, { defaultOmit = true })
+		env.require("provider/prompt_cache").apply(record, request, body)
 		if direct then
 			local effort = type(body.reasoning) == "table" and body.reasoning.effort
 			local omitLogprobs = effort ~= "none" and sampling.state(record).override ~= "send"
@@ -685,7 +686,7 @@ return function(env)
 		-- Share the live-verified desktop fingerprint with Chat, including stable
 		-- conversation affinity and explicit saved compatibility overrides.
 		local pool = registry.requestKeys(record)
-		local currentKey = handoff.key or registry.nextKey(record)
+		local currentKey = handoff.key or registry.nextKey(record, request)
 		local accounting = env.require("runtime/request_accounting").new(record, request)
 		local rotationsLeft = math.min(handoff.rotationsLeft or math.max(#pool - 1, 0), math.max(#pool - 1, 0))
 		local function headersFor()
@@ -712,7 +713,7 @@ return function(env)
 				onDispatch = function() accounting.dispatch(currentKey, headers) end,
 				relay = env.require("net/transport").shouldRelay(imageRequest), sessionId = request.sessionId,
 				relayUnlimited = relayUnlimited,
-				url = url, method = "POST", headers = headers, body = util.encode(body),
+				url = url, method = "POST", headers = headers, body = env.require("provider/prompt_cache").encode(body),
 				identity = registry.identityFor(record), identityRequired = registry.requiresClaude(record),
 				attempts = attemptsAllowed, skipStatus = #pool > 1 and { [429] = true } or nil,
 				aborted = request.aborted, onRetry = request.onRetry, tag = "responses:" .. record.id,
@@ -731,7 +732,7 @@ return function(env)
 			if not res.ok and res.status == 429 and not http.isOpencodeFreeUsageRefusal(res) and rotationsLeft > 0 then
 				rotationsLeft = rotationsLeft - 1
 				registry.cooldownKey(record, currentKey)
-				currentKey = registry.nextKey(record)
+				currentKey = registry.nextKey(record, request)
 				if request.onRetry then request.onRetry({ attempt = 1, attempts = 2, wait = 0, reason = "rate limited, rotating API key", status = res.status }) end
 			else break end
 			res, err = fire()

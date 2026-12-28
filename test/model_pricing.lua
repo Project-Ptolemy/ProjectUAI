@@ -16,7 +16,7 @@ case("current model rates stay exact and scoped to the endpoint", function()
 	local f = F.new(); local pricing = f.env.require("agent/pricing")
 	check("GPT 6.1 Sol current base price", pricing.priceFor("gpt-6.1-sol", OPENAI)[1] == 2)
 	check("Opus 5.5 current base price", pricing.priceFor("claude-opus-5-5")[1] == 4)
-	check("direct scheduled DeepSeek rates remain unknown", pricing.priceFor("deepseek-v4-flash", provider("https://api.deepseek.com/v1")) == nil)
+	check("direct scheduled DeepSeek rates are known at any hour", pricing.priceFor("deepseek-v4-flash", provider("https://api.deepseek.com/v1")) ~= nil)
 	check("Zen DeepSeek has its own rate", pricing.priceFor("deepseek-v4-flash", ZEN)[1] == 0.14)
 	check("OpenRouter DeepSeek has its own rate", pricing.priceFor("deepseek/deepseek-v4-flash", ROUTER)[1] == 0.09)
 	check("invented snapshots do not borrow a family rate", pricing.priceFor("gpt-4o-2099-01-01", OPENAI) == nil)
@@ -149,8 +149,9 @@ case("current Gemini promotional expiries, redirects and Helium follow official 
 	clock.ms = function() return expiry end
 	check("Flash promo and Helium paid rates apply before expiry", promo ~= nil and promo[1] == 0.75 and promo[2] == 3.75
 		and helium ~= nil and helium[1] == 1.5 and helium[2] == 7.5)
-	check("Flash promo pauses at January 1 expiry while limits stay known", pricing.priceFor("gemini-3.8-flash", google) == nil
-		and pricing.priceFor("gemini-3.6-flash", google) == nil and traits.contextWindow("gemini-3.8-flash", google) == 1048576
+	local after = pricing.ratesFor("gemini-3.8-flash", google)
+	check("the published January 1 rate replaces the Flash promo while limits stay known", after ~= nil and after.input == 1.5
+		and after.output == 7.5 and after.cacheRead == 0.15 and pricing.priceFor("gemini-3.6-flash", google)[1] == 1.5 and traits.contextWindow("gemini-3.8-flash", google) == 1048576
 		and traits.maxOutput("gemini-3.8-flash", google) == 65536)
 	clock.ms = realNow
 	check("redirected and per-song routes never keep placeholder fixed rates", traits.contextWindow("gemini-2.5-pro", google) == 1048576
@@ -171,12 +172,27 @@ case("reseller thresholds and unknown scheduled rates remain provider scoped", f
 		check("scheduled reseller price is unknown " .. id, pricing.priceFor(id, ROUTER) == nil)
 		check("scheduled reseller limits remain available " .. id, traits.contextWindow(id, ROUTER) > 0 and traits.maxOutput(id, ROUTER) > 0)
 	end
+	for _, entry in ipairs({ { "kimi-k3.1-pro", "https://api.moonshot.ai/v1", 2 }, { "glm-5.4", "https://api.z.ai/api/paas/v4", 1.4 },
+		{ "MiniMax-M4", "https://api.minimax.io/anthropic/v1", 0.8 }, { "mimo-v2.6-pro", "https://api.xiaomimimo.com/v1", 0.435 } }) do
+		check("the maker's own host has its published rate " .. entry[1], pricing.priceFor(entry[1], provider(entry[2]))[1] == entry[3]
+			and traits.contextWindow(entry[1], provider(entry[2])) >= 1000000)
+	end
+	check("a subscription route on the same host stays unpriced", pricing.priceFor("glm-5.4", provider("https://api.z.ai/api/coding/paas/v4")) == nil)
+	check("a mainland host is not priced in dollars", pricing.priceFor("kimi-k3.1-pro", provider("https://api.moonshot.cn/v1")) == nil)
 	check("removed Tencent OpenRouter routes no longer inherit prices", pricing.priceFor("tencent/hy3", ROUTER) == nil
 		and pricing.priceFor("tencent/hy4-preview", ROUTER) == nil)
 	check("current HY4 has a published fixed reseller rate", pricing.priceFor("tencent/hy4", ROUTER)[1] == 0.417)
 	for _, id in ipairs({ "deepseek-flash", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-v4-pro" }) do
 		local direct = provider("https://api.deepseek.com/v1")
-		check("scheduled direct DeepSeek price is unknown " .. id, pricing.priceFor(id, direct) == nil)
+		local realNow, clock = f.env.require("runtime/clock").ms, f.env.require("runtime/clock")
+		-- 2026-12-28 is a Monday; 1798416000000 is its midnight in UTC.
+		local function at(day, hour) clock.ms = function() return 1798416000000 + (day * 24 + hour) * 3600000 end; return pricing.ratesFor(id, direct) end
+		local peak, off = at(0, 1), at(0, 0.5)
+		check("DeepSeek peak rates are twice the off-peak rates " .. id, near(peak.input, off.input * 2) and near(peak.output, off.output * 2)
+			and near(peak.cacheRead, off.cacheRead * 2))
+		check("DeepSeek peak windows end on the hour " .. id, at(0, 3.99) == peak and at(0, 4) == off and at(0, 6) == peak and at(0, 10) == off
+			and at(4, 7) == peak and at(5, 7) == off and at(6, 7) == off and at(7, 7) == peak)
+		clock.ms = realNow
 		check("scheduled direct DeepSeek limits remain exact " .. id, traits.contextWindow(id, direct) == 1048576 and traits.maxOutput(id, direct) == 393216)
 	end
 	f.healthy(); f.close()

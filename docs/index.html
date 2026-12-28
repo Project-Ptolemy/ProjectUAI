@@ -57,7 +57,7 @@
 
     <section class="stop" id="toolMap" data-side="right" aria-labelledby="toolMapTitle"><div class="slab"><i class="slab-top" aria-hidden="true"></i><i class="slab-studs" aria-hidden="true"></i><i class="slab-base" aria-hidden="true"></i>
       <h2 id="toolMapTitle">A city of tools</h2>
-      <p>Each brick is one of the <b><!-- site:tool-count:start -->208<!-- site:tool-count:end --> tools</b> the agent can use, sorted into <b><!-- site:group-count:start -->28<!-- site:group-count:end --> groups</b>. Taller, warmer bricks can do more damage.</p>
+      <p>Each brick is one of the <b><!-- site:tool-count:start -->212<!-- site:tool-count:end --> tools</b> the agent can use, sorted into <b><!-- site:group-count:start -->28<!-- site:group-count:end --> groups</b>. Taller, warmer bricks can do more damage.</p>
       <p class="map-fallback" id="mapFallback" hidden>This browser cannot draw the 3D world. The group list below and the tool catalog have the same information.</p>
       <div class="map-bar" id="mapBar" hidden>
         <p>Change the permission mode. Bricks that need your approval float, and blocked ones sink into the plate.</p>
@@ -140,10 +140,10 @@ humanoid.<span class="tok-fn">WalkSpeed</span> = CONFIG.walkSpeed</code></pre><p
       <div class="catalog-shell">
         <div class="catalog-toolbar" id="toolFilters" role="search" aria-label="Search the tool catalog" hidden>
           <div class="field search-field"><label for="toolSearch">Find a tool</label><input type="search" id="toolSearch" maxlength="256" aria-keyshortcuts="/" placeholder="Try raycast, files or remote" autocomplete="off" spellcheck="false" aria-controls="toolCatalog"></div>
-          <div class="field"><label for="toolCategory">Group</label><select id="toolCategory" aria-controls="toolCatalog"><option value="">All groups</option><!-- site:categories:start --><option value="instance">Instance tree (25)</option><option value="script">Code (6)</option><option value="fs">Files (10)</option><option value="agentself">Agent (16)</option><option value="character">Character (4)</option><option value="coding">Code workspace (25)</option><option value="perf">Diagnostics (3)</option><option value="evidence">Evidence (2)</option><option value="net">HTTP (4)</option><option value="chat">In-game chat (8)</option><option value="iy">Infinite Yield (10)</option><option value="gui">Interface (7)</option><option value="master_vault">Master Vault (6)</option><option value="meta">Metadata (4)</option><option value="goals">Micro-goals (2)</option><option value="net_capture">Network capture (3)</option><option value="obsidian">Obsidian vaults (10)</option><option value="players">Players (3)</option><option value="gravity">Project Gravity (13)</option><option value="remotes">Remotes (20)</option><option value="screen">Screen &amp; aiming (1)</option><option value="skills">Skills (5)</option><option value="support_bundle">Support (1)</option><option value="templates">Templates (2)</option><option value="ui_mods">UI mods (8)</option><option value="input">Virtual input (2)</option><option value="web">Web (2)</option><option value="world">World (6)</option><!-- site:categories:end --></select></div>
+          <div class="field"><label for="toolCategory">Group</label><select id="toolCategory" aria-controls="toolCatalog"><option value="">All groups</option><!-- site:categories:start --><option value="instance">Instance tree (25)</option><option value="script">Code (6)</option><option value="fs">Files (10)</option><option value="agentself">Agent (16)</option><option value="character">Character (4)</option><option value="coding">Code workspace (25)</option><option value="perf">Diagnostics (3)</option><option value="evidence">Evidence (2)</option><option value="net">HTTP (4)</option><option value="chat">In-game chat (8)</option><option value="iy">Infinite Yield (14)</option><option value="gui">Interface (7)</option><option value="master_vault">Master Vault (6)</option><option value="meta">Metadata (4)</option><option value="goals">Micro-goals (2)</option><option value="net_capture">Network capture (3)</option><option value="obsidian">Obsidian vaults (10)</option><option value="players">Players (3)</option><option value="gravity">Project Gravity (13)</option><option value="remotes">Remotes (20)</option><option value="screen">Screen &amp; aiming (1)</option><option value="skills">Skills (5)</option><option value="support_bundle">Support (1)</option><option value="templates">Templates (2)</option><option value="ui_mods">UI mods (8)</option><option value="input">Virtual input (2)</option><option value="web">Web (2)</option><option value="world">World (6)</option><!-- site:categories:end --></select></div>
           <div class="risk-filters" id="riskFilters" role="group" aria-label="Filter tools by risk" hidden><button class="chip" type="button" id="riskAll" data-risk="" aria-pressed="true">All</button><button class="chip" type="button" data-risk="read" aria-pressed="false">Read</button><button class="chip" type="button" data-risk="write" aria-pressed="false">Write</button><button class="chip" type="button" data-risk="danger" aria-pressed="false">High impact</button></div>
         </div>
-        <div class="catalog-meta"><p id="catalogStatus" role="status" aria-live="polite" aria-atomic="true"><!-- site:tool-count:start -->208<!-- site:tool-count:end --> tools across <!-- site:group-count:start -->28<!-- site:group-count:end --> groups</p><div class="catalog-actions" id="catalogActions" hidden><button class="link-button" type="button" id="clearFilters" disabled>Clear filters</button><button class="link-button" type="button" id="catalogExpandAll">Expand all</button><button class="link-button" type="button" id="catalogCollapseAll">Collapse all</button></div></div>
+        <div class="catalog-meta"><p id="catalogStatus" role="status" aria-live="polite" aria-atomic="true"><!-- site:tool-count:start -->212<!-- site:tool-count:end --> tools across <!-- site:group-count:start -->28<!-- site:group-count:end --> groups</p><div class="catalog-actions" id="catalogActions" hidden><button class="link-button" type="button" id="clearFilters" disabled>Clear filters</button><button class="link-button" type="button" id="catalogExpandAll">Expand all</button><button class="link-button" type="button" id="catalogCollapseAll">Collapse all</button></div></div>
         <noscript><p class="small">Open a group to see its tools. Searching needs JavaScript.</p></noscript>
         <div id="toolCatalog" class="tool-catalog" role="region" aria-label="Tool catalog" tabindex="0"><!-- site:catalog:start -->
           <details class="tool-group" data-group="instance" open>
@@ -609,11 +609,11 @@ humanoid.<span class="tok-fn">WalkSpeed</span> = CONFIG.walkSpeed</code></pre><p
             </ul>
           </details>
           <details class="tool-group" data-group="iy">
-            <summary><span class="tool-group-label">Infinite Yield</span><span class="tool-group-count">10 tools</span><span class="disclosure" aria-hidden="true">+</span></summary>
+            <summary><span class="tool-group-label">Infinite Yield</span><span class="tool-group-count">14 tools</span><span class="disclosure" aria-hidden="true">+</span></summary>
             <ul class="tool-list">
               <li class="tool-row" data-tool-name="iy_cmd">
                 <div class="tool-row-heading"><code>iy_cmd</code><span class="risk risk-write">Write</span></div>
-                <p>Run an Infinite Yield command by its command string, exactly as typed into IY&#39;s own bar: &#39;speed 100&#39;, &#39;noclip&#39;, &#39;tp PlayerName&#39;, &#39;esp players&#39;. Supports IY&#39;s repeat prefixes (&#39;5^speed 100&#39;, &#39;inf^0.5^esp&#39;). When the setting is on but IY is not loaded, this call loads it.</p>
+                <p>Run an Infinite Yield command by its command string, exactly as typed into IY&#39;s own bar: &#39;speed 100&#39;, &#39;noclip&#39;, &#39;tp PlayerName&#39;, &#39;esp players&#39;. Supports IY&#39;s repeat prefixes (&#39;5^speed 100&#39;, &#39;inf^0.5^esp&#39;). Reports whether the command finished, failed or is still running, with the notices IY showed. Unknown commands are refused with similar names. When the setting is on but IY is not loaded, this call loads it.</p>
               </li>
               <li class="tool-row" data-tool-name="iy_cmds">
                 <div class="tool-row-heading"><code>iy_cmds</code><span class="risk risk-read">Read</span></div>
@@ -627,9 +627,17 @@ humanoid.<span class="tok-fn">WalkSpeed</span> = CONFIG.walkSpeed</code></pre><p
                 <div class="tool-row-heading"><code>iy_players</code><span class="risk risk-read">Read</span></div>
                 <p>Resolve an IY selector to concrete names in the live server (read-only). Keywords: all, others, me, random, #&lt;n&gt;, %&lt;team&gt;, allies, enemies, team, nonteam, friends, nonfriends, guests, bacons, age&lt;n&gt;, nearest, farthest, group&lt;id&gt;, alive, dead, rad&lt;n&gt;, cursor, npcs. Supports + include/- exclude, comma-separated lists, and @name for username-only prefix matching. Uses the running IY&#39;s selector behavior; resolve targets before iy_cmd.</p>
               </li>
+              <li class="tool-row" data-tool-name="iy_plugin_build">
+                <div class="tool-row-heading"><code>iy_plugin_build</code><span class="risk risk-danger">High impact</span></div>
+                <p>Make or change an Infinite Yield plugin from a description of its commands. The builder supplies argument parsing, player lookup, error notices, a matching un&lt;command&gt; for every toggle, repeat and event, and cleanup on reload or removal. Command code sees its arguments by name, plus args, speaker, state (shared by all commands), track(item) (disconnects, destroys or calls item when the command stops), root(player), tell(title, text) and IY&#39;s own globals. Returning a string shows it. update=true changes an existing built plugin: listed commands replace those of the same name, remove drops commands, and other parts stay. Prefer this to iy_plugin_write for new plugins.</p><span class="tool-needs">Requires fs, exec</span>
+              </li>
+              <li class="tool-row" data-tool-name="iy_plugin_info">
+                <div class="tool-row-heading"><code>iy_plugin_info</code><span class="risk risk-read">Read</span></div>
+                <p>Read one community plugin before installing it: the author&#39;s description and usage text, files, date, links, any remote scripts it names, and other uploads with the same name. source=true returns its code instead, without saving or running it. Everything here was written by the plugin&#39;s author.</p><span class="tool-needs">Requires http</span>
+              </li>
               <li class="tool-row" data-tool-name="iy_plugin_install">
                 <div class="tool-row-heading"><code>iy_plugin_install</code><span class="risk risk-write">Write</span></div>
-                <p>Install a plugin from the Infinite Yield store: downloads its .iy file, saves it to the workspace and registers it with the running Infinite Yield, whose commands then work through iy_cmd. Accepts the plugin name (&#39;dexrecontinued&#39;), a filename (&#39;dexrecontinued.iy&#39;) or the store id.</p>
+                <p>Install a plugin from the Infinite Yield store: downloads its .iy file, saves it to the workspace and loads it into the running Infinite Yield. Returns the commands it registered. A saved copy that is not loaded is loaded as it is. When several uploads share a name the newest is used; give an id to choose another.</p>
               </li>
               <li class="tool-row" data-tool-name="iy_plugin_read">
                 <div class="tool-row-heading"><code>iy_plugin_read</code><span class="risk risk-read">Read</span></div>
@@ -637,7 +645,7 @@ humanoid.<span class="tok-fn">WalkSpeed</span> = CONFIG.walkSpeed</code></pre><p
               </li>
               <li class="tool-row" data-tool-name="iy_plugin_search">
                 <div class="tool-row-heading"><code>iy_plugin_search</code><span class="risk risk-read">Read</span></div>
-                <p>Search the Infinite Yield community plugin store (iyplugins.pages.dev, several hundred plugins) by name, author or filename. Returns matches with their authors. Use it when the user asks for a feature core IY does not have, then install with iy_plugin_install.</p><span class="tool-needs">Requires http</span>
+                <p>Search the Infinite Yield community plugin store (iyplugins.pages.dev, several hundred plugins) by name, filename, author or what the description says. Omit query to browse. Lists each match with its author, date, size, id and the start of its description. Use iy_plugin_info for usage and source, then iy_plugin_install.</p><span class="tool-needs">Requires http</span>
               </li>
               <li class="tool-row" data-tool-name="iy_plugin_uninstall">
                 <div class="tool-row-heading"><code>iy_plugin_uninstall</code><span class="risk risk-write">Write</span></div>
@@ -645,11 +653,19 @@ humanoid.<span class="tok-fn">WalkSpeed</span> = CONFIG.walkSpeed</code></pre><p
               </li>
               <li class="tool-row" data-tool-name="iy_plugin_write">
                 <div class="tool-row-heading"><code>iy_plugin_write</code><span class="risk risk-danger">High impact</span></div>
-                <p>Create or update a custom Infinite Yield .iy plugin. Get the template with iy_plugin_read. Source may declare shared locals/globals above local Plugin, and must return a table with PluginName, PluginDescription and Commands. Each command has ListName, Description, Aliases and Function(args, speaker). Prefer a saved path for long source. Checks syntax before saving. By default executes setup once, validates the returned table and loads/reloads it through IY, returning actual registered command names. load=false only saves syntax-checked source. Set overwrite=true to replace an existing file. Reloading replaces commands; plugin-owned event connections or loops need cleanup in the plugin&#39;s own setup/unload command.</p><span class="tool-needs">Requires fs, exec</span>
+                <p>Create or update a custom Infinite Yield .iy plugin from complete source. Use iy_plugin_build unless the plugin needs its own structure. Get the template with iy_plugin_read. Source may declare shared locals/globals above local Plugin, and must return a table with PluginName, PluginDescription and Commands. Each command has ListName, Description, Aliases and Function(args, speaker). Prefer a saved path for long source. Checks syntax before saving. By default executes setup once, validates the returned table and loads/reloads it through IY, returning actual registered command names. load=false only saves syntax-checked source. Set overwrite=true to replace an existing file. Reloading replaces commands; plugin-owned event connections or loops need cleanup in the plugin&#39;s own setup/unload command.</p><span class="tool-needs">Requires fs, exec</span>
+              </li>
+              <li class="tool-row" data-tool-name="iy_script">
+                <div class="tool-row-heading"><code>iy_script</code><span class="risk risk-danger">High impact</span></div>
+                <p>Run Luau inside the running Infinite Yield. Its globals are plain names: execCmd, getPlayer, getRoot, notify, addcmd, removecmd, overridecmd, findCmd, cmds, prefix, WayPoints and the rest, plus speaker for the local player. Assigning a global changes IY&#39;s own. Returns printed lines and returned values. Prefer iy_cmd for ordinary commands and iy_plugin_build for commands worth keeping.</p><span class="tool-needs">Requires exec</span>
               </li>
               <li class="tool-row" data-tool-name="iy_status">
                 <div class="tool-row-heading"><code>iy_status</code><span class="risk risk-read">Read</span></div>
                 <p>Report Infinite Yield: the Settings mode, whether it is loaded, how it was obtained (already running, or loaded by this client), the command count and prefix. This inspection does not load IY; command tools ensure availability themselves.</p>
+              </li>
+              <li class="tool-row" data-tool-name="iy_value">
+                <div class="tool-row-heading"><code>iy_value</code><span class="risk risk-read">Read</span></div>
+                <p>Look inside the running Infinite Yield. Give path to read one of its live globals or a field within it (&#39;prefix&#39;, &#39;WayPoints&#39;, &#39;binds.1.COMMAND&#39;, &#39;customAlias&#39;), or filter to list the names of its globals and functions. Use iy_script to call or change them.</p>
               </li>
             </ul>
           </details>
@@ -1128,7 +1144,7 @@ humanoid.<span class="tok-fn">WalkSpeed</span> = CONFIG.walkSpeed</code></pre><p
       <div class="section-head"><h2 id="connectTitle">Use the model you like</h2><p>A provider is not added automatically. You choose one, and your messages go to that service.</p></div>
       <div class="tiers">
         <article><h3><b data-tier="free"><!-- site:providers-free:start -->18<!-- site:providers-free:end --></b>free to start</h3><p>A free quota or tier. Limits are up to each service.</p><p class="names">OpenRouter, Google Gemini, Groq, Cerebras, Mistral, NVIDIA NIM, Cloudflare Workers AI, OpenCode Zen, Kilo Code and others</p></article>
-        <article><h3><b data-tier="paid"><!-- site:providers-paid:start -->44<!-- site:providers-paid:end --></b>paid</h3><p>Needs credit, a plan or a top-up.</p><p class="names">OpenAI, Anthropic, DeepSeek, xAI, Together AI, Fireworks, Moonshot, Alibaba Qwen, Hugging Face, Azure and others</p></article>
+        <article><h3><b data-tier="paid"><!-- site:providers-paid:start -->70<!-- site:providers-paid:end --></b>paid</h3><p>Needs credit, a plan or a top-up.</p><p class="names">OpenAI, Anthropic, DeepSeek, xAI, Together AI, Fireworks, Moonshot, Alibaba Qwen, Hugging Face, Azure and others</p></article>
         <article><h3><b data-tier="local"><!-- site:providers-local:start -->11<!-- site:providers-local:end --></b>on your machine</h3><p>Servers you run yourself.</p><p class="names">Ollama, LM Studio, vLLM, llama.cpp, SGLang, LocalAI, KoboldCpp, Jan, Open WebUI and others</p></article>
         
       </div>

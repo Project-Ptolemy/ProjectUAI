@@ -21,7 +21,7 @@ UAI from a hostile executor or another script in the same process.
    recognized retired community access is removed during migration.
 2. Enter and confirm a new master password in that prompt, then choose **Set
    password**. Use at least 12 characters, preferably
-   several unrelated words. Setup prominently warns **NO PASSWORD RECOVERY**:
+   several unrelated words. The form ticks each rule as you type. Setup prominently warns **No password recovery**:
    keep the password somewhere safe, such as a password manager. If you forget it,
    resetting removes the credentials saved in this vault, and you must add them again.
 3. After submission, the password dialog hides while a small panel at the bottom
@@ -170,7 +170,8 @@ then **revoke the old key**. If theft is suspected, revoke the exposed key promp
 and inspect usage/billing. Set separate project keys, least-privilege permissions,
 spending limits and alerts where the provider supports them.
 
-UAI's **Rotate keys** option distributes requests among keys already in a pool.
+UAI's **Rotate keys** option distributes conversations among keys already in a pool. Each
+conversation stays on one key, because prompt caches belong to an account.
 It does not issue new keys, expire them or revoke old keys. Pausing/removing a key
 inside UAI also does not revoke it at the provider. Daily replacement reduces the
 lifetime of a stolen credential; it cannot prevent immediate abuse, or theft of the

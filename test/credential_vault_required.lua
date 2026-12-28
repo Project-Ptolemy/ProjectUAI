@@ -96,8 +96,8 @@ case("legacy startup opens mandatory setup and blocks inference and tools before
 	local reply = run(h, handle.env.require("provider/chat").complete, provider,
 		{ messages = { { role = "user", content = "Must wait" } }, stream = false, attempts = 1 })
 	check("direct provider completion is refused before HTTP", reply == nil and requests == 0)
-	assert(h.click(assert(named(h, "VaultCancel"))))
-	check("Cancel cannot dismiss required access", handle.config.vaultStatus().ready == false and named(h, "CredentialVault") ~= nil)
+	h.press("Escape"); h.press("ButtonB")
+	check("dismissal keys cannot dismiss required access", handle.config.vaultStatus().ready == false and named(h, "CredentialVault") ~= nil)
 	cheapKdf(handle.env)
 	assert(run(h, handle.config.enableVault, PASSWORD))
 	h.settle(0.6)

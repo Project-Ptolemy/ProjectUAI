@@ -1,4 +1,6 @@
--- Master-password entry and vault actions for the established client UI.
+-- Master-password entry and vault actions. The first run and every locked start show
+-- this before anything else, so it opens like the home page: the mark, one centred
+-- heading, one form and one main button.
 return function(env)
 	local config = env.require("runtime/config")
 	local util = env.require("runtime/util")
@@ -6,13 +8,14 @@ return function(env)
 	local responsive = env.require("ui/responsive")
 	local overlay = env.require("ui/overlay")
 	local P = env.require("ui/primitives")
+	local icons = env.require("ui/icons")
 	local dispose = env.require("runtime/dispose")
 	local M = {}
 	local opened
 
 	-- Roblox has no native password input. Keep its normal editing/paste behavior
 	-- and hide its text behind a noninteractive mask until Show is chosen.
-	local function passwordField(parent, name, label, order, submit)
+	local function passwordField(parent, name, label, placeholder, order, submit)
 		local column = P.column(parent, { name = name .. "Row", auto = "Y", size = UDim2.new(1, 0, 0, 0),
 			gap = theme.space.xs, layoutOrder = order })
 		local heading = P.row(column, { name = name .. "Heading", auto = "Y", size = UDim2.new(1, 0, 0, 0),
@@ -29,13 +32,13 @@ return function(env)
 		box:GetPropertyChangedSignal("SelectionStart"):Connect(rememberSelection)
 		box.TextTransparency = 1
 		box.TextStrokeTransparency = 1
-		local mask = P.text(field.shell, { name = name .. "Mask", text = "Enter your password", role = "body",
+		local mask = P.text(field.shell, { name = name .. "Mask", text = placeholder, role = "body",
 			size = UDim2.new(1, -theme.space.md * 2, 1, 0), position = UDim2.fromOffset(theme.space.md, 0),
 			color = theme.color.textTertiary, zIndex = box.ZIndex + 1, truncate = true })
 		mask.Active, mask.Selectable = false, false
 		local function updateMask()
 			local text = box.Text
-			mask.Text = text == "" and "Enter your password" or string.rep("*", math.min(#text, 24))
+			mask.Text = text == "" and placeholder or string.rep("\226\128\162", math.min(#text, 24))
 			mask.TextColor3 = text == "" and theme.color.textTertiary or theme.color.text
 			mask.Visible = not shown
 			box.TextTransparency = shown and 0 or 1
@@ -53,6 +56,7 @@ return function(env)
 		end), "password reveal focus")
 		box:GetPropertyChangedSignal("Text"):Connect(updateMask)
 		local handle = { instance = box, focus = field.focus, get = field.get }
+		function handle.onChange(callback) box:GetPropertyChangedSignal("Text"):Connect(callback) end
 		function handle.clear()
 			shown, cursor, selection = false, 1, -1; field.clear(); show.setText("Show"); updateMask()
 		end
@@ -62,6 +66,24 @@ return function(env)
 		end
 		column.Destroying:Connect(function() stopFocus(); box.Text = ""; mask.Text = "" end)
 		return handle
+	end
+
+	-- A rule the password has to meet, ticked while it is typed.
+	local function requirement(parent, name, text, order)
+		local size = theme.size.icon
+		local row = P.row(parent, { name = name, size = UDim2.new(1, 0, 0, 0), auto = "Y",
+			gap = theme.space.xs, alignY = "Center", layoutOrder = order })
+		local slot = P.frame(row, { name = "Mark", size = UDim2.fromOffset(size, size), layoutOrder = 1 })
+		local label = P.text(row, { name = name .. "Text", text = text, role = "small", color = theme.color.textTertiary, auto = "Y", wrap = true,
+			flex = "Fill", size = UDim2.fromOffset(0, theme.text.small.height), layoutOrder = 2 })
+		local met
+		return function(value)
+			if met == value then return end
+			met = value
+			for _, child in ipairs(slot:GetChildren()) do child:Destroy() end
+			if value then icons.check(slot, size, theme.color.success) else icons.circleHollow(slot, size, theme.color.textDisabled) end
+			label.TextColor3 = value and theme.color.success or theme.color.textTertiary
+		end
 	end
 
 	function M.open(requestedMode, props)
@@ -95,7 +117,8 @@ return function(env)
 			if opened == modal then opened = nil end
 			if required and props.onClose then task.defer(props.onClose) end
 		end
-		modal = overlay.modal({ title = "Credential vault", dismissable = not required, onClose = release })
+		modal = overlay.modal({ title = "Credential vault", dismissable = not required, bare = required,
+			width = theme.size.modalWide, onClose = release })
 		if not modal then return end
 		opened = modal
 		modal.required = required
@@ -132,12 +155,10 @@ return function(env)
 			revealStatus()
 		end
 		local function cancelOperation()
-			if not busy and not required then modal.close(); return end
+			if not busy then if not required then modal.close() end; return end
 			cancelled = true; clearFields()
 			if progressCancel then progressCancel.setEnabled(false) end
-			fail(busy and "Cancelling credential operation..." or currentMode == "setup"
-				and "Choose a master password or explicitly continue without encryption. Choose Exit to leave UAI."
-				or "A master password is required to continue. Choose Exit to leave UAI.")
+			fail("Cancelling credential operation...")
 		end
 		local function exitClient()
 			if type(env.exitClient) ~= "function" then fail("UAI cannot exit until startup has finished. Try again."); return end
@@ -232,7 +253,7 @@ return function(env)
 				-- Cancel. The runtime's successful result is authoritative then.
 				if isCancelled() and not (called and ok) then
 					setBusy(false); cancelled = false; resumeEntry(); render(currentMode)
-					fail(required and currentMode == "setup" and "Operation cancelled. Choose a master password or explicitly continue without encryption."
+					fail(required and currentMode == "setup" and "Operation cancelled. Choose a master password or continue without encryption."
 						or required and "Operation cancelled. A master password is required to continue." or "Operation cancelled. Enter the password to try again.")
 					return
 				end
@@ -283,46 +304,66 @@ return function(env)
 			end
 			local headings = { setup = "Set a master password", unlock = "Unlock saved credentials", change = "Choose a new master password", manage = "Unlocked for this run", import = "Unlock a configuration copy" }
 			local descriptions = {
-				setup = "Your existing keys and key-pool settings carry over after the encrypted save is verified. You will need this password each time UAI starts.",
-				unlock = "Your saved provider credentials are encrypted. Enter your master password to open UAI. Cancel stops password derivation and leaves the vault locked.",
+				setup = "It encrypts the API keys you save on this device. UAI asks for it each time it starts. Your existing keys carry over after the encrypted save is verified.",
+				unlock = "Your saved API keys are encrypted. Enter your master password to open Project UAI.",
 				change = "Choose a new passphrase with several unrelated words. It will protect your saved credentials on the next run.",
 				manage = "Saved provider credentials are encrypted. Lock the vault to remove them from this client's live configuration. Other scripts can still intercept credentials while you use them.",
 				import = "Enter the master password used to encrypt this copy. You can review its settings before applying them. This device keeps its storage choice and any vault password.",
 			}
-			if currentMode ~= "manage" and currentMode ~= "setup" then
-				descriptions[currentMode] = descriptions[currentMode] .. " Progress and Cancel appear in the corner while the password is checked."
-			end
 			local intro = P.column(modal.content, { name = "VaultIntro", auto = "Y", size = UDim2.new(1, 0, 0, 0),
-				gap = theme.space.xs, layoutOrder = 1 })
-			P.text(intro, { name = "VaultHeading", text = headings[currentMode], role = "heading", auto = "Y", wrap = true, layoutOrder = 1 })
-			P.text(intro, { name = "VaultDescription", text = descriptions[currentMode], role = "small", auto = "Y", wrap = true,
-				color = theme.color.textSecondary, layoutOrder = 2 })
+				gap = required and theme.space.sm or theme.space.xs, alignX = required and "Center" or nil,
+				padding = required and { bottom = theme.space.sm } or nil, layoutOrder = 1 })
+			local side = required and "Center" or nil
+			if required then
+				local mark = P.frame(intro, { name = "VaultBrand", layoutOrder = 0,
+					size = UDim2.fromOffset(theme.size.controlLarge, theme.size.controlLarge) })
+				icons.brand(mark, theme.size.controlLarge)
+				-- Sideways on a phone the fields need this room more.
+				mark.Visible = not responsive.isPhoneLandscape()
+			end
+			P.text(intro, { name = "VaultHeading", text = headings[currentMode],
+				role = required and not responsive.isPhoneLandscape() and "display" or "heading",
+				align = side, auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
+			P.text(intro, { name = "VaultDescription", text = descriptions[currentMode], role = "small", align = side, auto = "Y", wrap = true,
+				color = theme.color.textSecondary, size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
 			if currentMode == "setup" or currentMode == "change" then
 				local warning = P.card(modal.content, { name = "VaultRecoveryWarning", bg = theme.color.warnSurface,
-					stroke = false, padding = theme.space.md, gap = theme.space.sm, layoutOrder = 2 })
-				P.text(warning, { name = "VaultRecoveryHeading", text = "No password recovery", role = "label",
-					color = theme.color.warn, auto = "Y", wrap = true, layoutOrder = 1 })
+					stroke = false, padding = theme.space.md, gap = theme.space.xs, layoutOrder = 2 })
+				local caution = P.row(warning, { name = "VaultRecoveryTitle", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+					gap = theme.space.xs, alignY = "Center", layoutOrder = 1 })
+				icons.draw("info", P.frame(caution, { name = "Mark", size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 }),
+					theme.size.icon, theme.color.warn)
+				P.text(caution, { name = "VaultRecoveryHeading", text = "No password recovery", role = "label",
+					color = theme.color.warn, auto = "Y", wrap = true, flex = "Fill",
+					size = UDim2.fromOffset(0, theme.text.label.height), layoutOrder = 2 })
 				P.text(warning, { name = "VaultRecoveryConsequences", role = "small", auto = "Y", wrap = true, layoutOrder = 2,
-					text = "Project UAI cannot recover your password. If you forget it, you cannot unlock your saved API keys. Resetting the vault permanently removes every API key saved in this vault from UAI. You must enter them again." })
+					text = "Project UAI cannot recover your password. If you forget it, resetting the vault permanently removes every API key saved in this vault. You must enter them again." })
 				P.text(warning, { name = "VaultRecoveryAdvice", role = "small", auto = "Y", wrap = true, layoutOrder = 3,
-					text = "Keep this password safe and back up your provider keys. Reset does not revoke keys at your providers or erase existing backups.", color = theme.color.textSecondary })
+					text = "Write it down somewhere safe. A reset does not revoke keys at your providers or erase existing backups.", color = theme.color.textSecondary })
 			end
 			if currentMode ~= "manage" then
-				local form = P.column(modal.content, { name = "VaultPasswordForm", auto = "Y", size = UDim2.new(1, 0, 0, 0),
+				local form = P.card(modal.content, { name = "VaultPasswordForm", padding = theme.space.md,
 					gap = theme.space.md, layoutOrder = 3 })
-				fields[1] = passwordField(form, "VaultPassword", currentMode == "change" and "New master password" or "Master password", 1,
+				local creating = currentMode == "setup" or currentMode == "change"
+				fields[1] = passwordField(form, "VaultPassword", currentMode == "change" and "New master password" or "Master password",
+					creating and "Several unrelated words" or "Enter your password", 1,
 					function() if fields[2] then fields[2].focus() else submit() end end)
-				if currentMode ~= "unlock" and currentMode ~= "import" then
-					fields[2] = passwordField(form, "VaultConfirmPassword", "Confirm master password", 2, submit)
-					P.text(form, { name = "VaultPasswordHint", text = "Use at least 12 characters. Several unrelated words make a strong passphrase.",
-						role = "small", color = theme.color.textSecondary, auto = "Y", wrap = true, layoutOrder = 3 })
-				end
-				if currentMode == "setup" then
-					P.text(modal.content, { name = "VaultDerivationNote", text = "Progress and Cancel appear in the corner while encryption is prepared.",
-						role = "small", color = theme.color.textTertiary, auto = "Y", wrap = true, layoutOrder = 4 })
+				if creating then
+					fields[2] = passwordField(form, "VaultConfirmPassword", "Confirm master password", "Enter it again", 2, submit)
+					local hint = P.column(form, { name = "VaultPasswordHint", size = UDim2.new(1, 0, 0, 0), auto = "Y",
+						gap = theme.space.xxs, layoutOrder = 3 })
+					local long = requirement(hint, "VaultRuleLength", "At least 12 characters", 1)
+					local same = requirement(hint, "VaultRuleMatch", "Both passwords match", 2)
+					local first, second = fields[1], fields[2]
+					local function check()
+						local password = first.get()
+						local valid = env.require("runtime/credential_vault").passwordValid(password, true) == true
+						long(valid); same(valid and password == second.get())
+					end
+					first.onChange(check); second.onChange(check); check()
 				end
 				if currentMode == "unlock" then
-					action(modal.content, { name = "VaultReset", text = "Forgot password? Remove saved credentials", variant = "ghost", size = "sm", layoutOrder = 5,
+					action(modal.content, { name = "VaultReset", text = "Forgot password? Remove saved credentials", variant = "ghost", size = "sm", fill = required, layoutOrder = 5,
 						onClick = function()
 							local confirmation = overlay.confirm({ title = "Remove saved credentials?", confirmText = "Remove saved credentials", danger = true,
 								description = "This permanently removes every API key and credential saved in this vault from UAI's active configuration. You must choose storage protection and enter your keys again. Your other settings remain. Keys at your providers and existing backups are not revoked or erased. There is no undo.",
@@ -340,11 +381,12 @@ return function(env)
 					onClick = function() run(config.lockVault, nil, "Locking credentials...", "Credential vault locked") end })
 			end
 			if currentMode == "setup" or currentMode == "manage" then
-				local choice = P.column(modal.content, { name = "VaultUnprotectedChoice", auto = "Y", size = UDim2.new(1, 0, 0, 0),
-					gap = theme.space.sm, padding = { top = theme.space.sm }, layoutOrder = 5 })
-				P.text(choice, { name = "VaultUnprotectedWarning", text = "Without encryption, saved API keys are unprotected. Anyone who can read UAI's files can recover them. Your existing keys and key-pool settings will carry over.",
-					role = "small", color = theme.color.warn, auto = "Y", wrap = true, layoutOrder = 1 })
-				action(choice, { name = "VaultContinueUnprotected", text = "Continue without encryption", variant = "danger", size = "sm", layoutOrder = 2,
+				-- The other way in, set apart from the form so it cannot pass for part of it.
+				local choice = P.card(modal.content, { name = "VaultUnprotectedChoice", bg = theme.color.surface,
+					padding = theme.space.md, gap = theme.space.sm, layoutOrder = 5 })
+				P.text(choice, { name = "VaultUnprotectedWarning", text = "Without encryption, saved API keys are unprotected. Anyone who can read UAI's files can recover them. Your existing keys carry over.",
+					role = "small", color = theme.color.textSecondary, auto = "Y", wrap = true, layoutOrder = 1 })
+				action(choice, { name = "VaultContinueUnprotected", text = "Continue without encryption", variant = "danger", size = "sm", fill = true, layoutOrder = 2,
 					onClick = function()
 						run(config.continueWithoutEncryption, nil, "Saving storage choice...",
 							"Continuing without encryption. Saved API keys are unprotected.", "warn")
@@ -355,15 +397,16 @@ return function(env)
 			local operationStatus = status
 			operationStatus.Visible = operationStatus.Text ~= ""
 			operationStatus:GetPropertyChangedSignal("Text"):Connect(function() operationStatus.Visible = operationStatus.Text ~= "" end)
-			P.button(modal.footer, { name = "VaultCancel", text = currentMode == "manage" and "Close" or "Cancel", variant = "ghost", size = "sm", layoutOrder = 1,
-				onClick = cancelOperation })
-			if required then
+			if not required then
+				P.button(modal.footer, { name = "VaultCancel", text = currentMode == "manage" and "Close" or "Cancel", variant = "ghost", size = "sm", layoutOrder = 1,
+					onClick = cancelOperation })
+			else
 				P.button(modal.footer, { name = "VaultExit", text = "Exit", variant = "ghost", size = "sm", layoutOrder = 2,
 					onClick = exitClient })
 			end
 			if currentMode ~= "manage" then
 				action(modal.footer, { name = "VaultSubmit", text = currentMode == "setup" and "Set password" or currentMode == "change" and "Change password" or currentMode == "import" and "Unlock for review" or "Unlock",
-					variant = "primary", size = "sm", layoutOrder = 3, onClick = submit })
+					variant = "primary", size = required and "md" or "sm", layoutOrder = 3, onClick = submit })
 			end
 			if vault.busy then
 				for _, field in ipairs(fields) do field.setEnabled(false) end

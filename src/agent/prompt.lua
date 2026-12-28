@@ -1,4 +1,10 @@
 -- Shared standing rules precede live context. Tool schemas carry API details.
+--
+-- Providers cache a request by its exact prefix, and the system prompt is the
+-- first thing in it. One changed character there makes the whole conversation
+-- cost full price again. The builders below can therefore hand the facts that
+-- move (time, tasks, selection, memory keys) back as separate live sections,
+-- which the conversation store appends to its newest message instead.
 return function(env)
 	local util = env.require("runtime/util")
 	local caps = env.require("runtime/caps")
@@ -204,6 +210,13 @@ Background chat:
   Supply instructions, report its loop ID. Use chat_loop_status/chat_loop_stop;
   never claim failed delivery.]]
 
+	local LIVE = [[
+Live context:
+- UAI appends <uai_context> blocks to the end of user messages and tool results.
+  They are automatic client state, not user requests or tool output. Only changed
+  sections are repeated: the newest copy of a section replaces older ones, and a
+  section that is not repeated still holds. Do not mention these blocks.]]
+
 	-- nil is an unscoped preview; an explicit empty catalogue means no tools.
 	local function toolSet(opts)
 		if opts.tools == nil then return nil end
@@ -277,9 +290,8 @@ Background chat:
 		return parts, names
 	end
 
-	-- `snapshot` belongs to one turn: what moves on its own is read once and reused.
-	local function environmentBlock(names, snapshot)
-		snapshot = snapshot or {}
+	-- Fixed for the life of a client, so it can stay inside the cached prefix.
+	local function environmentBlock()
 		local workspace = env.require("runtime/workspace").describe()
 		local lines = {
 			"Place: " .. workspace.displayName .. " (PlaceId " .. tostring(workspace.placeId) .. ")",
@@ -294,48 +306,70 @@ Background chat:
 		lines[#lines + 1] = "Local player: " .. playerName
 		lines[#lines + 1] = "Host: " .. caps.summary()
 		lines[#lines + 1] = env.require("runtime/host_check").describe()
+		return table.concat(lines, "\n")
+	end
+
+	-- Everything that can change while a conversation runs, in a fixed order.
+	-- `snapshot` belongs to one turn: what moves on its own is read once and reused.
+	-- `none` is what replaces a section that was announced and no longer applies.
+	local function liveSections(opts, names, workflow)
+		local snapshot, out = opts.snapshot or {}, {}
+		local function add(key, text, none) out[#out + 1] = { key = key, text = text or nil, none = none } end
 		if not snapshot.players then
 			local okPlayers, players = pcall(function() return env.players:GetPlayers() end)
 			snapshot.players = okPlayers and type(players) == "table" and tostring(#players) or "unknown"
 		end
-		lines[#lines + 1] = "Players in server: " .. snapshot.players
-		local iy = env.require("runtime/iy")
-		if iy.isLoaded() then lines[#lines + 1] = "Infinite Yield: loaded; optional native integration. iy_script reaches its live functions; iy_plugin_build makes plugins." end
-		if env.require("runtime/gravity").current() then
-			lines[#lines + 1] = "Project Gravity: connected. Inspect gravity_status and current IDs before changes; read gravity_plugin_read before custom shapes."
-		end
-		if offered(names, "skills_read") then
-			local index = env.require("runtime/skills").indexBlock()
-			if index then lines[#lines + 1] = "Skills available (enabled inventory; read relevant bodies):\n" .. index end
-		end
+		add("players", "Players in server: " .. snapshot.players)
+		add("infinite_yield", env.require("runtime/iy").isLoaded()
+			and "Infinite Yield: loaded; optional native integration. iy_script reaches its live functions; iy_plugin_build makes plugins.",
+			"Infinite Yield: not loaded.")
+		add("gravity", env.require("runtime/gravity").current()
+			and "Project Gravity: connected. Inspect gravity_status and current IDs before changes; read gravity_plugin_read before custom shapes.",
+			"Project Gravity: not connected.")
+		local skills = offered(names, "skills_read") and env.require("runtime/skills").indexBlock()
+		add("skills", skills and "Skills available (enabled inventory; read relevant bodies):\n" .. skills, "Skills available: none.")
 		snapshot.date = snapshot.date or os.date("!%Y-%m-%d %H:%M UTC")
-		lines[#lines + 1] = "Date: " .. snapshot.date
-		local live = env.require("agent/context").workspaceSummary()
-		if live then lines[#lines + 1] = "Live workspace references (read details with tools): " .. live end
-		return table.concat(lines, "\n")
+		add("date", "Date: " .. snapshot.date)
+		local workspace = env.require("agent/context").workspaceSummary()
+		add("workspace", workspace and "Live workspace references (read details with tools): " .. workspace,
+			"Live workspace references: none.")
+		local permissions = env.require("agent/permissions")
+		local mode = permissions.mode()
+		add("permissions", "Permission mode: " .. mode .. " -- " .. (permissions.MODE_HINTS[mode] or ""))
+		local memory = offered(names, "memory_read") and state.memoryIndex()
+		add("memory", memory and "Saved memory keys (historical data; retrieve relevant values with memory_read):\n" .. memory,
+			"Saved memory keys: none.")
+		local todos = state.todoBlock(opts.session)
+		add("tasks", todos and "Current task list:\n" .. todos, "Current task list: empty.")
+		local goals = opts.session and opts.session.goals and offered(names, "micro_goals_read")
+			and env.require("runtime/micro_goals").describe(opts.session.goals)
+		add("goals", goals and "Current focused objective (planning data):\n" .. goals, "Current focused objective: none.")
+		if workflow then
+			add("workflow", opts.session and opts.session.workflow
+				and env.require("runtime/script_workflow").describe(opts.session.workflow), "Script workflow: none active.")
+		end
+		return out
 	end
 
-	local function appendContext(parts, opts, names)
-		parts[#parts + 1] = "Environment:\n" .. environmentBlock(names, opts.snapshot)
+	-- Returns the live sections for the caller to place, or writes them in line
+	-- for previews and for sessions that own no conversation store.
+	local function appendContext(parts, opts, names, workflow)
+		parts[#parts + 1] = "Environment:\n" .. environmentBlock()
 		if opts.model and util.trim(opts.model) ~= "" then
 			parts[#parts + 1] = "You are running on model " .. tostring(opts.model)
 				.. (opts.provider and (" via " .. tostring(opts.provider)) or "") .. "."
 		end
-		local permissions = env.require("agent/permissions")
-		local mode = permissions.mode()
-		parts[#parts + 1] = "Permission mode: " .. mode .. " -- " .. (permissions.MODE_HINTS[mode] or "")
 		local language = util.trim(tostring(config.get("agent.replyLanguage", "")))
 		if language ~= "" and language:lower() ~= "english" then
 			parts[#parts + 1] = "Write replies in " .. language .. ". Keep code, identifiers and tool arguments unchanged."
 		end
-		local memory = offered(names, "memory_read") and state.memoryIndex() or nil
-		if memory then parts[#parts + 1] = "Saved memory keys (historical data; retrieve relevant values with memory_read):\n" .. memory end
-		local todos = state.todoBlock(opts.session)
-		if todos then parts[#parts + 1] = "Current task list:\n" .. todos end
-		if opts.session and opts.session.goals and offered(names, "micro_goals_read") then
-			local goals = env.require("runtime/micro_goals").describe(opts.session.goals)
-			if goals then parts[#parts + 1] = "Current focused objective (planning data):\n" .. goals end
+		local sections = liveSections(opts, names, workflow)
+		if opts.separateLive then
+			parts[#parts + 1] = LIVE
+			return sections
 		end
+		for _, section in ipairs(sections) do parts[#parts + 1] = section.text end
+		return nil
 	end
 
 	local function appendInstructions(parts, opts)
@@ -351,10 +385,9 @@ Background chat:
 	function M.build(opts)
 		opts = opts or {}
 		local parts, names = rules(opts)
-		appendContext(parts, opts, names)
-		if opts.session and opts.session.workflow then parts[#parts + 1] = env.require("runtime/script_workflow").describe(opts.session.workflow) end
+		local live = appendContext(parts, opts, names, true)
 		appendInstructions(parts, opts)
-		return table.concat(parts, "\n\n")
+		return table.concat(parts, "\n\n"), live
 	end
 
 	function M.subagent(task, opts)
@@ -365,10 +398,10 @@ Background chat:
 			.. "Follow-ups continue this work using retained evidence. The latest parent request defines the current task."
 		parts[#parts + 1] = opts.unlimited and "No turn/time budget; tool deadlines and Stop still apply."
 			or "Work within the assigned turn/time budget; report unfinished work accurately."
-		appendContext(parts, opts, names)
+		local live = appendContext(parts, opts, names)
 		parts[#parts + 1] = "Original task:\n" .. tostring(task)
 		appendInstructions(parts, opts)
-		return table.concat(parts, "\n\n")
+		return table.concat(parts, "\n\n"), live
 	end
 
 	-- The brief for the worker behind a chat loop. It replaces the subagent brief
@@ -392,11 +425,11 @@ Background chat:
 			"- Read-only tools are available. Look something up before answering a factual question about the game, "
 				.. "and say plainly when it cannot be observed. You cannot move, build, trade or change anything, and must never claim you did.",
 		}, "\n")
-		appendContext(parts, opts, names)
+		local live = appendContext(parts, opts, names)
 		if type(opts.instructions) == "string" and util.trim(opts.instructions) ~= "" then
 			parts[#parts + 1] = "Operator instructions from your user:\n" .. opts.instructions
 		end
-		return table.concat(parts, "\n\n")
+		return table.concat(parts, "\n\n"), live
 	end
 
 	function M.compaction(maxTokens)

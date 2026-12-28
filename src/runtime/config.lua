@@ -78,7 +78,9 @@ return function(env)
 			-- A release already presented automatically (or opened manually before
 			-- its pending prompt). Note revisions only change the menu's marker.
 			changelogAutoShownVersion = "0.0.0",
-			communityInvite = { lastShown = 0, disabled = false },
+			-- `disabled` is read once, from older settings, and then cleared.
+			communityInvite = { lastShown = 0, snoozedUntil = 0, disabled = false },
+			donationPrompt = { lastShown = 0, snoozedUntil = 0 },
 			-- The intro tour's first-run gate. Set when the tour is shown, so a
 			-- fresh install sees it once; the profile menu's Tutorial entry opens
 			-- it again whether the flag is set or not.

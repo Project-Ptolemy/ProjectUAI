@@ -111,10 +111,12 @@ return function(env)
 		if not M.syncCredentialAccess() then return end
 		local modal = overlay.modal({
 			title = "Support Project Ptolemy",
-			description = "Optional donations help keep the project running.",
+			description = "Project UAI is free. Donations pay for the servers and the time that keep it running.",
 			width = theme.size.modal,
 		})
 		if not modal then return end
+		local community = env.require("runtime/community")
+		community.markShown("donate")
 		local options = P.card(modal.content, { name = "DonationOptions", padding = theme.space.md,
 			gap = theme.space.sm, bg = theme.color.surface, layoutOrder = 1 })
 		P.text(options, { text = "Choose how to support us", role = "label",
@@ -122,7 +124,7 @@ return function(env)
 		P.text(options, {
 			name = "DonationNote",
 			text = "Robux donations go to the Project Ptolemy donation place; supporters are thanked in our Discord. "
-				.. "Ko-fi copies its link, which you can open in a browser.",
+				.. "Ko-fi copies its link, which you can open in a browser. Choosing either pauses this reminder for two weeks.",
 			role = "small",
 			color = theme.color.textSecondary,
 			wrap = true,
@@ -130,12 +132,15 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 0),
 			layoutOrder = 2,
 		})
+		P.button(modal.footer, { name = "DonationLater", text = "Not now", variant = "ghost", size = "sm",
+			layoutOrder = 0, onClick = function() modal.close() end })
 		P.button(modal.footer, {
 			text = "Ko-fi",
 			variant = "secondary",
 			size = "sm",
 			layoutOrder = 1,
 			onClick = function()
+				community.rest("donate")
 				modal.close()
 				if caps.clipboard then
 					local ok = env.require("runtime/clipboard").write(KOFI_URL)
@@ -157,10 +162,11 @@ return function(env)
 					description = "Roblox will move you to the Project Ptolemy donation place. "
 						.. "Your conversations and settings are saved before you leave.",
 					confirmText = "Teleport",
-					onConfirm = function() M.teleportToDonationPlace() end,
+					onConfirm = function() community.rest("donate"); M.teleportToDonationPlace() end,
 				})
 			end,
 		})
+		return modal
 	end
 
 	-- Where a client GUI can live. gethui is the sturdiest under an executor

@@ -85,9 +85,15 @@ The reply allowance, known context window and provider limits still apply.
 Live answer and reasoning previews have separate limit flags, so a long answer
 cannot label an otherwise complete reasoning trace as an excerpt.
 
-Standing prompt rules precede changing environment metadata so compatible
-providers can reuse more of their prompt cache. Actual cache use and latency
-depend on the endpoint. Buffered executor HTTP delivers the response at completion;
+Every step of a conversation resends the previous request unchanged and adds to its
+end, so providers can bill the repeated part at their cache rate. Changing facts such
+as todos, memory and the date travel with the newest message instead of the
+instructions. UAI also sends the cache hint a host documents: OpenAI, Azure, xAI,
+Mistral, Together, Fireworks and Moonshot get `prompt_cache_key`; OpenRouter gets
+`session_id` and, for Claude, `cache_control`; Vercel, Requesty, NanoGPT and Morph get
+their own fields. DeepSeek, Gemini and the others cache by themselves. Set a hint to
+`false` in the provider's raw parameters to leave it out. Compaction, a different
+model or a changed set of tools starts a new cache. Buffered executor HTTP delivers the response at completion;
 UI changes cannot expose tokens before delivery. Native requests still have a
 300-second maximum, regardless of a higher configured wait. Connected Cowork
 inference has no overall client or bridge time limit; its individual status polls
@@ -113,27 +119,31 @@ socket/HTTP dispatch or execute a partially delivered tool call.
 
 ## Model prices and limits
 
-The reviewed December 7, 2026 catalog contains 1,862 model entries across 15 providers,
+The reviewed December 28, 2026 catalog contains 2,388 model entries across 30 providers,
 including provider-specific text-token prices and context/reply limits.
-Its source cutoff is **2026-12-07T15:22:23.555Z**. The committed snapshot retains
-30 provenance records from five catalog feeds and 25 reviewed primary references.
+Its source cutoff is **2026-12-28T20:03:50.114Z**. The committed snapshot retains
+38 provenance records from five catalog feeds and 33 reviewed primary references.
 [Models.dev](https://models.dev/api.json) supplies the main catalog, including
 OpenCode's current free-model limits; [LiteLLM](https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json)
 fills exact provider gaps. [OpenRouter](https://openrouter.ai/api/v1/models) and
 [Kilo](https://api.kilo.ai/api/gateway/models) supply their own route prices.
 [Cline's promotion feed](https://api.cline.bot/api/v1/ai/cline/recommended-models)
-establishes zero token rates for two exact free IDs. Metadata enriches discovered
+establishes a zero token rate for its exact free IDs. Metadata enriches discovered
 or manually entered models, and the endpoint supplies its own model list.
 
-OpenRouter retains 464 entries, including 453 with published text-token estimates.
-Kilo's 460 catalog entries apply only to its supported HTTPS gateway routes.
+OpenRouter retains 491 entries, including 481 with published text-token estimates.
+Kilo's 482 catalog entries apply only to its supported HTTPS gateway routes.
 Zero price placeholders without an explicit free flag remain unknown. Cline
 prices apply only to its reserved desktop bridge route, and the bridge still
 checks current free availability before every request. Promotions and account
 allowances can change after this dated snapshot.
 
-The current Cline promotions are `cline-free/nemotron-3.5-super-vl` and
-`nvidia/nemotron-3.5-lightning-free`.
+The current Cline promotion is `cline-free/nemotron-3.5-super-vl`.
+
+Moonshot, Z.ai, MiniMax, Xiaomi, LongCat, StepFun, Inception, DashScope, Cohere,
+Morph, DeepInfra, Nebius, Baseten, Novita and SiliconFlow have direct prices on their
+international pay-as-you-go hosts. Their mainland hosts bill in yuan, and coding plans
+are subscriptions, so neither gets an estimate.
 
 Prices are estimates in USD per million text tokens. Documented cache rates and
 long-context tiers apply to usage estimates. Special service tiers, request fees,
@@ -155,7 +165,8 @@ reuse direct-provider prices on resellers.
 | `gemini-4-carbon`, `gemini-4-argon` | 4 / 20 | Native nonstreaming requests have a separate 32,768 output limit. Argon API calls route to Carbon at the same rates from December 15. |
 | `gemini-4-neon` | 3 / 15 | 1,048,576-token window and 65,536 synchronous output. Implicit cache reads cost 0.15. |
 | `gemini-4-hydrogen` | 1.5 / 7.5 paid tier | Published account free allowances do not establish that every keyed request is free. |
-| `deepseek-flash`, `deepseek-v4-flash`, `deepseek-v4-flash-vision-exp`, `deepseek-v4-pro` | Unknown fixed estimate | 1,048,576-token window and 393,216 output. Rates depend on UTC peak hours and Chinese public holidays. |
+| `deepseek-flash`, `deepseek-v4-flash`, `deepseek-v4-flash-vision-exp`, `deepseek-v4-pro` | Flash 0.3 / 1.2, Pro 1.32 / 3.96 at peak; half that off-peak | 1,048,576-token window and 393,216 output. Cache reads cost 0.006 and 0.044 at peak. Peak is 01:00-04:00 and 06:00-10:00 UTC, Monday to Friday. Chinese public holidays are billed off-peak, but estimates do not know them and read high. |
+| `gemini-3.8-flash`, `gemini-3.6-flash` | 0.75 / 3.75 until December 31, 2026, then 1.5 / 7.5 | Estimates change on that date. Models that Google redirects to these follow the same rates. |
 
 Terra's documented cache-read/write rates are 0.05 / 1.25 at base and 0.1 / 2.5
 above its input threshold, with 30-minute cache writes. Claude's one-hour cache
@@ -168,8 +179,8 @@ OpenRouter's `min_prompt_tokens` boundary is inclusive. Its 272,000-token Terra
 tier therefore starts at 272,000, while the direct vendor's documented
 "above 272,000" tier starts at 272,001. Missing tier cache categories inherit
 the published base category. Duplicate or incomplete thresholds and unsupported
-conditions become unknown. OpenRouter's `minimax/minimax-m3.1-flash` and
-`tencent/hy3` use UTC schedules. Their catalog metadata includes model limits.
+conditions become unknown. OpenRouter's `minimax/minimax-m3.1-flash` uses a UTC
+schedule. Its catalog metadata includes model limits.
 
 Maintainers first capture and manually review the catalog feeds, primary model
 references and `tools/data/model_official.json`, including each receipt's HTTPS
@@ -177,7 +188,7 @@ URL, SHA-256 and retrieval timestamp. The primary review day must match those
 captured UTC timestamps. Reuse reviewed captures without refetching them:
 
 ```powershell
-node tools/sync_pricing.js --refresh --sources-dir refer/model-refresh-2026-12-07
+node tools/sync_pricing.js --refresh --sources-dir refer/model-refresh-2026-12-28
 ```
 
 That command verifies feed and primary-document bytes against their receipts and
@@ -191,7 +202,7 @@ and `--opencode-version <version>`. Inspect `src/provider/model_data.lua` before
 verification; `node tools/sync_pricing.js --check` checks freshness offline.
 Rebuild the client after any catalog change.
 
-The December 7 review used these primary model and request references.
+The December 28 review used these primary model and request references.
 
 - [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra.md),
   [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol.md),
@@ -335,15 +346,21 @@ their exact signed boundaries and endpoint/model scope so a restored tool exchan
 can continue. Signatures from another model or endpoint are never reused.
 
 Documented Gemini 3 and Gemini 4 effort controls map to native `thinkingLevel`.
-Gemini 2.5 uses `thinkingBudget`. **Provider default** omits the effort override.
+Gemini 2.5 uses `thinkingBudget`. Gemini 3 and later always receive a
+`thinkingLevel`, because Gemini 4 refuses a request without one; **Provider default**
+sends the model's documented default level. They also refuse a tool call that returns
+without its thought signature, so a call from another model, provider or older saved
+conversation carries Google's documented placeholder instead. This applies to the
+native and OpenAI-compatible routes.
 Gemini 3 and 4 native requests leave temperature at the provider default when
-unset. Gemini 3.6/3.7/3.8 Flash and Gemini 4 Carbon/Argon/Hydrogen omit
-unsupported sampling parameters.
+unset. Gemini 3.5 and newer Flash models, Gemini 4 and Helium omit unsupported
+sampling parameters. The model list leaves out Google's speech, picture, embedding and
+live models, which cannot hold a chat.
 The model's Temperature handling control can explicitly select Auto, Send or Omit.
 Provider `params` and request `extra` accept native fields such as
 `generationConfig.thinkingConfig`; the final output ceiling still applies.
 
-The December 7 primary references distinguish the Gemini 4 native request limits.
+The December 28 primary references distinguish the Gemini 4 native request limits.
 
 | Model | Shared token window | Streaming output | Native nonstreaming output | Effort / provider default |
 | --- | --- | --- | --- | --- |
@@ -358,7 +375,7 @@ preferences before applying that limit. Both raw override layers remain bounded
 by the relevant model limit and any lower temporary output ceiling.
 
 Native protocol references were reviewed October 17, with the current Gemini 4
-model, thinking and pricing references reviewed December 7.
+model, thinking and pricing references reviewed December 28.
 
 - [GenerateContent REST API](https://ai.google.dev/api/generate-content)
 - [Native API discovery schema](https://generativelanguage.googleapis.com/$discovery/rest?version=v1beta)
@@ -393,13 +410,19 @@ service does not expose it or the key cannot list models, manual ids remain usab
 | OpenCode Go | `opencode.ai/inference/go/v1` | Model-specific Chat, Responses, Messages or Gemini | Bearer |
 
 The remaining presets cover OpenRouter, DeepSeek, Groq, Cerebras, Mistral,
-Together, Fireworks, DeepInfra, Hyperbolic, Nebius, Novita, SambaNova, Moonshot,
-DashScope, SiliconFlow, Volcano Ark, Hunyuan, Qianfan, StepFun, Yi, Baichuan,
+Together, Fireworks, DeepInfra, Nebius Token Factory, Novita, SambaNova, Moonshot,
+DashScope, SiliconFlow, Volcano Ark, Hunyuan, Qianfan, StepFun, Baichuan,
 Spark, Upstage, Reka, AI21, Cohere's compatibility layer, the Hugging Face
-router, Ollama Cloud, Baseten, Kluster, Chutes, Featherless, NanoGPT, Requesty,
+router, Ollama Cloud, Baseten, Chutes, Featherless, NanoGPT, Requesty,
 Scaleway, RunPod, Kilo, LLM7, OVHcloud, ModelScope, Z.ai, NVIDIA NIM, GitHub
-Models, Cloudflare Workers AI and Aion Labs. GitHub Models is absent because the
-service was retired on 30 July 2026; the local servers are listed separately above. Each is Chat
+Models, Cloudflare Workers AI, Aion Labs, MiniMax, Zhipu, Xiaomi MiMo, LongCat,
+Tencent TokenHub, Meta, Inception, Poe, CoreWeave, DigitalOcean, Crusoe, Vultr, GMI
+Cloud, Inference.net, io.net, Synthetic, Morph, Berget, Cortecs, ZenMux, AIHubMix,
+Helicone, LLM Gateway and 302.AI, with separate presets for the mainland and
+international hosts of MiniMax, Moonshot, DashScope, SiliconFlow and StepFun. MiniMax
+uses Messages. Hyperbolic, Yi and Kluster have closed: saved connections still load,
+but the gallery no longer offers them. GitHub Models is absent because the
+service was retired on 30 July 2026; the local servers are listed separately above. Each of the others is Chat
 Completions at the base URL the gallery shows. A vendor whose documented API this
 client's base-URL normaliser would misroute is not offered as a preset; it remains
 reachable through Custom endpoint with its exact path.
@@ -575,7 +598,8 @@ UAI socket gateway has its own upstream origin and cannot route this proxy switc
 - Auth styles are literal: Bearer, x-api-key, api-key, both, or none. Native
   Anthropic presets select x-api-key; an explicit Bearer choice is honored for
   Messages gateways. Key pools rotate ready credentials round-robin on each new
-  discovery or inference request. Rate-limited keys are skipped during cooldown;
+  conversation or discovery request. A conversation stays on its key, whose account
+  holds its prompt cache, until that key is limited or paused. Rate-limited keys are skipped during cooldown;
   proxy recovery keeps the selected credential. Transport retries of one request
   keep that request's key. Cached model lists consume no pool slot.
   Later header maps override earlier names case-insensitively.

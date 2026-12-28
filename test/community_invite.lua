@@ -5,33 +5,52 @@ local suite = F.suite("Community invitation")
 local check, case = suite.check, suite.case
 local DAY = 86400000
 
-case("dismissal survives reload and opt-out leaves manual access available", function()
+case("both prompts keep coming back on their own schedule", function()
 	local f = F.ui(320, 568)
 	local clock, config = f.env.require("runtime/clock"), f.env.require("runtime/config")
 	local now = 1800000000000
 	clock.ms = function() return now end
 	local policy = f.env.require("runtime/community")
-	check("new install is eligible", policy.due())
-	policy.markShown()
-	check("shown once per client", not policy.due())
-	now = now + 30 * DAY
-	check("long sessions still show once", not policy.due())
+	check("a new install meets the invitation first", policy.next() == "discord")
+	policy.markShown("discord")
+	check("nothing follows the same day", policy.next() == nil)
 	f.loaded["runtime/community"] = nil
 	policy = f.env.require("runtime/community")
-	now = now - 29 * DAY
-	check("saved cooldown carries across reload", not policy.due())
-	now = now + 13 * DAY
-	check("two-week cooldown expires", policy.due())
-	policy.disable()
-	check("opt-out suppresses reminders", not policy.due())
-	local modal = f.env.require("ui/community").open()
-	check("manual menu access still works", modal and not modal.closed)
-	f.h.click(f.h.byName("CommunityNever", modal.card))
-	check("opt-out closes the dialog and persists", modal.closed and config.get("ui.communityInvite.disabled") == true)
+	now = now + DAY - 1
+	check("the pause carries across a reload", policy.next() == nil)
+	now = now + 1
+	check("the donation reminder comes a day later", policy.next() == "donate")
+	policy.markShown("donate")
+	now = now + 3 * DAY - 1; check("it then waits three days", policy.next() == nil)
+	now = now + 1; check("and returns after Not now", policy.next() == "donate")
+	policy.markShown("donate"); now = now + DAY
+	check("the invitation returns after five days", policy.next() == "discord")
+	policy.markShown("discord"); policy.rest("discord"); policy.rest("donate")
+	now = now + 14 * DAY
+	check("donating rests two weeks, not forever", policy.next() == "donate")
+	policy.markShown("donate"); policy.rest("donate")
+	now = now + 14 * DAY; policy.markShown("donate"); now = now + 2 * DAY
+	check("joining rests a month, not forever", policy.next() == "discord")
+	config.set("ui.communityInvite.lastShown", now + 900 * DAY); config.set("ui.communityInvite.snoozedUntil", now + 900 * DAY)
+	config.set("ui.donationPrompt.lastShown", 0/0)
+	check("damaged or future times do not silence prompts", policy.due("discord") and policy.due("donate"))
 	f.healthy(); f.close()
 end)
 
-case("copy failure keeps the selectable invite and successful copy stops reminders", function()
+case("an old permanent opt-out becomes one quiet week", function()
+	local f = F.ui(320, 568)
+	local clock, config = f.env.require("runtime/clock"), f.env.require("runtime/config")
+	local now = 1800000000000; clock.ms = function() return now end
+	config.set("ui.communityInvite.disabled", true)
+	local policy = f.env.require("runtime/community")
+	check("it stays quiet at first", not policy.due("discord") and config.get("ui.communityInvite.disabled") == false)
+	now = now + 7 * DAY; check("then rejoins the normal schedule", policy.due("discord"))
+	local modal = f.env.require("ui/community").open()
+	check("there is no permanent dismissal left", modal and f.h.byName("CommunityNever", modal.card) == nil)
+	f.healthy(); f.close()
+end)
+
+case("copy failure keeps the selectable invite and successful copy rests the reminder", function()
 	local f = F.ui(320, 568)
 	local caps = f.env.require("runtime/caps")
 	local modal = f.env.require("ui/community").open()
@@ -43,8 +62,8 @@ case("copy failure keeps the selectable invite and successful copy stops reminde
 	local copied
 	caps.fn.clipboard = function(value) copied = value end
 	f.h.click(f.h.byName("CommunityCopy", modal.card))
-	check("copy uses the invite and disables reminders", copied == invite.Text and modal.closed
-		and f.env.require("runtime/config").get("ui.communityInvite.disabled") == true)
+	check("copy uses the invite and rests the reminder", copied == invite.Text and modal.closed
+		and f.env.require("runtime/config").get("ui.communityInvite.snoozedUntil") > 0)
 	f.healthy(); f.close()
 end)
 
@@ -64,7 +83,7 @@ case("reminders wait for idle visible chat without taking focus or interrupting 
 		now = now + seconds * 1000; f.h.sched.advance(30)
 	end
 	local function absent(label) check(label, f.h.byName("CommunityInvite") == nil) end
-	tick(299); absent("no startup interruption")
+	tick(179); absent("no startup interruption")
 	f.h.services.UserInputService.InputBegan:Fire({})
 	tick(10); absent("recent input delays the invitation")
 	app.window.visible = false; tick(31); absent("minimized window stays quiet")
@@ -88,7 +107,12 @@ case("reminders wait for idle visible chat without taking focus or interrupting 
 	check("idle invitation finally appears", f.h.byName("CommunityInvite") ~= nil)
 	local modal = ui.open()
 	f.h.click(f.h.byName("CommunityLater", modal.card)); f.h.settle(0.3)
-	tick(15 * DAY / 1000); absent("Not now cannot repeat in the same session")
+	local donations = 0
+	app.donate = function() donations = donations + 1; f.env.require("runtime/community").markShown("donate") end
+	tick(3600); absent("Not now is quiet for the day")
+	check("so is the donation reminder", donations == 0)
+	tick(DAY / 1000); check("the donation reminder follows in the same session", donations == 1)
+	tick(3600); check("only once", donations == 1)
 	stop(); stop(); f.healthy(); f.close()
 end)
 
@@ -126,6 +150,22 @@ case("watch cleanup releases listeners and prevents future invitations", functio
 	stop(); now = now + DAY; f.h.sched.advance(60)
 	check("no invitation after destruction", f.h.byName("CommunityInvite") == nil)
 	check("watch destruction releases input listeners", input:Count() == before)
+	f.healthy(); f.close()
+end)
+
+case("the donation dialog rests only after someone acts on it", function()
+	local f = F.ui(900, 650)
+	local config, app = f.env.require("runtime/config"), f.env.require("ui/app")
+	f.env.require("runtime/caps").fn.clipboard = function() end
+	local modal = app.donate()
+	check("opening counts as shown", modal and config.get("ui.donationPrompt.lastShown") > 0)
+	f.h.click(f.h.byName("DonationLater", modal.card))
+	check("Not now closes without a long pause", modal.closed and config.get("ui.donationPrompt.snoozedUntil") == 0)
+	modal = app.donate()
+	for _, node in ipairs(modal.card:GetDescendants()) do
+		if node:IsA("TextButton") and f.h.textOf(node) == "Ko-fi" then f.h.click(node); break end
+	end
+	check("choosing Ko-fi rests it", modal.closed and config.get("ui.donationPrompt.snoozedUntil") > 0)
 	f.healthy(); f.close()
 end)
 

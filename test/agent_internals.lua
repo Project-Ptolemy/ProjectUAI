@@ -97,9 +97,12 @@ case("native requests mark reusable prefixes and tolerate changed history", func
 	check("models without the check are not sent its control", adapter.buildBody(record, request).thinking.block_binding == nil)
 	f.healthy(); f.close()
 	local g, gateway, compatible = claude("claude-opus-5-6", "https://gateway.fixture/v1")
+	local marked = compatible.buildBody(gateway, request)
+	check("a gateway serving Claude gets block markers, not the native controls", marked.cache_control == nil and marked.system[1].cache_control ~= nil
+		and marked.tools[1].cache_control ~= nil and marked.thinking.block_binding == nil)
+	gateway.params = { cache_control = false }
 	local plain = compatible.buildBody(gateway, request)
-	check("a compatible gateway receives the plain request", plain.cache_control == nil and type(plain.system) == "string"
-		and plain.tools[1].cache_control == nil and plain.thinking.block_binding == nil)
+	check("false gives it the plain request", plain.cache_control == nil and type(plain.system) == "string" and plain.tools[1].cache_control == nil)
 	g.healthy(); g.close()
 end)
 

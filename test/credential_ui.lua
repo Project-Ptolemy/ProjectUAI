@@ -70,7 +70,7 @@ case("key management follows the live storage preference and distinguishes reque
 	local status = assert(f.h.byName("KeyStorageSummary"))
 	check("key manager identifies encoding and its limits", status.Text:find("byte-encoded", 1, true)
 		and status.Text:find("not encryption", 1, true))
-	check("request rotation is not described as revocation", f.h.textOf():find("only takes turns", 1, true)
+	check("request rotation is not described as revocation", f.h.textOf():find("only shares conversations", 1, true)
 		and f.h.textOf():find("revoke the old ones", 1, true))
 	assert(f.config.setRememberCredentials(false))
 	check("an open manager refreshes after the preference changes", status.Text:find("session-only", 1, true))
@@ -191,7 +191,7 @@ case("existing and retired community-only configurations both require password s
 			and handle.config.vaultStatus().required and not handle.config.vaultStatus().ready and not handle.app.window.visible)
 		check("startup describes verified migration without revealing keys", description.Text:find("existing keys", 1, true)
 			and not h.textOf(handle.app.screen):find("fixture-key-first-1111", 1, true))
-		h.click(assert(find("VaultCancel"))); h.press("Escape"); h.settle(0.4)
+		h.press("Escape"); h.settle(0.4)
 		handle.app.mount(); handle.app.rebuild("credential setup fixture"); h.settle(0.5)
 		check("cancelling and rebuilding retain one required setup", #h.allByName("CredentialVault", h.coreGui) == 1
 			and not handle.app.window.visible and not handle.app.launcher.Visible)

@@ -108,7 +108,7 @@ return function(env)
 			end })
 		local modeHelp = P.text(routing, { name = "KeyModeHelp", text = "", role = "small",
 			color = theme.color.textSecondary, wrap = true, auto = "Y", layoutOrder = 3 })
-		P.text(routing, { text = "Rotate keys only takes turns between existing keys. Replace keys at the provider and revoke the old ones to rotate credentials securely. Revoke immediately if a key is stolen.",
+		P.text(routing, { text = "Rotate keys only shares conversations between existing keys. Replace keys at the provider and revoke the old ones to rotate credentials securely. Revoke immediately if a key is stolen.",
 			role = "caption", color = theme.color.textTertiary, wrap = true, auto = "Y", layoutOrder = 4 })
 		local listHeader = P.row(form, { name = "KeyListHeader", size = UDim2.new(1, 0, 0, 0),
 			auto = "Y", wrap = true, gap = theme.space.sm, alignY = "Center", layoutOrder = 3 })
@@ -186,7 +186,7 @@ return function(env)
 					or "Choose a key below, or turn on rotation. No key is selected for requests."
 			else
 				modeHelp.Text = #pool > 0 and active == 0 and "All keys are paused. Resume a key to send requests."
-					or "New requests take turns using active keys. Paused keys stay in this pool until you resume or remove them."
+					or "New conversations take turns using active keys, and each keeps its key so its prompt cache still applies. Paused keys stay in this pool until you resume or remove them."
 			end
 			filterField.shell.Visible = #pool > 0
 			usageNodes, cardRows = {}, {}

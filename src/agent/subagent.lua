@@ -806,6 +806,7 @@ return function(env)
 				opencodeCompatibility = request.opencodeCompatibility,
 				session = child,
 				snapshot = request.snapshot,
+				separateLive = request.separateLive,
 			})
 		end
 

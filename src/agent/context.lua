@@ -1,8 +1,10 @@
 -- Conversation store.
 --
--- The system prompt is not kept here. It is rebuilt for every request, because it
--- carries the environment, the task list and the memory block, all of which move
--- while a session runs -- a prompt pinned at index one goes stale within minutes.
+-- The system prompt is not kept here. It is rebuilt for every request, but holds
+-- only standing rules, so its text stays the same while a session runs. State
+-- that moves (time, tasks, selection, memory keys) is recorded on the newest
+-- message as `live` sections and sent with it from then on. History is append
+-- only on the wire, which is what every provider's prompt cache requires.
 --
 -- Removal preserves complete assistant/tool exchanges. Whole older user turns
 -- go first; a long active task can fold its older exchanges while retaining the
@@ -228,6 +230,8 @@ return function(env)
 				rawScope = result.rawScope,
 				geminiParts = result.geminiParts and util.deepCopy(result.geminiParts),
 				geminiScope = result.geminiScope,
+				reasoningDetails = result.reasoningDetails and util.deepCopy(result.reasoningDetails),
+				reasoningScope = result.reasoningScope,
 				responsesItems = result.responsesItems and util.deepCopy(result.responsesItems),
 				responsesScope = result.responsesScope,
 				model = result.model,
@@ -573,6 +577,51 @@ return function(env)
 			return dropped, filled
 		end
 
+		-- Records live sections that differ from what the retained history already
+		-- says. The newest user message or tool result carries them, so everything
+		-- sent before stays byte for byte the same. Compaction and rewinding drop
+		-- old copies with their messages, and the next call announces them again.
+		function ctx.syncLive(sections)
+			if type(sections) ~= "table" then return false end
+			ctx.repair()
+			local known, target = {}, nil
+			for _, message in ipairs(ctx.messages) do
+				for _, entry in ipairs(message.live or {}) do known[entry.key] = entry.text end
+				if message.role == "user" or message.role == "tool" then target = message end
+			end
+			if not target then return false end
+			local changed = {}
+			for _, section in ipairs(sections) do
+				local text = section.text or (known[section.key] and section.none)
+				if text and known[section.key] ~= text then changed[#changed + 1] = { key = section.key, text = text } end
+			end
+			if #changed == 0 then return false end
+			-- A repeated attempt before any new message updates the same block.
+			local merged = {}
+			for _, entry in ipairs(target.live or {}) do
+				local replaced = false
+				for _, item in ipairs(changed) do replaced = replaced or item.key == entry.key end
+				if not replaced then merged[#merged + 1] = entry end
+			end
+			for _, item in ipairs(changed) do merged[#merged + 1] = item end
+			target.live = merged
+			return true
+		end
+
+		local function withLive(message)
+			if not message.live or #message.live == 0 then return message end
+			local texts = {}
+			for _, entry in ipairs(message.live) do texts[#texts + 1] = entry.text end
+			local block = "<uai_context>\n" .. table.concat(texts, "\n\n") .. "\n</uai_context>"
+			local copy = util.copy(message)
+			copy.live = nil
+			if type(message.content) == "table" then
+				copy.content = util.copy(message.content)
+				copy.content[#copy.content + 1] = { type = "text", text = block }
+			else copy.content = tostring(message.content or "") .. "\n\n" .. block end
+			return copy
+		end
+
 		-- Wire form. The summary rides as a second system message so it cannot be
 		-- confused with the live instructions and is trivially droppable.
 		function ctx.wire(systemText)
@@ -596,7 +645,7 @@ return function(env)
 						util.pluralise(archived, "message"), util.pluralise(#ctx.archive, "segment"), range) }
 				end
 			end
-			for _, message in ipairs(ctx.messages) do out[#out + 1] = message end
+			for _, message in ipairs(ctx.messages) do out[#out + 1] = withLive(message) end
 			return out
 		end
 
@@ -638,7 +687,11 @@ return function(env)
 					tool_call_id = message.tool_call_id,
 					name = message.name,
 					internal = message.internal,
+					live = message.live,
 					reasoning = message.reasoning,
+					-- OpenRouter-style reasoning blocks, replayed only on their own route.
+					reasoningDetails = message.reasoningDetails,
+					reasoningScope = message.reasoningScope,
 					-- Gemini validates signed model parts on tool-result replay. Keep
 					-- their original boundaries and route scope across client reloads.
 					geminiParts = message.geminiParts,
@@ -676,7 +729,18 @@ return function(env)
 			ctx.clear()
 			ctx.summary = data.summary
 			for _, message in ipairs(data.messages or {}) do
-				if type(message) == "table" and message.role then ctx.push(message) end
+				if type(message) == "table" and message.role then
+					if message.live ~= nil then
+						local live = {}
+						for _, entry in ipairs(type(message.live) == "table" and message.live or {}) do
+							if type(entry) == "table" and type(entry.key) == "string" and type(entry.text) == "string" then
+								live[#live + 1] = { key = entry.key, text = entry.text }
+							end
+						end
+						message.live = #live > 0 and live or nil
+					end
+					ctx.push(message)
+				end
 			end
 			for _, segment in ipairs(type(data.archive) == "table" and data.archive or {}) do
 				if type(segment) == "table" and type(segment.id) == "string" and type(segment.text) == "string" then

@@ -25,6 +25,7 @@ return function(env)
 	local traits = env.require("provider/traits")
 	local headerMap = env.require("net/headers")
 
+	local promptCache = env.require("provider/prompt_cache")
 	local M = {}
 
 	-- Requested budget; native HTTP caps its wait at 300 seconds and the executor
@@ -260,14 +261,16 @@ return function(env)
 	-- An agent step resends everything before it. Marking the tools, the system prompt
 	-- and the end of the conversation lets Anthropic charge a repeat of each at its
 	-- cache-read rate. The three are separate because they change at different rates.
-	-- Only the documented API: a compatible gateway may refuse the field. A raw
+	-- A gateway serving Claude gets the block markers every Messages client sends;
+	-- one that refuses them is remembered and gets the plain request. A raw
 	-- `cache_control` parameter on the record replaces this, and false turns it off.
 	local function cachePrefix(record, body)
 		if body.cache_control ~= nil then
 			if body.cache_control == false then body.cache_control = nil end
 			return
 		end
-		if not isNative(record) or type(body.tools) ~= "table" or #body.tools == 0 then return end
+		if not isNative(record) then return promptCache.messages(record, body) end
+		if type(body.tools) ~= "table" or #body.tools == 0 then return end
 		local last = body.tools[#body.tools]
 		if type(last) ~= "table" or last.cache_control ~= nil then return end
 		body.tools = util.copy(body.tools)
@@ -660,7 +663,7 @@ return function(env)
 		local requestScope = registry.compatibilityKey(record)
 		local url = M.endpoint(record)
 		local pool = registry.requestKeys(record)
-		local currentKey = registry.nextKey(record)
+		local currentKey = registry.nextKey(record, request)
 		local accounting = env.require("runtime/request_accounting").new(record, request)
 
 		local function rebuildHeaders()
@@ -704,7 +707,7 @@ return function(env)
 				url = url,
 				method = "POST",
 				headers = headers,
-				body = util.encode(payload),
+				body = promptCache.encode(payload),
 				identity = registry.identityFor(record),
 				identityRequired = registry.requiresClaude(record),
 				attempts = request.attempts or config.get("agent.retries", 5),
@@ -734,7 +737,7 @@ return function(env)
 			while res and not res.ok and quotaRefusal(res) and rotationsLeft > 0 do
 				rotationsLeft = rotationsLeft - 1
 				registry.cooldownKey(record, currentKey or pool[1])
-				currentKey = registry.nextKey(record)
+				currentKey = registry.nextKey(record, request)
 				headers = rebuildHeaders()
 				local index = 0
 				for position, key in ipairs(pool) do
@@ -757,6 +760,23 @@ return function(env)
 			res, err = fireWithRotation(body)
 		end
 
+		-- A gateway that does not know the cache markers names them. Send the request
+		-- without them, and leave them out on this connection from now on.
+		if res and (res.status == 400 or res.status == 422) and not res.terminal and not http.terminal(err)
+			and promptCache.isRejection(M.errorText(res, nil)) and promptCache.strip(body) then
+			if registry.compatibilityKey(record) == requestScope and not isNative(record) then
+				if record.repairScope ~= nil and record.repairScope ~= requestScope then record.repairs = {} end
+				record.repairScope, record.repairs = requestScope, util.copy(record.repairs or {})
+				record.repairs[#record.repairs + 1] = promptCache.repair
+				if registry.get(record.id) == record then registry.save(record, { force = true }) end
+			end
+			if request.onRetry then
+				request.onRetry({ attempt = 1, attempts = 2, wait = 0, reason = "dropped prompt cache markers", status = res.status })
+			end
+			res, err = fireWithRotation(body)
+			if request.aborted and request.aborted() then return nil, "aborted" end
+		end
+
 		-- A route that cannot verify a replayed signature refuses the same history every
 		-- time, so the conversation would stay broken. Continue without the old
 		-- reasoning, once, and remember it on those messages.
@@ -771,6 +791,11 @@ return function(env)
 			end
 			if dropped then
 				body.messages = M.wireMessages(request.messages, replayScope(record))
+				if not isNative(record) and body.cache_control == nil then
+					-- Tools and system keep their markers; only the history was rebuilt.
+					local history = { messages = body.messages }
+					promptCache.messages(record, history); body.messages = history.messages
+				end
 				log.info("provider", record.label .. ": earlier reasoning could not be verified, retrying without it")
 				if request.onRetry then
 					request.onRetry({ attempt = 1, attempts = 2, wait = 0, reason = "continuing without earlier reasoning", status = 400 })

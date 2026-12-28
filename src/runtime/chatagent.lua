@@ -189,6 +189,7 @@ return function(env)
 				instructions = agent.instructions, channel = job.channel,
 				tools = request.tools, model = request.model, provider = request.provider, session = child,
 				snapshot = request.snapshot,
+				separateLive = request.separateLive,
 			})
 		end
 		agent.disconnect = child.events:connect(function(event)

@@ -542,6 +542,9 @@ return function(env)
 		local closeDiameter = math.max(theme.size.control, responsive.minTarget(), props.minTarget or 0)
 		local closeButton
 		local dismissable = props.dismissable ~= false
+		-- A full-screen step such as the first password brings its own heading in the
+		-- body. Only one that cannot be closed may drop the row holding the close button.
+		local bare = props.bare == true and not dismissable
 		-- Centre the first title line on the close control beside it, and seat that
 		-- control in the corner with the same gap above it and to its right.
 		local function titleInset() return math.max(0, math.floor((closeDiameter - theme.text.title.height) / 2)) end
@@ -550,7 +553,7 @@ return function(env)
 			+ (props.description and (theme.space.hair + theme.text.small.height) or 0))
 		local footerContentHeight = math.max(theme.size.control, responsive.minTarget())
 		local pad = theme.space.lg
-		local bodyPad = theme.space.md
+		local bodyPad = bare and theme.space.xl or theme.space.md
 		local headerPad = theme.space.sm
 		local footerPad = theme.space.md
 		local headerTotal = headerContentHeight + headerPad * 2
@@ -778,7 +781,7 @@ return function(env)
 				local chromePad = tight and theme.space.xs or headerPad
 				local footerInset = tight and theme.space.xs or footerPad
 				if hasFooter then footerTotal = footerHeight + footerInset * 2 end
-				local wantedHeader = math.max(closeDiameter, titleHeight) + chromePad * 2
+				local wantedHeader = bare and 0 or math.max(closeDiameter, titleHeight) + chromePad * 2
 				local bodyInset = tight and theme.space.xs or bodyPad
 				local bodyPadding = bodyHeight > 0 and bodyInset * 2 or 0
 				local naturalHeight = wantedHeader + footerTotal + bodyHeight + bodyPadding
@@ -790,7 +793,7 @@ return function(env)
 				-- it anyway clipped the wrapped description to one line, which forced
 				-- a scroll in a card with space to spare.
 				local bodyRoom = bodyHeight > 0 and closeDiameter or 0
-				local measured = math.min(cardHeight, wantedHeader, math.max(closeDiameter + chromePad * 2,
+				local measured = bare and 0 or math.min(cardHeight, wantedHeader, math.max(closeDiameter + chromePad * 2,
 					cardHeight - footerTotal - bodyRoom))
 				local minimumBody = bodyPadding
 				for _, child in ipairs(handle.content:GetChildren()) do
@@ -800,14 +803,15 @@ return function(env)
 					and cardHeight - measured - footerTotal < minimumBody
 				if inlineFooter then
 					chromePad = math.min(chromePad, math.max(0, math.floor((cardHeight - closeDiameter - minimumBody) / 2)))
-					wantedHeader = math.max(closeDiameter, titleHeight) + chromePad * 2
-					measured = math.min(cardHeight, wantedHeader, math.max(closeDiameter + chromePad * 2,
+					wantedHeader = bare and 0 or math.max(closeDiameter, titleHeight) + chromePad * 2
+					measured = bare and 0 or math.min(cardHeight, wantedHeader, math.max(closeDiameter + chromePad * 2,
 						cardHeight - minimumBody))
 				end
 				local pinnedFooter = inlineFooter and 0 or math.min(footerTotal, math.max(0, cardHeight - measured))
 				setLayout(card, "Size", UDim2.fromOffset(card.Size.X.Offset, cardHeight))
 				setLayout(headerPadding, "PaddingTop", UDim.new(0, chromePad))
 				setLayout(headerPadding, "PaddingBottom", UDim.new(0, chromePad))
+				setLayout(header, "Visible", not bare)
 				setLayout(header, "Size", UDim2.new(1, 0, 0, measured))
 				setLayout(handle.scroll.instance, "Position", UDim2.fromOffset(0, measured))
 				setLayout(handle.scroll.instance, "Size", UDim2.new(1, 0, 0, math.max(0, cardHeight - measured - pinnedFooter)))

@@ -10,9 +10,16 @@ return function(env)
 		["api.together.xyz"] = "together", ["api.together.ai"] = "together",
 		["api.mistral.ai"] = "mistral", ["api.x.ai"] = "xai",
 		["api.fireworks.ai"] = "fireworks", ["api.cerebras.ai"] = "cerebras",
+		["api.moonshot.ai"] = "moonshot", ["api.z.ai"] = "zai", ["api.minimax.io"] = "minimax",
+		["api.xiaomimimo.com"] = "xiaomi", ["api.longcat.chat"] = "longcat", ["api.stepfun.ai"] = "stepfun",
+		["api.inceptionlabs.ai"] = "inception", ["dashscope-intl.aliyuncs.com"] = "dashscope",
+		["api.cohere.ai"] = "cohere", ["api.cohere.com"] = "cohere", ["api.morphllm.com"] = "morph",
+		["api.deepinfra.com"] = "deepinfra", ["api.tokenfactory.nebius.com"] = "nebius",
+		["inference.baseten.co"] = "baseten", ["api.novita.ai"] = "novita", ["api.siliconflow.com"] = "siliconflow",
 	}
 	local PRESETS = {
 		["anthropic-messages"] = "anthropic", zen = "opencode", ["fireworks-ai"] = "fireworks",
+		["siliconflow-global"] = "siliconflow", ["stepfun-global"] = "stepfun",
 	}
 	local ROUTES = {
 		openai = { ["/v1"] = true }, anthropic = { ["/v1"] = true },
@@ -21,6 +28,14 @@ return function(env)
 		groq = { ["/openai/v1"] = true }, together = { ["/v1"] = true },
 		mistral = { ["/v1"] = true }, xai = { ["/v1"] = true },
 		fireworks = { ["/inference/v1"] = true }, cerebras = { ["/v1"] = true },
+		-- The coding-plan routes of these hosts are subscriptions and stay unpriced.
+		moonshot = { ["/v1"] = true, ["/anthropic/v1"] = true }, zai = { ["/api/paas/v4"] = true },
+		minimax = { ["/v1"] = true, ["/anthropic/v1"] = true }, xiaomi = { ["/v1"] = true, ["/anthropic/v1"] = true },
+		longcat = { ["/openai"] = true, ["/openai/v1"] = true, ["/anthropic/v1"] = true },
+		stepfun = { ["/v1"] = true }, inception = { ["/v1"] = true }, dashscope = { ["/compatible-mode/v1"] = true },
+		cohere = { ["/compatibility/v1"] = true }, morph = { ["/v1"] = true }, deepinfra = { ["/v1/openai"] = true },
+		nebius = { ["/v1"] = true }, baseten = { ["/v1"] = true },
+		novita = { ["/openai"] = true, ["/openai/v1"] = true, ["/v3/openai"] = true }, siliconflow = { ["/v1"] = true },
 	}
 	local DIRECT = { "openai", "anthropic", "google", "deepseek", "mistral", "xai" }
 	local DEFAULTS = {}
@@ -73,6 +88,8 @@ return function(env)
 			return provider and ROUTES[provider] and ROUTES[provider][route] and provider or nil
 		end
 		local preset = tostring(record.preset or "")
+		-- These two names are the mainland hosts, which publish prices in yuan.
+		if preset == "siliconflow" or preset == "stepfun" then return nil end
 		return PRESETS[preset] or (data.providers[preset] and preset or nil)
 	end
 

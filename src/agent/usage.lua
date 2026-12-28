@@ -78,8 +78,11 @@ return function(env)
 		prompt = prompt or count(fallback and fallback.prompt) or 0
 		completion = completion or count(fallback and fallback.completion) or 0
 
-		local cached = count(util.get(usage or {}, "prompt_tokens_details.cached_tokens",
-			util.get(usage or {}, "input_tokens_details.cached_tokens", 0))) or 0
+		-- The common nested field first, then the flat ones DeepSeek, Moonshot and
+		-- Together report on their own.
+		local cached = count(util.get(usage, "prompt_tokens_details.cached_tokens"))
+			or count(util.get(usage, "input_tokens_details.cached_tokens"))
+			or count(usage.prompt_cache_hit_tokens) or count(usage.cached_tokens) or 0
 		local created = count(util.get(usage or {}, "cache_creation_input_tokens",
 			util.get(usage or {}, "prompt_tokens_details.cache_creation_tokens", 0))) or 0
 		local reasoning = count(util.get(usage or {}, "completion_tokens_details.reasoning_tokens",

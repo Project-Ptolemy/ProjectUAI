@@ -354,9 +354,8 @@ return function(env)
 
 		local lastSignature, streak = "", 0
 		local finalText = nil
-		-- Facts that change by themselves, read once per prompt. A clock ticking inside
-		-- the system prompt gave every step a new prefix, which defeats provider prompt
-		-- caching and invalidates signed reasoning bound to the text before it.
+		-- Facts that change by themselves, read once per prompt, so a ticking clock
+		-- does not add an update to every step of a long turn.
 		local snapshot = {}
 		local turn = 0
 
@@ -397,21 +396,24 @@ return function(env)
 			-- A session may carry its own brief. A subagent does: it answers to the
 			-- parent agent rather than to the user, so inheriting the main prompt
 			-- would have it write a chat reply instead of a report.
-			local systemText, promptRecord, promptModel, promptProvider
+			local systemText, live, promptRecord, promptModel, promptProvider
 			local function requestFor(candidate)
 				local model, provider = candidate and candidate.model, candidate and candidate.label
 				if systemText == nil or candidate ~= promptRecord or model ~= promptModel or provider ~= promptProvider then
-					local options = { tools = definitions, model = model, provider = provider, session = session, profile = profile, snapshot = snapshot }
+					local options = { tools = definitions, model = model, provider = provider, session = session, profile = profile, snapshot = snapshot,
+						separateLive = true }
 					options.opencodeCompatibility = candidate and candidate.api ~= "anthropic" and providers.isOpencodeZen(candidate) or false
 					if type(session.systemPrompt) == "function" then
-						systemText = session.systemPrompt(options)
+						systemText, live = session.systemPrompt(options)
 					elseif type(session.systemPrompt) == "string" and util.trim(session.systemPrompt) ~= "" then
-						systemText = session.systemPrompt
+						systemText, live = session.systemPrompt, nil
 					else
-						systemText = prompt.build(options)
+						systemText, live = prompt.build(options)
 					end
 					promptRecord, promptModel, promptProvider = candidate, model, provider
 				end
+				-- Moving state joins the newest message, so earlier ones stay cacheable.
+				ctx.syncLive(live)
 				return { messages = ctx.wire(systemText), tools = definitions,
 					stream = session.stream, onFrame = session.onFrame }
 			end

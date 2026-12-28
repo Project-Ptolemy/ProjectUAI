@@ -279,7 +279,7 @@ return function(env)
 			.. "Review remaining configuration before sharing it; notes and other text can contain anything you entered.", { layoutOrder = 2 })
 		R.paragraph(storage,
 			"Replace personal keys regularly at the provider and revoke the old keys. Revoke immediately if theft is suspected. Daily replacement can shorten exposure, but it does not stop a malicious script stealing the replacement. "
-			.. "UAI's Rotate keys option only takes turns between keys; it does not renew or revoke them.", { layoutOrder = 3 })
+			.. "UAI's Rotate keys option only shares conversations between keys; it does not renew or revoke them.", { layoutOrder = 3 })
 		refreshStorage()
 		local unsubscribeStorage = config.changed:connect(function(path)
 			if path == nil or path == "security" or path == "security.vault" then refreshStorage() end

@@ -602,7 +602,9 @@ Reset learned compatibility clears parameter repairs and token/tool limits while
 health, key cooldowns and accepted request ownership. It never resends work.
 
 Provider key pools select ready credentials round-robin, advancing the shared
-cursor before network work can yield. Quota refusals bench their rejected key;
+cursor before network work can yield. A conversation keeps the key it started with
+while that key is ready, because prompt caches belong to one account; new
+conversations and requests without one take turns. Quota refusals bench their rejected key;
 proxy recovery and transport retries retain the selected request key. Intentional
 request snapshots share the originating record's cursor, while independent
 provider-editor drafts remain isolated. Cached model discovery uses no key slot.
@@ -797,16 +799,18 @@ the source URLs, hashes and refresh date. Reviewed exact primary-source correcti
 live in `tools/data/model_official.json`; captured refresh verifies their document
 hashes and dates alongside the five feeds. `tools/sync_pricing.js` generates
 `provider/model_data`. Refresh uses verified TLS and fails on missing sources;
-offline generation and `--check` are deterministic. The December 7 snapshot has
-1,862 exact model/provider entries across 15 providers. Prices match exact ids within
+offline generation and `--check` are deterministic. The December 28 snapshot has
+2,388 exact model/provider entries across 30 providers. Prices match exact ids within
 their provider, never a paid id inferred from a free alias. Rates include documented
 cache categories and context tiers. Unknown gateway prices stay unknown. Free
 rates require exact provider/model metadata. Context
 and reply limits use the same catalog, while protocol-specific request traits
 remain explicit. User-declared context overrides remain effective.
-Scheduled prices with unsupported conditions stay unknown. Introductory rates
-carry a UTC expiry; runtime cost estimates become unknown at that time while
-model limits remain available. Carbon/Argon's exact native Gemini routes cap
+Scheduled prices with unsupported conditions stay unknown. A reviewed `offPeak`
+rate applies outside its weekday UTC `peakHours`; public holidays are not modelled.
+Introductory rates carry a UTC expiry and may name the `after` rate that follows;
+without one, estimates become unknown at that time while model limits remain
+available. Carbon/Argon's exact native Gemini routes cap
 non-streaming output at 32,768 and streaming output at 65,536 tokens.
 Exact native Anthropic Fable/Mythos 5.2 models require adaptive thinking and
 accept only automatic or disabled tool choice. Incompatible final thinking or
@@ -911,13 +915,20 @@ when closed. A manual reasoning claim does not establish which levels a provider
 Temperature policy and its numeric value live under Models → Options → Temperature,
 so the settings do not reserve a permanent block above the model list.
 
-Main and subagent prompts place standing rules before changing environment facts,
-keeping a stable prefix eligible for provider caching without guaranteeing cache
-support. The date and player count are read once per turn, so a step resends the
-exact text before it; permission mode, goals, todos and tools still apply at once.
+Every request in a conversation must start with the exact bytes of the one before
+it, because providers cache by exact prefix. The system prompt therefore holds only
+what stays the same: rules, host facts, place and connection. Facts that move (date,
+player count, permission mode, goals, todos, memory keys, skills and script workflow)
+are `live` sections. `agent/context.lua` attaches them as one `<uai_context>` block to the
+newest user or tool message, only when they changed, and never edits an earlier one.
+`provider/prompt_cache.lua` writes tool schemas with sorted keys and adds the cache
+hint each host documents: `prompt_cache_key`, `session_id`, `caching`,
+`requesty.auto_cache`, a header for Morph, or Claude and Qwen block markers. Unlisted
+hosts get no hint. A refusal that names a hint removes all of them for that
+connection and retries once. The key is an opaque conversation ID.
 Requests to Anthropic's documented endpoint that carry tools mark the last tool, the
-system prompt and the conversation end with `cache_control`; compatible gateways
-receive the plain request. A raw `cache_control` parameter replaces these markers and
+system prompt and the conversation end with `cache_control`. Other Messages gateways
+get explicit block markers for Claude models instead. A raw `cache_control` parameter replaces these markers and
 `false` removes them. Models that tie reasoning to the text before it are asked to
 drop stale thinking blocks (`thinking.block_binding`) because compaction and a new
 turn change that text on purpose.
@@ -2056,13 +2067,16 @@ categories retain live fields and their individual scroll positions.
 Short Code surfaces scroll the original composition as a whole; controls stay
 mounted in their normal rows instead of moving into separate mobile menus.
 
-The Discord invitation is an app-owned optional modal. Automatic display requires
-five minutes since mounting and 30 seconds of idle time in a visible focused
+The Discord invitation and the donation request are app-owned optional modals that
+share one watcher. Automatic display requires
+three minutes since mounting and 30 seconds of idle time in a visible focused
 Chat/Home view, with no draft, focused field, other overlay, scrolled-back chat,
 keyboard or active request. Busy transitions and window focus changes reset idle
-time. Persisted cooldown is 14 days, with at most one display per loaded client.
-Dismissal keeps the cooldown; opting out or successfully copying the invite
-disables reminders. Manual menu access stays available. A hidden normal window
+time. The invitation returns after 5 days and the donation request after 3, with at
+least a day between any two and at most one display per loaded client. Neither can be
+dismissed for good: copying the invite rests it for 30 days, and choosing a way to
+donate rests that request for 14. An opt-out saved by an older version becomes a
+7-day rest. Manual menu access stays available. A hidden normal window
 does not qualify for automatic display; screen destruction and runtime disposal
 release the watcher.
 

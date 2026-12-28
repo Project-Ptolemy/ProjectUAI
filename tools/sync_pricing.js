@@ -23,6 +23,13 @@ const PROVIDERS = {
 	xai: ['xai', 'xai'], fireworks: ['fireworks-ai', 'fireworks_ai'],
 	cerebras: ['cerebras', 'cerebras'],
 };
+// Hosts that models.dev alone covers. Their zero rows are placeholders or limited
+// trials, so only a positive rate counts; limits are kept either way.
+const LISTED = {
+	moonshot: 'moonshotai', zai: 'zai', minimax: 'minimax', xiaomi: 'xiaomi', longcat: 'longcat',
+	stepfun: 'stepfun-ai', inception: 'inception', dashscope: 'alibaba', cohere: 'cohere', morph: 'morph',
+	deepinfra: 'deepinfra', nebius: 'nebius', baseten: 'baseten', novita: 'novita-ai', siliconflow: 'siliconflow',
+};
 
 function number(value, scale = 1) {
 	if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return undefined;
@@ -37,20 +44,34 @@ function timestamp(value) {
 	return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)
 		&& Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
 }
-function validateRate(rate, tier = false) {
+function validateRate(rate, kind = 'base') {
+	const tier = kind === 'tier';
 	if (!object(rate) || number(rate.input) === undefined || number(rate.output) === undefined) throw Error('Invalid official token rate');
-	const allowed = new Set(['input', 'output', 'cacheRead', 'cacheWrite', ...(tier ? ['above'] : ['tiers', 'expiresAt'])]);
+	const allowed = new Set(['input', 'output', 'cacheRead', 'cacheWrite', ...({ tier: ['above'], plain: [],
+		base: ['tiers', 'expiresAt', 'after', 'offPeak', 'peakHours'] })[kind]]);
 	for (const [key, value] of Object.entries(rate)) {
 		if (!allowed.has(key)) throw Error('Unknown official price field: ' + key);
 		if (key === 'tiers') {
 			if (!Array.isArray(value)) throw Error('Official price tiers must be an array');
 			let previous = -1;
-			for (const item of value) { validateRate(item, true); if (item.above <= previous) throw Error('Official price tiers must increase'); previous = item.above; }
+			for (const item of value) { validateRate(item, 'tier'); if (item.above <= previous) throw Error('Official price tiers must increase'); previous = item.above; }
+		} else if (key === 'after' || key === 'offPeak') {
+			validateRate(value, 'plain');
+		} else if (key === 'peakHours') {
+			let previous = 0;
+			if (!Array.isArray(value) || !value.length) throw Error('Peak hours must list their UTC windows');
+			for (const window of value) {
+				if (!Array.isArray(window) || window.length !== 2 || !window.every(Number.isInteger)
+					|| window[0] < previous || window[1] <= window[0] || window[1] > 24) throw Error('Peak hours must be increasing UTC windows');
+				previous = window[1];
+			}
 		} else if (number(value) === undefined || ((key === 'above' || key === 'expiresAt') && !Number.isSafeInteger(value))) {
 			throw Error('Invalid official price field: ' + key);
 		}
 	}
 	if (tier && number(rate.above) === undefined) throw Error('Official tier needs its prompt threshold');
+	if (rate.after && rate.expiresAt === undefined) throw Error('A following rate needs the date it starts');
+	if (Boolean(rate.offPeak) !== Boolean(rate.peakHours) || rate.offPeak && rate.tiers) throw Error('An off-peak rate needs its peak hours and no context tiers');
 	if (!tier && rate.expiresAt !== undefined && rate.expiresAt <= 0) throw Error('Official price expiry must be UTC epoch milliseconds');
 }
 function validateOfficial(official) {
@@ -64,7 +85,7 @@ function validateOfficial(official) {
 	}
 	const allowed = new Set(['source', 'price', 'context', 'input', 'output', 'tools', 'reasoning', 'released', 'pricingNote']);
 	for (const [provider, rows] of Object.entries(official.providers)) {
-		if (!Object.hasOwn(PROVIDERS, provider) || !object(rows)) throw Error('Unknown official provider: ' + provider);
+		if (!Object.hasOwn(PROVIDERS, provider) && !Object.hasOwn(LISTED, provider) || !object(rows)) throw Error('Unknown official provider: ' + provider);
 		for (const [key, row] of Object.entries(rows)) {
 			if (id(key) !== key || !/^[a-z0-9][a-z0-9_./:@-]{0,199}$/.test(key) || !object(row)
 				|| !Object.hasOwn(official.sources, row.source)) throw Error('Invalid exact official model ID or source');
@@ -161,6 +182,22 @@ function normalize(raw, cliModels, official) {
 			// Go uses subscription billing; token catalog rates alone do not establish
 			// an additional per-request charge. Keep its independently documented limits.
 			if (provider === 'opencode-go') delete row.price;
+			if (keyId && (row.price || row.context)) rows[keyId] = row;
+		}
+	}
+	for (const [provider, modelsdevId] of Object.entries(LISTED)) {
+		const catalog = raw.modelsdev[modelsdevId];
+		if (!object(catalog) || !object(catalog.models) || !Object.keys(catalog.models).length) throw Error('Missing models.dev provider: ' + modelsdevId);
+		const rows = providers[provider] = {};
+		for (const [key, model] of Object.entries(catalog.models)) {
+			if (!object(model) || model.cost != null && !object(model.cost)
+				|| model.limit !== undefined && !object(model.limit)) throw Error('Invalid models.dev model row: ' + provider + '/' + key);
+			if (model.modalities && Array.isArray(model.modalities.output) && !model.modalities.output.includes('text')) continue;
+			const keyId = id(key), row = modelsdevRow(model);
+			if (row.price && !(row.price.input > 0 && row.price.output > 0)) delete row.price;
+			// Zero here means storing the cache costs nothing extra, not that the
+			// tokens written to it are free.
+			for (const rate of row.price ? [row.price, ...(row.price.tiers || [])] : []) if (rate.cacheWrite === 0) delete rate.cacheWrite;
 			if (keyId && (row.price || row.context)) rows[keyId] = row;
 		}
 	}

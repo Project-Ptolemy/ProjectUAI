@@ -16,6 +16,9 @@ known rate are counted separately. Home's per-model history shows how many
 requests had unknown cost; those counts survive restarts and remain scoped to
 the selected time range.
 
+DeepSeek charges half outside its weekday peak hours, and some introductory rates end
+on a published date. Estimates use the rate in force when the request finishes.
+
 Older history has no per-request cost-coverage record. UAI does not invent
 coverage for that history. Catalog prices can change and may omit request,
 image/audio, service-tier or account-specific charges. The totals are estimates,

@@ -148,7 +148,13 @@ case("documented thinking scales and model-default temperature apply to native r
 	body = f.adapter.buildBody(f.record, request)
 	check("Gemini3.8 uses supported HIGH rather than invented max", body.generationConfig.thinkingConfig.thinkingLevel == "HIGH")
 	f.config.set("agent.effort", "off")
-	check("provider-default effort omits level without losing summaries", f.adapter.buildBody(f.record, request).generationConfig.thinkingConfig.thinkingLevel == nil)
+	check("provider-default effort sends the documented default level", f.adapter.buildBody(f.record, request).generationConfig.thinkingConfig.thinkingLevel == "MEDIUM")
+	f.record.model = "gemini-5-unreleased"
+	check("an unknown newer model still gets the level Gemini 4 requires", f.adapter.buildBody(f.record, request).generationConfig.thinkingConfig.thinkingLevel == "HIGH")
+	f.record.model, f.record.params = "gemini-4-neon", { generationConfig = { thinkingConfig = { thinkingBudget = 1000 } } }
+	body = f.adapter.buildBody(f.record, request).generationConfig.thinkingConfig
+	check("a level and a budget are never sent together", body.thinkingLevel == "HIGH" and body.thinkingBudget == nil)
+	f.record.params = {}
 	f.record.model = "gemini-2.5-pro"; f.config.set("agent.effort", "medium")
 	body = f.adapter.buildBody(f.record, request)
 	check("Gemini2.5 uses budget syntax only", body.generationConfig.thinkingConfig.thinkingBudget == 8192 and body.generationConfig.thinkingConfig.thinkingLevel == nil)
@@ -207,6 +213,100 @@ case("malformed and blocked responses cannot dispatch partial tool calls", funct
 	end
 	f.record.model = "../../untrusted:model"
 	check("model path cannot alter the native route", f.complete() == nil and f.h.http.requestCount == 0)
+	f.done()
+end)
+
+local function borrowed()
+	return { { role = "user", content = "Look" },
+		{ role = "assistant", content = "", toolCalls = {
+			{ id = "a", type = "function", ["function"] = { name = "look", arguments = "{}" } },
+			{ id = "b", type = "function", ["function"] = { name = "look", arguments = "{}" } } } },
+		{ role = "tool", tool_call_id = "a", name = "look", content = "One" },
+		{ role = "tool", tool_call_id = "b", name = "look", content = "Two" } }
+end
+
+case("a conversation started on another model continues on Gemini", function()
+	local f = fixture()
+	local function calls(model)
+		f.record.model = model
+		local out = {}
+		for _, part in ipairs(f.adapter.buildBody(f.record, { messages = borrowed() }).contents[2].parts) do
+			if part.functionCall then out[#out + 1] = part.thoughtSignature or "none" end
+		end
+		return table.concat(out, " ")
+	end
+	for _, model in ipairs({ "gemini-3.8-flash", "gemini-4-neon", "gemini-helium", "gemini-flash-latest" }) do
+		check(model .. " gets the documented placeholder on its first call only", calls(model) == "skip_thought_signature_validator none")
+	end
+	check("Gemini 2.5 has no such rule", calls("gemini-2.5-flash") == "none none")
+	local messages = borrowed(); table.remove(messages, 1)
+	f.record.model = "gemini-4-carbon"
+	local contents = f.adapter.buildBody(f.record, { messages = messages }).contents
+	check("contents open with a user turn", contents[1].role == "user" and contents[2].role == "model")
+	f.h.http.handler = function() return { StatusCode = 200, Body = f.h.json.encode(f.reply({ { text = "Partial" } }, "CONTINUATION")) } end
+	local result = f.complete()
+	check("a continued decode counts as cut short", result and result.finish == "length")
+	f.done()
+end)
+
+case("Google's OpenAI endpoint returns each signature to the call it came with", function()
+	local f = fixture()
+	local openai, ctx = f.env.require("provider/openai"), f.env.require("agent/context").new()
+	f.record.baseUrl, f.record.api, f.record.authStyle = "https://generativelanguage.googleapis.com/v1beta/openai", "openai", "bearer"
+	local bodies = {}
+	f.h.http.handler = function(entry)
+		bodies[#bodies + 1] = f.h.json.decode(entry.body)
+		return { StatusCode = 200, Body = f.h.json.encode({ choices = { { finish_reason = "tool_calls", message = { role = "assistant", content = "",
+			tool_calls = { { id = "c1", type = "function", ["function"] = { name = "look", arguments = "{}" },
+				extra_content = { google = { thought_signature = "signed-one" } } } } } } }, usage = {} }) }
+	end
+	ctx.pushUser("Look")
+	local reply = assert(f.complete({ messages = ctx.wire("Rules"), stream = false }))
+	ctx.pushAssistant(reply); ctx.pushToolResult("c1", "look", "One")
+	local reloaded = f.env.require("agent/context").new()
+	assert(reloaded.restore(f.h.json.decode(f.h.json.encode(ctx.serialise()))))
+	f.complete({ messages = reloaded.wire("Rules"), stream = false })
+	check("the signature survives a reload", bodies[2].messages[3].tool_calls[1].extra_content.google.thought_signature == "signed-one")
+	f.complete({ messages = borrowed(), stream = false })
+	local sent = bodies[3].messages[2].tool_calls
+	check("another model's calls get the placeholder", sent[1].extra_content.google.thought_signature == "skip_thought_signature_validator" and sent[2].extra_content == nil)
+	local other = f.registry.blank("groq"); other.model = "fixture"
+	check("another provider never receives it", openai.wireMessages(reloaded.wire("Rules"), other)[3].tool_calls[1].extra_content == nil)
+	f.done()
+end)
+
+case("OpenRouter reasoning blocks are replayed whole on their own route", function()
+	local f = fixture()
+	local sse, openai = f.env.require("net/sse"), f.env.require("provider/openai")
+	local parts = {}
+	local function send(details) parts[#parts + 1] = "data: " .. f.h.json.encode({ choices = { { delta = { reasoning_details = details } } } }) .. "\n\n" end
+	send({ { type = "reasoning.text", index = 0, text = "Think " } }); send({ { type = "reasoning.text", index = 0, text = "hard" } })
+	send({ { type = "reasoning.text", index = 0, signature = "sig" } }); send({ { type = "reasoning.encrypted", index = 1, id = "c1", data = "blob" } })
+	parts[#parts + 1] = 'data: {"choices":[{"delta":{"content":"Hi"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+	f.h.http.handler = function() return { StatusCode = 200, Headers = { ["content-type"] = "text/event-stream" }, Body = table.concat(parts) } end
+	f.record = f.registry.blank("openrouter"); f.record.id, f.record.apiKey, f.record.model = "router", "k", "google/gemini-4-neon"
+	local reply = assert(f.complete({ messages = { { role = "user", content = "Hi" } }, stream = true }))
+	local details = reply.reasoningDetails
+	check("fragments join into their blocks", #details == 2 and details[1].text == "Think hard" and details[1].signature == "sig" and details[2].data == "blob")
+	local ctx = f.env.require("agent/context").new()
+	ctx.pushUser("Hi"); ctx.pushAssistant(reply)
+	local wired = openai.wireMessages(ctx.wire(), f.record)[2]
+	check("the same route gets the blocks unchanged", #wired.reasoning_details == 2 and wired.reasoning_content == nil)
+	f.record.model = "openai/other"
+	check("another model does not", openai.wireMessages(ctx.wire(), f.record)[2].reasoning_details == nil)
+	f.done()
+end)
+
+case("only models that can chat are listed", function()
+	local f = fixture()
+	local models = f.env.require("provider/gemini_models")
+	for _, id in ipairs({ "gemini-4-carbon", "gemini-helium", "gemini-3.5-flash-lite", "gemini-flash-latest", "models/gemini-2.5-pro", "gemma-4-31b-it" }) do
+		check(id .. " is listed", models.isChat(id))
+	end
+	for _, id in ipairs({ "gemini-4-live", "gemini-3.8-flash-tts", "gemini-nano-banana-3", "gemini-embedding-2", "gemini-3.1-flash-image", "gemini-transcribe-1",
+		"gemini-decision-2", "gemini-omni-1.2-flash", "gemini-robotics-er-2-preview", "gemini-live-duplex-1", "gemini-4-live-translate", "lyria-3", "veo-3.1", "imagen-4" }) do
+		check(id .. " is hidden", not models.isChat(id))
+	end
 	f.done()
 end)
 

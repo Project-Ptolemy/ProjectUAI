@@ -12,6 +12,14 @@ APK and pair again. Later versions update themselves as before.
 
 ### Fixed
 
+- **Prompt caching.** Every step now repeats the previous request exactly and adds to its
+  end. Todos, memory, goals, the date and the permission mode used to sit in the
+  instructions, so changing any of them made the provider charge full price for the whole
+  conversation again. Tool definitions are always written in the same order, each provider
+  gets the caching option it documents, and a conversation stays on one API key.
+- **Gemini 3 and 4 work again.** They always receive the thinking level they require, and a
+  tool call from another model or an older conversation no longer fails for a missing
+  thought signature. Speech, picture and live models are left out of the model list.
 - Installing a store plugin that is already saved but not loaded now loads it. A plugin that
   fails to start is reported and removed instead of being called installed, and plugins with
   a dot in their filename can be installed.
@@ -127,6 +135,13 @@ APK and pair again. Later versions update themselves as before.
 
 ### Added
 
+- 29 providers in the library: MiniMax, Moonshot, Zhipu, DashScope, SiliconFlow and StepFun
+  hosts for both regions, Xiaomi MiMo, LongCat, Tencent TokenHub, Meta, Inception, Poe,
+  CoreWeave, DigitalOcean, Crusoe, Vultr, GMI Cloud, Inference.net, io.net, Synthetic,
+  Morph, Berget, Cortecs, ZenMux, AIHubMix, Helicone, LLM Gateway and 302.AI. Hyperbolic, Yi
+  and Kluster have closed and are no longer offered; saved connections still load.
+- DeepSeek costs are estimated by its peak and off-peak hours, 15 more providers have
+  direct prices, and an introductory price gives way to the one published to follow it.
 - **Infinite Yield has its own screen**, under More in the sidebar. Run commands and see
   what each one did, search every command, manage plugins, install community plugins and
   run Luau beside Infinite Yield's own functions.
@@ -156,6 +171,11 @@ APK and pair again. Later versions update themselves as before.
 
 ### Improved
 
+- Setting and entering the master password matches the rest of the client: the UAI mark, one
+  centred heading, a form that ticks each rule as you type, and a separate card for
+  continuing without encryption.
+- The Discord and donation windows come back every few days. They can no longer be
+  dismissed for good, never open while you are busy and never appear twice in a day.
 - A conversation set not to be saved no longer keeps large tool results in the workspace,
   and clearing or deleting a conversation removes the results kept for it. Results kept by
   subagents are no longer left behind.

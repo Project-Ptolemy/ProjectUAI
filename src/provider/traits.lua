@@ -28,6 +28,7 @@ return function(env)
 	--          interface can mark it rather than implying the client picked it.
 	local FIVE = { "low", "medium", "high", "xhigh", "max" }
 	local FOUR = { "low", "medium", "high", "max" }
+	local THREE = { "low", "high", "max" }
 	local SIX = { "none", "low", "medium", "high", "xhigh", "max" }
 
 	local TRAITS = {
@@ -46,6 +47,12 @@ return function(env)
 		["gemini-2.5-pro"] = { effort = { "low", "medium", "high" }, thinking = "gemini-budget", thinkingMax = 32768 },
 		["gemini-2.5-flash"] = { effort = { "low", "medium", "high" }, thinking = "gemini-budget", thinkingMax = 24576 },
 		["gemini-2.5-flash-image"] = {},
+		-- Aliases follow the newest model of their line.
+		["gemini-flash-latest"] = { sampling = false, effort = { "low", "medium", "high" }, thinking = "gemini-level", default = "medium" },
+		["gemini-flash-lite-latest"] = { sampling = false, effort = { "minimal", "low", "medium", "high" }, thinking = "gemini-level", default = "minimal" },
+		["gemini-pro-latest"] = { sampling = false, effort = { "low", "medium", "high" }, thinking = "gemini-level", default = "high" },
+		["gemini-3.5-flash"] = { sampling = false, effort = { "minimal", "low", "medium", "high" }, thinking = "gemini-level", default = "medium" },
+		["gemini-3.5-flash-lite"] = { sampling = false, effort = { "minimal", "low", "medium", "high" }, thinking = "gemini-level", default = "minimal" },
 		["gemini-3-pro"] = { effort = { "low", "high" }, thinking = "gemini-level", default = "high" },
 		["gemini-3-pro-image"] = {},
 		["gemini-3.1-pro"] = { effort = { "low", "medium", "high" }, thinking = "gemini-level", default = "high" },
@@ -53,8 +60,8 @@ return function(env)
 		["gemini-3.1-flash-lite"] = { effort = { "minimal", "low", "medium", "high" }, thinking = "gemini-level", default = "minimal" },
 		-- Google's native API reference explicitly retires sampling on 3.6 Flash
 		-- and newer Flash models. Unknown future families retain default handling.
-		["gemini-3.6-flash"] = { sampling = false, effort = { "low", "medium", "high" }, thinking = "gemini-level" },
-		["gemini-3.7-flash"] = { sampling = false, effort = { "low", "medium", "high" }, thinking = "gemini-level" },
+		["gemini-3.6-flash"] = { sampling = false, effort = { "minimal", "low", "medium", "high" }, thinking = "gemini-level", default = "medium" },
+		["gemini-3.7-flash"] = { sampling = false, effort = { "low", "medium", "high" }, thinking = "gemini-level", default = "medium" },
 		["gemini-3.8-flash"] = { sampling = false, effort = { "low", "medium", "high" }, thinking = "gemini-level", default = "medium" },
 		-- Gemini 4 shares input/thinking/output in one window. Its 64K streaming
 		-- ceiling does not raise Carbon/Argon's separate 32K non-streaming hop.
@@ -64,10 +71,21 @@ return function(env)
 			default = "medium", nonStreamingOutput = 32768, exact = true },
 		["gemini-4-hydrogen"] = { sampling = false, effort = { "low", "medium", "high", "xhigh" },
 			thinking = "gemini-level", default = "high", exact = true },
-		["gemini-4-neon"] = { effort = { "low", "medium", "high", "xhigh" },
+		["gemini-4-neon"] = { sampling = false, effort = { "low", "medium", "high", "xhigh" },
 			thinking = "gemini-level", default = "high", exact = true },
-		["gemini-helium"] = { effort = { "minimal", "low", "medium", "high", "xhigh" },
+		["gemini-helium"] = { sampling = false, effort = { "minimal", "low", "medium", "high", "xhigh" },
 			thinking = "gemini-level", default = "high", exact = true },
+		-- DeepSeek thinks by default and maps every other level onto these three.
+		["deepseek-flash"] = { effort = THREE, default = "high", exact = true },
+		["deepseek-v4-flash"] = { effort = THREE, default = "high", exact = true },
+		["deepseek-v4-pro"] = { effort = THREE, default = "high", exact = true },
+		-- Kimi K3 fixes its sampling values and refuses any other.
+		["kimi-k3"] = { sampling = false, effort = THREE, default = "max", exact = true },
+		["kimi-k3.1-pro"] = { sampling = false, effort = THREE, default = "max", exact = true },
+		["kimi-k3.1-pro-highspeed"] = { sampling = false, effort = THREE, default = "max", exact = true },
+		["kimi-k3.2-flash"] = { sampling = false, effort = FIVE, default = "max", exact = true },
+		["kimi-k2.7-code"] = { sampling = false },
+		["kimi-k2.6"] = { sampling = false },
 		["claude-fable-5-2"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true, exact = true },
 		["claude-mythos-5-2"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true, exact = true },
 		-- 5.6 models reject sampling, forced tool use and non-adaptive thinking; their API default is medium.

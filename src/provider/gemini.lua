@@ -11,8 +11,10 @@ return function(env)
 	local traits = env.require("provider/traits")
 	local sampling = env.require("provider/sampling")
 	local headers = env.require("net/headers")
+	local models = env.require("provider/gemini_models")
 	local M = {}
-	local FINISH = { STOP = "stop", MAX_TOKENS = "length", SAFETY = "content_filter",
+	-- CONTINUATION ends one hop of a long decode: more output was wanted, as with a cap.
+	local FINISH = { STOP = "stop", MAX_TOKENS = "length", CONTINUATION = "length", SAFETY = "content_filter",
 		RECITATION = "content_filter", BLOCKLIST = "content_filter", PROHIBITED_CONTENT = "content_filter",
 		SPII = "content_filter", IMAGE_SAFETY = "content_filter", IMAGE_PROHIBITED_CONTENT = "content_filter" }
 
@@ -128,9 +130,14 @@ return function(env)
 						parts[#parts + 1] = { functionCall = { name = fn.name, args = object(args or {}) or util.emptyObject() } }
 					end
 				end
+				-- Gemini 3 and later refuse a step whose first call has no signature. That
+				-- is every call from another model, provider or older saved conversation.
 				local index = 0
 				for _, part in ipairs(parts) do if part.functionCall then
 					index = index + 1
+					if index == 1 and not part.thoughtSignature and models.needsSignature(record.model) then
+						part.thoughtSignature = models.SKIP_SIGNATURE
+					end
 					local call = calls[index]
 					if call and call.id then pending[call.id] = { name = part.functionCall.name, id = part.functionCall.id } end
 				end end
@@ -145,6 +152,10 @@ return function(env)
 				for _, image in ipairs(message.images or {}) do addImage(parts, image.url, image.mediaType) end
 				append("user", parts, true)
 			end
+		end
+		-- A conversation has to open with a user turn.
+		if contents[1] and contents[1].role == "model" then
+			table.insert(contents, 1, { role = "user", parts = { { text = "Continue." } } })
 		end
 		return contents, system
 	end
@@ -177,11 +188,15 @@ return function(env)
 			body.toolConfig = { functionCallingConfig = settings }
 		end
 		local row = traits.of(record.model, record)
-		if row.reasoning or row.thinking == "gemini-level" or row.thinking == "gemini-budget" then
+		local current = models.current(record.model)
+		local style = row.thinking or current and "gemini-level" or nil
+		if row.reasoning or style == "gemini-level" or style == "gemini-budget" then
 			local thinking = { includeThoughts = config.get("ui.showReasoning", true) ~= false }
 			local effort = openai.effortFor(record, request)
-			if effort and row.thinking == "gemini-level" then thinking.thinkingLevel = effort:upper()
-			elseif effort and row.thinking == "gemini-budget" then
+			-- Gemini 4 requires an explicit level, so "provider default" sends the
+			-- documented default. HIGH exists on every model that takes a level.
+			if style == "gemini-level" then thinking.thinkingLevel = (effort or row.default or "high"):upper()
+			elseif effort and style == "gemini-budget" then
 				local budgets = { low = 1024, medium = 8192, high = row.thinkingMax or 24576 }
 				thinking.thinkingBudget = budgets[effort]
 			end
@@ -200,8 +215,13 @@ return function(env)
 		end
 		if ceiling and ceiling >= 1 and ceiling < math.huge then wanted = math.min(wanted, ceiling) end
 		body.generationConfig.maxOutputTokens = math.max(1, math.floor(wanted))
-		local id = modelId(record) or ""
-		sampling.apply(record, request, body.generationConfig, { defaultOmit = id:match("^gemini%-[34]") ~= nil })
+		-- A level and a token budget together are refused. A level already chosen in
+		-- raw parameters wins over the budget, and a budget over UAI's own level.
+		local thinking = body.generationConfig.thinkingConfig
+		if type(thinking) == "table" and thinking.thinkingBudget ~= nil and thinking.thinkingLevel ~= nil then
+			if current then thinking.thinkingBudget = nil else thinking.thinkingLevel = nil end
+		end
+		sampling.apply(record, request, body.generationConfig, { defaultOmit = current })
 		return body
 	end
 
@@ -312,7 +332,7 @@ return function(env)
 		local timeout = request.timeout or config.get("agent.requestTimeout", 86400)
 		local relayUnlimited = transport.unlimited(request)
 		local deadline = registry.inferenceDeadline(request, timeout, started, relayUnlimited)
-		local pool, key = registry.requestKeys(record), registry.nextKey(record)
+		local pool, key = registry.requestKeys(record), registry.nextKey(record, request)
 		local accounting = env.require("runtime/request_accounting").new(record, request)
 		local left = math.max(0, #pool - 1)
 		local function cancelled()
@@ -326,7 +346,7 @@ return function(env)
 			if cancelled() then return nil, "aborted" end
 			local outgoing = headers.merge(M.headers(record, key), registry.opencodeHeaders(record, request), record.headers,
 				{ Accept = wantStream and "text/event-stream" or "application/json" })
-			return http.send({ url = M.endpoint(record, wantStream), method = "POST", body = util.encode(body),
+			return http.send({ url = M.endpoint(record, wantStream), method = "POST", body = env.require("provider/prompt_cache").encode(body),
 				inference = inference,
 				requiresAccess = true,
 				onDispatch = function() accounting.dispatch(key, outgoing) end,
@@ -341,7 +361,7 @@ return function(env)
 		local response, err = fire()
 		while response and not response.ok and not response.terminal and not http.terminal(err) and left > 0 and (response.status == 429 or (response.status == 403 or response.status == 402)
 			and tostring(response.body):lower():find("resource_exhausted", 1, true)) and not cancelled() do
-			left = left - 1; registry.cooldownKey(record, key); key = registry.nextKey(record)
+			left = left - 1; registry.cooldownKey(record, key); key = registry.nextKey(record, request)
 			retry("Rate limited; trying the next configured key", response.status)
 			response, err = fire()
 		end

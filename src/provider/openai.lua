@@ -20,6 +20,7 @@ return function(env)
 	local headerMap = env.require("net/headers")
 	local toolCatalog = env.require("provider/tool_catalog")
 
+	local promptCache = env.require("provider/prompt_cache")
 	local M = {}
 
 	-- The executor's own transport wall, answered with a smaller ask. Some executors
@@ -70,8 +71,14 @@ return function(env)
 	-- payload. Reasoning models (DeepSeek-R1, Claude thinking, QwQ, etc.) require
 	-- previous assistant reasoning to be passed back on subsequent turns to
 	-- maintain thinking state.
-	function M.wireMessages(messages)
+	--
+	-- `record` names the route about to receive them. Signed state goes back only to
+	-- the route that issued it.
+	function M.wireMessages(messages, record)
 		local out = {}
+		local scope = record and registry.compatibilityKey(record)
+		local google = record and env.require("provider/model_info").provider(record) == "google"
+			and env.require("provider/gemini_models").needsSignature(record.model)
 		for _, message in ipairs(messages or {}) do
 			local entry = { role = message.role }
 			if message.role == "tool" then
@@ -83,10 +90,17 @@ return function(env)
 					-- verbatim, and content may legitimately be an empty string.
 					entry.content = message.content or ""
 					entry.tool_calls = {}
-					for _, call in ipairs(message.toolCalls) do
+					for index, call in ipairs(message.toolCalls) do
+						local extra = call.extraContent and scope and call.extraScope == scope and call.extraContent or nil
+						-- Google refuses the first call of a step without a signature. A call
+						-- another model made has none, so it gets the documented placeholder.
+						if google and index == 1 and not extra then
+							extra = { google = { thought_signature = env.require("provider/gemini_models").SKIP_SIGNATURE } }
+						end
 						entry.tool_calls[#entry.tool_calls + 1] = {
 							id = call.id,
 							type = "function",
+							extra_content = extra,
 							["function"] = {
 								name = call["function"] and call["function"].name or call.name,
 								arguments = call["function"] and call["function"].arguments or call.arguments or "{}",
@@ -99,7 +113,9 @@ return function(env)
 					entry.content = tostring(message.content or "")
 				end
 				local reasoning = message.reasoning_content or message.reasoning
-				if type(reasoning) == "string" and util.trim(reasoning) ~= "" then
+				if message.reasoningDetails and scope and message.reasoningScope == scope then
+					entry.reasoning_details = message.reasoningDetails
+				elseif type(reasoning) == "string" and util.trim(reasoning) ~= "" then
 					entry.reasoning_content = reasoning
 				end
 			else
@@ -231,7 +247,7 @@ return function(env)
 
 	function M.buildBody(record, request)
 		local body = {
-			messages = M.wireMessages(request.messages),
+			messages = M.wireMessages(request.messages, record),
 		}
 		if registry.isOpencodeZen(record) then
 			body.messages = env.require("provider/opencode_context").chat(body.messages)
@@ -305,6 +321,7 @@ return function(env)
 			M.limitTools(body, toolCeiling, registry.isOpencodeZen(record))
 		end
 		env.require("provider/sampling").apply(record, request, body)
+		promptCache.apply(record, request, body)
 		M.enforceOutputCeiling(record, body, request.outputCeiling)
 		if not body.stream then body.stream_options = nil end
 		return body
@@ -688,7 +705,14 @@ return function(env)
 	-- per-vendor allowlist that goes stale, a 400 whose text names a field is
 	-- repaired once and retried -- and the repair is remembered on the record so
 	-- the next turn does not pay for it again.
+	local function dropCacheHints(body)
+		if promptCache.strip(body) then return "dropped prompt cache hints", promptCache.repair end
+	end
 	local REPAIRS = {
+		{ match = promptCache.repair, apply = dropCacheHints },
+		{ match = "session_id", apply = dropCacheHints },
+		{ match = "cache_control", apply = dropCacheHints },
+		{ match = "auto_cache", apply = dropCacheHints },
 		{
 			match = "max_completion_tokens",
 			apply = function(body)
@@ -944,6 +968,9 @@ return function(env)
 		["revert_thinking_blocks"] = true,
 	}
 
+	local maxTokensRepair
+	for _, entry in ipairs(REPAIRS) do if entry.match == "max_tokens" then maxTokensRepair = entry end end
+
 	local function repair(body, message)
 		-- A context error often mentions max_tokens too. It needs shorter history,
 		-- not output-ceiling repairs that would learn the wrong limit.
@@ -966,7 +993,7 @@ return function(env)
 			return string.format("capped tools from %d to %d", before, #body.tools), "cap_tools"
 		end
 		if body.max_completion_tokens and not body.max_tokens and lowered:find("max_completion_tokens", 1, true) then
-			local note = REPAIRS[2].apply(body, message)
+			local note = maxTokensRepair.apply(body, message)
 			if note then return note, "max_tokens" end
 		end
 		for _, entry in ipairs(REPAIRS) do
@@ -1068,7 +1095,7 @@ return function(env)
 
 		local url = registry.endpoint(record, "/chat/completions")
 		local pool = registry.requestKeys(record)
-		local currentKey = registry.nextKey(record)
+		local currentKey = registry.nextKey(record, request)
 		local publicKey = currentKey == nil and public.defaultKey(record, body) or nil
 		currentKey = currentKey or publicKey
 		if public.credentials(record) and not currentKey then return nil, "The request body does not match a verified public Chat model." end
@@ -1097,6 +1124,7 @@ return function(env)
 			local accept = body.stream and "text/event-stream" or "application/json"
 			if registry.isOpencode(record) then accept = headerMap.get(record.headers, "Accept") or "*/*" end
 			return headerMap.merge(registry.authHeaders(record, currentKey, body), registry.opencodeHeaders(record, request),
+				promptCache.headers(record, request),
 				record.headers, { Accept = accept })
 		end
 
@@ -1155,7 +1183,7 @@ return function(env)
 				url = url,
 				method = "POST",
 				headers = headers,
-				body = util.encode(payload),
+				body = promptCache.encode(payload),
 				identity = registry.identityFor(record),
 				identityRequired = registry.requiresClaude(record),
 				attempts = attemptsAllowed,
@@ -1186,7 +1214,7 @@ return function(env)
 				rotationsLeft = rotationsLeft - 1
 				local benched = currentKey or pool[1]
 				registry.cooldownKey(record, benched)
-				currentKey = registry.nextKey(record)
+				currentKey = registry.nextKey(record, request)
 				headers = rebuildHeaders()
 				local label = "rate limited, rotating to key #" .. currentKeyIndex
 				log.info("provider", record.label .. ": " .. label)
@@ -1331,6 +1359,10 @@ return function(env)
 			parsed = sse.fromResponse(decoded)
 		end
 
+		if parsed.reasoningDetails then parsed.reasoningScope = requestScope end
+		for _, call in ipairs(parsed.toolCalls or {}) do
+			if call.extraContent then call.extraScope = requestScope end
+		end
 		accounting.attach(parsed)
 		if parsed.streamError then
 			registry.markFail(record, parsed.streamError)

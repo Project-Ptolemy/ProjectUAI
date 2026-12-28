@@ -46,7 +46,11 @@ end
 for _, protocol in ipairs({ "openai", "anthropic", "responses", "gemini" }) do
 	case(protocol .. " credits the actual rotated keys and normalized tokens once", function()
 		local f = fixture(protocol)
-		local first = assert(f.complete()); assert(f.complete())
+		local first = assert(f.complete())
+		-- A conversation keeps its key for the prompt cache until that key is limited.
+		local registry = f.env.require("provider/registry")
+		registry.cooldownKey(f.record, registry.requestKeys(f.record)[1])
+		assert(f.complete())
 		for index = 1, 2 do
 			local row = f.stats.keyUsage(f.record, index)
 			check("one dispatch and its usage belong to key " .. index, row.requests == 1 and row.tokensIn == 11 and row.tokensOut == 7 and not row.estimated)
@@ -211,6 +215,8 @@ case("socket setup failure counts only HTTP fallback and socket Send counts once
 	f.record.wsUrl = "wss://usage.fixture/stream"
 	assert(f.complete({ stream = true }))
 	check("failed socket setup creates no extra request", f.stats.conversationUsage(f.session).requests == 1 and f.h.http.requestCount == 1)
+	-- The conversation stays on its first key across both routes.
+	local before = f.stats.keyUsage(f.record, 1).tokensIn
 	local signal = require("instance").newSignal
 	caps.fn.websocket = function()
 		local socket = { OnMessage = signal("usage message"), OnClose = signal("usage close") }
@@ -223,7 +229,7 @@ case("socket setup failure counts only HTTP fallback and socket Send counts once
 	end
 	assert(f.complete({ stream = true }))
 	check("socket Send contributes exactly one request and its own tokens", f.stats.conversationUsage(f.session).requests == 2
-		and f.stats.keyUsage(f.record, 2).requests == 1 and f.stats.keyUsage(f.record, 2).tokensIn == 5 and f.h.http.requestCount == 1)
+		and f.stats.keyUsage(f.record, 1).requests == 2 and f.stats.keyUsage(f.record, 1).tokensIn == before + 5 and f.h.http.requestCount == 1)
 	f.healthy(); f.close()
 end)
 

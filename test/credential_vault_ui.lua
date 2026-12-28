@@ -370,8 +370,13 @@ case("required setup cannot be dismissed and cancelling derivation keeps the gat
 	check("keyboard and gamepad dismissal leave setup open", not modal.closed)
 	f.h.click(modal.scrim); f.h.settle(0.3)
 	check("the scrim has no outside-dismiss controls", not modal.closed and f.h.byName("Dismiss", modal.scrim) == nil)
-	click(f, "VaultCancel")
-	check("idle cancellation explains the explicit storage choice", not modal.closed and f.h.byName("VaultOperationStatus").Text:find("explicitly continue without encryption", 1, true))
+	check("a required prompt offers Exit and no Cancel that could not cancel anything", f.h.byName("VaultCancel") == nil and f.h.byName("VaultExit") ~= nil)
+	check("the first run opens with the mark instead of a title bar", f.h.byName("VaultBrand", modal.card) ~= nil
+		and f.h.byName("Header", modal.card).Visible == false)
+	local function ticked(name) return f.h.byName(name .. "Text").TextColor3 == f.env.require("ui/theme").color.success end
+	enter(f, "short"); check("a short password meets neither rule", not ticked("VaultRuleLength") and not ticked("VaultRuleMatch"))
+	enter(f, f.password, "different"); check("the length rule ticks while typing", ticked("VaultRuleLength") and not ticked("VaultRuleMatch"))
+	enter(f, f.password); check("both rules tick once the passwords match", ticked("VaultRuleLength") and ticked("VaultRuleMatch"))
 	enter(f, f.password)
 	local box = field(f)
 	click(f, "VaultSubmit", 0.05)
@@ -458,7 +463,7 @@ case("Privacy explains encryption and opens the explicit storage choice", functi
 	f.env.require("ui/settingspanes").render("privacy", f.host); f.h.settle(0.3)
 	check("setup preserves keys while awaiting an explicit storage choice", f.h.byName("CredentialStorageStatus").Text:find("carry over", 1, true)
 		and f.h.byName("RememberCredentialsSwitch") == nil and #f.calls == 0)
-	click(f, "ManageCredentialVault"); click(f, "VaultCancel")
+	click(f, "ManageCredentialVault"); f.h.press("Escape"); f.h.settle(0.3)
 	check("cancelling setup leaves the previous credentials intact", not f.vault.enabled and f.config.get("security.rememberCredentials") == true)
 	enter(f, f.password); click(f, "VaultSubmit")
 	check("setup refreshes Privacy with encrypted unlocked status", f.h.byName("CredentialVaultStatus").Text:find("Unlocked", 1, true))
@@ -571,7 +576,7 @@ case("locking closes credential drafts and offers unlock instead of editing empt
 	editor.editor(record); f.h.settle(0.3)
 	check("locked provider editing opens the unlock dialog", f.h.byName("VaultHeading").Text == "Unlock saved credentials"
 		and f.h.byName("SaveProvider") == nil)
-	click(f, "VaultCancel")
+	f.h.press("Escape"); f.h.settle(0.3)
 	local before = f.util.encode(f.config.data.providers)
 	check("locked provider saves and removals fail without touching records", registry.save(f.util.deepCopy(record)) == false
 		and registry.remove(record.id) == false and before == f.util.encode(f.config.data.providers))
@@ -600,7 +605,7 @@ case("cold vault boot gates every UI entry point and allows explicit Exit", func
 		check("every startup mounts its mandatory password prompt", handle.uiMounted and find("CredentialVault") ~= nil)
 		check("the mounted client asks for the existing master password", assert(find("VaultHeading")).Text == "Unlock saved credentials"
 			and not handle.app.window.visible and not handle.app.launcher.Visible)
-		h.click(assert(find("VaultCancel"))); h.press("Escape"); h.press("ButtonB"); h.settle(0.3)
+		h.press("Escape"); h.press("ButtonB"); h.settle(0.3)
 		handle.show(); handle.toggle(); handle.app.showSettingsDialog("privacy"); handle.app.showAppMenu(handle.app.launcher)
 		handle.env.require("ui/quickchat").show(); handle.app.window.show(); h.settle(0.3)
 		check("all UI entry points keep the password gate", find("CredentialVault") ~= nil and not handle.app.window.visible
@@ -698,7 +703,7 @@ case("required Exit reports storage refusal and cancellation remains available",
 	enter(f, f.password); click(f, "VaultSubmit", 0.05); click(f, "VaultExit", 0.01)
 	check("refused Exit shows the storage reason and retains the gate", exits == 1 and not modal.closed
 		and f.h.textOf():find("Fixture storage is still saving.", 1, true) ~= nil)
-	click(f, "VaultCancel"); click(f, "VaultExit")
+	click(f, "VaultCancel"); click(f, "VaultExit") -- the pending derivation still has its own Cancel
 	check("Exit works without executor globals after cancellation", exits == 2 and modal.closed and not f.vault.enabled)
 	finish(f)
 end)

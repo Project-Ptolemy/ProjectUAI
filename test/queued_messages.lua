@@ -5,8 +5,11 @@ local suite = F.suite("Queued agent messages")
 local case, check = suite.case, suite.check
 local function has(text, part) return tostring(text):find(part, 1, true) ~= nil end
 local function answer(text, calls) return { content = text or "Done", reasoning = "", toolCalls = calls or {}, finish = "stop" } end
+-- The user's own words, without the client state block that follows the newest ones.
 local function users(messages)
-	local out = {}; for _, row in ipairs(messages) do if row.role == "user" then out[#out + 1] = row.content end end
+	local out = {}; for _, row in ipairs(messages) do
+		if row.role == "user" then out[#out + 1] = (tostring(row.content):gsub("\n\n<uai_context>.*</uai_context>$", "")) end
+	end
 	return out
 end
 local function fixture(options)

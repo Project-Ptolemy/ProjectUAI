@@ -203,6 +203,7 @@ return function(env)
 			model = nil,
 			id = nil,
 			usage = nil,
+			details = {},
 			chunks = 0,
 			bytes = 0,
 			streamError = nil,
@@ -294,6 +295,25 @@ return function(env)
 				end
 			end
 
+			-- OpenRouter's structured reasoning, including encrypted blocks some models
+			-- require back. Fragments of one block share its index and type.
+			if type(part.reasoning_details) == "table" then
+				for _, detail in ipairs(part.reasoning_details) do
+					if type(detail) == "table" then
+						local last = self.details[#self.details]
+						if last and last.type == detail.type and last.index == detail.index
+							and (detail.index ~= nil or detail.type ~= "reasoning.encrypted" and type(last.signature) ~= "string")
+							and (detail.id == nil or last.id == nil or last.id == detail.id) then
+							for key, value in pairs(detail) do
+								if (key == "text" or key == "summary" or key == "data") and type(value) == "string" and type(last[key]) == "string" then
+									last[key] = last[key] .. value
+								else last[key] = value end
+							end
+						elseif #self.details < 4096 then self.details[#self.details + 1] = util.copy(detail) end
+					end
+				end
+			end
+
 			if collectCalls and type(part.tool_calls) == "table" then
 				for position, call in ipairs(part.tool_calls) do
 					-- Streamed fragments carry index; a whole message does not, so its
@@ -304,6 +324,8 @@ return function(env)
 					local slot = slotFor(index, call)
 					if call.id and (type(call.id) ~= "string" or #call.id > 256) then error("tool call ID is invalid", 0) end
 					if call.id and call.id ~= "" then slot.id = call.id end
+					-- Opaque provider state, such as Gemini's thought signature.
+					if type(call.extra_content) == "table" and next(call.extra_content) ~= nil then slot.extra = call.extra_content end
 					local fn = call["function"]
 					if type(fn) == "table" then
 						if fn.name and (type(fn.name) ~= "string" or #fn.name > 256) then error("tool name is invalid", 0) end
@@ -360,6 +382,7 @@ return function(env)
 							name = slot.name,
 							arguments = table.concat(slot.args),
 						},
+						extraContent = slot.extra,
 					}
 				end
 			end
@@ -367,6 +390,7 @@ return function(env)
 				role = "assistant",
 				content = table.concat(self.content),
 				reasoning = table.concat(self.reasoning),
+				reasoningDetails = #self.details > 0 and self.details or nil,
 				toolCalls = calls,
 				finish = self.finish,
 				model = self.model,

@@ -20,13 +20,29 @@ return function(env)
 	local ENTRIES = {
 		{
 			version = "4.3.5",
-			revision = "2026-12-28-redesign",
+			revision = "2026-12-28-caching",
 			date = "December 27, 2026",
 			title = "One version, one design",
 			highlights = "Gives the Roblox client a new look, fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, lets you edit, retry and branch any message, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
 			sections = {
 				{ category = "improved", label = "Using UAI Relay on Android?", items = {
 					"Reinstall it once to get this version: uninstall the old UAI Relay, install UAI-Relay-4.3.5.apk from the 4.3.5 GitHub release, then pair again. The new app is signed with a new key, so the old one cannot update itself.",
+				} },
+				{ category = "improved", label = "Cheaper long conversations", items = {
+					"Each step now repeats the one before it exactly, so providers bill far more of a conversation at their cached rate. Todos, memory and the time used to sit at the start and made DeepSeek and others charge full price again whenever one changed.",
+					"UAI sends the caching option each provider documents, including OpenAI, OpenRouter, xAI, Mistral, Moonshot and Claude on other gateways. With several API keys, a conversation stays on one key, because each account has its own cache.",
+				} },
+				{ category = "added", label = "Providers and models", items = {
+					"29 more providers in the library, including MiniMax, Xiaomi MiMo, Meta, Poe, DigitalOcean, Vultr, Synthetic, Morph, Helicone and mainland hosts for Moonshot, Zhipu and DashScope. Three that closed are no longer offered.",
+					"Model limits and prices are from December 28. DeepSeek costs are now estimated by peak and off-peak hours, and Gemini Flash changes to its new price on January 1.",
+				} },
+				{ category = "fixed", label = "Gemini", items = {
+					"Gemini 3 and 4 models work again. They now always get the thinking level they require, and tool calls made by another model or in an older chat no longer end the conversation with an error.",
+					"The Gemini model list shows only models that can chat.",
+				} },
+				{ category = "improved", label = "First start", items = {
+					"Setting a master password looks like the rest of UAI, ticks each rule as you type, and keeps continuing without encryption in its own card.",
+					"The Discord and donation windows come back every few days instead of being dismissed for good. They never open while you are busy, and never two on the same day.",
 				} },
 				{ category = "improved", label = "A new look", items = {
 					"The page is a card on a darker window, and coral marks the main action.",

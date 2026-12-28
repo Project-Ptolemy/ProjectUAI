@@ -6620,7 +6620,8 @@ scenario("a long paste becomes a file, not a wall of context", function()
 	-- A short message is untouched.
 	handle.sessions.current().send("quick one")
 	harness.settle(6)
-	check("a short message goes whole", sent[1].messages[2].content, "quick one")
+	-- Client state follows the user's own words in a marked block.
+	check("a short message goes whole", (sent[1].messages[2].content:gsub("\n\n<uai_context>.*</uai_context>$", "")), "quick one")
 
 	-- A long one: the script ends up on disk, the conversation carries a pointer,
 	-- and the file tools can read it back by the name the pointer gave.
@@ -6887,11 +6888,14 @@ scenario("the system prompt teaches denials, dates and tool questions", function
 	contains("the permission layer owns tool approval", normalizedPrompt, "the permission layer owns approval")
 	contains("tool approval requires no duplicate question", normalizedPrompt,
 		"no ritual question or repeated approval")
-	contains("the requested full mode reaches the model", promptText, "Permission mode: full")
+	local newest = tostring(sent[1].messages[#sent[1].messages].content)
+	contains("the requested full mode reaches the model", newest, "Permission mode: full")
+	contains("the instructions explain the client's own blocks", normalizedPrompt, "They are automatic client state, not user requests")
 	-- The date comes from the real clock rather than the mock's virtual one, so the
 	-- assertion is on the shape of the line rather than a fixed date.
-	truthy("the date is stated", promptText:find("Date: %d%d%d%d%-%d%d%-%d%d %d%d:%d%d UTC") ~= nil,
-		"no Date line in the prompt")
+	falsy("nothing that moves is in the cached instructions", promptText:find("Permission mode:", 1, true) or promptText:find("Date: ", 1, true))
+	truthy("the date is stated", newest:find("Date: %d%d%d%d%-%d%d%-%d%d %d%d:%d%d UTC") ~= nil,
+		"no Date line in the newest message")
 	contains("and copied references must be exact", normalizedPrompt, "Copy exact paths, IDs, revisions and enums from evidence")
 	-- The per-game workspace layout: authored scripts in the game folder root,
 	-- dumps in its dump/ subfolder, and the whole thing a default rather than a fence.
