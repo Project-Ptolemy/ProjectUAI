@@ -471,7 +471,7 @@ return function(env)
 					query = { type = "string", description = "Literal text to find; required for search." },
 					segment_id = { type = "string", description = "Archive segment id from list or search, such as c2; required for read." },
 					offset = { type = "integer", minimum = 1, description = "UTF-8 byte offset for read; begin at 1 and follow nextOffset." },
-					limit = { type = "integer", minimum = 200, maximum = 6000, description = "Maximum bytes for read." },
+					limit = { type = "integer", minimum = 200, maximum = 6000, description = "Maximum bytes for read. Search returns up to 12 matches." },
 				},
 				required = { "action" },
 			},
@@ -495,15 +495,17 @@ return function(env)
 				elseif args.action == "search" then
 					local needle = util.trim(tostring(args.query or "")):lower()
 					if needle == "" then return H.fail("query is required for search") end
-					local limit = util.clamp(tonumber(args.limit) or 5, 1, 12)
+					-- `limit` counts bytes and belongs to read.
+					local limit, more = 12, false
 					local codeText = env.require("runtime/code_text")
 					local matches, lines = {}, {}
 					for _, segment in ipairs(archive) do
-						if #matches >= limit then break end
+						if more then break end
 						local from, lowered = 1, segment.text:lower()
-						while #matches < limit do
+						while true do
 							local at = lowered:find(needle, from, true)
 							if not at then break end
+							if #matches >= limit then more = true; break end
 							local start = codeText.clamp(segment.text, math.max(at - 60, 1))
 							local snippet = util.ellipsis(segment.text:sub(start), 320)
 							matches[#matches + 1] = { segment = segment.id, offset = at, text = snippet }
@@ -513,7 +515,8 @@ return function(env)
 					end
 					local text = #matches == 0 and ("No archived text matches '" .. tostring(args.query) .. "'.")
 						or string.format("%d archived match%s:\n%s", #matches, #matches == 1 and "" or "es", table.concat(lines, "\n"))
-					return { text = text, data = { matches = matches, count = #matches } }
+					if more then text = text .. "\nMore matches exist. Search for a longer phrase, or read a segment." end
+					return { text = text, data = { matches = matches, count = #matches, more = more } }
 				elseif args.action == "read" then
 					local id = util.trim(tostring(args.segment_id or ""))
 					if id == "" then return H.fail("segment_id is required for read; list the archive first") end

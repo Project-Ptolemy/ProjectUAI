@@ -177,6 +177,11 @@ APK and pair again. Later versions update themselves as before.
   in your other conversations.
 - Long replies take less work to draw while they arrive, and text with long runs of spaces,
   digits or brackets no longer freezes the client.
+- Logging a long token, hash or encoded value no longer freezes the client, and neither does
+  a reply with many unfinished links. Secrets are hidden in logs exactly as before.
+- Reading a web page with many unclosed tags no longer hangs the client.
+- When the agent searches its archived context, it now gets up to 12 matches and is told
+  when there are more.
 - Pausing, resuming, enabling or disabling Gravity for this session only no longer saves it.
 - Network capture uses the capture ID it accepts: stopping or clearing refuses when another
   capture has started since, and an export can be limited to one capture.

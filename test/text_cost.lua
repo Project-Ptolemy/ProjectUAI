@@ -27,8 +27,10 @@ case("awkward runs stay linear", function()
 	local function json(text) return markdown.highlight(text, "json") end
 	local cases = {
 		{ "trim", util.trim, " " }, { "inline brackets", markdown.inline, "[" }, { "plain brackets", markdown.plain, "[" },
+		{ "unfinished links", markdown.inline, "[a](" }, { "plain links", markdown.plain, "[a](" },
 		{ "plain spaces", markdown.plain, " " }, { "Luau digits", lua, "0" }, { "JSON digits", json, "7" },
 		{ "error spaces", support.plain, " " }, { "advice spaces", support.sentence, " " },
+		{ "log words", e.require("runtime/log").redact, "a_" }, { "log hex", e.require("runtime/log").redact, "0f" },
 		{ "reply lines", replies.parse, "\n" }, { "reply sentences", replies.parse, "! " },
 	}
 	local function cost(fn, unit, size)
@@ -41,6 +43,29 @@ case("awkward runs stay linear", function()
 		local small, large = cost(entry[2], entry[3], 3500), cost(entry[2], entry[3], 28000)
 		check(entry[1] .. string.format(" (%.2f ms, %.2f ms)", small * 1000, large * 1000), large < math.max(small, 0.001) * 30)
 	end
+	f.close()
+end)
+
+case("broken web pages stay linear", function()
+	local f = F.new(); local e = f.env
+	local body, read = nil, nil
+	e.require("net/http").send = function()
+		return { ok = true, status = 200, body = body, headers = { ["content-type"] = "text/html" } }
+	end
+	for _, tool in ipairs(e.require("tools/web")) do if tool.name == "web_read" then read = tool end end
+	local function page(html) body = html; return read.run({ url = "https://a.example" }, {}) end
+	for _, unit in ipairs({ "<a ", "<br ", "<!--", "<script>", "<style>", "<pre>", "<svg>", "<title>" }) do
+		local function cost(size)
+			local html, best = "<html>" .. unit:rep(math.floor(size / #unit)), math.huge
+			for _ = 1, 3 do local began = os.clock(); page(html); best = math.min(best, os.clock() - began) end
+			return best
+		end
+		local small, large = cost(10000), cost(80000)
+		check("unclosed " .. unit .. string.format(" (%.2f ms, %.2f ms)", small * 1000, large * 1000), large < math.max(small, 0.001) * 30)
+	end
+	local result = page("<title>First</title><SCRIPT>no()</script ><!-- no --><p>One<br/>two</p><pre a=1>x\n  y</pre><b>end</b>")
+	check("a proper page reads as before", result.data.title == "First" and result.text:find("One\ntwo", 1, true)
+		and result.text:find("x\n  y", 1, true) and result.text:find("end", 1, true) and not result.text:find("no", 1, true))
 	f.close()
 end)
 

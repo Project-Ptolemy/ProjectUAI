@@ -56,6 +56,14 @@ return function(env)
 		return #open == 0
 	end
 
+	-- A label stops at the next bracket, and nothing after the last ")" can be a link, so
+	-- unfinished ones are not each searched to the end of the text.
+	local function links(text, bang, replace)
+		local last = text:match("^.*()%)")
+		if not last then return text end
+		return (text:sub(1, last):gsub(bang .. "%[([^%[%]]+)%]%(([^%s%)]*)%)", replace)) .. text:sub(last + 1)
+	end
+
 	-- Inline spans, applied to already-escaped text. Order matters: the two-marker
 	-- forms are consumed before the one-marker forms, or **bold** turns into an
 	-- italic asterisk.
@@ -140,8 +148,7 @@ return function(env)
 
 		-- Links render as their label plus the target, because nothing in a Roblox
 		-- text label can be clicked. A link labelled with its own address shows it once.
-		-- A label stops at the next bracket, so a run of "[" is not searched from each one.
-		out = out:gsub("!?%[([^%[%]]+)%]%(([^%s%)]*)%)", function(label, href)
+		out = links(out, "!?", function(label, href)
 			if label == href then return "<b>" .. label .. "</b>" end
 			return string.format("<b>%s</b> <font color=\"%s\">%s</font>", label, "#" .. theme.color.textTertiary:ToHex(), href)
 		end)
@@ -505,8 +512,7 @@ return function(env)
 			:gsub("\n#+%s*", "\n")
 			:gsub("^>%s?", "")
 			:gsub("\n>%s?", "\n")
-			:gsub("%[([^%[%]]+)%]%([^%s%)]*%)", "%1")
-		out = out:gsub("%f[ \t][ \t]+\n", "\n"):gsub("\n\n\n+", "\n\n")
+		out = links(out, "", "%1"):gsub("%f[ \t][ \t]+\n", "\n"):gsub("\n\n\n+", "\n\n")
 		return util.trim(out)
 	end
 
