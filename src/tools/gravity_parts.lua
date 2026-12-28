@@ -178,7 +178,10 @@ return function(env)
 				opts.target = position(args.position)
 				if not opts.target then return nil, "invalid part target position" end
 			end
-			affected = x6.pc_assign(args.mode == "normal" and nil or args.mode, opts)
+			-- Gravity clears an override when the mode is nil; it has no "normal" mode.
+			local mode = args.mode
+			if mode == "normal" then mode = nil end
+			affected = x6.pc_assign(mode, opts)
 		elseif action == "move" then
 			if (args.position ~= nil) == (args.offset ~= nil) then return nil, "provide a destination for the group's center or a relative offset" end
 			local move = position(args.position or args.offset)

@@ -113,16 +113,7 @@ return function(env)
 	-- `agent.forceReasoning` / `agent.forceContext` are those two claims, keyed by
 	-- the lowercased model id. A forced context also feeds what the sliders clamp
 	-- against, which is what makes a 1M setting real rather than decorative.
-	local function forced(model)
-		local id = tostring(model or ""):lower()
-		if id == "" then return nil end
-		local reasoning = config.get("agent.forceReasoning", {}) or {}
-		local contexts = config.get("agent.forceContext", {}) or {}
-		return {
-			thinking = reasoning[id] == true and "adaptive" or nil,
-			context = tonumber(contexts[id]) or nil,
-		}
-	end
+	-- M.thinkingStyle and M.contextWindow read them.
 
 	function M.of(model, record)
 		local id = tostring(model or ""):lower()

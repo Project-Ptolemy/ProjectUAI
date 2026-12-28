@@ -431,6 +431,9 @@ return function(env)
 				if job.state == "running" then feedPreview(job.preview) end
 				if ended() then cancel(); pending[id] = nil; return nil, "aborted" end
 				if job.state == "completed" then
+					if type(job.status) ~= "number" then
+						return failure("The local relay finished without the provider's status; inference was not resubmitted.")
+					end
 					pending[id] = nil
 					return { status = job.status, headers = job.headers or {}, body = job.body or "", via = via, inferenceId = id }
 				elseif job.state ~= "running" then

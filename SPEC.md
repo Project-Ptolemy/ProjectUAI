@@ -903,7 +903,18 @@ so the settings do not reserve a permanent block above the model list.
 
 Main and subagent prompts place standing rules before changing environment facts,
 keeping a stable prefix eligible for provider caching without guaranteeing cache
-support. Shared rules favor direct action, relevant skill reads and focused checks.
+support. The date and player count are read once per turn, so a step resends the
+exact text before it; permission mode, goals, todos and tools still apply at once.
+Requests to Anthropic's documented endpoint that carry tools mark the last tool, the
+system prompt and the conversation end with `cache_control`; compatible gateways
+receive the plain request. A raw `cache_control` parameter replaces these markers and
+`false` removes them. Models that tie reasoning to the text before it are asked to
+drop stale thinking blocks (`thinking.block_binding`) because compaction and a new
+turn change that text on purpose.
+Replayed Messages turns keep their block order and the tool input text the model
+wrote. Signatures return only to Anthropic, or to the same endpoint and model
+elsewhere. A 400 that names an unverifiable signature is retried once without earlier
+reasoning, and those messages stay without it. Shared rules favor direct action, relevant skill reads and focused checks.
 Ponytail guidance requires the smallest complete change, affected-caller inspection,
 existing shared components, retained validation/cleanup and the project's manual
 review/build/output-inspection/verification order. The adaptation and MIT notice

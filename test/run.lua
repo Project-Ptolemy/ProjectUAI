@@ -2645,7 +2645,8 @@ scenario("the Anthropic Messages API is spoken natively", function()
 
 	local first = json.decode(requests[1].body)
 	truthy("the system prompt is hoisted to a top-level field",
-		type(first.system) == "string" and #first.system > 0)
+		type(first.system) == "table" and first.system[1].type == "text" and #first.system[1].text > 0
+			and first.system[1].cache_control.type == "ephemeral")
 	check("so no message carries the system role", (function()
 		for _, message in ipairs(first.messages or {}) do
 			if message.role == "system" then return "found one" end

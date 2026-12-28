@@ -348,6 +348,10 @@ return function(env)
 
 		local lastSignature, streak = "", 0
 		local finalText = nil
+		-- Facts that change by themselves, read once per prompt. A clock ticking inside
+		-- the system prompt gave every step a new prefix, which defeats provider prompt
+		-- caching and invalidates signed reasoning bound to the text before it.
+		local snapshot = {}
 		local turn = 0
 
 		while unlimited or turn < maxTurns do
@@ -390,7 +394,7 @@ return function(env)
 			local function requestFor(candidate)
 				local model, provider = candidate and candidate.model, candidate and candidate.label
 				if systemText == nil or candidate ~= promptRecord or model ~= promptModel or provider ~= promptProvider then
-					local options = { tools = definitions, model = model, provider = provider, session = session, profile = profile }
+					local options = { tools = definitions, model = model, provider = provider, session = session, profile = profile, snapshot = snapshot }
 					options.opencodeCompatibility = candidate and candidate.api ~= "anthropic" and providers.isOpencodeZen(candidate) or false
 					if type(session.systemPrompt) == "function" then
 						systemText = session.systemPrompt(options)
@@ -524,11 +528,18 @@ return function(env)
 				end
 
 				if streak >= repeatLimit then
-					for _, call in ipairs(result.toolCalls) do
+					for index, call in ipairs(result.toolCalls) do
 						local name = (call["function"] or {}).name or "tool"
-						ctx.pushToolResult(call.id, name,
-							"This exact call has already been made " .. tostring(streak) ..
-							" times with the same arguments. It will not be run again. Change the approach, or answer with what you already know.")
+						local refusal = "This exact call has already been made " .. tostring(streak) ..
+							" times with the same arguments. It will not be run again. Change the approach, or answer with what you already know."
+						-- Shown like any other refused call; without it the step looked empty.
+						local shown = (executionCalls[index] or call)["function"] or {}
+						local tool = registry.get(shown.name)
+						session.emit("tool:call", { id = call.id, name = shown.name or name, group = tool and tool.group or nil,
+							risk = tool and tool.risk or "read", arguments = shown.arguments })
+						session.emit("tool:error", { id = call.id, name = shown.name or name, ok = false,
+							error = "repeated call", ms = 0, text = refusal })
+						ctx.pushToolResult(call.id, name, refusal)
 					end
 					session.emit("status", { text = "Breaking a repeat loop" })
 					log.warn("loop", "repeat limit hit on " .. util.ellipsis(signature, 120))

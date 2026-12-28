@@ -471,7 +471,7 @@ return function(env)
 			startedAt = startedAt,
 			ownerSessionId = ctx and ctx.session and ctx.session.id or options.ownerSessionId,
 			filters = normaliseFilters(options),
-			expiresAt = options.persistent == true and nil or (startedAt + duration * 1000),
+			expiresAt = options.persistent ~= true and (startedAt + duration * 1000) or nil,
 		}
 		M.status, M.reason = "starting", nil
 		coverage = targets

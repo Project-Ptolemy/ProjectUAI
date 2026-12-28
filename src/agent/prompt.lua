@@ -277,7 +277,9 @@ Background chat:
 		return parts, names
 	end
 
-	local function environmentBlock(names)
+	-- `snapshot` belongs to one turn: what moves on its own is read once and reused.
+	local function environmentBlock(names, snapshot)
+		snapshot = snapshot or {}
 		local workspace = env.require("runtime/workspace").describe()
 		local lines = {
 			"Place: " .. workspace.displayName .. " (PlaceId " .. tostring(workspace.placeId) .. ")",
@@ -292,8 +294,11 @@ Background chat:
 		lines[#lines + 1] = "Local player: " .. playerName
 		lines[#lines + 1] = "Host: " .. caps.summary()
 		lines[#lines + 1] = env.require("runtime/host_check").describe()
-		local okPlayers, players = pcall(function() return env.players:GetPlayers() end)
-		lines[#lines + 1] = "Players in server: " .. (okPlayers and type(players) == "table" and tostring(#players) or "unknown")
+		if not snapshot.players then
+			local okPlayers, players = pcall(function() return env.players:GetPlayers() end)
+			snapshot.players = okPlayers and type(players) == "table" and tostring(#players) or "unknown"
+		end
+		lines[#lines + 1] = "Players in server: " .. snapshot.players
 		local iy = env.require("runtime/iy")
 		if iy.isLoaded() then lines[#lines + 1] = "Infinite Yield: loaded; optional native integration." end
 		if env.require("runtime/gravity").current() then
@@ -303,14 +308,15 @@ Background chat:
 			local index = env.require("runtime/skills").indexBlock()
 			if index then lines[#lines + 1] = "Skills available (enabled inventory; read relevant bodies):\n" .. index end
 		end
-		lines[#lines + 1] = "Date: " .. os.date("!%Y-%m-%d %H:%M UTC")
+		snapshot.date = snapshot.date or os.date("!%Y-%m-%d %H:%M UTC")
+		lines[#lines + 1] = "Date: " .. snapshot.date
 		local live = env.require("agent/context").workspaceSummary()
 		if live then lines[#lines + 1] = "Live workspace references (read details with tools): " .. live end
 		return table.concat(lines, "\n")
 	end
 
 	local function appendContext(parts, opts, names)
-		parts[#parts + 1] = "Environment:\n" .. environmentBlock(names)
+		parts[#parts + 1] = "Environment:\n" .. environmentBlock(names, opts.snapshot)
 		if opts.model and util.trim(opts.model) ~= "" then
 			parts[#parts + 1] = "You are running on model " .. tostring(opts.model)
 				.. (opts.provider and (" via " .. tostring(opts.provider)) or "") .. "."

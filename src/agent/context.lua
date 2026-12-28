@@ -224,6 +224,7 @@ return function(env)
 				-- see ctx.serialise -- so a reloaded conversation falls back to the
 				-- reconstructed form, which the API accepts.
 				raw = result.raw,
+				rawScope = result.rawScope,
 				geminiParts = result.geminiParts and util.deepCopy(result.geminiParts),
 				geminiScope = result.geminiScope,
 				responsesItems = result.responsesItems and util.deepCopy(result.responsesItems),

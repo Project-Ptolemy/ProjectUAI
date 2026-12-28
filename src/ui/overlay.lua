@@ -969,10 +969,10 @@ return function(env)
 			multiline = props.multiline == true,
 			height = props.multiline and (props.height or theme.size.promptTextarea) or nil,
 			layoutOrder = 1,
-			onSubmit = props.multiline and nil or function(text)
+			onSubmit = not props.multiline and function(text)
 				modal.close()
 				if props.onConfirm then pcall(props.onConfirm, util.trim(text)) end
-			end,
+			end or nil,
 		})
 		clock.delay(theme.duration("fast"), function()
 			if modal.closed then return end

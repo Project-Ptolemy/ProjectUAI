@@ -286,21 +286,27 @@ return function(env)
 	-- report nobody is left to collect is exactly the failure the budget and the
 	-- timeout were tied together to prevent.
 	--
+	-- `patient` is a background worker of a conversation: no tool call is timing it and
+	-- its parent holds no slot, so it waits until one is free or it is stopped, on its
+	-- whole budget. A nested parent does hold a slot, so its children keep the ceiling;
+	-- otherwise parents could fill every slot while waiting for children that need one.
+	--
 	-- Returns the budget to run on, `nil` when there is no budget to run against, or
-	-- `false` when the turn was stopped while queued. An unlimited child has nothing to
-	-- subtract from, so its wait is capped by the ceiling alone.
+	-- `false` with "stopped" or "full" when no slot was taken.
 	local QUEUE_CEILING = 45
 
-	local function waitForSlot(budget, aborted)
+	local function waitForSlot(budget, aborted, patient)
 		local ceiling = budget and math.min(QUEUE_CEILING, budget / 4) or QUEUE_CEILING
 		local waited = 0
-		while M.live >= M.concurrencyLimit() and waited < ceiling do
-			if aborted and aborted() then return false end
+		while M.live >= M.concurrencyLimit() do
+			if aborted and aborted() then return false, "stopped" end
+			if not patient and waited >= ceiling then return false, "full" end
 			waited = waited + (clock.wait(0.2) or 0.2)
 		end
 		if waited <= 0 then return budget end
 		log.info("subagent", string.format("queued %.1fs for a slot (%d live)", waited, M.live))
 		if not budget then return nil end
+		if patient then return budget end
 		return math.max(budget - waited, 15)
 	end
 
@@ -580,8 +586,25 @@ return function(env)
 		local announce = record.announce
 		local requestedBudget
 		if not unlimited then requestedBudget = opts.budgetSeconds or M.budgetSeconds() end
-		local budget = waitForSlot(requestedBudget, child.aborted)
-		if budget == false or child.aborted() or M.live >= M.concurrencyLimit() then
+		local patient = record.background == true and not (record.parent and record.parent.headless)
+		local budget, blocked = waitForSlot(requestedBudget, child.aborted, patient)
+		if blocked == "full" and not child.aborted() then
+			-- Nobody stopped this one, so the model must not be told that somebody did.
+			local note = string.format("No subagent slot became free within %s, so this one never started. "
+				.. "Continue the work yourself or dispatch it again when another subagent finishes.",
+				util.formatDuration(clock.since(record.startedAt)))
+			child.abortFlag = true
+			M.stopAll(child)
+			record.status, record.stopping = "failed", nil
+			record.ms = clock.since(record.startedAt)
+			record.report, record.error, record.ok = note, note, false
+			finishActivity(record)
+			trimHistory()
+			announceChange()
+			announce("subagent:done", { ms = record.ms, ok = false, text = note, calls = 0, finishedCalls = 0 })
+			return nil, note
+		end
+		if budget == false or child.aborted() then
 			M.stopAll(child)
 			record.status = "stopped"
 			record.stopping = nil
@@ -782,6 +805,7 @@ return function(env)
 				provider = request.provider,
 				opencodeCompatibility = request.opencodeCompatibility,
 				session = child,
+				snapshot = request.snapshot,
 			})
 		end
 

@@ -120,6 +120,18 @@ return function(env)
 	local snapshotPending = nil
 	local attachedId, detach = nil, nil
 
+	-- A browser can open at any point in a turn, so the game sends its whole
+	-- transcript on connect and whenever the active thread changes. session.log is
+	-- already bounded to 400 entries, which is the same ceiling the in-game view
+	-- redraws from.
+	local function snapshotOf(session)
+		local out = {}
+		for _, payload in ipairs(session.log or {}) do
+			if FORWARD[payload.kind] then out[#out + 1] = scrubEvent(payload) end
+		end
+		return out
+	end
+
 	local function enqueue(payload)
 		if type(payload) ~= "table" then return end
 		if payload.kind == "rewound" then
@@ -135,18 +147,6 @@ return function(env)
 		-- Dropping the oldest rather than the newest: a browser that reconnects gets
 		-- a fresh snapshot anyway, so the recent end is the half worth keeping.
 		while #queue > QUEUE_CAP do table.remove(queue, 1) end
-	end
-
-	-- A browser can open at any point in a turn, so the game sends its whole
-	-- transcript on connect and whenever the active thread changes. session.log is
-	-- already bounded to 400 entries, which is the same ceiling the in-game view
-	-- redraws from.
-	local function snapshotOf(session)
-		local out = {}
-		for _, payload in ipairs(session.log or {}) do
-			if FORWARD[payload.kind] then out[#out + 1] = scrubEvent(payload) end
-		end
-		return out
 	end
 
 	-- The browser follows the active thread rather than owning one, so switching

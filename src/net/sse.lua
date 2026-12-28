@@ -218,14 +218,29 @@ return function(env)
 			return self.slots[key]
 		end
 
-		local function feed(chunk)
+		-- Approximate wire size of a decoded chunk: the budget needs a bound, not the
+		-- exact bytes, and encoding every token's frame again cost more than reading it.
+		local function measure(value, depth)
+			local kind = type(value)
+			if kind == "string" then return #value + 3 end
+			if kind ~= "table" then return 6 end
+			if depth > 48 then error("chunk is nested too deeply", 0) end
+			local size = 2
+			for key, item in pairs(value) do
+				size = size + (type(key) == "string" and #key + 4 or 0) + measure(item, depth + 1)
+				if size > M.limits.frame then return size end
+			end
+			return size
+		end
+
+		local function feed(chunk, size)
 			if type(chunk) ~= "table" then error("chunk is not an object", 0) end
-			local size = #util.encode(chunk)
+			size = size or measure(chunk, 0)
 			if size > M.limits.frame or self.bytes + size > M.limits.body or self.chunks >= M.limits.chunks then error("stream budget exceeded", 0) end
 			self.bytes = self.bytes + size
 			self.chunks = self.chunks + 1
-			self.id = self.id or chunk.id
-			self.model = self.model or chunk.model
+			self.id = self.id or type(chunk.id) == "string" and chunk.id or nil
+			self.model = self.model or type(chunk.model) == "string" and chunk.model or nil
 			if type(chunk.usage) == "table" then self.usage = chunk.usage end
 
 			if chunk.choices ~= nil and type(chunk.choices) ~= "table" then error("choices is not an array", 0) end
@@ -306,11 +321,12 @@ return function(env)
 			end
 		end
 
-		function self.feedChunk(chunk)
+		-- `size` is the frame's length when the caller still has its text.
+		function self.feedChunk(chunk, size)
 			if self.streamError then return false, self.streamError end
 			self.streamError = M.providerError(chunk)
 			if self.streamError then return false, self.streamError end
-			local ok = pcall(feed, chunk)
+			local ok = pcall(feed, chunk, size)
 			if not ok then self.streamError = "malformed_stream: invalid chunk or stream budget exceeded" end
 			return ok, self.streamError
 		end
@@ -375,7 +391,7 @@ return function(env)
 			if payload ~= "" then
 				if type(decoded) == "table" then
 					completion.observe(decoded, frame.event)
-					assembler.feedChunk(decoded)
+					assembler.feedChunk(decoded, #payload)
 				else streamError = streamError or "malformed_stream: invalid JSON frame" end
 			end
 			return true

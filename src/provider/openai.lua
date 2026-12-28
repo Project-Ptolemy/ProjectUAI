@@ -465,14 +465,16 @@ return function(env)
 		if current <= 0 then return nil end
 		-- Explicit bounds are safe even for very small local models; a status code
 		-- cannot match this wording. Keep the conservative floor for the heuristic.
-		local text = tostring(message or ""):lower():gsub("(%d),(%d%d%d)", "%1%2")
+		-- Twice, because one pass cannot reuse the digits between two commas and
+		-- would leave "1,048,576" half joined.
+		local text = tostring(message or ""):lower():gsub("(%d),(%d%d%d)", "%1%2"):gsub("(%d),(%d%d%d)", "%1%2")
 		for _, pattern in ipairs({ "less than or equal to%s*(%d+)", "must be%s*<=%s*(%d+)",
 			"at most%s*(%d+)%s*completion tokens", "at most%s*(%d+)%s*output tokens" }) do
 			local limit = tonumber(text:match(pattern))
 			if limit and limit >= 1 and limit < current then return limit end
 		end
 		local best
-		for digits in tostring(message or ""):gmatch("%d+") do
+		for digits in text:gmatch("%d+") do
 			local number = tonumber(digits)
 			if number and number >= 1000 and number < current and (not best or number > best) then
 				best = number
@@ -1023,10 +1025,6 @@ return function(env)
 			if body:find("rate limit", 1, true) then return true end
 		end
 		return false
-	end
-
-	local function rotationSuffix(index)
-		return string.format(" (key %d)", index)
 	end
 
 	function M.complete(record, request)

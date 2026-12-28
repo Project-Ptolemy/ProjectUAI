@@ -29,9 +29,10 @@ return function(env)
 		epochBase, tickBase = M.precise and value or wallTime(), runtimeTime()
 	end
 
+	local function preciseTime() return DateTime.now().UnixTimestampMillis end
 	function M.ms()
 		-- A transient host failure must not permanently disable the precise clock.
-		local ok, value = pcall(function() return DateTime.now().UnixTimestampMillis end)
+		local ok, value = pcall(preciseTime)
 		M.precise = ok and finite(value)
 		if M.precise then
 			epochBase, tickBase = value, runtimeTime()

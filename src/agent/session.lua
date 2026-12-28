@@ -1223,25 +1223,26 @@ return function(env)
 			end
 			return data
 		end
-		-- Keep only candidate metadata while finding the newest files; a host listing
-		-- is alphabetic, not ordered by conversation activity.
+		-- A host listing is alphabetic, not ordered by conversation activity, so every
+		-- file is read to find the newest. The decoded ones worth keeping are loaded
+		-- below as they are; the rest are released as soon as they fall off the end.
+		local slots = math.max(0, THREAD_LIMIT - #M.list())
 		for _, entry in ipairs(fsx.list(THREAD_DIR)) do
 			local data = readThread(entry)
 			if data and not M.threads[data.id] then
-				candidates[#candidates + 1] = { entry = entry, id = data.id, updatedAt = timestamp(data.updatedAt), pinned = metadata.restore(data.metadata).pinned }
+				candidates[#candidates + 1] = { data = data, id = data.id, updatedAt = timestamp(data.updatedAt), pinned = metadata.restore(data.metadata).pinned }
 				table.sort(candidates, function(a, b)
 					if a.pinned ~= b.pinned then return a.pinned end
 					if a.updatedAt ~= b.updatedAt then return a.updatedAt > b.updatedAt end
 					return a.id < b.id
 				end)
-				if #candidates > THREAD_LIMIT then table.remove(candidates) end
+				if #candidates > slots then table.remove(candidates) end
 			end
 		end
-		local slots = math.max(0, THREAD_LIMIT - #M.list())
-		for index = 1, math.min(slots, #candidates) do
-			local candidate = candidates[index]
-			local data = readThread(candidate.entry)
-			if data and data.id == candidate.id and not M.threads[data.id] then
+		for _, candidate in ipairs(candidates) do
+			local data = candidate.data
+			candidate.data = nil
+			if not M.threads[data.id] then
 				local options = data.policy or {}
 				options.id = data.id
 				options.title = type(data.title) == "string" and util.ellipsis(data.title, 60) or nil

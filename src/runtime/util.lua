@@ -398,7 +398,15 @@ return function(env)
 		return from + (to - from) * alpha
 	end
 
+	-- A provider or a saved file can supply NaN or an infinity, and "%d" raises on both.
+	local function finite(value)
+		local number = tonumber(value) or 0
+		if number ~= number or number == math.huge or number == -math.huge then return 0 end
+		return number
+	end
+
 	function M.formatNumber(value)
+		value = finite(value)
 		local text = string.format("%d", math.floor(value))
 		local sign, digits = text:match("^(%-?)(%d+)$")
 		local grouped = digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
@@ -410,7 +418,7 @@ return function(env)
 	-- as thirteen characters of digits is a number nobody parses at a glance, and it
 	-- is what a fixed-width tile has to fit.
 	function M.formatCompact(value)
-		local number = tonumber(value) or 0
+		local number = finite(value)
 		local sign = ""
 		if number < 0 then
 			sign = "-"
@@ -419,10 +427,11 @@ return function(env)
 		local function trim(text)
 			return (text:gsub("%.0$", ""))
 		end
-		if number >= 1000000000 then
+		-- The thresholds sit at the value that rounds up, so 999,960 is "1M", not "1000K".
+		if number >= 999950000 then
 			return sign .. trim(string.format("%.1f", number / 1000000000)) .. "B"
 		end
-		if number >= 1000000 then
+		if number >= 999950 then
 			return sign .. trim(string.format("%.1f", number / 1000000)) .. "M"
 		end
 		if number >= 10000 then
@@ -432,8 +441,10 @@ return function(env)
 	end
 
 	function M.formatDuration(ms)
+		ms = math.max(0, finite(ms))
 		if ms < 1000 then return string.format("%dms", math.floor(ms)) end
-		if ms < 60000 then return string.format("%.1fs", ms / 1000) end
+		if ms < 59950 then return string.format("%.1fs", ms / 1000) end
+		ms = math.max(ms, 60000)
 		return string.format("%dm %ds", math.floor(ms / 60000), math.floor((ms % 60000) / 1000))
 	end
 
@@ -537,10 +548,24 @@ return function(env)
 		return result
 	end
 
+	-- Settings are read by dotted path on every loop step and most redraws, nearly
+	-- always with the same few hundred names, so each is split once.
+	local paths, pathCount = {}, 0
+	local function pathParts(path)
+		local parts = paths[path]
+		if parts then return parts end
+		parts = M.split(path, ".")
+		if type(path) == "string" then
+			if pathCount >= 1024 then paths, pathCount = {}, 0 end
+			paths[path], pathCount = parts, pathCount + 1
+		end
+		return parts
+	end
+
 	-- Best-effort read of a value at a dotted path: get(cfg, "ui.window.width").
 	function M.get(source, path, fallback)
 		local node = source
-		for _, part in ipairs(M.split(path, ".")) do
+		for _, part in ipairs(pathParts(path)) do
 			if type(node) ~= "table" then return fallback end
 			node = node[part]
 		end
@@ -549,7 +574,7 @@ return function(env)
 	end
 
 	function M.set(source, path, value)
-		local parts = M.split(path, ".")
+		local parts = pathParts(path)
 		local node = source
 		for index = 1, #parts - 1 do
 			local key = parts[index]

@@ -30,6 +30,20 @@ APK and pair again. Later versions update themselves as before.
   a request is less likely to start on a connection the provider already closed.
 - Relay connection errors say whether the request was sent and what to do next.
 
+- Claude models that check their earlier reasoning no longer refuse a long tool task
+  because the clock in the instructions moved on, and a refused signature costs one
+  retry instead of the whole conversation.
+- Claude replies that think, act and think again are sent back in that order, with tool
+  input exactly as written. A gateway that leaves out a tool call's ID still works.
+- A background subagent waits for a free slot instead of giving up after 45 seconds. A
+  blocking one that finds no slot says so, not that it was stopped.
+- Editing or retrying a message updates a connected browser. It used to fail silently.
+- A persistent network capture stays on. It used to stop when its duration ran out.
+- Setting Gravity's part mode to **normal** clears the override.
+- A tool call refused for repeating itself now appears in the conversation.
+- Output limits written like "1,048,576" in a provider's error are read correctly.
+- 999,960 shows as "1M" instead of "1000K", and one minute as "1m 0s".
+
 ### Added
 
 - The loader asks whether to start **Main** or **Beta**, remembers the answer and starts it
@@ -55,6 +69,11 @@ APK and pair again. Later versions update themselves as before.
 
 ### Improved
 
+- Tool tasks on Anthropic's own API can reuse Claude's prompt cache for the tools,
+  instructions and conversation so far, which lowers the cost of each step. Set a raw
+  `cache_control` parameter to `false` to turn it off.
+- Streaming does less work for each token, settings are read about five times faster, and
+  starting the client reads each saved conversation once instead of twice.
 - The Roblox client has a new look. The page is a rounded card on a darker window, with
   coral kept for the main action.
 - Home centres the message box, with things to start with and recent
