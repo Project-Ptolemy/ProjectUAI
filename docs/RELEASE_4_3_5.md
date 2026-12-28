@@ -38,6 +38,13 @@ accent and mark.
 - **Roblox client on phones:** larger text and touch targets, more of the screen used,
   and a window that opens clear of Roblox's own top buttons.
 
+## Finding your way
+
+In the Roblox client, the window opens larger and its header can be double-clicked to
+maximise. The sidebar is shorter, with waiting work shown at the end of each
+conversation. Find a command, Browse conversations, the outline, settings search and
+every menu can be used with Up, Down and Enter.
+
 ## UAI Relay: reinstall once
 
 This version is signed with a new key, so Android cannot install it over an older relay

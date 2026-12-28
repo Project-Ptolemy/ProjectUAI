@@ -1,6 +1,7 @@
 -- The parts every panel page shares: its header, its empty state and its list.
 --
--- A page is a title, an optional line saying what it is for, then the content. The
+-- A page is a line saying what it is for, then the content; the window header above
+-- it already carries its name. A page the header does not name brings a title. The
 -- panels used to build that opening themselves and no two agreed on the type size or
 -- the inset, so moving between them read as moving between applications.
 return function(env)
@@ -15,7 +16,7 @@ return function(env)
 		return theme.space.lg
 	end
 
-	-- props: name, title, titleName, caption, captionName, layoutOrder. Returns
+	-- props: name, title (optional), titleName, caption, captionName, layoutOrder. Returns
 	-- { root, title, caption }.
 	function M.header(parent, props)
 		local root = P.column(parent, {
@@ -25,14 +26,14 @@ return function(env)
 			gap = theme.space.xxs,
 			layoutOrder = props.layoutOrder,
 		})
-		local title = P.text(root, {
+		local title = props.title and P.text(root, {
 			name = props.titleName or "PageTitle",
-			text = tostring(props.title or ""),
+			text = tostring(props.title),
 			role = "title",
 			wrap = true,
 			auto = "Y",
 			layoutOrder = 1,
-		})
+		}) or nil
 		local caption
 		if props.caption then
 			caption = P.text(root, {

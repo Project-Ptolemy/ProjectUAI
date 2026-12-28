@@ -8,7 +8,7 @@
 return function(env)
 	local util = env.require("runtime/util")
 	local config = env.require("runtime/config")
-	local log = env.require("runtime/log")
+	local clock = env.require("runtime/clock")
 	local theme = env.require("ui/theme")
 	local responsive = env.require("ui/responsive")
 	local dispose = env.require("runtime/dispose")
@@ -17,6 +17,7 @@ return function(env)
 	local DRAG_SLOP = 6
 	local SNAP_MARGIN = 18
 	local RESIZE_GRIP = 18
+	local DOUBLE_CLICK_MS = 350
 
 	local M = {}
 
@@ -327,9 +328,26 @@ return function(env)
 			return false
 		end
 
+		-- Two quick clicks on the empty part of the header maximise and restore, as every
+		-- desktop window does. Touch keeps the button: a double tap there is too easy.
+		local lastClick, lastClickAt = nil, 0
+		local function doubleClick(input)
+			if input.UserInputType ~= Enum.UserInputType.MouseButton1 or responsive.mode == "tv" then return false end
+			local now, point, previous = clock.ms(), input.Position, lastClick
+			local again = previous ~= nil and now - lastClickAt <= DOUBLE_CLICK_MS
+				and math.abs(point.X - previous.X) <= DRAG_SLOP and math.abs(point.Y - previous.Y) <= DRAG_SLOP
+			lastClick, lastClickAt = not again and point or nil, now
+			return again
+		end
+
 		handle.header.InputBegan:Connect(function(input)
 			local kind = input.UserInputType
 			if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
+			if handle.visible and not resizeInput and not overHeaderControl(input) and doubleClick(input) then
+				stopGestures()
+				handle.toggleMaximised()
+				return
+			end
 			if not draggableNow() or dragging or resizeInput or not handle.visible then return end
 			if overHeaderControl(input) then return end
 			dragging, moved = true, false

@@ -713,7 +713,13 @@ return function(env)
 		-- pay for it.
 		if env.onMountPhase then env.onMountPhase("building the interface") end
 		M.buildBody()
+		-- Rotation, a mode change and a double click all change this without the button.
+		local shownMaximised = M.window.maximised
 		M.window.onLayout = function()
+			if M.maximiseButton and shownMaximised ~= M.window.maximised then
+				shownMaximised = M.window.maximised
+				M.maximiseButton.setIcon(shownMaximised and "windowRestore" or "windowMaximize")
+			end
 			M.layoutNavigation()
 			M.syncNav()
 		end
@@ -942,16 +948,13 @@ return function(env)
 
 			local maximise = P.iconButton(right, {
 				name = "Maximise",
-				icon = M.window.maximised and "minus" or "windowMaximize",
+				icon = M.window.maximised and "windowRestore" or "windowMaximize",
 				diameter = theme.size.control,
 				layoutOrder = 2,
 			})
 			maximise.instance.LayoutOrder = 2
 			M.maximiseButton = maximise
-			maximise.instance.Activated:Connect(function()
-				M.window.toggleMaximised()
-				maximise.setIcon(M.window.maximised and "minus" or "windowMaximize")
-			end)
+			maximise.instance.Activated:Connect(function() M.window.toggleMaximised() end)
 		end
 
 		local close = P.iconButton(right, {
@@ -1086,6 +1089,7 @@ return function(env)
 			layoutOrder = 3,
 			actions = panel.actions,
 			placeholder = not responsive.isMobile() and "Message UAI, / for commands, @ to mention" or nil,
+			shortPlaceholder = "Message UAI…",
 			onRefresh = function() panel.view.refresh() end,
 			onSend = function(text, files)
 				local session = sessions.current()
@@ -1460,7 +1464,7 @@ return function(env)
 	-- conversation and the search.
 	function M.showAppMenu(target)
 		if not M.syncCredentialAccess() then return end
-		local options = {}
+		local options = { { label = "New conversation", value = "new", icon = "plus" }, { divider = true } }
 		for _, entry in ipairs(PANELS) do
 			options[#options + 1] = {
 				label = entry.label,
@@ -1473,7 +1477,6 @@ return function(env)
 		options[#options + 1] = { label = "Find a command", value = "commands", icon = "command", shortcut = "Ctrl+K" }
 		options[#options + 1] = { label = "Micro-goals", value = "microGoals", icon = "target" }
 		options[#options + 1] = { label = "Manage UI mods", value = "uiMods", icon = "palette" }
-		options[#options + 1] = { label = "New conversation", value = "new", icon = "plus" }
 		options[#options + 1] = { label = "Search conversations", value = "search", icon = "search" }
 		options[#options + 1] = { label = "Conversation folders", value = "folders", icon = "folder" }
 		options[#options + 1] = { label = "Export conversation", value = "export", icon = "download" }
@@ -1504,57 +1507,6 @@ return function(env)
 			end
 		end
 
-		-- A conversation row with a chevron opens its own menu: the same actions the
-		-- sidebar's ellipsis offers, from the place a phone has them. Renaming and
-		-- deleting are not desktop-only features; a phone is where the history is
-		-- most likely to need pruning.
-		local function sessionActions(session, target)
-			overlay.menu({
-				target = target,
-				width = theme.size.menu,
-				options = {
-					{ isHeader = true, title = session.title, subtitle = sessions.folderLabel(session) },
-					{ label = "Open", value = "open", icon = "arrowRight" },
-					{ label = "Rename", value = "rename", icon = "pencil" },
-					{ label = "Move to folder", value = "move" },
-					{ label = "Export Markdown", value = "export", icon = "download" },
-					{ label = "Delete", value = "delete", icon = "trash", tone = "bad" },
-				},
-				onSelect = function(value)
-					if value == "open" then
-						M.openSession(session.id)
-					elseif value == "rename" then
-						overlay.prompt({
-							title = "Rename this conversation",
-							description = "The transcript is untouched; only what the list calls it changes.",
-							placeholder = "a short title",
-							value = session.title,
-							confirmText = "Rename",
-							onConfirm = function(text)
-								local ok, why = session.rename(text)
-								if not ok then overlay.toast(tostring(why), "warn", 2) end
-							end,
-						})
-					elseif value == "move" then
-						M.moveConversation(session)
-					elseif value == "export" then
-						M.exportConversation(session)
-					elseif value == "delete" then
-						overlay.confirm({
-							title = "Delete this conversation?",
-							description = "The transcript and its file are both removed. This cannot be undone.",
-							confirmText = "Delete",
-							danger = true,
-							onConfirm = function()
-								sessions.remove(session.id)
-								M.openSession(sessions.current().id)
-							end,
-						})
-					end
-				end,
-			})
-		end
-
 		overlay.menu({
 			target = target,
 			width = theme.size.menuWide,
@@ -1575,33 +1527,14 @@ return function(env)
 				elseif value == "export" then
 					M.exportConversation()
 				elseif value == "unload" then
-					overlay.confirm({
-						title = "Unload UAI?",
-						description = "Stops the current turn, drains every timer and input handler, "
-							.. "saves your settings and removes the interface. Run the loader again to come back.",
-						confirmText = "Unload",
-						danger = true,
-						onConfirm = function()
-							local globals = (type(getgenv) == "function") and getgenv() or nil
-							local live = globals and globals.UAI
-							local exit = env.exitClient or (live and live.destroy)
-							if type(exit) == "function" then
-								local finished, why = exit()
-								if finished == false then overlay.toast(why or "UAI could not finish unloading. Try again.", "warn", 5) end
-							else
-								if config.vaultStatus().busy then overlay.toast("Finish or cancel credential storage before unloading UAI.", "warn", 5); return end
-								dispose.drain()
-								pcall(function() M.screen:Destroy() end)
-							end
-						end,
-					})
+					env.require("ui/unload").confirm()
 				elseif util.startsWith(tostring(value), "session:") then
 					local id = tostring(value):sub(9)
 					local session = sessions.threads[id]
 					-- A row with a chevron is a folder of actions rather than a straight
 					-- open; the menu it opens is anchored to this one, so it has a target.
 					if session and option and option.chevron and target then
-						sessionActions(session, target)
+						env.require("ui/conversations").menu(M, session, target)
 					else
 						M.openSession(id)
 					end
@@ -1660,26 +1593,7 @@ return function(env)
 				elseif value == "donate" then
 					M.donate()
 				elseif value == "unload" then
-					overlay.confirm({
-						title = "Unload UAI?",
-						description = "Stops the current turn, drains every timer and input handler, "
-							.. "saves your settings and removes the interface. Run the loader again to come back.",
-						confirmText = "Unload",
-						danger = true,
-						onConfirm = function()
-							local globals = (type(getgenv) == "function") and getgenv() or nil
-							local live = globals and globals.UAI
-							local exit = env.exitClient or (live and live.destroy)
-							if type(exit) == "function" then
-								local finished, why = exit()
-								if finished == false then overlay.toast(why or "UAI could not finish unloading. Try again.", "warn", 5) end
-							else
-								if config.vaultStatus().busy then overlay.toast("Finish or cancel credential storage before unloading UAI.", "warn", 5); return end
-								dispose.drain()
-								pcall(function() M.screen:Destroy() end)
-							end
-						end,
-					})
+					env.require("ui/unload").confirm()
 				end
 			end,
 		})

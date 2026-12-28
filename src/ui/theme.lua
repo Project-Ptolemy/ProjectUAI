@@ -411,7 +411,7 @@ return function(env)
 		menu = 200,
 		menuMin = 160,
 		menuWide = 320,
-		menuMax = 320,
+		menuMax = 440,
 		modal = 380,
 		modalWide = 480,
 		modalMin = 260,
@@ -447,7 +447,7 @@ return function(env)
 		composerModelMin = 76,
 		composerFieldMin = 240,
 		promptCard = 88,
-		promptColumns = 480,
+		promptColumns = 380,
 		modelPicker = 540,
 		modelPickerHeight = 560,
 		thinkingViewport = 180,
@@ -460,8 +460,8 @@ return function(env)
 		statTile = 56,
 		cell = 11,
 		-- The settings dialog, which is a window of its own rather than a modal card.
-		dialog = 760,
-		dialogTall = 520,
+		dialog = 820,
+		dialogTall = 600,
 		dialogNav = 190,
 	}
 

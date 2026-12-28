@@ -7,13 +7,12 @@
 -- threads the client actually has, grouped by their game or chosen folder, and
 -- clicking one switches to it.
 return function(env)
-	local util = env.require("runtime/util")
+	local metadata = env.require("runtime/conversation_metadata")
 	local config = env.require("runtime/config")
 	local clock = env.require("runtime/clock")
 	local theme = env.require("ui/theme")
 	local responsive = env.require("ui/responsive")
 	local icons = env.require("ui/icons")
-	local overlay = env.require("ui/overlay")
 	local P = env.require("ui/primitives")
 	local profileUI = env.require("ui/profile")
 	local C = env.require("ui/controls")
@@ -28,6 +27,7 @@ return function(env)
 	-- what selects between the conversation and the shared session.
 	local MORE_PANELS = {
 		{ id = "agents", label = "Subagents", icon = "bot" },
+		{ id = "mods", label = "UI mods", icon = "palette" },
 		{ id = "providers", label = "Providers", icon = "plug" },
 		{ id = "tools", label = "Tools", icon = "wrench" },
 		{ id = "logs", label = "Logs", icon = "document" },
@@ -93,16 +93,14 @@ return function(env)
 		navButton("Nav_menu", "bars", 1, function()
 			host.showAppMenu(topNav)
 		end)
-		-- A phone's sidebar holds one row of controls. The header beside it already has
-		-- the sidebar toggle, and search here means the conversations listed below.
+		-- The window header beside this holds the sidebar toggle at every size, because it
+		-- is the one that survives the sidebar being closed. On a phone, search here means
+		-- the conversations listed below.
 		if theme.handheld then
 			navButton("Nav_search", "search", 2, function() env.require("ui/conversations").browse(host) end)
 			P.spacer(topNav, { grow = true, layoutOrder = 3 })
 		else
-			navButton("Nav_sidebar", "sidebarToggle", 2, function()
-				host.toggleSidebar()
-			end)
-			navButton("Nav_search", "search", 3, function()
+			navButton("Nav_search", "search", 2, function()
 				host.showSearch()
 			end)
 		end
@@ -229,12 +227,6 @@ return function(env)
 			layoutOrder = 2, onClick = function() host.showGoals() end })
 		goalsButton.icon("target", 1, theme.color.textSecondary, ROW_ICON)
 		goalsButton.label("Micro-goals", 2, theme.color.textSecondary, ROW_ROLE)
-		local modsButton = P.rowButton(tools, { name = "UiMods", padding = { x = ROW_INSET },
-			selected = host.panel == "mods", layoutOrder = 3, onClick = function() host.show("mods") end })
-		local modsIcon = modsButton.icon("palette", 1,
-			host.panel == "mods" and theme.color.text or theme.color.textSecondary, ROW_ICON)
-		local modsLabel = modsButton.label("UI mods", 2,
-			host.panel == "mods" and theme.color.text or theme.color.textSecondary, ROW_ROLE)
 		-- Settings is the modal, not the stacked panel: the panel is a page you have to
 		-- navigate back from, and the same categories are already arranged for a dialog
 		-- with a category list. The old label here was "Customize", which named one
@@ -279,10 +271,12 @@ return function(env)
 			gap = theme.space.hair,
 			layoutOrder = 6,
 		})
-		local foldersButton = P.rowButton(tools, { name = "ConversationFolders", padding = { x = ROW_INSET },
-			layoutOrder = 7, onClick = function() host.manageFolders() end })
-		foldersButton.icon("folder", 1, theme.color.textSecondary, ROW_ICON)
-		foldersButton.label("Conversation folders", 2, theme.color.textSecondary, ROW_ROLE)
+		if theme.handheld then
+			local foldersButton = P.rowButton(tools, { name = "ConversationFolders", padding = { x = ROW_INSET },
+				layoutOrder = 7, onClick = function() host.manageFolders() end })
+			foldersButton.icon("folder", 1, theme.color.textSecondary, ROW_ICON)
+			foldersButton.label("Conversation folders", 2, theme.color.textSecondary, ROW_ROLE)
+		end
 
 		handle.moreList = moreList
 		-- What the row above folds: the extra panels, or on a phone every tool row.
@@ -365,6 +359,11 @@ return function(env)
 				layoutOrder = 3, onClick = function() env.require("ui/conversations").browse(host) end })
 			browse.icon("search", 1, theme.color.textSecondary, ROW_ICON)
 			browse.label("Browse conversations", 2, theme.color.textSecondary, ROW_ROLE)
+			-- Folders organise the list below, so they are managed from its own heading
+			-- instead of from a row among the workspace tools.
+			local folders = P.iconButton(browse.row, { name = "ConversationFolders", icon = "folder",
+				diameter = theme.size.rowTight, layoutOrder = 3, onClick = function() host.manageFolders() end })
+			folders.instance.LayoutOrder = 3
 		end
 		local historyList = P.column(history.instance, { name = "HistoryList",
 			size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xs, layoutOrder = 4 })
@@ -390,56 +389,7 @@ return function(env)
 		end
 
 		local function sessionMenu(session, target)
-			overlay.menu({
-				target = target,
-				width = theme.size.menu,
-				options = {
-					{ isHeader = true, title = session.title, subtitle = sessions.folderLabel(session) },
-					{ label = "Open", value = "open", icon = "arrowRight" },
-					{ label = session.metadata.pinned and "Unpin conversation" or "Pin conversation", value = "pin" },
-					{ label = "Mark read", value = "read" },
-					{ label = "Conversation details", value = "details" },
-					{ label = "Rename", value = "rename", icon = "pencil" },
-					{ label = "Move to folder", value = "move" },
-					{ label = "Export Markdown", value = "export", icon = "download" },
-					{ label = "Delete", value = "delete", icon = "trash", tone = "bad" },
-				},
-				onSelect = function(value)
-					if value == "open" then
-						host.openSession(session.id)
-					elseif value == "pin" then session.setPinned(not session.metadata.pinned)
-					elseif value == "read" then session.markRead(); session.persist()
-					elseif value == "details" then env.require("ui/conversation_details").open(session)
-					elseif value == "rename" then
-						overlay.prompt({
-							title = "Rename this conversation",
-							description = "The transcript is untouched; only what the list calls it changes.",
-							placeholder = "a short title",
-							value = session.title,
-							confirmText = "Rename",
-							onConfirm = function(text)
-								local ok, why = session.rename(text)
-								if not ok then overlay.toast(tostring(why), "warn", 2) end
-							end,
-						})
-					elseif value == "move" then
-						host.moveConversation(session)
-					elseif value == "export" then
-						host.exportConversation(session)
-					elseif value == "delete" then
-						overlay.confirm({
-							title = "Delete this conversation?",
-							description = "The transcript and its file are both removed. This cannot be undone.",
-							confirmText = "Delete",
-							danger = true,
-							onConfirm = function()
-								sessions.remove(session.id)
-								host.openSession(sessions.current().id)
-							end,
-						})
-					end
-				end,
-			})
+			env.require("ui/conversations").menu(host, session, target)
 		end
 
 		function handle.renderHistory()
@@ -593,7 +543,7 @@ return function(env)
 					-- that is the one fact a row cannot state any other way. It is also the
 					-- reason the list refreshes on every busy transition.
 					-- A phone has no width to reserve, so there the slot comes with the spinner.
-					local slot = (session.busy or not theme.handheld) and P.frame(row.row, {
+					local slot = (session.busy or session.metadata.pinned or not theme.handheld) and P.frame(row.row, {
 						name = "IconSlot",
 						size = UDim2.fromOffset(ROW_ICON, ROW_ICON),
 						layoutOrder = 1,
@@ -605,13 +555,24 @@ return function(env)
 							position = UDim2.fromScale(0.5, 0.5),
 						})
 					end
+					-- A pin takes the leading slot whenever no spinner needs it; what is
+					-- waiting to be read stands at the far end, where a long title cannot
+					-- push it out of sight.
+					if session.metadata.pinned and slot and not session.busy then
+						icons.draw("pin", slot, ROW_ICON, theme.color.textTertiary)
+					end
 					local titleText = session.title
-					local detail = env.require("runtime/conversation_metadata").label(session.metadata)
-					if detail ~= "" then titleText = titleText .. "  (" .. detail .. ")" end
 					if session.ephemeral then titleText = titleText .. "  (not saved)" end
 					row.label(titleText, 2,
 						selected and theme.color.text or (session.metadata.failures > 0 and theme.color.warn or theme.color.textSecondary),
 						selected and STRONG_ROLE or ROW_ROLE)
+					local detail = metadata.waiting(session.metadata)
+					if detail ~= "" then
+						local badge = P.text(row.row, { name = "SessionWaiting", text = detail, role = ROW_ROLE,
+							color = session.metadata.failures > 0 and theme.color.warn or theme.color.accent,
+							auto = "X", layoutOrder = 3 })
+						badge.Size = UDim2.fromOffset(0, theme.text[ROW_ROLE].height)
+					end
 					-- On a phone the open conversation shows its menu and holding any other
 					-- opens the same one, which leaves the row to the title.
 					if theme.handheld then
@@ -632,12 +593,12 @@ return function(env)
 							name = "SessionMenu",
 							icon = "ellipsis",
 							diameter = theme.size.rowTight,
-							layoutOrder = 3,
+							layoutOrder = 4,
 							onClick = function(button)
 								sessionMenu(session, button.instance)
 							end,
 						})
-						menuButton.instance.LayoutOrder = 3
+						menuButton.instance.LayoutOrder = 4
 					end
 				end
 			end
@@ -751,7 +712,7 @@ return function(env)
 				for _, session in ipairs(group.sessions) do
 					parts[#parts + 1] = string.format("%s\1%s\1%s\1%s\1%s",
 						tostring(session.id), tostring(session.title),
-						session.busy and "b" or "-", session.ephemeral and "e" or "-", env.require("runtime/conversation_metadata").label(session.metadata))
+						session.busy and "b" or "-", session.ephemeral and "e" or "-", metadata.label(session.metadata))
 				end
 			end
 			return table.concat(parts, "\2")
@@ -792,14 +753,12 @@ return function(env)
 				end
 			end
 			if left and entered then P.carry(left, entered, theme.color.surfaceActive, theme.radius.md) end
-			for _, entry in ipairs({ { "vault", vaultButton, vaultLabel, vaultIcon }, { "mods", modsButton, modsLabel, modsIcon } }) do
-				local selected = host.panel == entry[1]
-				if entry[2].selected ~= selected then
-					local colour = selected and theme.color.text or theme.color.textSecondary
-					entry[2].setSelected(selected)
-					P.animate(entry[3], "hover", { TextColor3 = colour })
-					tint(entry[4], colour)
-				end
+			local onVault = host.panel == "vault"
+			if vaultButton.selected ~= onVault then
+				local colour = onVault and theme.color.text or theme.color.textSecondary
+				vaultButton.setSelected(onVault)
+				P.animate(vaultLabel, "hover", { TextColor3 = colour })
+				tint(vaultIcon, colour)
 			end
 			handle.back.setEnabled(host.canBack())
 			handle.forward.setEnabled(host.canForward())

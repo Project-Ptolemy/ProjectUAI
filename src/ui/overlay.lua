@@ -958,7 +958,9 @@ return function(env)
 			end,
 		})
 		clock.delay(theme.duration("fast"), function()
-			if not modal.closed then field.focus() end
+			if modal.closed then return end
+			-- An existing value is there to be replaced or kept, so typing replaces it.
+			if props.value and props.value ~= "" and not props.multiline then field.selectAll() else field.focus() end
 		end)
 
 		P.button(modal.footer, {
@@ -1168,7 +1170,7 @@ return function(env)
 	-- Anchored menu ----------------------------------------------------------
 
 	-- Opens below the target, or above it when there is not enough room. Options are
-	-- { label, value, detail, selected, tone, free }. Search is opt-in; actions with
+	-- { label, value, detail, icon, selected, tone, free, disabled }. Search is opt-in; actions with
 	-- searchable=false remain visible. A custom header supplies its own height.
 	function M.menu(props)
 		props = props or {}
@@ -1189,8 +1191,16 @@ return function(env)
 		for _, option in ipairs(props.options or {}) do
 			if option.selected then hasSelection = true end
 		end
-		if not props.width then
-			for _, option in ipairs(props.options or {}) do
+		-- One option with an icon gives every option the slot, so labels share an edge.
+		local hasIcon = false
+		for _, option in ipairs(props.options or {}) do
+			if option.icon and not option.isHeader then hasIcon = true end
+		end
+
+		-- A requested width is the least the menu takes: its actions stay readable at any
+		-- text size, while a heading, which can be any length, is cut to fit instead.
+		for _, option in ipairs(props.options or {}) do
+			if not (props.width and option.isHeader) then
 				local labelWidth = P.measureText(option.label or option.title or option.value or "", {
 					role = option.isHeader and "bodyStrong" or "small",
 				}).X
@@ -1198,7 +1208,7 @@ return function(env)
 				local trailing = option.chevron and (theme.size.icon + theme.space.xs) or 0
 				if option.shortcut then trailing = P.measureText(option.shortcut, { role = "caption" }).X + theme.space.lg end
 				width = math.max(width, math.max(labelWidth, detailWidth) + trailing + theme.space.sm * 2
-					+ theme.space.xs * 2 + theme.size.scrollbar + (option.icon and (theme.size.icon + theme.space.xs) or 0))
+					+ theme.space.xs * 2 + theme.size.scrollbar + (hasIcon and (theme.size.icon + theme.space.xs) or 0))
 			end
 		end
 
@@ -1336,7 +1346,8 @@ return function(env)
 			zIndex = theme.z.dropdown + 2,
 		})
 
-		local searchableRows = {}
+		local searchableRows, choices = {}, {}
+		local point
 		for index, option in ipairs(props.options or {}) do
 			if option.divider then
 				local div = P.divider(list.instance, {
@@ -1395,7 +1406,7 @@ return function(env)
 				button.BorderSizePixel = 0
 				button.Size = UDim2.new(1, 0, 0, rowHeight)
 				button.LayoutOrder = index
-				button.Selectable = true
+				button.Active, button.Selectable = not option.disabled, not option.disabled
 				searchableRows[#searchableRows + 1] = { instance = button, option = option }
 				P.corner(button, theme.radius.md)
 				local focusStroke = P.stroke(button, option.free and P.freeModelOutline(theme.color.surfaceOverlay) or theme.color.accentBorder, option.free and 1 or nil)
@@ -1408,13 +1419,13 @@ return function(env)
 					padding = { x = theme.space.sm },
 				})
 
-				if option.icon then
+				if hasIcon then
 					local iconHolder = P.frame(row, {
 						size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
 						layoutOrder = 1,
 					})
-					local iconTint = option.tone and theme.toneColor(option.tone) or theme.color.textSecondary
-					icons.draw(option.icon, iconHolder, theme.size.icon, iconTint)
+					local iconTint = option.disabled and theme.color.textDisabled or option.tone and theme.toneColor(option.tone) or theme.color.textSecondary
+					if option.icon then icons.draw(option.icon, iconHolder, theme.size.icon, iconTint) end
 				end
 
 				local labelColumn = P.column(row, {
@@ -1427,7 +1438,7 @@ return function(env)
 				P.text(labelColumn, {
 					text = tostring(option.label or option.value or ""),
 					role = "small",
-					color = option.tone and theme.toneColor(option.tone)
+					color = option.disabled and theme.color.textDisabled or option.tone and theme.toneColor(option.tone)
 						or (hasSelection and not option.selected) and theme.color.textSecondary or theme.color.text,
 					size = UDim2.new(1, 0, 0, theme.text.small.height),
 					truncate = true,
@@ -1461,7 +1472,7 @@ return function(env)
 						-- Optional key hints must not take the action label's entire width
 						-- when the menu is clamped to a phone or a split-screen viewport.
 						local room = card.Size.X.Offset - theme.space.xs * 2 - theme.space.sm * 2 - theme.size.scrollbar
-							- (option.icon and (theme.size.icon + theme.space.xs) or 0)
+							- (hasIcon and (theme.size.icon + theme.space.xs) or 0)
 						local labelRoom = math.min(theme.size.menuMin,
 							P.measureText(option.label or option.value or "", { role = "small" }).X)
 						keycap.Visible = room >= shortcutWidth + theme.space.xs + labelRoom
@@ -1476,19 +1487,19 @@ return function(env)
 					icons.chevron(chSlot, theme.size.icon, theme.color.textTertiary, "right")
 				end
 
-				local hovered, focused, pressed = false, false, false
+				local hovered, focused, pressed, pointed = false, false, false, false
 				local function paint()
-					if handle.closed then return end
-					local active = option.selected or hovered or focused or pressed
+					if handle.closed or option.disabled then return end
+					local active = option.selected or hovered or focused or pressed or pointed
 					P.animate(button, pressed and "press" or "hover", {
 						BackgroundTransparency = active and 0 or 1,
 						BackgroundColor3 = (pressed or option.selected) and theme.color.surfaceActive or theme.color.surfaceHover,
 					})
-					P.animate(focusStroke, "hover", { Transparency = (focused or option.free) and 0 or 1 })
+					P.animate(focusStroke, "hover", { Transparency = (focused or pointed or option.free) and 0 or 1 })
 				end
-				button.MouseEnter:Connect(function() hovered = true paint() end)
+				button.MouseEnter:Connect(function() hovered = true; point(nil); paint() end)
 				button.MouseLeave:Connect(function() hovered = false pressed = false paint() end)
-				button.SelectionGained:Connect(function() focused = true paint() end)
+				button.SelectionGained:Connect(function() focused = true; point(nil); paint() end)
 				button.SelectionLost:Connect(function() focused = false pressed = false paint() end)
 				button.InputBegan:Connect(function(input)
 					if input.UserInputType == Enum.UserInputType.MouseButton1
@@ -1504,12 +1515,66 @@ return function(env)
 						paint()
 					end
 				end)
-				button.Activated:Connect(function()
+				local function choose()
+					if handle.closed or option.disabled then return end
 					handle.close()
 					if props.onSelect then pcall(props.onSelect, option.value ~= nil and option.value or option.label, option) end
-				end)
+				end
+				button.Activated:Connect(choose)
+				if not option.disabled then choices[#choices + 1] = { button = button, selected = option.selected, choose = choose,
+					point = function(value) pointed = value; paint() end } end
 			end
 		end
+
+		-- Arrow keys walk the options that are showing and Enter picks one, whether or
+		-- not the search field holds the keyboard.
+		local current
+		local function reveal(entry)
+			local scroll = list.instance
+			local top = entry.button.AbsolutePosition.Y - scroll.AbsolutePosition.Y
+			local below = top + entry.button.AbsoluteSize.Y - scroll.AbsoluteSize.Y
+			local shift = top < theme.space.xs and top - theme.space.xs or below > -theme.space.xs and below + theme.space.xs or 0
+			if shift ~= 0 then
+				scroll.CanvasPosition = Vector2.new(0, math.max(0, scroll.CanvasPosition.Y + shift))
+			end
+		end
+		function point(entry)
+			if current == entry then return end
+			if current then current.point(false) end
+			current = entry
+			if entry then
+				entry.point(true)
+				reveal(entry)
+			end
+		end
+		local function step(offset)
+			local showing, at = {}, nil
+			for _, entry in ipairs(choices) do
+				if entry.button.Visible then
+					showing[#showing + 1] = entry
+					if entry == current then at = #showing end
+				end
+			end
+			if #showing == 0 then point(nil); return end
+			if not at then
+				-- The first press starts from the current choice when there is one.
+				for index, entry in ipairs(showing) do if entry.selected then at = index end end
+				if not at then at = offset > 0 and 0 or #showing + 1 end
+			end
+			point(showing[(at - 1 + offset) % #showing + 1])
+		end
+		releases[#releases + 1] = dispose.connection(env.uis.InputBegan:Connect(function(input)
+			if handle.closed or topSurface() ~= handle then return end
+			-- Native selection already walks these buttons once it is inside the menu.
+			local ok, native = pcall(function() return env.services.GuiService.SelectedObject end)
+			if ok and native and native:IsDescendantOf(card) then return end
+			local key = input.KeyCode
+			if key == Enum.KeyCode.Down then step(1)
+			elseif key == Enum.KeyCode.Up then step(-1)
+			elseif (key == Enum.KeyCode.Return or key == Enum.KeyCode.KeypadEnter) and current and current.button.Visible then
+				current.choose()
+			end
+		end))
 
 		if props.searchable then
 			local empty = P.text(list.instance, { name = "NoMenuMatches", text = props.emptyText or "No matches. Try another search.",
@@ -1527,6 +1592,12 @@ return function(env)
 					entry.instance.Visible = visible
 				end
 				empty.Visible = count == 0
+				-- Enter takes the best match without reaching for the arrows first.
+				local best
+				if util.trim(text) ~= "" then
+					for _, entry in ipairs(choices) do if not best and entry.button.Visible then best = entry end end
+				end
+				point(best)
 				list.instance.CanvasPosition = Vector2.new(0, 0)
 			end
 			handle.search = P.field(searchHolder, { name = "MenuSearch", placeholder = props.searchPlaceholder or "Search...",
@@ -1535,6 +1606,13 @@ return function(env)
 		end
 
 		M.open[#M.open + 1] = handle
+		-- A long list opens on its current choice rather than at the top.
+		task.defer(function()
+			if handle.closed then return end
+			for _, entry in ipairs(choices) do
+				if entry.selected and entry.button.Parent then reveal(entry); break end
+			end
+		end)
 		-- A menu grows away from what opened it.
 		P.glide(scrim, card.Position.Y.Offset + M.layer.AbsolutePosition.Y < target.AbsolutePosition.Y and theme.space.md or -theme.space.md)
 		P.animate(card, "modalEnter", { GroupTransparency = 0 }, function()

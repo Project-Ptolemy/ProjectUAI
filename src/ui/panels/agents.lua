@@ -83,7 +83,6 @@ return function(env)
 		})
 
 		page.header(scroll.instance, {
-			title = "Subagents",
 			caption = "Delegated work in this session. Open Details for progress, reports and follow-ups.",
 			layoutOrder = 1,
 		})

@@ -26,7 +26,6 @@ return function(env)
 		})
 
 		page.header(scroll.instance, {
-			title = "Cowork",
 			caption = mobile
 				and "Pair with UAI Relay on this phone. Messages, tools and permissions stay in this Roblox session."
 				or "Work from the UAI Bridge desktop app. Messages, tools and permissions stay in this Roblox session.",

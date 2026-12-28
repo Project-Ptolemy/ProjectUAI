@@ -276,7 +276,8 @@ return function(env)
 		local function paintInteraction()
 			if not alive then return end
 			local diameter = theme.size.knob + ((dragging or hovered or focused) and theme.space.hair or 0)
-			P.animate(knob, "press", { Size = UDim2.fromOffset(diameter, diameter) })
+			P.animate(knob, "press", { Size = UDim2.fromOffset(diameter, diameter),
+				BackgroundColor3 = handle.enabled and theme.color.solid or theme.color.textDisabled })
 			P.animate(knobOutline, "hover", { Transparency = (focused or dragging) and 0 or 1 })
 			P.animate(fill, "hover", { BackgroundColor3 = not handle.enabled and theme.color.textDisabled
 				or (hovered or dragging) and theme.color.accentHot or theme.color.accent })

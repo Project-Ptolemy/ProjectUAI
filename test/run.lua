@@ -4363,7 +4363,7 @@ scenario("the sidebar collapses and comes back", function()
 	truthy("the sidebar starts open", app.sidebarVisible())
 	truthy("and is on screen", harness.byName("Sidebar") ~= nil)
 
-	harness.click(harness.byName("Nav_sidebar"))
+	harness.click(harness.byName("Nav_collapse"))
 	harness.settle(2)
 	check("pressing the toggle collapses it", app.sidebarVisible(), false)
 	truthy("and takes it off screen without destroying it", harness.byName("Sidebar") ~= nil and not app.sideHolder.Visible)

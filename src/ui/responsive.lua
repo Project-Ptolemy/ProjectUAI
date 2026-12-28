@@ -374,9 +374,11 @@ return function(env)
 				anchored = "center",
 			}
 		end
+		-- Wide enough that the sidebar leaves a readable conversation beside it: at the
+		-- former 44% a 1280-wide screen gave the text about 300 pixels.
 		return {
-			width = math.floor(util.clamp(width * 0.44, 460, 780)),
-			height = math.floor(util.clamp(height * 0.68, 360, 620)),
+			width = math.floor(util.clamp(width * 0.56, 620, 980)),
+			height = math.floor(util.clamp(height * 0.72, 360, 740)),
 			anchored = "center",
 		}
 	end

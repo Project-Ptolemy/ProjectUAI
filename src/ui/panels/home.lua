@@ -30,13 +30,13 @@ return function(env)
 	local function describeCell(cell, todayKey)
 		local when = clock.describeDay(cell.key, todayKey)
 		if not cell.active then
-			return when .. " -- nothing recorded", "info"
+			return when .. ": nothing recorded", "info"
 		end
 		local parts = {}
 		if cell.messages > 0 then parts[#parts + 1] = util.pluralise(cell.messages, "message") end
 		if cell.requests > 0 then parts[#parts + 1] = util.pluralise(cell.requests, "request") end
 		if cell.tokens > 0 then parts[#parts + 1] = util.formatCompact(cell.tokens) .. " tokens" end
-		return when .. " -- " .. table.concat(parts, ", "), "good"
+		return when .. ": " .. table.concat(parts, ", "), "good"
 	end
 
 	-- One metric. The tile shows the short form; the exact figure and what it counts
@@ -289,7 +289,7 @@ return function(env)
 					layoutOrder = column,
 					onClick = function()
 						if cell.future then
-							overlay.toast(clock.describeDay(cell.key, todayKey) .. " -- not yet", "info", 2)
+							overlay.toast(clock.describeDay(cell.key, todayKey) .. " is still to come", "info", 2)
 							return
 						end
 						local text, tone = describeCell(cell, todayKey)

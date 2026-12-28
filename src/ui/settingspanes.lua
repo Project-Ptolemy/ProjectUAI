@@ -1163,28 +1163,7 @@ return function(env)
 				name = "UnloadUai",
 				text = "Unload UAI",
 				variant = "danger",
-				onClick = function()
-					overlay.confirm({
-						title = "Unload UAI?",
-						description = "Stops the current turn, drains every timer and input handler, saves your settings and removes the interface. Run the loader again to come back.",
-						confirmText = "Unload",
-						danger = true,
-						onConfirm = function()
-							-- The handle the bootstrap published, which is the only thing
-							-- holding the disposer registry and the ScreenGui together.
-							local globals = (type(getgenv) == "function") and getgenv() or nil
-							local live = globals and globals.UAI
-							if live and live.destroy then
-								local finished, why = live.destroy()
-								if finished == false then overlay.toast(why or "UAI could not finish unloading. Try again.", "warn", 5) end
-							else
-								if config.vaultStatus().busy then overlay.toast("Finish or cancel credential storage before unloading UAI.", "warn", 5); return end
-								env.require("runtime/dispose").drain()
-								pcall(function() env.require("ui/app").screen:Destroy() end)
-							end
-						end,
-					})
-				end,
+				onClick = function() env.require("ui/unload").confirm() end,
 			},
 		})
 	end
@@ -1212,7 +1191,7 @@ return function(env)
 
 		local agent = build.section("Tools and execution")
 		R.number(agent, "Step limit", "Tool rounds allowed in one turn.",
-			"agent.maxTurns", 4, 60, 1)
+			"agent.maxTurns", 4, 60, 1, "agent.unlimitedTurns")
 		R.toggle(agent, {
 			label = "Unlimited tool calls",
 			hint = "Ignore the step limit and the fifteen-minute turn deadline. The repeat breaker, tool timeouts and Stop still apply; subagents keep their own budgets.",
@@ -1259,7 +1238,7 @@ return function(env)
 		})
 		R.number(requests, "Request timeout",
 			"Seconds to wait for a model. Direct requests cap at 300; hosts and providers may stop sooner. Cowork bridge requests have no limit.",
-			"agent.requestTimeout", REQUEST_STOPS)
+			"agent.requestTimeout", REQUEST_STOPS, nil, nil, "agent.requestUnlimited")
 		R.toggle(requests, {
 			label = "Maximum request wait",
 			hint = "Ignore the timeout and wait as long as the transport allows, up to 300 seconds for direct requests.",
@@ -1281,7 +1260,7 @@ return function(env)
 		local delegation = build.section("Subagents")
 		R.number(delegation, "Subagent budget",
 			"Seconds one subagent may work before it wraps up.",
-			"agent.subagentBudget", 30, 900, 30)
+			"agent.subagentBudget", 30, 900, 30, "agent.subagentUnlimited")
 		-- The switch the step-limit message asks for. A subagent that stops mid-job and
 		-- says "I reached this session's step limit" has spent the whole dispatch and
 		-- answered nothing, and until this existed the only way past it was to edit
@@ -1300,7 +1279,7 @@ return function(env)
 		-- turn delegation off entirely was unreachable.
 		R.number(delegation, "Subagent steps",
 			"Tool rounds one subagent may take before it reports what it has.",
-			"agent.subagentTurns", 1, 30, 1)
+			"agent.subagentTurns", 1, 30, 1, "agent.subagentUnlimited")
 		R.number(delegation, "Delegation depth",
 			"How many levels deep subagents can start their own. 0 turns delegation off.",
 			"agent.subagentDepth", 0, 4, 1)

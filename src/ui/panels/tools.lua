@@ -159,7 +159,7 @@ return function(env)
 			padding = { x = page.padding(), top = page.padding(), bottom = theme.space.sm },
 			layoutOrder = 1,
 		})
-		page.header(head, { title = "Tool catalog", caption = "What the agent can call. Switch a group off to keep the agent out of it.",
+		page.header(head, { caption = "What the agent can call. Switch a group off to keep the agent out of it.",
 			layoutOrder = 1 })
 		local unavailable = #registry.stats().unavailable
 		local scroll, results

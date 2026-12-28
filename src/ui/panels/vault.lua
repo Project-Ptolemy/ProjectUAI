@@ -55,8 +55,7 @@ return function(env)
 		local writable = info.writable == true
 		local scroll = P.scroll(parent, { name = "MasterVaultPanel", size = UDim2.fromScale(1, 1),
 			padding = pages.padding(), gap = theme.space.lg })
-		pages.header(scroll.instance, { name = "VaultHeading", titleName = "MasterVaultTitle", title = "Master Vault",
-			caption = "Your Markdown notes and the bundled starter library.", layoutOrder = 1 })
+		pages.header(scroll.instance, { name = "VaultHeading", caption = "Your Markdown notes and the bundled starter library.", layoutOrder = 1 })
 		local controls = P.column(scroll.instance, { name = "VaultBrowseControls", auto = "Y", size = UDim2.new(1, 0, 0, 0),
 			gap = theme.space.sm, layoutOrder = 3 })
 		local pagination = P.row(scroll.instance, { name = "VaultPagination", auto = "Y", size = UDim2.new(1, 0, 0, 0),
@@ -94,7 +93,11 @@ return function(env)
 			P.button(filters, { name = name, text = labelOf(options, state[key]), variant = "secondary", size = "sm",
 				trailing = "chevron", layoutOrder = order,
 				onClick = function(button)
-					overlay.menu({ target = button.instance, options = options, onSelect = function(value)
+					local choices = {}
+					for _, option in ipairs(options) do
+						choices[#choices + 1] = { value = option.value, label = option.label, selected = option.value == state[key] }
+					end
+					overlay.menu({ target = button.instance, options = choices, onSelect = function(value)
 						if destroyed then return end
 						state[key] = value; button.setText(labelOf(options, value))
 						project.shell.Visible = state.scope == "project"; load(true)

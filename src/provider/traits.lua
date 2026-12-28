@@ -205,6 +205,15 @@ return function(env)
 		return best or levels[1]
 	end
 
+	-- What a level is called on screen. "Off" sends no level and leaves the choice to
+	-- the provider, so it must never read as reasoning being switched off.
+	function M.effortLabel(level, short)
+		level = tostring(level or "")
+		if level == "off" then return short and "Default" or "Provider default" end
+		if level == "xhigh" then return "Very high" end
+		return (level:gsub("^%l", string.upper))
+	end
+
 	function M.thinkingStyle(model)
 		local id = tostring(model or ""):lower()
 		if (config.get("agent.forceReasoning", {}) or {})[id] == true then

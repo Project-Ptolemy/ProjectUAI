@@ -20,7 +20,7 @@ return function(env)
 	local ENTRIES = {
 		{
 			version = "4.3.5",
-			revision = "2026-12-27-chat-redesign",
+			revision = "2026-12-28-navigation",
 			date = "December 27, 2026",
 			title = "One version, one design",
 			highlights = "Fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, lets you edit, retry and branch any message, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
@@ -58,6 +58,16 @@ return function(env)
 					"Permission requests say in plain words what will happen and how many more are waiting. Closing one refuses that call only and never saves the answer.",
 					"A question from the agent is now the main text of its window, and pressing Send with nothing written no longer dismisses it.",
 				} },
+				{ category = "improved", label = "Finding your way", items = {
+					"The window opens larger, and double-clicking its header maximises or restores it.",
+					"The sidebar is shorter: one search button, folders beside Browse conversations, a pin on pinned conversations, and what is waiting shown at the end of each name.",
+					"Find a command, Browse conversations, the conversation outline and settings search share one list. Up and Down move through it and Enter opens a result.",
+					"Menus work from the keyboard too, open on the current choice, and line up their labels.",
+					"The same conversation menu opens everywhere, with Pin, Rename, Move, Export and Mark read.",
+				} },
+				{ category = "improved", label = "Settings", items = {
+					"A limit you have switched off reads None and its slider is dimmed, so it is clear which one applies.",
+				} },
 				{ category = "improved", label = "Micro-goals", items = {
 					"Each task shows Start and Complete, with everything else under More. Pick the tasks to finish first by name instead of typing IDs.",
 				} },
@@ -73,6 +83,9 @@ return function(env)
 					"All of them now share the client's colours, type and mark, and the same version number.",
 					"The bridge web interface is redesigned with clearer navigation, larger text, coloured code and better lists in replies.",
 					"The desktop app and UAI Relay have new layouts with clearer status and controls.",
+				} },
+				{ category = "fixed", label = "Replies", items = {
+					"Nested lists keep their levels, and bold, italic or code marks that are never closed no longer swallow the text after them.",
 				} },
 				{ category = "fixed", label = "Code", items = {
 					"The Code tab opens faster when you have many files or large ones.",

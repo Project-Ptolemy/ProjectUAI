@@ -110,9 +110,9 @@ return function(env)
 		local function effortMenu(target)
 			local options = {}
 			for _, level in ipairs(effortLevels or {}) do
-				options[#options + 1] = { label = level:gsub("^%l", string.upper), value = level, selected = level == effortSending }
+				options[#options + 1] = { label = traits.effortLabel(level), value = level, selected = level == effortSending }
 			end
-			options[#options + 1] = { label = "Provider default", value = "off", selected = effortSending == "off" }
+			options[#options + 1] = { label = traits.effortLabel("off"), value = "off", selected = effortSending == "off" }
 			overlay.menu({ target = target, rowHeight = control, options = options, onSelect = function(level)
 				config.set("agent.effort", level); notify()
 			end })
@@ -161,11 +161,20 @@ return function(env)
 					size = UDim2.new(1, 0, 0, control), layoutOrder = 2, bar = 0 })
 				local choices = util.copy(levels)
 				choices[#choices + 1] = "off"
+				local chosen
 				for index, level in ipairs(choices) do
-					providerPicker.sizeButton(P.button(strip.instance, { name = "Effort_" .. level, text = level == "off" and "Provider default" or level:gsub("^%l", string.upper),
+					local pill = P.button(strip.instance, { name = "Effort_" .. level, text = traits.effortLabel(level, true),
 						variant = level == sending and "secondary" or "ghost", size = "sm", layoutOrder = index,
-						onClick = function() config.set("agent.effort", level); notify() end }), control)
+						onClick = function() config.set("agent.effort", level); notify() end })
+					providerPicker.sizeButton(pill, control)
+					if level == sending then chosen = pill.instance end
 				end
+				-- A narrow picker cannot show the whole scale, so it opens on the choice.
+				if chosen then task.defer(function()
+					if modal.closed or not chosen.Parent then return end
+					local past = chosen.AbsolutePosition.X + chosen.AbsoluteSize.X - strip.instance.AbsolutePosition.X - strip.instance.AbsoluteSize.X
+					if past > 0 then strip.instance.CanvasPosition = Vector2.new(strip.instance.CanvasPosition.X + past, 0) end
+				end) end
 			end
 			effort.Visible = levels ~= nil
 			effort.Size = UDim2.new(1, 0, 0, effortHeight)
@@ -273,11 +282,11 @@ return function(env)
 				entry.mark.Visible = selected == true
 				local badge = traits.badge(entry.id, record)
 				entry.label.Text = entry.id
-				entry.meta.Text = entry.free and ("Free" .. (badge and " | " .. badge or "")) or (badge or "")
+				entry.meta.Text = entry.free and ("Free" .. (badge and "  ·  " .. badge or "")) or (badge or "")
 				entry.meta.TextColor3 = entry.free and theme.color.success or theme.color.textTertiary
 				entry.meta.Visible = entry.meta.Text ~= ""
 				if preferences.favorite(record, entry.id) then
-					entry.meta.Text = "Favorite" .. (entry.meta.Text ~= "" and " | " .. entry.meta.Text or "")
+					entry.meta.Text = "Favorite" .. (entry.meta.Text ~= "" and "  ·  " .. entry.meta.Text or "")
 					entry.meta.Visible = true
 				end
 			end
@@ -332,8 +341,7 @@ return function(env)
 					{ label = "Manage providers", value = "manage", icon = "sliders" },
 				}
 				if effortLevels then
-					table.insert(options, 2, { label = "Reasoning effort", value = "effort", detail = effortSending == "off"
-						and "Provider default (global)" or (tostring(effortSending):gsub("^%l", string.upper) .. " (global)") })
+					table.insert(options, 2, { label = "Reasoning effort", value = "effort", detail = traits.effortLabel(effortSending) .. " (global)" })
 				end
 				if not freeButton.instance.Visible then
 					table.insert(options, 1, { label = "Free models only", value = "free", selected = freeOnly })

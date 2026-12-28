@@ -155,6 +155,8 @@ return function(env)
 					role = "small", color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0) }) end
 			end
 			status.Text, dot.BackgroundColor3, stateRow.Visible = stateText, theme.toneColor(tone), stateText ~= ""
+			-- The window header already names this page; only a mod or safe mode adds a title.
+			title.Visible = title.Text ~= "Mod workspace"
 			description.Visible = description.Text ~= ""
 			warning.Text, warning.Visible = state.error or "", state.error ~= nil
 			local hasPanels = next(tabs) ~= nil

@@ -317,6 +317,8 @@ return function(env)
 			flex = "Fill",
 			gap = 0,
 			bar = theme.size.scrollbar,
+			-- After the gutter: without an order the code sorted ahead of its own numbers.
+			layoutOrder = 2,
 		})
 		viewport.instance.ScrollingDirection = Enum.ScrollingDirection.XY
 		viewport.instance.AutomaticCanvasSize = Enum.AutomaticSize.XY

@@ -25,6 +25,57 @@ return function(env)
 	}
 	local preferences = setmetatable({}, { __mode = "k" })
 
+	-- One line per step: its state as a mark, then the step itself. `notes` adds the
+	-- remark a step carries, which the strip has no room for.
+	function M.rows(parent, items, notes)
+		for index, item in ipairs(items) do
+			local mark = MARKS[item.status] or MARKS.pending
+			local row = P.row(parent, {
+				name = "TodoItem" .. index,
+				size = UDim2.new(1, 0, 0, 0),
+				auto = "Y",
+				gap = theme.space.xs,
+				alignY = "Top",
+				layoutOrder = index * 2,
+			})
+			local glyphHolder = P.frame(row, {
+				name = "TodoMarker",
+				size = UDim2.fromOffset(theme.size.icon, theme.text.small.height),
+				layoutOrder = 1,
+			})
+			if mark.glyph then
+				icons.draw(mark.glyph, glyphHolder, theme.size.icon - theme.space.hair, theme.color[mark.colour])
+			else
+				P.statusDot(glyphHolder, {
+					diameter = item.status == "active" and theme.size.dot or theme.size.dotSmall,
+					color = theme.color[mark.colour],
+					anchor = Vector2.new(0.5, 0.5),
+					position = UDim2.fromScale(0.5, 0.5),
+				})
+			end
+			-- The marker and the label share one minimum line box. A zero-height
+			-- auto label shrank single-line text below its marker; switching active
+			-- items to a larger text role moved their centre again.
+			P.text(row, {
+				name = "TodoText",
+				text = item.text,
+				role = "small",
+				font = item.status == "active" and theme.text.bodyStrong.font or nil,
+				face = item.status == "active" and theme.text.bodyStrong.face or nil,
+				color = theme.color[mark.text],
+				size = UDim2.new(1, -(theme.size.icon + theme.space.xs), 0, theme.text.small.height),
+				wrap = true,
+				auto = "Y",
+				layoutOrder = 2,
+			})
+			if notes and item.note and item.note ~= "" then
+				local note = P.text(parent, { name = "TodoNote" .. index, text = item.note, role = "caption",
+					color = theme.color.textTertiary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = index * 2 + 1 })
+				P.pad(note, { left = theme.size.icon + theme.space.xs, bottom = theme.space.xs })
+			end
+		end
+	end
+
 	function M.new(parent, props)
 		props = props or {}
 
@@ -177,48 +228,7 @@ return function(env)
 				.. (counts.dropped > 0 and string.format("  ·  %d skipped", counts.dropped) or "")
 				.. (activeText and ("  ·  " .. activeText) or "")
 
-			for index, item in ipairs(items) do
-				local mark = MARKS[item.status] or MARKS.pending
-				local row = P.row(list, {
-					name = "TodoItem" .. index,
-					size = UDim2.new(1, 0, 0, 0),
-					auto = "Y",
-					gap = theme.space.xs,
-					alignY = "Top",
-					layoutOrder = index,
-				})
-				local glyphHolder = P.frame(row, {
-					name = "TodoMarker",
-					size = UDim2.fromOffset(theme.size.icon, theme.text.small.height),
-					layoutOrder = 1,
-				})
-				if mark.glyph then
-					icons.draw(mark.glyph, glyphHolder, theme.size.icon - theme.space.hair, theme.color[mark.colour])
-				else
-					P.statusDot(glyphHolder, {
-						diameter = item.status == "active" and theme.size.dot or theme.size.dotSmall,
-						color = theme.color[mark.colour],
-						anchor = Vector2.new(0.5, 0.5),
-						position = UDim2.fromScale(0.5, 0.5),
-					})
-				end
-				-- The marker and the label share one minimum line box. A zero-height
-				-- auto label shrank single-line text below its marker; switching active
-				-- items to a larger text role moved their centre again.
-				P.text(row, {
-					name = "TodoText",
-					text = item.text,
-					role = "small",
-					font = item.status == "active" and theme.text.bodyStrong.font or nil,
-					face = item.status == "active" and theme.text.bodyStrong.face or nil,
-					color = theme.color[mark.text],
-					size = UDim2.new(1, -(theme.size.icon + theme.space.xs), 0, theme.text.small.height),
-					wrap = true,
-					auto = "Y",
-					layoutOrder = 2,
-				})
-			end
-
+			M.rows(list, items)
 			sizePlan()
 
 			-- Follow progress until the user makes a choice, then preserve that choice

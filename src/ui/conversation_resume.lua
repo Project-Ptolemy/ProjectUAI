@@ -5,7 +5,7 @@ return function(env)
 	local sessions = env.require("agent/session")
 	local M = {}
 	function M.build(parent, order)
-		local root = P.column(parent, { name = "ContinueConversations", auto = "Y", gap = theme.space.xs,
+		local root = P.column(parent, { name = "ContinueConversations", auto = "Y", alignX = "Center", gap = theme.space.xs,
 			size = UDim2.new(1, 0, 0, 0), maxSize = Vector2.new(theme.size.statCard, math.huge), layoutOrder = order })
 		local function render()
 			if not root.Parent then return end

@@ -1248,7 +1248,7 @@ return function(env)
 			local target = util.deepCopy(editing)
 			target.baseUrl = registry.normaliseBaseUrl(target.baseUrl)
 			if target.baseUrl == "" then
-				setModelNote("Add the base URL first -- there is nothing to ask.", true)
+				setModelNote("Add the base URL first, so there is an endpoint to ask.", true)
 				return
 			end
 			modelRevision = modelRevision + 1

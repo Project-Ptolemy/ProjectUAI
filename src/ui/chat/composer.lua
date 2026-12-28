@@ -596,13 +596,22 @@ return function(env)
 			end
 			return math.max(theme.size.control, theme.text.body.height, responsive.minTarget())
 		end
+		-- The hint that fits: a cut-off sentence tells the reader less than a short one.
+		-- An expanded field wraps its hint, so it always has room for the whole one.
+		local function placeholder(width)
+			local full, short
+			if providers.admissionProblem() then full, short = "Set up a provider before sending…", "Set up a provider…"
+			elseif composer.busy then full, short = "Queue a follow-up…", "Follow up…"
+			else full, short = props.placeholder or "Message UAI…", props.shortPlaceholder or "Message UAI…" end
+			if not composer.expanded and width and width > 0 and P.measureText(full, { role = "body" }).X > width then return short end
+			return full
+		end
 		local function buildField(carried)
 			local previousText = carried or ""
 			return P.field(fieldHolder, {
 				name = "Prompt",
 				bare = true,
-				placeholder = providers.admissionProblem() and "Set up a provider before sending…"
-					or (composer.busy and "Queue a follow-up…" or props.placeholder or "Message UAI…"),
+				placeholder = placeholder(fieldHolder.AbsoluteSize.X),
 				multiline = mobile or composer.expanded,
 				height = promptHeight(),
 				text = carried,
@@ -776,7 +785,7 @@ return function(env)
 					local win = math.max(convo.ctx.limitFor(rec and rec.model, rec), 1)
 					local pct = math.floor(util.clamp(convo.ctx.pressure(rec) / win, 0, 1) * 100 + 0.5)
 					options[#options + 1] = { label = "Compact now",
-						detail = string.format("Context about %d%% full -- summarise older turns", pct),
+						detail = string.format("Context about %d%% full. Summarises older turns", pct),
 						value = "compact", icon = "sliders" }
 				end
 				options[#options + 1] = { divider = true }
@@ -849,6 +858,8 @@ return function(env)
 			fieldHolder.Position = UDim2.fromOffset(expanded and 0 or left, 0)
 			fieldHolder.Size = UDim2.new(1, expanded and 0
 				or -(left + right + (modelWidth > 0 and modelWidth + theme.space.sm or 0)), 0, promptHeight())
+			composer.field.instance.PlaceholderText = placeholder(width
+				- (expanded and 0 or left + right + (modelWidth > 0 and modelWidth + theme.space.sm or 0)))
 		end
 		local resizing = false
 		resizeComposer = function()
@@ -942,8 +953,6 @@ return function(env)
 			-- The title already says to set one up; the line under it says how.
 			providerDescription.Text = problem and ("Sending is disabled. "
 				.. problem:gsub("^Set up a provider before sending messages%.%s*", "")) or ""
-			composer.field.instance.PlaceholderText = problem and "Set up a provider before sending…"
-				or (composer.busy and "Queue a follow-up…" or props.placeholder or "Message UAI…")
 			if not record then
 				modelLabel.Text = "Choose provider"
 				modelLabel.TextColor3 = theme.color.warn
@@ -969,7 +978,7 @@ return function(env)
 				if levels == nil and model ~= "" and not traits.thinkingStyle(model) then
 					effortLabel.Text = ""
 				else
-					effortLabel.Text = (sending:gsub("^%l", string.upper))
+					effortLabel.Text = traits.effortLabel(sending, true)
 				end
 			end
 

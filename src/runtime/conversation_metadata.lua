@@ -20,12 +20,17 @@ return function(env)
 		if event.kind == "error" then value.failures = count(value.failures + 1); return true end
 		return false
 	end
-	function M.label(value)
+	-- What has happened since the conversation was last open.
+	function M.waiting(value)
 		local parts = {}
-		if value.pinned then parts[#parts + 1] = "Pinned" end
 		if value.unread > 0 then parts[#parts + 1] = tostring(value.unread) .. " new" end
 		if value.failures > 0 then parts[#parts + 1] = tostring(value.failures) .. " failed" end
 		return table.concat(parts, " / ")
+	end
+	function M.label(value)
+		local waiting = M.waiting(value)
+		if not value.pinned then return waiting end
+		return waiting == "" and "Pinned" or "Pinned / " .. waiting
 	end
 	return M
 end

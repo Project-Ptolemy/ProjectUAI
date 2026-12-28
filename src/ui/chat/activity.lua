@@ -315,7 +315,10 @@ return function(env)
 				if info.name == "ask_user" and result.ok and util.startsWith(answer, "The user answered:") then
 					answer = "You answered: " .. util.trim(answer:sub(#"The user answered:" + 1))
 				end
-				preview.Text = singleLine(answer)
+				-- A finished row still says what it worked on: "Read a file" with only the first
+				-- line of the file left several reads looking the same.
+				local about = result.ok and info.name ~= "ask_user" and type(decoded) == "table" and render.summarise(decoded, "") or ""
+				preview.Text = singleLine(about ~= "" and answer ~= "" and about .. "  ·  " .. answer or about ~= "" and about or answer, 200)
 				if result.ms then preview.Text = duration(result.ms) .. "  ·  " .. preview.Text end
 				preview.TextColor3 = result.ok and theme.color.textTertiary or (quiet and theme.color.warn or theme.color.danger)
 				if handle.isOpen() then paintResult() end

@@ -18,6 +18,8 @@ APK and pair again. Later versions update themselves as before.
 - The Code tab opens faster with many files or large ones. Each open folder is listed
   once instead of again on every layout change and every opened file, and a large file
   highlights and measures only the lines on screen.
+- Nested Markdown lists keep their levels in replies, and an unclosed bold, italic or
+  code mark no longer affects the text after it.
 - UAI Relay and the bridge no longer keep using a Kilo tunnel that has failed.
   Requests kept going to it for up to an hour and each ended with "The provider
   connection ended before a complete response arrived (599)", although nothing had
@@ -83,6 +85,17 @@ APK and pair again. Later versions update themselves as before.
   shared timings.
 - The Roblox client on phones uses larger text and touch targets, fills more of the
   screen, and opens clear of Roblox's own top buttons.
+- The desktop window opens larger, and double-clicking its header maximises or restores
+  it.
+- A shorter sidebar: one search button, folders beside **Browse conversations**, UI mods
+  under **More**, a pin on pinned conversations and waiting work at the end of the row.
+- Find a command, Browse conversations, the outline and settings search share one result
+  list with icons. Up and Down select and Enter opens.
+- Menus follow Up, Down and Enter, open on the current choice and align their labels.
+  One conversation menu serves the sidebar, header and `/` commands, with **Pin** and
+  **Mark read**.
+- Pages no longer repeat the title already in the header. Limits that are switched off
+  read **None** with a dimmed slider.
 
 ## 4.3.0 - Long conversations and a refined look
 

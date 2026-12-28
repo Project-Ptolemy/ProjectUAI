@@ -1935,6 +1935,9 @@ Catalogue modals use the shared modal's `pinFooter` option to keep actions out
 of the body scroll. Other forms retain the normal scrolling-footer fallback.
 
 The shared header retains its brand, detail and Minimize/Maximise/Close actions.
+It names the open page, so a page shows its own title only when that says more. A
+double click on its empty area toggles maximise; touch keeps the button. A desktop
+window starts at 56% by 72% of the viewport, within 620-980 by 360-740.
 The shared welcome view, composer, Quick Chat, Code tabs and document tabs remain
 present, including the normal sidebar. Its collapse control and regular app menu
 remain available. Settings categories and provider lists use their normal
@@ -2022,8 +2025,14 @@ mobile launcher is visible only while the main window is minimized.
 Ctrl+K opens commands, Ctrl+Shift+P searches dialogue, Ctrl+, opens settings and
 Ctrl+L focuses the composer. Ctrl+Shift+O opens the conversation outline and
 Ctrl+Up/Down step between prompts. Only a visible, unlocked window with no focused
-field, handled input or other overlay accepts these shortcuts. Command Up/Down
-and Enter operate on the selected result; touch has the same row actions.
+field, handled input or other overlay accepts these shortcuts. `ui/results` owns the
+row and the keys of every search dialog (commands, conversations, outline, settings):
+Up/Down move the selection while the field keeps focus, Enter opens it, and touch has
+the same row actions. `ui/overlay` menus follow Up/Down/Enter as well, skip dividers
+and `disabled` options, reveal the current choice on open, and yield to native gamepad
+selection once it is inside the menu. `ui/conversations.menu` is the one conversation
+menu and `ui/unload.confirm` the one unload dialog; surfaces call them rather than
+building their own.
 Window destruction/unload releases its global listener. Conversation search
 reveals matches in pages of 12, keeps UTF-8 excerpt boundaries, and excludes
 system/tool context from fallback dialogue results.

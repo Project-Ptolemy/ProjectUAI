@@ -185,7 +185,7 @@ return function(env)
 		local scroll
 		local function render() end
 
-		page.header(head, { title = "Logs", caption = "Requests and application events from this session. Select one for its details.", layoutOrder = 1 })
+		page.header(head, { caption = "Requests and application events from this session. Select one for its details.", layoutOrder = 1 })
 		C.segmented(head, {
 			layoutOrder = 2,
 			options = {

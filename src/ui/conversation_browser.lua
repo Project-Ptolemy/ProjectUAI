@@ -5,6 +5,8 @@ return function(env)
 	local sessions = env.require("agent/session")
 	local metadata = env.require("runtime/conversation_metadata")
 	local overlay = env.require("ui/overlay")
+	local results = env.require("ui/results")
+	local outline = env.require("runtime/conversation_outline")
 	local clock = env.require("runtime/clock")
 	local util = env.require("runtime/util")
 	local M = {}
@@ -13,13 +15,26 @@ return function(env)
 			width = theme.size.modalWide, scroll = true })
 		if not modal then return nil end
 		local query, filter = "", "all"
-		local render
+		local render, refresh, keys
+		local stale = false
+		local function open(session)
+			if modal.closed then return end
+			if sessions.get(session.id) ~= session then
+				render(); overlay.toast("This conversation is no longer available.", "warn"); return
+			end
+			modal.close(); app.openSession(session.id)
+		end
+		local shown = {}
 		local field = P.field(modal.content, { name = "ConversationSearch", placeholder = "Find a conversation", layoutOrder = 1,
-			onChange = function(value) query = util.trim(value); if render then render() end end })
+			onChange = function(value) query, stale = util.trim(value), true; if render then render() end end,
+			-- Enter can arrive before the search has settled; it means the text on screen.
+			onSubmit = function() if stale and refresh then refresh() end; keys.take() end })
+		keys = results.keys(modal, field, function(index) open(shown[index]) end)
 		local filters = P.row(modal.content, { name = "ConversationFilters", auto = "Y", size = UDim2.new(1, 0, 0, 0),
 			gap = theme.space.xs, layoutOrder = 2 })
 		local selectFilter, filterMenu
 		selectFilter = P.button(filters, { name = "ConversationFilter", text = "All conversations", variant = "secondary", size = "sm",
+			trailing = "chevron",
 			onClick = function()
 				if modal.closed then return end
 				if filterMenu and not filterMenu.closed then filterMenu.close(); return end
@@ -37,12 +52,14 @@ return function(env)
 			auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 3 })
 		local rows = P.column(modal.content, { name = "ConversationResults", auto = "Y", size = UDim2.new(1, 0, 0, 0),
 			gap = theme.space.hair, layoutOrder = 4 })
-		local function refresh()
+		function refresh()
 			if modal.closed then return end
+			stale = false
 			for _, child in ipairs(rows:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
 			local entries = query ~= "" and sessions.search(query) or {}
 			if query == "" then for _, session in ipairs(sessions.list()) do entries[#entries + 1] = { session = session } end end
-			local count = 0
+			local drawn, count = {}, 0
+			shown = {}
 			for _, entry in ipairs(entries) do
 				local session = entry.session
 				local meta = session.metadata
@@ -50,24 +67,18 @@ return function(env)
 					or filter == "running" and session.busy or filter == "draft" and session.draft ~= nil
 				if wanted then
 					count = count + 1
-					local row = P.rowButton(rows, { name = "Conversation_" .. session.id, vertical = true, auto = "Y",
-						size = UDim2.new(1, 0, 0, 0), padding = theme.space.sm, gap = theme.space.hair, layoutOrder = count,
-						radius = theme.radius.md, onClick = function()
-							if modal.closed then return end
-							if sessions.get(session.id) ~= session then
-								render(); overlay.toast("This conversation is no longer available.", "warn"); return
-							end
-							modal.close(); app.openSession(session.id)
-						end })
-					P.text(row.row, { text = session.title, role = "small", wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
-					local detail = metadata.label(meta)
-					P.text(row.row, { text = sessions.folderLabel(session) .. (detail ~= "" and " / " .. detail or "")
-						.. (session.busy and " / Running" or "") .. (session.draft and " / Draft" or ""), role = "caption",
-						color = theme.color.textTertiary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
-					if entry.snippet then P.text(row.row, { text = entry.snippet, role = "caption", wrap = true, auto = "Y",
-						size = UDim2.new(1, 0, 0, 0), color = theme.color.textSecondary, layoutOrder = 3 }) end
+					local detail = { sessions.folderLabel(session) }
+					for _, fact in ipairs({ metadata.label(meta), session.busy and "Running" or "", session.draft and "Draft" or "" }) do
+						if fact ~= "" then detail[#detail + 1] = fact end
+					end
+					shown[count] = session
+					drawn[count] = results.row(rows, { name = "Conversation_" .. session.id, icon = meta.pinned and "pin" or "message",
+						iconColor = meta.failures > 0 and theme.color.warn or meta.unread > 0 and theme.color.accent or nil,
+						label = session.title, detail = table.concat(detail, "  ·  "), snippet = entry.snippet,
+						fact = outline.when(session.updatedAt), layoutOrder = count, onClick = function() open(session) end })
 				end
 			end
+			keys.set(drawn)
 			status.Text = util.pluralise(count, "conversation") .. (query ~= "" and ". Search covers recent saved text." or "")
 		end
 		local update, cancel = clock.debounce(refresh, 0.15)
