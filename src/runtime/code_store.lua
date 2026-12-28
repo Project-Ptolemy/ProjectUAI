@@ -408,10 +408,11 @@ return function(env)
 		for _, doc in ipairs(docs) do
 			local found, why = codeText.search(doc.source, query, searchOptions); if not found then return nil, why end
 			complete = complete and found.complete
-			local lines, starts = lexer.lines(doc.source)
+			local lines, starts -- only documents that contribute a result are split
 			for _, match in ipairs(found.items) do
 				count = count + 1
 				if count > skipped and #out < math.min(options.limit or 25, 25) then
+					if not lines then lines, starts = lexer.lines(doc.source) end
 					local line = codeText.lineAt(starts, match.first)
 					out[#out + 1] = { documentId = doc.id, revision = doc.revision, line = line, column = codeText.column(doc.source, starts[line], match.first),
 						first = match.first, last = match.last, text = util.ellipsis(lines[line], 160) }

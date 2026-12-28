@@ -420,12 +420,14 @@ return function(env)
 		if mode == "add" or mode == "remove" then
 			local query, matches = util.trim(args.player):lower():gsub("^@", ""), {}
 			if query == "" then return nil, "provide a player username or user ID" end
-			for _, player in ipairs(env.players:GetPlayers()) do
+			-- Someone who left the game can still be on Gravity's list, so a removal
+			-- looks through that list instead of the current players.
+			for _, player in ipairs(mode == "remove" and context.x1.Targets or env.players:GetPlayers()) do
 				if player.Name:lower() == query or tostring(player.UserId) == query then found = player; break end
 				if player.Name:lower():find(query, 1, true) == 1 or player.DisplayName:lower() == query then matches[#matches + 1] = player end
 			end
 			if not found and #matches == 1 then found = matches[1] end
-			if not found then return nil, #matches > 1 and "ambiguous player; use the exact username or user ID" or "player not found" end
+			if not found then return nil, #matches > 1 and "ambiguous player; use the exact username or user ID" or (mode == "remove" and "that player is not targeted" or "player not found") end
 		elseif mode ~= "clear" and mode ~= "self" and mode ~= "all" then return nil, "unknown targeting mode" end
 		if not M.valid(context, ctx) then return nil, "Gravity targeting cancelled" end
 		local x1 = context.x1

@@ -20,6 +20,11 @@ return function(env)
 	local function cancelled(ctx) return ctx and ctx.aborted and ctx.aborted() end
 	env.require("runtime/dispose").add(function() pages, order, retained = {}, {}, 0 end, "Web text pages")
 
+	-- Closing tags that end a line in the readable text. The rest become a space.
+	local BREAKS = { p = "\n\n", li = "\n", tr = "\n", div = "\n", dt = "\n", dd = "\n",
+		section = "\n\n", article = "\n\n", table = "\n\n", ul = "\n", ol = "\n",
+		h1 = "\n\n", h2 = "\n\n", h3 = "\n\n", h4 = "\n\n", h5 = "\n\n", h6 = "\n\n" }
+
 	-- Sanitised at the end, not only at encode time.
 	--
 	-- A third-party page can be served as Latin-1, CP1252 or nothing at all, and
@@ -32,7 +37,7 @@ return function(env)
 		local samples = {}
 		local text = tostring(html):gsub("%z", "")
 			:gsub("<[pP][rR][eE]%f[%A][^>]*>(.-)</[pP][rR][eE]%s*>", function(code)
-				samples[#samples + 1] = util.htmlEntities((code:gsub("<br%s*/?>", "\n"):gsub("<[^>]+>", "")))
+				samples[#samples + 1] = util.htmlEntities((code:gsub("<[bB][rR]%f[%A][^>]*>", "\n"):gsub("<[^>]+>", "")))
 				return "\n\0" .. #samples .. "\0\n"
 			end)
 			:gsub("<!%-%-.-%-%->", " ")
@@ -40,10 +45,8 @@ return function(env)
 			:gsub("<[sS][tT][yY][lL][eE][^>]*>.-</[sS][tT][yY][lL][eE]%s*>", " ")
 			:gsub("<[nN][oO][sS][cC][rR][iI][pP][tT][^>]*>.-</[nN][oO][sS][cC][rR][iI][pP][tT]%s*>", " ")
 			:gsub("<[sS][vV][gG][^>]*>.-</[sS][vV][gG]%s*>", " ")
-			:gsub("<br%s*/?>", "\n")
-			:gsub("</p>", "\n\n")
-			:gsub("</h%d>", "\n\n")
-			:gsub("</li>", "\n")
+			:gsub("<[bB][rR]%f[%A][^>]*>", "\n")
+			:gsub("</(%w+)%s*>", function(tag) return BREAKS[tag:lower()] end)
 			:gsub("<[^>]+>", " ")
 		text = util.htmlEntities(text)
 		text = text:gsub("[ \t]+", " "):gsub(" ?\n ?", "\n"):gsub("\n\n\n+", "\n\n")

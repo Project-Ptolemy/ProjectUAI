@@ -73,6 +73,14 @@ APK and pair again. Later versions update themselves as before.
 - Tool input with real line breaks inside quotes is read instead of refused.
 - Reading a conversation by title no longer picks an internal subagent, and a list offset
   past the end says so.
+- A player who has left the game can be removed from Gravity's targets.
+- Long text in emoji or non-Latin scripts stays readable in the Explorer and remote
+  captures. It could turn into hex when it was cut off in the middle of a character.
+- Script projects with large tables of numbers can be inspected and built. Every digit
+  used to count toward the size limit.
+- Web pages with uppercase tags, tables or plain blocks keep their line breaks.
+- An attribute can be set to the text "nan" or "inf".
+- A shallow object export of a large model is no longer marked as partial.
 
 ### Added
 
@@ -107,6 +115,8 @@ APK and pair again. Later versions update themselves as before.
 - Agent steps, long conversations and an idle window use less processing time. Provider keys,
   tool definitions, permissions and message text are no longer checked again from scratch
   on every step.
+- File search, code search and reading on-screen text do less work, and a file search over
+  many files needs fewer pages.
 - The Roblox client has a new look. The page is a rounded card on a darker window, with
   coral kept for the main action.
 - Home centres the message box, with things to start with and recent

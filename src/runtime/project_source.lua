@@ -82,16 +82,20 @@ return function(env)
 			elseif char:match("%s") then
 				local _, last = source:find("^%s+", at); consume(last)
 			elseif char == '"' or char == "'" or char == string.char(96) then
-				local last = at + 1
+				local last, stops = at + 1, "[\\" .. char .. "]"
 				while last <= #source do
-					local current = source:sub(last, last)
-					if current == "\\" then last = last + 2
-					elseif current == char then last = last + 1; break
-					else last = last + 1 end
+					local found = source:find(stops, last)
+					if not found then last = #source + 1
+					elseif source:byte(found) == 92 then last = found + 2
+					else last = found + 1; break end
 				end
 				consume(math.min(last - 1, #source), "string")
 			elseif char:match("[%a_]") then
 				local word = source:match("^[%a_][%w_]*", at); consume(at + #word - 1, "word")
+			elseif char:match("%d") then
+				-- One token per number: data tables must not use up the token limit
+				-- one digit at a time.
+				local _, last = source:find("^%d[%w_%.]*", at); consume(last, "number")
 			else consume(at, "punctuation") end
 		end
 		local symbols, imports, omitted = {}, {}, 0

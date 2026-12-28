@@ -1066,7 +1066,8 @@ numeric-looking strings, and preserves `false`. `web_read` accepts a URL or an
 immutable `page_id`, retains four readable-text snapshots/4 MiB for five minutes,
 and rejects responses over 2 MiB or sanitized text over its snapshot limit. Only
 HTML loses its tags: other `text/*` replies are returned as sent, and `<pre>` blocks
-keep their whitespace. A `web_search` snippet belongs to the link that precedes it.
+keep their whitespace. `<br>` and closing block tags end a line in any letter case.
+A `web_search` snippet belongs to the link that precedes it.
 
 Metadata tools share a 32-entry product cache for 60 seconds and accept explicit
 `refresh=true`. Counts and uptime remain live. Failed or empty API documents are
@@ -1316,7 +1317,8 @@ their members.
   `pastes/` path, supporting
   filename globs and a case-sensitive option. Its inventory caps are 128
   directories, 1,000 files, and 6,000 entries. It skips binary files and files
-  over 2 MB and scans at most 8 MB and 50,000 new lines per page. The read budget
+  over 2 MB and scans at most 8 MB and 50,000 new lines per page. Files without a match are
+  settled in one pass and do not use the line budget. The read budget
   counts skipped data and is checked between whole-file reads: hosts expose no
   portable stat/range API, so the final read can exceed it. Returned cursors
   include a path, line, and (where available) direct byte offset. Continue with
@@ -1368,7 +1370,8 @@ partial bytes and removes only files whose recorded current content still matche
 
 Analysis explicitly distinguishes host syntax compilation, lexical outlines and
 literal dependency checks from unsupported type/API inference. Missing compilers
-are reported; build/test require one. Lexical scanning caps at 50,000 tokens and
+are reported; build/test require one. Lexical scanning caps at 50,000 tokens (a
+number is one token) and
 256 symbols/imports each, reports omissions, and treats interpolation as opaque.
 Columns are byte positions. Literal cycles are conservatively rejected; shadowed
 requires can produce false dependency reports. Bundled require resolves only

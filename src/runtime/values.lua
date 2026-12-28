@@ -51,6 +51,13 @@ return function(env)
 			elseif kind == "number" then return number(value)
 			elseif kind == "string" then
 				local retained = value:sub(1, math.max(0, math.min(bound.stringBytes, math.floor((bound.bytes - graph.bytes) / 2))))
+				-- The byte limit can land inside a character. Drop only that partial
+				-- character; otherwise readable text would be retained as hex.
+				if #retained < #value then
+					local last = #retained
+					while last > 0 and #retained - last < 3 and value:byte(last + 1) >= 128 and value:byte(last + 1) < 192 do last = last - 1 end
+					if util.validUtf8(value:sub(1, last)) then retained = value:sub(1, last) end
+				end
 				local node = { kind = "string", value = retained, encoding = "utf8", length = #value }
 				if not util.validUtf8(retained) then node.encoding, node.value = "hex", M.hex(retained) end
 				graph.bytes = graph.bytes + #node.value
@@ -79,8 +86,8 @@ return function(env)
 				local list = {}; for _, key in ipairs(componentNames[kind]) do list[#list + 1] = value[key] end
 				return { kind = kind, components = components(list) }
 			elseif kind == "CFrame" then return { kind = kind, components = components({ value:GetComponents() }) }
-			elseif kind == "UDim2" then return { kind = kind, components = { value.X.Scale, value.X.Offset, value.Y.Scale, value.Y.Offset } }
-			elseif kind == "Rect" then return { kind = kind, components = { value.Min.X, value.Min.Y, value.Max.X, value.Max.Y } }
+			elseif kind == "UDim2" then return { kind = kind, components = components({ value.X.Scale, value.X.Offset, value.Y.Scale, value.Y.Offset }) }
+			elseif kind == "Rect" then return { kind = kind, components = components({ value.Min.X, value.Min.Y, value.Max.X, value.Max.Y }) }
 			elseif kind == "BrickColor" then return { kind = kind, value = value.Number }
 			elseif kind == "NumberSequence" or kind == "ColorSequence" then
 				local points = {}

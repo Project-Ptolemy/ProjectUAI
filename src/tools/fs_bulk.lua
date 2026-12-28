@@ -147,6 +147,9 @@ return function(env)
 					end
 				end
 				local walkedLines = 0
+				-- Most files in a search hold no match. One pass over the text settles
+				-- that, so only files with a match are walked line by line.
+				if not (args.case_sensitive and content or content:lower()):find(needle, at, true) then at = #content + 1 end
 				while at <= #content do
 					local eligible = fileIndex > firstFile or number >= firstLine
 					if eligible and scannedLines >= 50000 then
