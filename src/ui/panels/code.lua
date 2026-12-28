@@ -25,7 +25,7 @@ return function(env)
 	}
 	function M.new(parent)
 		store.init()
-		local root, surface, surfaceScroll = common.surface(parent, { name = "CodeWorkspace", size = UDim2.fromScale(1, 1), bg = theme.color.canvas, clip = true },
+		local root, surface, surfaceScroll = common.surface(parent, { name = "CodeWorkspace", size = UDim2.fromScale(1, 1), clip = true },
 			function() return math.max(common.pixels(360), common.barHeight() * 2 + theme.size.codeStatus + common.controlHeight() * 3) end)
 		local panel = { root = surface, surfaceScroll = surfaceScroll, alive = true, visible = true }
 		local sourceGeneration = 0
@@ -39,7 +39,7 @@ return function(env)
 		local navigate, layout, sync
 		local navigation = tabs.new(root, { name = "CodeDestinations", primary = true, size = UDim2.new(1, 0, 0, common.barHeight()), onSelect = function(id) navigate(id) end })
 		local chooseDocument
-		local body = P.frame(root, { name = "WorkspaceContent", clip = true, bg = theme.color.canvas })
+		local body = P.frame(root, { name = "WorkspaceContent", clip = true })
 		P.frame(root, { name = "CodeDestinationRule", size = UDim2.new(1, 0, 0, theme.stroke.hair), position = UDim2.fromOffset(0, common.barHeight() - theme.stroke.hair), bg = theme.color.borderSubtle })
 		local status = P.text(root, { name = "CodeStatus", text = "", role = "caption", truncate = true, color = theme.color.textSecondary })
 		local positionStatus = P.text(root, { name = "CodePosition", text = "", role = "caption", align = "Right", truncate = true, color = theme.color.textSecondary })

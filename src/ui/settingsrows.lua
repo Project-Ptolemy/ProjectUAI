@@ -57,7 +57,8 @@ return function(env)
 	end
 
 	-- A heading with an optional description, followed by the card its rows go in.
-	-- `flat = true` drops the card: the rows sit directly on the page.
+	-- `grouped = true` rules its rows apart with hairlines; `flat = true` does that
+	-- without a card, so the rows sit directly on the page.
 	--
 	-- Both go inside one wrapper with a tight gap between them, so the heading is
 	-- visibly closer to the card it labels than to whatever is above it. As two loose
@@ -72,7 +73,7 @@ return function(env)
 			gap = theme.space.xs,
 			layoutOrder = props.layoutOrder,
 		})
-		if props.flat then
+		if props.flat or props.grouped then
 			local headed = props.title or props.description
 			if headed then
 				local heading = P.column(group, { name = "SectionHeading", size = UDim2.new(1, 0, 0, 0), auto = "Y",
@@ -83,7 +84,11 @@ return function(env)
 				if props.description then R.paragraph(heading, props.description, { layoutOrder = 2 }) end
 			end
 			local rows = P.column(group, { name = props.name or "Rows", size = UDim2.new(1, 0, 0, 0), auto = "Y",
-				gap = theme.space.md, layoutOrder = 2 })
+				gap = theme.space.md, layoutOrder = 2,
+				bg = props.grouped and theme.color.surfaceRaised or nil,
+				radius = props.grouped and theme.radius.lg or nil,
+				padding = props.grouped and { x = theme.space.lg, y = theme.space.md } or nil })
+			if props.grouped then P.stroke(rows, theme.color.borderSubtle) end
 			flatSections[rows] = true
 			return rows
 		end

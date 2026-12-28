@@ -422,7 +422,7 @@ case("the Settings startup choice opens Master Vault through the native applicat
 	check("first mount preserves the saved Vault destination", app.panel == "vault" and app.panels.vault ~= nil
 		and config.get("ui.panel") == "vault" and f.h.byName("MasterVaultPanel", app.screen) ~= nil)
 	local vaultRow = assert(f.h.byName("MasterVault", app.screen))
-	check("the Vault navigation keeps its label and requested book icon", f.h.byName("Label", vaultRow).Text == "Master Vault"
+	check("the Vault navigation keeps its label and requested book icon", f.h.byName("Label", vaultRow).Text == "Vault"
 		and f.h.byName("IconBook", assert(f.h.byName("IconSlot", vaultRow))) ~= nil)
 	f.healthy(); f.close()
 end)

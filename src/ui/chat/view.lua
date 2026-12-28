@@ -104,6 +104,13 @@ return function(env)
 			end
 			handle.setText(table.concat(text, "\n\n"), truncated)
 		end
+		local function dropWelcome()
+			local card = view.welcomeCard
+			if not card then return end
+			view.welcomeCard = nil
+			pcall(function() card:Destroy() end)
+			if props.onHome then props.onHome(nil) end
+		end
 		-- Tracking is local to this view. No shared renderer or other chat is mutated.
 		local builders = message
 		local message = {}
@@ -500,15 +507,19 @@ return function(env)
 			follow()
 		end
 
+		local function showWelcome()
+			local dock = props.homeDock and props.homeDock() or nil
+			props.dock = dock
+			view.welcomeCard = env.require("ui/panels/home").card(scroll.instance, nextOrder(), props)
+			if props.onHome then props.onHome(view.welcomeCard, dock ~= nil) end
+		end
+
 		function view.empty()
 			view.generation = view.generation + 1
 			if view.replay then view.replay.events, view.replay.pending = {}, {} end
 			view.replaying, view.replay = false, nil
 			clearPreview()
-			if view.welcomeCard then
-				pcall(function() view.welcomeCard:Destroy() end)
-				view.welcomeCard = nil
-			end
+			dropWelcome()
 			scroll.clear()
 			view.order = 0
 			view.lastRenderedId = 0
@@ -537,11 +548,8 @@ return function(env)
 		-- stays beside the composer, where it remains visible after messages exist.
 		function view.greeting()
 			if destroyed or not visible then return end
-			if view.welcomeCard then
-				pcall(function() view.welcomeCard:Destroy() end)
-				view.welcomeCard = nil
-			end
-			view.welcomeCard = env.require("ui/panels/home").card(scroll.instance, nextOrder(), props)
+			dropWelcome()
+			showWelcome()
 			move(0)
 		end
 
@@ -686,8 +694,7 @@ return function(env)
 				closeRun(event.at)
 				view.turnAt = view.turnAt and event.queued == true and (event.at or clock.ms()) or nil
 				if view.welcomeCard then
-					pcall(function() view.welcomeCard:Destroy() end)
-					view.welcomeCard = nil
+					dropWelcome()
 				end
 				view.agentHandle = nil
 				clearUnreadMark()

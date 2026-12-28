@@ -1,33 +1,57 @@
--- A compact Home continuation card driven by real conversation state.
+-- Recent conversations on Home: what is waiting first, then what was open last.
 return function(env)
 	local P = env.require("ui/primitives")
 	local theme = env.require("ui/theme")
+	local clock = env.require("runtime/clock")
+	local metadata = env.require("runtime/conversation_metadata")
 	local sessions = env.require("agent/session")
 	local M = {}
+	local LIMIT = 4
+	local function urgent(session)
+		local meta = session.metadata
+		return meta.failures > 0 or meta.unread > 0 or session.draft ~= nil or meta.pinned
+	end
 	function M.build(parent, order)
-		local root = P.column(parent, { name = "ContinueConversations", auto = "Y", alignX = "Center", gap = theme.space.xs,
-			size = UDim2.new(1, 0, 0, 0), maxSize = Vector2.new(theme.size.statCard, math.huge), layoutOrder = order })
+		local root = P.column(parent, { name = "ContinueConversations", auto = "Y", gap = theme.space.hair,
+			size = UDim2.new(1, 0, 0, 0), layoutOrder = order })
 		local function render()
 			if not root.Parent then return end
 			for _, child in ipairs(root:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
-			local count = 0
+			local waiting, rest = {}, {}
 			for _, session in ipairs(sessions.list()) do
-				local meta = session.metadata
-				if count < 3 and (meta.pinned or meta.unread > 0 or meta.failures > 0 or session.draft) then
-					count = count + 1
-					local row = P.rowButton(root, { name = "Resume_" .. session.id, vertical = true, auto = "Y",
-						size = UDim2.new(1, 0, 0, 0), padding = theme.space.sm, gap = theme.space.xxs,
-						bg = theme.color.surfaceRaised, radius = theme.radius.md, layoutOrder = count,
-						onClick = function() env.require("ui/app").openSession(session.id) end })
-					P.text(row.row, { text = session.title, role = "label", wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
-					P.text(row.row, { text = session.draft and "Continue your draft" or env.require("runtime/conversation_metadata").label(meta),
-						role = "caption", color = theme.color.textSecondary, layoutOrder = 2 })
+				if session.id ~= sessions.activeId then
+					local into = urgent(session) and waiting or rest
+					if urgent(session) or #(session.log or {}) > 0 then into[#into + 1] = session end
 				end
 			end
-			P.button(root, { name = "BrowseConversations", text = "Browse conversations", variant = "ghost", size = "sm", layoutOrder = 4,
+			for _, session in ipairs(rest) do waiting[#waiting + 1] = session end
+			root.Visible = #waiting > 0
+			if #waiting == 0 then return end
+			local head = P.row(root, { name = "RecentHead", size = UDim2.new(1, 0, 0, theme.size.controlSmall),
+				padding = { left = theme.space.sm }, gap = theme.space.sm, layoutOrder = 0 })
+			P.text(head, { text = "Recent", role = "label", color = theme.color.textTertiary, truncate = true,
+				size = UDim2.new(0, 0, 0, theme.text.label.height), flex = "Fill", layoutOrder = 1 })
+			local all = P.button(head, { name = "BrowseConversations", text = "View all", variant = "ghost", size = "sm", tight = true,
 				onClick = function() env.require("ui/conversation_browser").open(env.require("ui/app")) end })
+			all.instance.LayoutOrder = 2
+			for index = 1, math.min(LIMIT, #waiting) do
+				local session = waiting[index]
+				local meta = session.metadata
+				local row = P.rowButton(root, { name = "Resume_" .. session.id, height = theme.size.row,
+					padding = { x = theme.space.sm }, gap = theme.space.sm, radius = theme.radius.md, layoutOrder = index,
+					onClick = function() env.require("ui/app").openSession(session.id) end })
+				row.icon(meta.pinned and "pin" or session.draft and "pencil" or "message", 1, theme.color.textTertiary)
+				row.label(session.title, 2, theme.color.text, "small")
+				local note, tone = metadata.waiting(meta), theme.color.accent
+				if meta.failures > 0 then tone = theme.color.warn end
+				if note == "" then
+					note, tone = session.draft and "Draft" or clock.describeAge(session.updatedAt), theme.color.textTertiary
+				end
+				local label = P.text(row.row, { name = "ResumeNote", text = note, role = "caption", color = tone, auto = "X", layoutOrder = 3 })
+				label.Size = UDim2.fromOffset(0, theme.text.caption.height)
+			end
 		end
-		local update, cancel = env.require("runtime/clock").debounce(render, 0.15)
+		local update, cancel = clock.debounce(render, 0.15)
 		local unsubscribe = sessions.listChanged:connect(update)
 		root.Destroying:Connect(function() cancel(); unsubscribe() end)
 		render()

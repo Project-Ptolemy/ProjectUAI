@@ -82,5 +82,5 @@ check("interrupted moves end at the real geometry", root.Position == home and ro
 app.app.toggleSidebar(); app.app.toggleSidebar(); app.app.toggleSidebar()
 h.settle(1)
 check("a closed sidebar is hidden and back in place", not app.app.sideHolder.Visible and app.app.sideHolder.Position.X.Offset == 0)
-check("the conversation takes its room", app.app.mainHolder.Position.X.Offset == 0)
+check("the conversation takes its room", app.app.mainHolder.Position.X.Offset == app.app.pageEdge())
 print("chat actions: " .. passed .. " checks passed")

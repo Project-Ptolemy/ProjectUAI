@@ -26,13 +26,17 @@ const interpolate = (sequence, position, fallback) => {
 };
 
 function render(node, parentLayout = null, parentProps = {}) {
+  // Transcript rows start at an estimate and take their measured height once the
+  // engine reports it. The mock never does, so the browser measures them instead.
+  if (['TranscriptChunk', 'Agent', 'User'].includes(node.name) && !node.props.AutomaticSize?.includes('Y')
+      && node.children?.some(child => auto(child.props, 'Y'))) node.props = { ...node.props, AutomaticSize: 'Y', Size: [1, 0, 0, 0] };
   const p = node.props, list = component(node, 'UIListLayout');
   const isRoot = node.class === 'ScreenGui';
   const size = p.Size || [0, 0, 0, 0], pos = p.Position || [0, 0, 0, 0], anchor = p.AnchorPoint || [0, 0];
   const flex = component(node, 'UIFlexItem');
   const style = { position: parentLayout ? 'relative' : 'absolute', boxSizing: 'border-box', flexShrink: '0',
     width: isRoot ? '100%' : dimension(size[0], size[1]), height: isRoot ? '100%' : dimension(size[2], size[3]),
-    minWidth: '0', minHeight: '0', zIndex: p.ZIndex || 1 };
+    minWidth: '0', minHeight: '0', zIndex: p.ZIndex ?? 1 };
   if (!parentLayout) {
     style.left = dimension(pos[0], pos[1]); style.top = dimension(pos[2], pos[3]);
     style.transform = `translate(${-anchor[0] * 100}%,${-anchor[1] * 100}%) rotate(${p.Rotation || 0}deg)`;
@@ -99,15 +103,21 @@ function render(node, parentLayout = null, parentProps = {}) {
   }
   let contents = '';
   if (p.Text !== undefined && p.Text !== '') {
-    const text = p.RichText ? String(p.Text).replace(/<[^>]+>/g, '') : p.Text;
+    const text = p.RichText ? String(p.Text).replace(/<[^>]+>/g, '').replace(/&(quot|apos|lt|gt|amp);/g,
+      (_, name) => ({ quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' })[name]) : p.Text;
     style.color = color(p.TextColor3, p.TextTransparency || 0);
-    style.fontFamily = /Code|Mono|UbuntuMono/.test(p.Font || '') ? 'Consolas, monospace' : 'Arial, sans-serif';
+    style.fontFamily = /Code|Mono|UbuntuMono/.test(p.Font || '') ? 'Consolas, monospace'
+      : /Merriweather/.test(p.Font || '') ? "Georgia, 'DejaVu Serif', serif" : 'Arial, sans-serif';
     style.fontWeight = /Bold|Semibold|Medium/.test(p.Font || '') ? '600' : '400';
     style.fontSize = `${p.TextSize || 14}px`; style.lineHeight = p.LineHeight || 1;
     style.textAlign = (p.TextXAlignment || 'Center').toLowerCase();
     style.display = 'flex'; style.flexDirection = 'column';
     style.justifyContent = alignment(p.TextYAlignment || 'Center');
-    contents = `<span style="display:block;width:100%;flex-shrink:0;white-space:${p.TextWrapped ? 'pre-wrap' : 'pre'};overflow:hidden;overflow-wrap:anywhere;text-overflow:${p.TextTruncate === 'AtEnd' ? 'ellipsis' : 'clip'}">${escape(text)}</span>`;
+    const markup = p.RichText ? String(p.Text).replace(/<font([^>]*)>/g, (_, attributes) => {
+      const tint = /color="([^"]+)"/.exec(attributes)?.[1], face = /face="([^"]+)"/.exec(attributes)?.[1];
+      return `<span style="${tint ? 'color:' + tint + ';' : ''}${/Code|Mono/.test(face || '') ? 'font-family:Consolas,monospace' : ''}">`;
+    }).replace(/<\/font>/g, '</span>') : escape(text);
+    contents = `<span style="display:block;width:100%;flex-shrink:0;white-space:${p.TextWrapped ? 'pre-wrap' : 'pre'};overflow:hidden;overflow-wrap:anywhere;text-overflow:${p.TextTruncate === 'AtEnd' ? 'ellipsis' : 'clip'}">${markup}</span>`;
   } else if (node.class === 'TextBox' && p.PlaceholderText) {
     style.fontFamily = 'Arial, sans-serif'; style.fontSize = `${p.TextSize || 14}px`;
     style.color = color(p.PlaceholderColor3); style.display = 'flex'; style.alignItems = 'center';
@@ -147,11 +157,13 @@ function render(node, parentLayout = null, parentProps = {}) {
         <footer style="height:26px;background:#0e141b;color:#aeb9c5;font:12px/26px Arial;padding-left:12px">${escape(snapshot.engine || 'Lune')} layout preview · approximate text rendering · ${escape(snapshot.name)}</footer>`;
       const output = path.join(directory, file.replace(/\.json$/, '.html'));
       fs.writeFileSync(output, html);
-      const page = await browser.newPage({ viewport: { width: snapshot.width, height: snapshot.height + 26 }, deviceScaleFactor: 1 });
+      const page = await browser.newPage({ viewport: { width: snapshot.width, height: snapshot.height + 26 }, deviceScaleFactor: Number(process.env.UAI_PREVIEW_SCALE) || 1 });
       await page.goto(pathToFileURL(output).href);
       await page.evaluate(revealName => {
         for (const node of document.querySelectorAll('[data-scroll]')) {
           const [x, y] = JSON.parse(node.dataset.scroll); node.scrollLeft = x; node.scrollTop = y;
+          // A conversation rests on its newest message.
+          if (node.dataset.name === 'Transcript' && !node.querySelector('[data-name="Home"]')) node.scrollTop = node.scrollHeight;
         }
         // Snapshot mocks lack list/AutomaticSize geometry. Resolve an optional
         // review target only after Chromium has laid out its approximate tree.

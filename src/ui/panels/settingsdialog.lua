@@ -16,7 +16,7 @@ return function(env)
 	local M = {}
 
 	function M.open(initial)
-		local dialog = overlay.dialog({ name = "SettingsDialog" })
+		local dialog = overlay.dialog({ name = "SettingsDialog", bg = theme.color.sidebar })
 		if not dialog then return nil end
 
 		-- Categories become a scrollable strip whenever the dialog is too narrow
@@ -36,18 +36,6 @@ return function(env)
 			name = "DialogNav",
 			size = narrow and UDim2.new(1, 0, 0, stripHeight)
 				or UDim2.new(0, navWidth, 1, 0),
-			bg = theme.color.sidebar,
-		})
-		-- UICorner rounds a frame's own fill, not its descendants, so the nav bar
-		-- has to carry the dialog's radius on the corners it exposes -- the left
-		-- pair in the wide layout, the top pair in the collapsed strip. The edge
-		-- fill keeps the side it shares with the body straight.
-		P.corner(navHolder, theme.radius.xl)
-		local navEdge = P.frame(navHolder, {
-			name = "DialogNavEdgeFill",
-			size = UDim2.new(0, theme.radius.xl, 1, 0),
-			position = UDim2.new(1, -theme.radius.xl, 0, 0),
-			bg = theme.color.sidebar,
 		})
 		local nav = P.scroll(navHolder, {
 			name = "Categories",
@@ -62,21 +50,15 @@ return function(env)
 			alignX = "Left",
 		})
 
-		local divider = P.frame(dialog.card, {
-			name = "DialogDivider",
-			size = narrow and UDim2.new(1, 0, 0, theme.stroke.hair) or UDim2.new(0, theme.stroke.hair, 1, 0),
-			position = narrow and UDim2.new(0, 0, 0, stripHeight)
-				or UDim2.new(0, navWidth, 0, 0),
-			bg = theme.color.borderSubtle,
-		})
-
-		local bodyHolder = P.frame(dialog.card, {
-			name = "DialogBody",
-			size = narrow and UDim2.new(1, 0, 1, -(stripHeight + theme.stroke.hair))
-				or UDim2.new(1, -(navWidth + theme.stroke.hair), 1, 0),
-			position = narrow and UDim2.new(0, 0, 0, stripHeight + theme.stroke.hair)
-				or UDim2.new(0, navWidth + theme.stroke.hair, 0, 0),
-		})
+		-- The same two layers as the window: categories on the desk, the pane a card on it.
+		local edge = theme.handheld and theme.space.xs or theme.space.sm
+		local bodyHolder = P.frame(dialog.card, { name = "DialogBody", bg = theme.color.surface, radius = theme.radius.lg })
+		P.stroke(bodyHolder, theme.color.borderSubtle)
+		local function placeBody()
+			bodyHolder.Position = narrow and UDim2.fromOffset(edge, stripHeight) or UDim2.fromOffset(navWidth, edge)
+			bodyHolder.Size = narrow and UDim2.new(1, -edge * 2, 1, -stripHeight - edge) or UDim2.new(1, -navWidth - edge, 1, -edge * 2)
+		end
+		placeBody()
 		local function bodyInset() return narrow and theme.space.lg or theme.space.xl end
 		local searchHeight = math.max(theme.size.control, responsive.minTarget()) + theme.space.sm * 2
 		local body = P.scroll(bodyHolder, {
@@ -277,16 +259,7 @@ return function(env)
 			nav.instance.ScrollingDirection = narrow and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y
 			nav.instance.VerticalScrollBarInset = narrow and Enum.ScrollBarInset.None or Enum.ScrollBarInset.ScrollBar
 			nav.instance.HorizontalScrollBarInset = narrow and Enum.ScrollBarInset.ScrollBar or Enum.ScrollBarInset.None
-			divider.Size = narrow and UDim2.new(1, 0, 0, theme.stroke.hair) or UDim2.new(0, theme.stroke.hair, 1, 0)
-			divider.Position = narrow and UDim2.new(0, 0, 0, stripHeight) or UDim2.new(0, navWidth, 0, 0)
-			-- The nav bar exposes its rounded corners on the card's outer edge only;
-			-- this fill squares the side it shares with the body as the layout turns.
-			navEdge.Size = narrow and UDim2.new(1, 0, 0, theme.radius.xl) or UDim2.new(0, theme.radius.xl, 1, 0)
-			navEdge.Position = narrow and UDim2.new(0, 0, 1, -theme.radius.xl) or UDim2.new(1, -theme.radius.xl, 0, 0)
-			bodyHolder.Size = narrow and UDim2.new(1, 0, 1, -(stripHeight + theme.stroke.hair))
-				or UDim2.new(1, -(navWidth + theme.stroke.hair), 1, 0)
-			bodyHolder.Position = narrow and UDim2.new(0, 0, 0, stripHeight + theme.stroke.hair)
-				or UDim2.new(0, navWidth + theme.stroke.hair, 0, 0)
+			placeBody()
 			local bodyPadding = body.instance:FindFirstChildOfClass("UIPadding")
 			local searchPadding = search.toolbar:FindFirstChildOfClass("UIPadding")
 			bodyPadding.PaddingLeft, bodyPadding.PaddingRight = UDim.new(0, bodyInset()), UDim.new(0, bodyInset())

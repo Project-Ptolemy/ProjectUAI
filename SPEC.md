@@ -1799,9 +1799,17 @@ The palette is one warm neutral ramp of twelve steps plus one accent. Surfaces a
 separated by two or three steps of lightness and a hairline, never by a shadow or a
 heavy fill; the code surface sits *below* the canvas rather than above it -- except
 under the light code palette, which inverts that pair deliberately and separates the
-block from the page with its own border instead. The accent is reserved for meaning
--- inline code, a running turn, a risk level -- and the single loud control per view
-is `color.solid`, a cream fill with dark text, which is deliberately not the accent.
+block from the page with its own border instead. The accent fills the one
+loud button per view (`primary`) and the send button.
+`color.solid`, the brightest neutral, is for slider knobs and focused switches only.
+Navigation icons are neutral, and surfaces are flat: no
+gradients or per-page colours outside a season.
+
+The window root is the darkest step and the page is a card inset on it. An empty
+desktop chat centres the greeting and composer, with starters, recents and activity in
+`HomeDock` below; the first message pins the composer to the bottom. The composer
+stacks its prompt over its toolbar from `size.composerRoomy` upward and keeps one row
+in shorter windows.
 `test/run.lua` computes WCAG contrast over every pair the interface actually puts
 together, for every accent and every code palette, and fails the build under 4.5:1
 for text, so a token cannot be retuned into something unreadable.
@@ -1812,7 +1820,7 @@ Seasonal appearance adds `ui.theme` (`default`, `halloween`, `christmas`,
 the same inclusive local-date schedule as UI LIB; a named theme applies
 year-round. Each season is a hue and tint applied to the standard ramp at equal
 brightness, plus an accent, a second colour, a colour sequence, a greeting and a set
-of icons. `ui/season` draws the window outline, header rule, sidebar tint, home scene
+of icons. `ui/season` draws the window outline, sidebar tint, home scene
 and weather as input-free decoration, and nothing outside a season. Weather sits
 behind the sidebar and panel content; each piece is one engine tween, the count is
 fixed (at most 40 per layer, half on handhelds), and `setRunning(false)` cancels all

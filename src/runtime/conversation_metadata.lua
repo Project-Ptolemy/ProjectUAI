@@ -21,7 +21,9 @@ return function(env)
 		return false
 	end
 	-- What has happened since the conversation was last open.
-	function M.waiting(value)
+	-- `brief` names only the most pressing count, for a row with no width to spare.
+	function M.waiting(value, brief)
+		if brief and value.failures > 0 then return tostring(value.failures) .. " failed" end
 		local parts = {}
 		if value.unread > 0 then parts[#parts + 1] = tostring(value.unread) .. " new" end
 		if value.failures > 0 then parts[#parts + 1] = tostring(value.failures) .. " failed" end

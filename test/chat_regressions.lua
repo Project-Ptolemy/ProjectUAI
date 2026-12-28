@@ -89,13 +89,13 @@ scenario("compact composer keeps secondary controls in overflow", function()
 	local model = harness.byName("ModelChip", composer.shell)
 	local theme = handle.env.require("ui/theme")
 	local restingHeight = composer.shell.Size.Y.Offset
-	check("desktop composer stays within 64 pixels", restingHeight > 0 and restingHeight <= 64)
+	check("desktop composer rests at two rows", restingHeight > 0 and restingHeight <= 112)
 	check("desktop composer has no proportional height", composer.shell.Size.Y.Scale == 0)
 	check("prompt starts in single-line mode", not composer.expanded and not composer.field.instance.MultiLine)
 	check("context details start hidden", context.Visible == false)
 	check("status does not consume a footer", not harness.byName("ComposerState", composer.shell).Visible)
-	check("toolbar shares the prompt row", toolbar.Parent == fieldHolder.Parent)
-	check("toolbar stays on the input line", toolbar.Position.Y.Offset == 0)
+	check("toolbar and prompt share one card", toolbar.Parent == fieldHolder.Parent)
+	check("toolbar sits under the prompt", toolbar.Position.Y.Offset >= fieldHolder.Position.Y.Offset + fieldHolder.Size.Y.Offset)
 	for _, name in ipairs({ "Composer", "ComposerSurface", "InputHolder", "InputRow", "FieldHolder", "Meta" }) do
 		local node = name == "Composer" and composer.shell or harness.byName(name, composer.shell)
 		check(name .. " has no automatic size growth", tostring(node.AutomaticSize):match("None$") ~= nil)
@@ -155,7 +155,7 @@ scenario("compact composer keeps secondary controls in overflow", function()
 		local inputWidth = width - theme.space.sm * 2
 		local fieldWidth = fieldHolder.Size.X.Scale * inputWidth + fieldHolder.Size.X.Offset
 		check("prompt retains usable width at " .. width, fieldWidth >= 120)
-		check("model only appears when there is room " .. width, model.Visible == (inputWidth >= theme.size.statCard))
+		check("the model stays in view on a row of its own " .. width, model.Visible and model.Size.X.Offset <= inputWidth)
 		check("more remains on the toolbar at " .. width, harness.byName("ComposerOptions", composer.shell).Parent == toolbar)
 		check("resizing does not grow composer at " .. width, composer.shell.Size.Y.Offset == restingHeight)
 	end
@@ -200,12 +200,7 @@ end)
 
 scenario("welcome starters insert editable prompts and reflow on narrow screens", function()
 	local harness, handle, panel = boot()
-	local grid = harness.byName("PromptStarters")
-	local cards = { harness.byName("Starter_explore", grid), harness.byName("Starter_build", grid) }
-	grid.AbsoluteSize = harness.dt.Vector2.new(560, 240)
-	check("wide starter layout uses two columns", cards[2].Position.X.Scale == 0.5)
-	grid.AbsoluteSize = harness.dt.Vector2.new(260, 480)
-	check("narrow starter layout stacks cards", cards[2].Position.X.Scale == 0 and cards[2].Position.Y.Offset > 0)
+	local cards = { assert(harness.byName("Starter_explore")) }
 	check("activity starts folded", not harness.byName("ActivityCard").Visible)
 	harness.click(harness.byName("ToggleActivity"))
 	check("activity remains reachable", harness.byName("ActivityCard").Visible)
@@ -263,7 +258,7 @@ scenario("touch composer keeps its input, toolbar, and targets separated", funct
 		local target = handle.env.require("ui/responsive").minTarget()
 		check(name .. " meets the configured target", button.Size.X.Offset >= target and button.Size.Y.Offset >= target)
 	end
-	check("touch composer stays compact", composer.shell.Size.Y.Offset <= 80)
+	check("touch composer stays compact", composer.shell.Size.Y.Offset <= 124)
 	composer.setExpanded(true)
 	check("expanded touch input remains above toolbar", composer.field.shell.Size.Y.Offset <= toolbar.Position.Y.Offset)
 	harness.services.UserInputService.OnScreenKeyboardVisible = true
@@ -412,6 +407,10 @@ scenario("composer stays pinned while transcript responds to measured heights", 
 	local chat = harness.byName("Chat")
 	local middle = harness.byName("TranscriptHolder", chat)
 	local composer = panel.composer.shell
+	check("an empty chat holds the composer in the page", composer.Position.Y.Scale == 0 and harness.byName("HomeBelow", chat) ~= nil)
+	handle.sessions.current().emit("user", { text = "First question" })
+	harness.settle(1)
+	check("the first message retires the welcome page", harness.byName("Home", chat) == nil)
 	local todos = panel.todos.shell
 	local bottomInset = 3 -- The desktop gap is uniformly scaled on handhelds.
 	check("composer is anchored to its bottom edge", composer.AnchorPoint.Y == 1)

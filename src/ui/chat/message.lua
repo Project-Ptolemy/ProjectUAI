@@ -177,7 +177,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
 			bg = theme.color.codeSurface,
-			radius = theme.radius.md,
+			radius = theme.radius.lg,
 			gap = 0,
 			layoutOrder = props.layoutOrder,
 			clip = true,
@@ -188,7 +188,6 @@ return function(env)
 			name = "Bar",
 			-- Match the actual copy button height, including the hit-target minimum.
 			size = UDim2.new(1, 0, 0, math.max(theme.size.controlSmall, responsive.minTarget())),
-			bg = theme.color.codeBar,
 			gap = theme.space.xs,
 			-- The same left inset the gutter gets, so the language names the column of code
 			-- underneath it rather than floating four pixels to the left of it. The right is
@@ -577,6 +576,28 @@ return function(env)
 		end
 	end
 
+	-- The height a block will take, before it is drawn. The engine's own measurement
+	-- replaces it, so a close guess is what keeps the text still while scrolling.
+	local function blockHeight(block, plain, width)
+		local estimate = env.require("ui/chat/viewport").estimate
+		local body = theme.text.body.height
+		if block.kind == "table" then return (body + theme.space.sm * 2) * math.min(9, #(block.rows or {}) + 1) end
+		if block.kind == "code" then
+			local mono = theme.textRole("mono")
+			local _, breaks = plain:gsub("\n", "")
+			local lines = math.min(breaks + 1, CODE_LINES)
+			local room = responsive.isMobile() and responsive.usableRect(env.root, 0).height or responsive.viewport.Y
+			return math.max(theme.size.controlSmall, responsive.minTarget())
+				+ math.min(lines * math.ceil(mono.size * theme.line.code) + theme.space.md * 2 + theme.size.scrollbar,
+					math.max(mono.height * 4, math.min(theme.size.codeViewport, room * 0.45)))
+		end
+		if block.kind == "bullets" then
+			return estimate(plain, width - theme.space.lg - theme.space.sm, (#block.items - 1) * theme.space.xs)
+		end
+		if block.kind == "heading" then return estimate(plain, width, theme.space.md) end
+		return estimate(plain, width, 0)
+	end
+
 	-- Adds parsed blocks after `order` existing ones and returns the new last order.
 	-- `ready` draws the final few at once, for text that is already being read.
 	local function appendBlocks(target, blocks, order, viewport, ready, onOpenCode)
@@ -602,11 +623,7 @@ return function(env)
 				plain = table.concat(lines, "\n")
 			end
 			viewport.add(target, { order = slot, fallback = plain, immediate = ready and index > #pieces - 4,
-				estimate = function(width)
-					if block.kind == "table" then return theme.text.body.height * math.min(12, #(block.rows or {}) + 2) end
-					local height = env.require("ui/chat/viewport").estimate(plain, width, theme.space.sm)
-					return block.kind == "code" and math.min(height, theme.text.body.height * 14) or height
-				end,
+				estimate = function(width) return blockHeight(block, plain, width) end,
 				build = function(parent)
 					local chunk = P.column(parent, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = 0 })
 					renderBlocks(chunk, "", { block }, slot, onOpenCode)
@@ -624,10 +641,10 @@ return function(env)
 		local role = theme.textRole("mono")
 		local lineHeight = math.ceil(role.size * theme.line.code)
 		local card = P.column(parent, { name = "LiveCode", size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = 0, clip = true,
-			bg = theme.color.codeSurface, radius = theme.radius.md, layoutOrder = order, visible = false })
+			bg = theme.color.codeSurface, radius = theme.radius.lg, layoutOrder = order, visible = false })
 		P.stroke(card, theme.color.codeBorder)
 		local bar = P.row(card, { name = "Bar", size = UDim2.new(1, 0, 0, math.max(theme.size.controlSmall, responsive.minTarget())),
-			bg = theme.color.codeBar, padding = { x = theme.space.lg }, gap = theme.space.sm, layoutOrder = 1 })
+			padding = { x = theme.space.lg }, gap = theme.space.sm, layoutOrder = 1 })
 		local title = P.text(bar, { name = "Language", text = "", role = "caption", color = theme.color.codeGutter, truncate = true,
 			size = UDim2.new(0, 0, 1, 0), flex = "Fill", layoutOrder = 1 })
 		local meta = P.text(bar, { name = "Meta", text = "", role = "caption", color = theme.color.accent, auto = "X",

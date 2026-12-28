@@ -20,13 +20,20 @@ return function(env)
 	local ENTRIES = {
 		{
 			version = "4.3.5",
-			revision = "2026-12-28-navigation",
+			revision = "2026-12-28-redesign",
 			date = "December 27, 2026",
 			title = "One version, one design",
-			highlights = "Fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, lets you edit, retry and branch any message, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
+			highlights = "Gives the Roblox client a new look, fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, lets you edit, retry and branch any message, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
 			sections = {
 				{ category = "improved", label = "Using UAI Relay on Android?", items = {
 					"Reinstall it once to get this version: uninstall the old UAI Relay, install UAI-Relay-4.3.5.apk from the 4.3.5 GitHub release, then pair again. The new app is signed with a new key, so the old one cannot update itself.",
+				} },
+				{ category = "improved", label = "A new look", items = {
+					"The page is a card on a darker window, and coral marks the main action.",
+					"Home puts the message box in the middle of the window, with things to start with and your recent conversations under it.",
+					"The message box has two rows: your words on top, and permissions, model and send below.",
+					"The sidebar opens with the Project UAI name, a coral New conversation button and one row for Vault, Goals, Settings and More.",
+					"Settings are grouped into cards.",
 				} },
 				{ category = "added", label = "Chat", items = {
 					"Continue appears on the newest failed or stopped reply. It sends straight away and leaves an unfinished draft alone.",
@@ -76,7 +83,7 @@ return function(env)
 				} },
 				{ category = "improved", label = "Phones", items = {
 					"Text and touch targets are larger, and the window uses more of the screen.",
-					"The sidebar opens on your conversations, with one row of controls, full-width names and the tools folded under Workspace. Hold a conversation for its menu.",
+					"The sidebar opens on your conversations, with one row of controls, full-width names and a row of icons for the tools. Hold a conversation for its menu.",
 					"The window opens clear of Roblox's own top buttons, so its header is always reachable.",
 				} },
 				{ category = "improved", label = "Bridge, desktop app and UAI Relay", items = {

@@ -4211,7 +4211,9 @@ scenario("the home card reports the record and nothing else", function()
 	-- client that had never sent a request.
 	truthy("with no invented figures on it",
 		not blank:find("5,387") and not blank:find("1.5B"), blank)
-	contains("and says why it is empty", blank, "Your activity will appear here as you work")
+	-- An empty desktop chat keeps the activity card below the message box.
+	local function activity() return harness.textOf(harness.byName("HomeBelow")) end
+	contains("and says why it is empty", activity(), "Your activity will appear here as you work")
 
 	local today = clock.dayNumber()
 	stats.data.days[clock.keyFromDayNumber(today)] = {
@@ -4224,7 +4226,7 @@ scenario("the home card reports the record and nothing else", function()
 	stats.changed:fire(stats.data)
 	harness.settle(2)
 
-	local filled = harness.textOf(harness.byName("Home"))
+	local filled = activity()
 	contains("the message count is the recorded one", filled, "40")
 	contains("the tokens are the recorded ones", filled, "1M")
 	contains("the peak hour is the recorded one", filled, "9 AM")
@@ -4234,7 +4236,7 @@ scenario("the home card reports the record and nothing else", function()
 	-- The range pills are a real window over the same record.
 	harness.click(harness.byName("Pill_7d"))
 	harness.settle(1)
-	contains("a week still contains today", harness.textOf(harness.byName("Home")), "40")
+	contains("a week still contains today", activity(), "40")
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
 end)
@@ -5306,14 +5308,14 @@ scenario("a place group folds and says what it is hiding", function()
 	check("and the header opens it again",
 		harness.byName("PlaceSessions", harness.byName("Sidebar")).Visible, true)
 
-	-- A row's leading glyph is gone: the circle-and-dot pair said which row was
-	-- selected, which the row's own highlight says better. The slot stays so every
-	-- title shares one left edge with the group name above it, and so a spinner can
-	-- appear without moving the text.
+	-- Titles stand flush with each other. Only a pinned or busy row has a leading
+	-- slot, so an idle one spends no width on an empty column.
 	local row = harness.allByName("SessionRow", harness.byName("Sidebar"))[1]
-	truthy("a session row still has its leading slot", harness.byName("IconSlot", row) ~= nil)
-	check("and nothing is drawn in it",
-		#harness.byName("IconSlot", row):GetChildren(), 0)
+	local idle = true
+	for _, slot in ipairs(harness.allByName("IconSlot", row)) do
+		if slot.Parent.Name ~= "SessionMenu" and not slot:FindFirstAncestor("SessionMenu") then idle = false end
+	end
+	truthy("an idle session row has no leading slot", idle, harness.dump(row))
 
 	-- The trailing menu button is three dots, not a move-horizontal arrow. The
 	-- Lucide name for the glyph was once mapped to the wrong icon -- "ellipsis"

@@ -142,18 +142,21 @@ scenario("the phone sidebar opens on conversations and keeps its controls in one
 		if child:IsA("GuiButton") then needed = needed + child.AbsoluteSize.X + app.env.require("ui/theme").space.xxs end
 	end
 	check("the top controls fit one row", needed <= nav.AbsoluteSize.X and not h.byName("Nav_sidebar", nav))
-	local rows = h.byName("WorkspaceRows", sidebar)
-	check("tool rows start folded", not rows.Visible)
-	h.click(h.byName("More", sidebar)); h.settle(0.5)
-	check("Workspace reveals every tool row", rows.Visible and h.byName("Settings", rows) and h.byName("NavRow_logs", rows))
-	h.click(h.byName("More", sidebar)); h.settle(0.5)
-	check("and folds them again", not rows.Visible)
+	local strip = assert(h.byName("ToolStrip", sidebar))
+	for _, name in ipairs({ "MasterVault", "MicroGoals", "Settings", "More" }) do
+		check(name .. " is one tap away", h.byName(name, strip) ~= nil)
+	end
+	h.click(h.byName("More", strip)); h.settle(0.5)
+	check("More lists the remaining tools", h.byName("MorePanels", sidebar).Visible and h.byName("NavRow_logs", sidebar) ~= nil)
+	h.click(h.byName("More", strip)); h.settle(0.5)
+	check("and folds them again", not h.byName("MorePanels", sidebar).Visible)
+	local overlay = app.env.require("ui/overlay")
 	local other
 	for _, row in ipairs(h.byName("HistoryList", sidebar):GetDescendants()) do
 		if row.Name == "SessionRow" and not h.byName("SessionMenu", row) then other = row end
 	end
 	check("other conversations give their width to the title", other and not h.byName("IconSlot", other))
-	local states, overlay = h.sandbox.Enum.UserInputState, app.env.require("ui/overlay")
+	local states = h.sandbox.Enum.UserInputState
 	other.TouchLongPress:Fire({}, states.Begin)
 	other.Activated:Fire()
 	other.TouchLongPress:Fire({}, states.End)
@@ -209,7 +212,7 @@ for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 844, 390 }, { 1280, 720 } 
 		check("sidebar retains the desktop composition at every width", app.app.sideHolder.Visible)
 		check("the regular menu remains available when the sidebar is collapsed", h.byName("Nav_menu", window.root) ~= nil)
 		check("header uses substantially reduced native metrics", window.headerHeight <= 38)
-		check("collapsed composer remains compact", composer.shell.Size.Y.Offset <= 56)
+		check("collapsed composer remains compact", composer.shell.Size.Y.Offset <= (size[2] >= 480 and 80 or 56))
 		check("the desktop header brand and detail remain present", h.byName("HeaderBrand", window.root).Visible
 			and h.byName("TitleDetail", window.root).Visible)
 		check("the shared welcome view keeps its brand", h.byName("HomeBrand", window.root).Visible)
@@ -256,7 +259,8 @@ scenario("handheld keeps compact desktop geometry with readable text and icons",
 	check("native title and input use the readable type sizes", app.app.titleLabel.TextSize >= 10
 		and app.app.chatPanel.composer.field.instance.TextSize >= 10)
 	check("native header height follows the desktop proportion", math.abs(app.app.window.headerHeight - desktop.app.window.headerHeight * theme.metricScale) <= 1)
-	check("native composer height follows the desktop proportion", math.abs(app.app.chatPanel.composer.shell.Size.Y.Offset - desktop.app.chatPanel.composer.shell.Size.Y.Offset * theme.metricScale) <= 3)
+	check("the phone composer keeps both rows and stays shorter than desktop's", app.app.chatPanel.composer.shell.Size.Y.Offset
+		< desktop.app.chatPanel.composer.shell.Size.Y.Offset and h.byName("Meta", app.app.window.root).Position.Y.Offset > 0)
 	for _, name in ipairs({ "HeaderBrand", "TitleDetail", "Minimize", "Maximise", "Close", "HomeBrand", "GreetingText", "AddContext", "ComposerOptions" }) do
 		local small, original = assert(h.byName(name, app.app.window.root)), assert(desktopHarness.byName(name, desktop.app.window.root))
 		check(name .. " retains desktop ownership", small.ClassName == original.ClassName and small.Parent.Name == original.Parent.Name)
@@ -317,8 +321,8 @@ scenario("desktop appearance stays unchanged", function()
 	local window = app.app.window
 	check("desktop keeps its sidebar", app.app.sidebar ~= nil)
 	check("desktop keeps the original header", window.headerHeight == 56)
-	check("desktop keeps the original composer", app.app.chatPanel.composer.shell.Size.Y.Offset == 62)
-	check("desktop keeps the bottom inset", app.app.chatPanel.composer.shell.Position.Y.Offset == -3)
+	check("desktop composer rests at two rows", app.app.chatPanel.composer.shell.Size.Y.Offset <= 112)
+	check("an empty desktop chat centres its composer", app.app.chatPanel.composer.shell.Position.Y.Scale == 0)
 	check("desktop keeps header details and welcome mark", h.byName("TitleDetail", window.root).Visible and h.byName("HomeBrand", window.root).Visible)
 	check("desktop retains its corner grip", h.byName("ResizeGrip", window.root).Parent == window.root)
 	check("mobile expand control stays off desktop", h.byName("ExpandPanel", window.root) == nil)

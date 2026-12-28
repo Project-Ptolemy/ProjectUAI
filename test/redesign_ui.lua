@@ -1,0 +1,55 @@
+-- Home's two lists, the two-row composer and brief row notes.
+-- luajit test/redesign_ui.lua [bundle]
+package.path = "test/?.lua;test/mock/?.lua;" .. package.path
+local envMock = require("env")
+local passed = 0
+local function check(name, value)
+	assert(value, name)
+	passed = passed + 1
+end
+local function boot(width, height, touch)
+	local h = envMock.new()
+	h.services.UserInputService.TouchEnabled, h.services.UserInputService.MouseEnabled = touch, not touch
+	h.setViewport(width, height)
+	local app = assert(h.boot(arg[1] or "dist/uai.lua"))
+	require("password_fixture")(h, app)
+	local record = app.providers.blank("custom")
+	record.label, record.model, record.models = "Fixture", "fixture-model", { "fixture-model" }
+	record.baseUrl, record.apiKey = "https://redesign.fixture/v1", "fixture-key"
+	assert(app.providers.save(record)); assert(app.providers.setActive(record.id))
+	h.settle(1); app.app.show("chat"); h.settle(1)
+	return h, app
+end
+for _, spec in ipairs({ { 1280, 800, false }, { 390, 844, true } }) do
+	local h, app = boot(spec[1], spec[2], spec[3])
+	local theme, root = app.env.require("ui/theme"), app.app.window.root
+	-- Home -------------------------------------------------------------------
+	local starters = {}
+	for _, id in ipairs({ "explore", "build", "diagnose", "character" }) do
+		starters[#starters + 1] = assert(h.byName("Starter_" .. id, root), id)
+	end
+	for _, starter in ipairs(starters) do
+		check("starter keeps its name in view", h.byName("Label", starter).Visible)
+	end
+	local lists = h.byName("HomeLists", root)
+	local layout, start = lists:FindFirstChildOfClass("UIListLayout"), h.byName("PromptStarters", lists)
+	local recents = h.byName("ContinueConversations", lists)
+	check("starters stand alone without recent conversations", not recents.Visible and start.Size.X.Scale == 1)
+	recents.Visible = true
+	lists.AbsoluteSize = h.dt.Vector2.new(760, 300)
+	check("both lists stand side by side where there is room", tostring(layout.FillDirection):match("Horizontal$")
+		and start.Size.X.Scale == 0.5 and recents.Size.X.Scale == 0.5 and not h.byName("Detail", starters[1]).Visible)
+	lists.AbsoluteSize = h.dt.Vector2.new(200, 300)
+	check("and stack where there is not", tostring(layout.FillDirection):match("Vertical$") and start.Size.X.Scale == 1)
+	local composer = app.app.chatPanel.composer
+	check("the toolbar stands under the prompt", h.byName("Meta", composer.shell).Position.Y.Offset > 0)
+	local metadata = app.env.require("runtime/conversation_metadata")
+	check("a narrow row names the failure alone", metadata.waiting({ unread = 2, failures = 1 }, true) == "1 failed"
+		and metadata.waiting({ unread = 2, failures = 1 }) == "2 new / 1 failed")
+	local clock = app.env.require("runtime/clock")
+	check("ages are given in words", type(clock.describeAge(clock.now and clock.now() or 0)) == "string")
+	check("no asynchronous errors", #h.errors() == 0)
+	check("valid property assignments", #h.instanceState.typeErrors == 0)
+	app.unload()
+end
+print("redesign UI: " .. passed .. " checks passed")

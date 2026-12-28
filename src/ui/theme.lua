@@ -12,10 +12,9 @@
 -- hairline reads as a seam, and a slight lift keeps the surface hierarchy legible at
 -- low brightness.
 --
--- The lightness steps are deliberately close together at the dark end. The interface
--- it is modelled on separates a sidebar from a canvas from a card by two or three
--- percent of lightness and a hairline, never by a shadow or a heavy fill, and that is
--- what makes it read as flat rather than as a stack of boxes.
+-- The window is two layers. The deepest tone is the desk: the sidebar sits straight on
+-- it. The page is a rounded card one clear step up, and everything after that -- cards,
+-- controls, hover -- climbs in small, even steps.
 return function(env)
 	local util = env.require("runtime/util")
 	local config = env.require("runtime/config")
@@ -49,13 +48,13 @@ return function(env)
 	end
 
 	local NEUTRAL = {
-		[0] = rgb(23, 23, 22),
-		[1] = rgb(30, 30, 28),
-		[2] = rgb(35, 35, 33),
-		[3] = rgb(42, 42, 39),
-		[4] = rgb(50, 50, 46),
-		[5] = rgb(62, 62, 57),
-		[6] = rgb(74, 74, 71),
+		[0] = rgb(20, 20, 19),
+		[1] = rgb(31, 31, 29),
+		[2] = rgb(38, 38, 36),
+		[3] = rgb(46, 46, 43),
+		[4] = rgb(54, 54, 50),
+		[5] = rgb(66, 65, 61),
+		[6] = rgb(80, 79, 75),
 		[7] = rgb(92, 91, 86),
 		[8] = rgb(108, 107, 102),
 		[9] = rgb(163, 161, 152),
@@ -188,6 +187,7 @@ return function(env)
 
 	local SANS = fontOr("BuilderSans", Enum.Font.Gotham)
 	local SANS_MEDIUM = fontOr("BuilderSansMedium", Enum.Font.GothamMedium)
+	local SERIF = enumFont("Merriweather")
 
 	-- The interface and code families a person can actually pick from.
 	--
@@ -342,9 +342,10 @@ return function(env)
 	-- the family is a setting: the interface font and the code font are both pickable,
 	-- and a resolved Enum.Font baked in here could not follow them.
 	local BASE_TEXT = {
-		display = { size = 26, weight = "strong", line = M.line.tight },
-		title = { size = 18, mobileSize = 13, weight = "strong", line = M.line.tight },
-		heading = { size = 15, mobileSize = 12, weight = "medium", line = M.line.snug },
+		-- The greeting is the one line set in a serif: it is a voice, not a label.
+		display = { size = 32, mobileSize = 19, weight = "display", line = M.line.tight },
+		title = { size = 20, mobileSize = 14, weight = "strong", line = M.line.tight },
+		heading = { size = 17, mobileSize = 13, weight = "strong", line = M.line.snug },
 		body = { size = 15, mobileSize = 12, weight = "regular", line = M.line.reading },
 		bodyStrong = { size = 15, mobileSize = 12, weight = "medium", line = M.line.reading },
 		small = { size = 13, mobileSize = 11, weight = "regular", line = M.line.normal },
@@ -384,7 +385,7 @@ return function(env)
 		launcher = 44,
 		scrollbar = 4,
 		avatar = 26,
-		profileAvatar = 40,
+		profileAvatar = 32,
 		profileAvatarLarge = 48,
 		-- The switch. `switchWide` is the width, kept as a token because it was a
 		-- hardcoded 38 that four panels each reserved a hand-summed 46 for -- every one
@@ -431,8 +432,9 @@ return function(env)
 		-- offers are tokens too rather than numbers in a panel.
 		codeViewport = 380,
 		reading = 1000,
-		readingNarrow = 720,
-		readingMedium = 860,
+		readingNarrow = 660,
+		readingMedium = 800,
+		panel = 1000,
 		sidebar = 248,
 		-- Dense list furniture: a session row in the sidebar, a group header above it,
 		-- the pinned profile bar at the bottom, a chip in the composer.
@@ -444,9 +446,13 @@ return function(env)
 		composerPrompt = 44,
 		composerExpanded = 144,
 		composerModel = 200,
-		composerModelMin = 76,
+		composerModelMin = 110,
 		composerFieldMin = 240,
 		promptCard = 88,
+		-- A chat this tall greets with the message box in the middle of the page, and one
+		-- this tall gives the box its own row of controls.
+		homeDock = 430,
+		composerRoomy = 440,
 		promptColumns = 380,
 		modelPicker = 540,
 		modelPickerHeight = 560,
@@ -573,6 +579,7 @@ return function(env)
 			-- one step too light, and this is the fallback path.
 			strong = (family and family.medium) or SANS_MEDIUM,
 			mono = (monoFamily and monoFamily.regular) or Enum.Font.Code,
+			display = SERIF or (family and family.medium) or SANS_MEDIUM,
 		}
 		local faces = {
 			regular = family and family.faces.regular or nil,
@@ -580,6 +587,7 @@ return function(env)
 			strong = family and family.faces.strong or nil,
 			mono = monoFamily and monoFamily.faces.regular or nil,
 		}
+		if SERIF then faces.display = faceFor(familyOf("Merriweather"), "regular") else faces.display = faces.strong end
 
 		M.interfaceFontName = (family and family.label) or "Gotham"
 		M.codeFontName = (monoFamily and monoFamily.label) or "Source Code Pro"
@@ -620,7 +628,7 @@ return function(env)
 			-- Selected list rows. A few percent toward the accent rather than a plain
 			-- grey step, so a selection reads as chosen rather than merely hovered -- the
 			-- one place a list earns a touch of colour.
-			surfaceSelected = holiday and M.mix(neutral[4], holiday.second, 0.14) or M.mix(neutral[4], accent.base, 0.05),
+			surfaceSelected = holiday and M.mix(neutral[4], holiday.second, 0.14) or neutral[4],
 			scrim = neutral[0],
 
 			-- The activity grid climbs from a trace of the accent to all of it.
@@ -648,14 +656,9 @@ return function(env)
 			textDisabled = neutral[8],
 			textOnAccent = neutral[0],
 
-			-- The one loud action. A cream fill with dark text, which is what the
-			-- interface this follows uses for its single primary control per view --
-			-- and it is deliberately not the accent: reserving colour for meaning
-			-- (inline code, a running turn, a risk) is what keeps the accent readable
-			-- as meaning rather than as decoration.
+			-- The brightest fill there is, for the small moving part of a control: a slider's
+			-- knob, a focused switch. Buttons use the accent.
 			solid = neutral[11],
-			solidHover = M.mix(neutral[11], rgb(255, 255, 255), 0.5),
-			solidPress = neutral[10],
 			onSolid = neutral[0],
 
 			-- Accent and its quiet variants.
@@ -780,8 +783,8 @@ return function(env)
 			medium = M.size.readingMedium,
 			wide = M.size.reading,
 		}
-		M.readingName = preference("transcriptWidth", "wide")
-		if not widths[M.readingName] then M.readingName = "wide" end
+		M.readingName = preference("transcriptWidth", "medium")
+		if not widths[M.readingName] then M.readingName = "medium" end
 		M.size.reading = widths[M.readingName]
 
 		M.changed:fire(M)

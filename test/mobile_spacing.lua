@@ -46,14 +46,15 @@ for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 844, 390 }, { 834, 1194 } 
 		local field = composer.field.instance
 		composer.field.set("A short draft\nWith a second line")
 		field.Focused:Fire()
-		check("focus and newlines keep the compact composer", composer.shell.Size.Y.Offset <= 56)
+		local resting = composer.shell.Size.Y.Offset
+		check("focus and newlines keep the compact composer", resting <= (size[2] >= 480 and 80 or 56))
 		field.CursorPosition, field.SelectionStart = 10, 4
 		composer.setExpanded(true, false)
-		check("expansion increases editable space", composer.shell.Size.Y.Offset > 56)
+		check("expansion increases editable space", composer.shell.Size.Y.Offset > resting)
 		check("expansion keeps the native input and selection", composer.field.instance == field
 			and field.CursorPosition == 10 and field.SelectionStart == 4)
 		composer.setExpanded(false, false)
-		check("compact input restores without editing the draft", composer.shell.Size.Y.Offset <= 56
+		check("compact input restores without editing the draft", composer.shell.Size.Y.Offset == resting
 			and composer.field.get() == "A short draft\nWith a second line" and field.MultiLine)
 		for _, name in ipairs({ "Send", "ComposerOptions" }) do
 			local button = h.byName(name, composer.shell)

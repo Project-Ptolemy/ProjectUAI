@@ -50,7 +50,7 @@ return function(env)
 		local ROW_ROLE = theme.handheld and "sidebar" or "caption"
 		local STRONG_ROLE = theme.handheld and "sidebarStrong" or "label"
 		local GROUP_ROLE = theme.handheld and "sidebarStrong" or "overline"
-		local PROFILE_ROLE = theme.handheld and "sidebarStrong" or "heading"
+		local PROFILE_ROLE = theme.handheld and "sidebarStrong" or "bodyStrong"
 
 		local sidebar = P.column(parent, {
 			name = "Sidebar",
@@ -63,17 +63,15 @@ return function(env)
 			padding = { x = theme.space.sm, y = theme.space.md },
 		})
 
-		-- Top row: the app menu, the collapse toggle, search, and the two history
-		-- arrows. Every one of them does something; the pair that used to announce
-		-- "Navigated to previous session" in a toast now actually goes there.
-		--
-		-- Wrap only when the selected density leaves too little room for the row.
+		-- Top row: the name on a desktop, with search and the app menu beside it. The two
+		-- history arrows are in the window header there. A phone has no room for a name, so
+		-- its row is the four controls.
 		local topNav = P.row(sidebar, {
 			name = "TopNav",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			wrap = not theme.handheld,
 			gap = theme.space.xxs,
+			padding = not theme.handheld and { left = theme.space.xs } or nil,
 			layoutOrder = 1,
 		})
 
@@ -90,31 +88,21 @@ return function(env)
 			return button
 		end
 
-		navButton("Nav_menu", "bars", 1, function()
-			host.showAppMenu(topNav)
-		end)
-		-- The window header beside this holds the sidebar toggle at every size, because it
-		-- is the one that survives the sidebar being closed. On a phone, search here means
-		-- the conversations listed below.
 		if theme.handheld then
+			navButton("Nav_menu", "bars", 1, function() host.showAppMenu(topNav) end)
+			-- On a phone, search here means the conversations listed below.
 			navButton("Nav_search", "search", 2, function() env.require("ui/conversations").browse(host) end)
 			P.spacer(topNav, { grow = true, layoutOrder = 3 })
+			handle.back = navButton("Nav_back", "arrowLeft", 4, function() host.back() end, host.canBack())
+			handle.forward = navButton("Nav_forward", "arrowRight", 5, function() host.forward() end, host.canForward())
 		else
-			navButton("Nav_search", "search", 2, function()
-				host.showSearch()
-			end)
-		end
-		handle.back = navButton("Nav_back", "arrowLeft", 4, function()
-			host.back()
-		end, host.canBack())
-		handle.forward = navButton("Nav_forward", "arrowRight", 5, function()
-			host.forward()
-		end, host.canForward())
-		-- The season's sign, in the space the arrows leave. Handheld rows have none.
-		if theme.motif and not theme.handheld then
-			P.spacer(topNav, { grow = true, layoutOrder = 6 })
-			env.require("ui/season").sign(P.frame(topNav, { name = "SeasonSign", layoutOrder = 7,
-				size = UDim2.fromOffset(theme.size.controlSmall, theme.size.controlSmall) }), theme.size.icon)
+			local mark = P.frame(topNav, { name = "SidebarBrand", layoutOrder = 1,
+				size = UDim2.fromOffset(theme.size.iconLarge, theme.size.iconLarge) })
+			if theme.motif then env.require("ui/season").sign(mark, theme.size.iconLarge) else icons.brand(mark, theme.size.iconLarge) end
+			P.text(topNav, { name = "SidebarName", text = "Project UAI", role = "heading", truncate = true,
+				size = UDim2.new(0, 0, 0, theme.text.heading.height), flex = "Fill", padding = { left = theme.space.xxs }, layoutOrder = 2 })
+			navButton("Nav_search", "search", 3, function() host.showSearch() end)
+			navButton("Nav_menu", "bars", 4, function() host.showAppMenu(topNav) end)
 		end
 
 		-- Shared conversation and Code workspace destinations.
@@ -192,7 +180,7 @@ return function(env)
 			text = "New conversation",
 			role = STRONG_ROLE,
 			icon = "plus",
-			variant = "secondary",
+			variant = "primary",
 			size = "md",
 			fill = true,
 			-- Its plus stands in the same column as every icon below it.
@@ -212,77 +200,55 @@ return function(env)
 			gap = theme.space.hair,
 			layoutOrder = 4,
 		})
-		-- On a phone these rows fold into one line, so the conversations are what the
-		-- sidebar opens on instead of what is left after seven rows of tools.
-		local tools = theme.handheld and P.column(actions, { name = "WorkspaceRows",
-			size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.hair, layoutOrder = 6 }) or actions
-
-		local vaultButton = P.rowButton(tools, { name = "MasterVault", padding = { x = ROW_INSET },
-			selected = host.panel == "vault", layoutOrder = 1, onClick = function() host.show("vault") end })
-		local vaultIcon = vaultButton.icon("book", 1,
-			host.panel == "vault" and theme.color.text or theme.color.textSecondary, ROW_ICON)
-		local vaultLabel = vaultButton.label("Master Vault", 2,
-			host.panel == "vault" and theme.color.text or theme.color.textSecondary, ROW_ROLE)
-		local goalsButton = P.rowButton(tools, { name = "MicroGoals", padding = { x = ROW_INSET },
-			layoutOrder = 2, onClick = function() host.showGoals() end })
-		goalsButton.icon("target", 1, theme.color.textSecondary, ROW_ICON)
-		goalsButton.label("Micro-goals", 2, theme.color.textSecondary, ROW_ROLE)
+		-- The four places to go are one strip of icons rather than a stack of rows, so the
+		-- conversations are what the sidebar opens on. A phone has no width for the names
+		-- under them; opening the last one lists the rest by name.
+		local strip = P.row(actions, { name = "ToolStrip", gap = theme.space.xxs, stretch = true, layoutOrder = 1,
+			size = UDim2.new(1, 0, 0, theme.handheld and math.max(theme.size.controlSmall, responsive.minTarget())
+				or theme.size.icon + theme.text.caption.height + theme.space.xxs + theme.space.sm * 2) })
+		local function tool(name, icon, text, order, selected, onClick)
+			local button = P.rowButton(strip, { name = name, vertical = true, size = UDim2.new(0, 0, 1, 0), flex = "Fill",
+				padding = theme.space.none, gap = theme.space.xxs, alignX = "Center", radius = theme.radius.md,
+				selected = selected, layoutOrder = order, onClick = onClick })
+			local colour = selected and theme.color.text or theme.color.textSecondary
+			local slot = button.icon(icon, 1, colour, ROW_ICON)
+			local label = not theme.handheld and P.text(button.row, { name = "Label", text = text, role = "caption", color = colour,
+				align = "Center", truncate = true, size = UDim2.new(1, 0, 0, theme.text.caption.height), layoutOrder = 2 }) or nil
+			return button, slot, label
+		end
+		local vaultButton, vaultIcon, vaultLabel = tool("MasterVault", "book", "Vault", 1, host.panel == "vault",
+			function() host.show("vault") end)
+		tool("MicroGoals", "target", "Goals", 2, false, function() host.showGoals() end)
 		-- Settings is the modal, not the stacked panel: the panel is a page you have to
-		-- navigate back from, and the same categories are already arranged for a dialog
-		-- with a category list. The old label here was "Customize", which named one
-		-- section of the same surface.
-		local settings = P.rowButton(tools, {
-			name = "Settings",
-			bg = nil,
-			padding = { x = ROW_INSET },
-			layoutOrder = 4,
-			onClick = function()
-				host.showSettingsDialog("general")
-			end,
-		})
-		settings.icon("gear", 1, theme.color.textSecondary, ROW_ICON)
-		settings.label("Settings", 2, theme.color.textSecondary, ROW_ROLE)
+		-- navigate back from, and the same categories are already arranged for a dialog.
+		tool("Settings", "gear", "Settings", 3, false, function() host.showSettingsDialog("general") end)
 
 		local expanded = config.get("ui.sidebarExpanded", false) == true
 		local moreIcon
-		local more = P.rowButton(actions, {
-			name = "More",
-			padding = { x = ROW_INSET },
-			layoutOrder = 5,
-			onClick = function()
-				expanded = not expanded
-				config.set("ui.sidebarExpanded", expanded, { quiet = true })
-				-- The chevron points at what pressing it will do.
-				P.animate(moreIcon, "slide", { Rotation = expanded and 180 or 0 })
-				if expanded then
-					handle.syncMore()
-					P.fold(handle.foldedRows, true)
-				else P.fold(handle.foldedRows, false, function() handle.syncMore() end) end
-			end,
-		})
-		moreIcon = more.icon("chevron", 1, theme.color.textSecondary, ROW_ICON)
+		local _, chevronSlot = tool("More", "chevron", "More", 4, false, function()
+			expanded = not expanded
+			config.set("ui.sidebarExpanded", expanded, { quiet = true })
+			-- The chevron points at what pressing it will do.
+			P.animate(moreIcon, "slide", { Rotation = expanded and 180 or 0 })
+			if expanded then
+				handle.syncMore()
+				P.fold(handle.moreList, true)
+			else P.fold(handle.moreList, false, function() handle.syncMore() end) end
+		end)
+		moreIcon = chevronSlot
 		moreIcon.Rotation = expanded and 180 or 0
-		more.label(theme.handheld and "Workspace" or "More", 2, theme.color.textSecondary, ROW_ROLE)
 
-		local moreList = P.column(tools, {
+		local moreList = P.column(actions, {
 			name = "MorePanels",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
 			gap = theme.space.hair,
-			layoutOrder = 6,
+			layoutOrder = 2,
 		})
-		if theme.handheld then
-			local foldersButton = P.rowButton(tools, { name = "ConversationFolders", padding = { x = ROW_INSET },
-				layoutOrder = 7, onClick = function() host.manageFolders() end })
-			foldersButton.icon("folder", 1, theme.color.textSecondary, ROW_ICON)
-			foldersButton.label("Conversation folders", 2, theme.color.textSecondary, ROW_ROLE)
-		end
 
 		handle.moreList = moreList
-		-- What the row above folds: the extra panels, or on a phone every tool row.
-		handle.foldedRows = theme.handheld and tools or moreList
 		function handle.renderMore()
-			P.setFolded(handle.foldedRows, not expanded)
+			P.setFolded(moreList, not expanded)
 			for _, child in ipairs(moreList:GetChildren()) do
 				if child:IsA("GuiObject") then child:Destroy() end
 			end
@@ -308,6 +274,12 @@ return function(env)
 					if running > 0 then label = label .. "  " .. tostring(running) end
 				end
 				row.label(label, 2, selected and theme.color.text or theme.color.textSecondary, ROW_ROLE)
+			end
+			if theme.handheld then
+				local folders = P.rowButton(moreList, { name = "ConversationFolders", padding = { x = ROW_INSET },
+					layoutOrder = #MORE_PANELS + 1, onClick = function() host.manageFolders() end })
+				folders.icon("folder", 1, theme.color.textSecondary, ROW_ICON)
+				folders.label("Conversation folders", 2, theme.color.textSecondary, ROW_ROLE)
 			end
 		end
 
@@ -353,17 +325,18 @@ return function(env)
 		-- scroll viewport with history so the profile remains reachable below it.
 		actions.Parent = history.instance
 		actions.LayoutOrder = 1
-		P.divider(history.instance, { layoutOrder = 2 })
 		if not theme.handheld then
-			local browse = P.rowButton(history.instance, { name = "BrowseConversations", padding = { x = ROW_INSET },
-				layoutOrder = 3, onClick = function() env.require("ui/conversations").browse(host) end })
-			browse.icon("search", 1, theme.color.textSecondary, ROW_ICON)
-			browse.label("Browse conversations", 2, theme.color.textSecondary, ROW_ROLE)
-			-- Folders organise the list below, so they are managed from its own heading
-			-- instead of from a row among the workspace tools.
-			local folders = P.iconButton(browse.row, { name = "ConversationFolders", icon = "folder",
-				diameter = theme.size.rowTight, layoutOrder = 3, onClick = function() host.manageFolders() end })
-			folders.instance.LayoutOrder = 3
+			-- Searching and organising the list belong to its heading, not to rows of their own.
+			local head = P.row(history.instance, { name = "HistoryHead", size = UDim2.new(1, 0, 0, theme.size.controlSmall),
+				padding = { left = ROW_INSET }, gap = theme.space.hair, layoutOrder = 3 })
+			P.text(head, { text = "Conversations", role = STRONG_ROLE, color = theme.color.textSecondary, truncate = true,
+				size = UDim2.new(0, 0, 0, theme.text[STRONG_ROLE].height), flex = "Fill", layoutOrder = 1 })
+			local function headButton(name, icon, order, onClick)
+				local button = P.iconButton(head, { name = name, icon = icon, diameter = theme.size.controlSmall, onClick = onClick })
+				button.instance.LayoutOrder = order
+			end
+			headButton("BrowseConversations", "list", 2, function() env.require("ui/conversations").browse(host) end)
+			headButton("ConversationFolders", "folder", 3, function() host.manageFolders() end)
 		end
 		local historyList = P.column(history.instance, { name = "HistoryList",
 			size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xs, layoutOrder = 4 })
@@ -438,8 +411,8 @@ return function(env)
 				local caret = P.frame(head.row, {
 					name = "PlaceCaret",
 					size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
-					-- At the far end on a phone, so names and titles share the left edge.
-					layoutOrder = theme.handheld and 6 or 1,
+					-- At the far end, so names and titles share the left edge.
+					layoutOrder = 6,
 				})
 				icons.chevron(caret, theme.size.icon, theme.color.textTertiary,
 					collapsed and "right" or "down")
@@ -528,22 +501,10 @@ return function(env)
 							host.openSession(session.id)
 						end,
 					})
-					-- The leading slot is always there and usually empty.
-					--
-					-- It used to hold a hollow circle per row and a filled dot on the active
-					-- one: a column of bullets down a 240px list whose only job was to say
-					-- which row was selected, which the row's own highlight already says and
-					-- says better. The slot itself stays, at the icon's width, because it is
-					-- what puts every title on the same left edge as the group name above it
-					-- -- and because a spinner has to be able to appear in a row without
-					-- moving that row's text.
-					--
-					-- The spinner is the one thing here that survived: a conversation you are
-					-- not looking at can still be working, leaving one does not stop it, and
-					-- that is the one fact a row cannot state any other way. It is also the
-					-- reason the list refreshes on every busy transition.
-					-- A phone has no width to reserve, so there the slot comes with the spinner.
-					local slot = (session.busy or session.metadata.pinned or not theme.handheld) and P.frame(row.row, {
+					-- Titles share the left edge of the folder name above them. A leading slot
+					-- appears only for a conversation that is working -- leaving one does not
+					-- stop it, and nothing else in the row says so -- or one that is pinned.
+					local slot = (session.busy or session.metadata.pinned) and P.frame(row.row, {
 						name = "IconSlot",
 						size = UDim2.fromOffset(ROW_ICON, ROW_ICON),
 						layoutOrder = 1,
@@ -566,7 +527,7 @@ return function(env)
 					row.label(titleText, 2,
 						selected and theme.color.text or (session.metadata.failures > 0 and theme.color.warn or theme.color.textSecondary),
 						selected and STRONG_ROLE or ROW_ROLE)
-					local detail = metadata.waiting(session.metadata)
+					local detail = metadata.waiting(session.metadata, theme.handheld)
 					if detail ~= "" then
 						local badge = P.text(row.row, { name = "SessionWaiting", text = detail, role = ROW_ROLE,
 							color = session.metadata.failures > 0 and theme.color.warn or theme.color.accent,
@@ -599,6 +560,15 @@ return function(env)
 							end,
 						})
 						menuButton.instance.LayoutOrder = 4
+						-- With a pointer the menu comes to the row under it. A column of dots down
+						-- the whole list only takes width from the titles.
+						if not selected and responsive.pointer and not responsive.touch then
+							menuButton.instance.Visible = false
+							local function show(value) return function() menuButton.instance.Visible = value end end
+							row.instance.MouseEnter:Connect(show(true))
+							row.instance.MouseLeave:Connect(show(false))
+						end
+						row.instance.MouseButton2Click:Connect(function() sessionMenu(session, row.instance) end)
 					end
 				end
 			end
@@ -628,14 +598,8 @@ return function(env)
 		local profile, profileMenu, chevron
 		profile = P.rowButton(sidebar, {
 			name = "ProfileBar",
-			-- Matched to the chat composer's *visible* box, not its shell. The composer
-			-- shell is taller (control + sm*3 + xxs) but its bordered surface is inset
-			-- within it at control + sm*2; the profile bar is a bordered box that fills
-			-- its whole height. Sizing to the surface is what makes the two read as the
-			-- same height where they dock side by side at the bottom of the window.
 			height = math.max(math.max(theme.size.control, responsive.minTarget()) + theme.space.sm * 2,
 				identityHeight + theme.space.hair * 2),
-			bg = theme.color.surface,
 			radius = theme.radius.lg,
 			gap = theme.space.sm,
 			padding = { x = ROW_INSET },
@@ -757,11 +721,13 @@ return function(env)
 			if vaultButton.selected ~= onVault then
 				local colour = onVault and theme.color.text or theme.color.textSecondary
 				vaultButton.setSelected(onVault)
-				P.animate(vaultLabel, "hover", { TextColor3 = colour })
+				if vaultLabel then P.animate(vaultLabel, "hover", { TextColor3 = colour }) end
 				tint(vaultIcon, colour)
 			end
-			handle.back.setEnabled(host.canBack())
-			handle.forward.setEnabled(host.canForward())
+			if handle.back then
+				handle.back.setEnabled(host.canBack())
+				handle.forward.setEnabled(host.canForward())
+			end
 			handle.syncMore()
 			handle.syncHistory()
 		end

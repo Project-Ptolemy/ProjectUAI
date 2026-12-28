@@ -1092,7 +1092,7 @@ return function(env)
 			size = UDim2.fromOffset(width, height),
 			anchor = Vector2.new(0.5, 0.5),
 			position = UDim2.fromScale(0.5, 0.5),
-			bg = theme.color.surface,
+			bg = props.bg or theme.color.surface,
 			radius = theme.radius.xl,
 			zIndex = theme.z.modal + 1,
 			clip = true,

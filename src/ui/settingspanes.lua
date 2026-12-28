@@ -73,8 +73,7 @@ return function(env)
 			order = order + 1
 			return order
 		end
-		-- Rows sit on the page itself: a heading, its rows, and a hairline between
-		-- them. A pane whose first section would only repeat the pane's own title
+		-- A heading, then its rows in one card with a hairline between them. A pane whose first section would only repeat the pane's own title
 		-- passes no title, and its description then reads as the pane's caption.
 		function api.section(title, description)
 			local heading = not title and description and container:FindFirstChild("SettingsPaneHeading")
@@ -85,7 +84,7 @@ return function(env)
 			return R.section(container, {
 				title = title,
 				description = description,
-				flat = true,
+				grouped = true,
 				layoutOrder = api.order(),
 			})
 		end

@@ -1680,7 +1680,6 @@ return function(env)
 			name = "ProviderRail",
 			size = wide and UDim2.new(0, theme.size.dialogNav, 1, 0)
 				or UDim2.new(1, 0, 0, railHeight + theme.space.xs * 2 + theme.size.scrollbar),
-			bg = theme.color.sidebar,
 			layoutOrder = 1,
 		})
 		local rail = P.column(railHolder, {

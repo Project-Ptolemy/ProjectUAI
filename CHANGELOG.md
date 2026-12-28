@@ -52,6 +52,18 @@ APK and pair again. Later versions update themselves as before.
 
 ### Improved
 
+- The Roblox client has a new look. The page is a rounded card on a darker window, with
+  coral kept for the main action.
+- Home centres the message box, with things to start with and recent
+  conversations as two lists below it. The first message glides the box to the bottom.
+- The message box has two rows: the prompt, then permissions, model and a round send
+  button. Short windows keep the single row.
+- The sidebar has the Project UAI name, a coral **New conversation** button and one row for
+  Vault, Goals, Settings and More.
+- Settings sit in cards, and main buttons use the accent. Conversations use the medium width by default
+  (`ui.transcriptWidth`).
+- Replies reserve closer to their real height before they are drawn, so long
+  conversations move less while scrolling.
 - One design across the client, bridge, desktop app and companion: the same
   surfaces, text colours, coral accent and mark.
 - The bridge web interface is rebuilt visually: larger text, clearer navigation,
@@ -73,8 +85,8 @@ APK and pair again. Later versions update themselves as before.
   "Remember this answer".
 - Questions from the agent are set as readable text, and an empty Send no longer
   dismisses them.
-- The phone sidebar opens on your conversations: one row of controls, the tools folded
-  under **Workspace**, and full-width names. Hold a conversation for its menu. The jump
+- The phone sidebar opens on your conversations: one row of controls, a row of
+  tool icons, and full-width names. Hold a conversation for its menu. The jump
   button no longer covers the buttons under a reply.
 - Micro-goals keep Start and Complete on each task and move the rest into **More**.
   Tasks to finish first are picked by name instead of by ID.

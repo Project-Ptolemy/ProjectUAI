@@ -317,7 +317,8 @@ return function(env)
 				end
 				-- A finished row still says what it worked on: "Read a file" with only the first
 				-- line of the file left several reads looking the same.
-				local about = result.ok and info.name ~= "ask_user" and type(decoded) == "table" and render.summarise(decoded, "") or ""
+				-- Source code is not a target; it stays behind the row's own caret.
+				local about = result.ok and info.name ~= "ask_user" and type(decoded) == "table" and not decoded.code and render.summarise(decoded, "") or ""
 				preview.Text = singleLine(about ~= "" and answer ~= "" and about .. "  ·  " .. answer or about ~= "" and about or answer, 200)
 				if result.ms then preview.Text = duration(result.ms) .. "  ·  " .. preview.Text end
 				preview.TextColor3 = result.ok and theme.color.textTertiary or (quiet and theme.color.warn or theme.color.danger)

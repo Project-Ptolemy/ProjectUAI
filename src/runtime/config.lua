@@ -49,7 +49,7 @@ return function(env)
 			interfaceFont = "builder",
 			codeFont = "code",
 			codeTheme = "dark",
-			transcriptWidth = "wide",
+			transcriptWidth = "medium",
 			-- The sidebar, the home card and the range the card opens on. Remembered
 			-- because each is a place the user put something.
 			sidebarCollapsed = false,

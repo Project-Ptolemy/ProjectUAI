@@ -187,6 +187,19 @@ return function(env)
 		return head .. " " .. tostring(year)
 	end
 
+	-- "now", "12m", "5h", "3d", then the date: how long ago, short enough for a list row.
+	function M.describeAge(ms, now)
+		ms, now = tonumber(ms), tonumber(now) or M.ms()
+		if not ms or ms <= 0 then return "" end
+		local minutes = math.floor(math.max(0, now - ms) / MINUTE_MS)
+		if minutes < 1 then return "now" end
+		if minutes < 60 then return minutes .. "m" end
+		if minutes < 1440 then return math.floor(minutes / 60) .. "h" end
+		if minutes < 10080 then return math.floor(minutes / 1440) .. "d" end
+		local _, month, day = M.civilFromDays(M.dayNumber(ms))
+		return day .. " " .. MONTHS[month]
+	end
+
 	-- 12-hour clock with a meridiem, which is how a "peak hour" reads.
 	function M.describeHour(hour)
 		hour = math.floor(tonumber(hour) or 0) % 24

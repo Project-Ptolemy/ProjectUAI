@@ -44,7 +44,9 @@ return function(env)
 		-- should never decide whether a long conversation remains readable.
 		local root = Instance.new("Frame", parent)
 		root.Name = props.name or "Window"
-		root.BackgroundColor3 = theme.color.canvas
+		-- The desk the page card lies on, and the sidebar's own background.
+		root.BackgroundColor3 = theme.color.sidebar
+		env.require("ui/season").wash(root, theme.color.sidebar)
 		root.BorderSizePixel = 0
 		root.Visible = false
 		root.Active = true

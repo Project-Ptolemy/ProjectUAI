@@ -87,7 +87,7 @@ return function(env)
 		local surface = P.frame(shell, {
 			name = "ComposerSurface", size = UDim2.new(1, -sideInset * 2, 0, controlHeight + inset * 2),
 			position = UDim2.fromOffset(sideInset, topInset),
-			bg = theme.color.surface, radius = theme.radius.lg,
+			bg = theme.color.surface, radius = theme.radius.xl,
 		})
 		local boxStroke = P.stroke(surface, theme.color.border)
 		local sendButton
@@ -580,14 +580,19 @@ return function(env)
 			})
 		end
 
+		-- The text has the box to itself and the controls sit on a row below it. A short
+		-- window or an open keyboard puts everything back on one line; an expanded draft
+		-- keeps its row for as long as it can.
 		local function stackedInput()
-			-- Preserve expansion as a preference while a short window or keyboard
-			-- temporarily leaves room for only the shared compact row.
-			return composer.expanded and parent.AbsoluteSize.Y >= extraHeight + controlHeight * 2
+			local height = parent.AbsoluteSize.Y
+			-- Before the first layout pass, go by the screen so the box opens in its final shape.
+			if height <= 0 then height = responsive.viewport.Y * 0.65 end
+			if height >= theme.size.composerRoomy + extraHeight then return true end
+			return composer.expanded and height >= extraHeight + controlHeight * 2
 				+ inset * 2 + topInset + bottomInset + theme.space.xs + theme.text.body.height * 2
 		end
 		local function promptHeight()
-			if stackedInput() then
+			if composer.expanded and stackedInput() then
 				local wanted = math.max(theme.text.body.height * 2 + theme.space.md,
 					math.min(theme.size.composerExpanded, responsive.viewport.Y * 0.25))
 				local room = parent.AbsoluteSize.Y - extraHeight - controlHeight - theme.space.xs
@@ -666,16 +671,16 @@ return function(env)
 		sendButton = P.iconButton(metaRow, {
 			name = "Send",
 			icon = "send",
-			variant = "primary",
+			variant = "accent",
 			diameter = controlHeight,
-			radius = theme.radius.lg,
+			radius = theme.radius.pill,
 			layoutOrder = 2,
 			onClick = submit,
 		})
 		sendButton.instance.LayoutOrder = 2
 		local stopButton = P.iconButton(metaRow, {
 			name = "Stop", icon = "stop", variant = "danger", diameter = controlHeight,
-			radius = theme.radius.lg,
+			radius = theme.radius.pill,
 			onClick = function() if props.onStop then props.onStop() end end,
 		})
 		stopButton.instance.Visible = false
@@ -711,9 +716,29 @@ return function(env)
 			name = "AddContext", icon = "plus", variant = "ghost", diameter = theme.size.chip,
 			onClick = function(handle) attachMenu(handle.instance) end,
 		})
+		local function permissionMenu(target)
+			local modes = {}
+			for _, mode in ipairs(permissions.MODES) do
+				modes[#modes + 1] = { label = permissions.MODE_LABELS[mode] or mode, value = mode,
+					detail = permissions.MODE_HINTS[mode], selected = permissions.mode() == mode,
+					tone = mode == "full" and "warn" or nil }
+			end
+			overlay.menu({ target = target, options = modes, onSelect = function(mode)
+				permissions.setMode(mode); composer.syncContext()
+			end })
+		end
+		-- What the agent may do unasked, in view beside the box it applies to.
+		local permissionChip = P.rowButton(metaRow, {
+			name = "PermissionChip", auto = "X", size = UDim2.fromOffset(0, chipHeight), height = chipHeight,
+			radius = theme.radius.pill, gap = theme.space.xs, padding = { x = theme.space.sm },
+			onClick = function(handle) permissionMenu(handle.instance) end,
+		})
+		permissionChip.instance.Visible = false
+		local permissionIcon = permissionChip.icon("shield", 1, theme.color.textTertiary, theme.size.icon - theme.space.hair)
+		local permissionShown = permissionChip.label("", 2, theme.color.textSecondary)
 		local modelChip = P.rowButton(metaRow, {
 			name = "ModelChip", size = UDim2.fromOffset(theme.size.composerModel, chipHeight), height = chipHeight,
-			radius = theme.radius.sm, gap = theme.space.xs, padding = { x = theme.space.xs },
+			radius = theme.radius.pill, gap = theme.space.xs, padding = { x = theme.space.sm },
 			onClick = function(handle) M.providerMenu(handle.instance, composer) end,
 		})
 		local modelLabel = P.text(modelChip.row, {
@@ -806,16 +831,7 @@ return function(env)
 						end)
 					elseif value == "loops" then env.require("ui/chat/loops").open(handle.instance)
 					elseif value == "model" then M.providerMenu(handle.instance, composer)
-					elseif value == "permissions" then
-						local modes = {}
-						for _, mode in ipairs(permissions.MODES) do
-							modes[#modes + 1] = { label = permissions.MODE_LABELS[mode] or mode, value = mode,
-								detail = permissions.MODE_HINTS[mode], selected = permissions.mode() == mode,
-								tone = mode == "full" and "warn" or nil }
-						end
-						overlay.menu({ target = handle.instance, options = modes, onSelect = function(mode)
-							permissions.setMode(mode); composer.syncContext()
-						end })
+					elseif value == "permissions" then permissionMenu(handle.instance)
 					elseif value == "context" then
 						contextRequested = not contextRequested
 						resizeComposer()
@@ -839,14 +855,21 @@ return function(env)
 			-- Size to the actual label, not a permanent 144px slot around 'big-pickle'.
 			local measured = math.max(P.measureText(modelLabel.Text, { role = "caption" }).X, modelLabel.TextBounds.X)
 			local wanted = math.ceil(measured) + theme.size.dot + theme.size.icon
-				+ math.ceil(contextLabel.TextBounds.X) + theme.space.xs * 5
+				+ math.ceil(contextLabel.TextBounds.X) + theme.space.xs * 3 + theme.space.sm * 2 + theme.space.xxs
 			local available = width - left - right - (expanded and 0 or theme.size.composerFieldMin)
-			local modelWidth = math.max(0, math.min(wanted, theme.size.composerModel, available))
+			-- A row of its own has room for a long model name; the mode chip comes second.
+			local limit = expanded and theme.size.composerModel * 1.5 or theme.size.composerModel
+			local modelWidth = math.max(0, math.min(wanted, limit, available))
+			local permissionWidth = math.ceil(P.measureText(permissionShown.Text, { role = "caption" }).X)
+				+ theme.size.icon + theme.space.xs + theme.space.sm * 2
+			permissionChip.instance.Visible = expanded and available - modelWidth >= permissionWidth + theme.space.sm
+			permissionChip.instance.AnchorPoint = Vector2.new(0, 0.5)
+			permissionChip.instance.Position = UDim2.new(0, left, 0.5, 0)
 			if modelWidth < math.min(wanted, theme.size.composerModelMin) then modelWidth = 0 end
 			modelChip.instance.Visible = modelWidth > 0
 			modelChip.instance.Size = UDim2.fromOffset(modelWidth, chipHeight)
-			modelChip.instance.AnchorPoint = expanded and Vector2.new(0, 0.5) or Vector2.new(1, 0.5)
-			modelChip.instance.Position = expanded and UDim2.new(0, left, 0.5, 0) or UDim2.new(1, -right, 0.5, 0)
+			modelChip.instance.AnchorPoint = Vector2.new(1, 0.5)
+			modelChip.instance.Position = UDim2.new(1, -right, 0.5, 0)
 			plusButton.instance.AnchorPoint = Vector2.new(0, 0.5)
 			plusButton.instance.Position = UDim2.fromScale(0, 0.5)
 			moreButton.instance.AnchorPoint = Vector2.new(1, 0.5)
@@ -855,11 +878,12 @@ return function(env)
 			sendButton.instance.Position = UDim2.fromScale(1, 0.5)
 			stopButton.instance.AnchorPoint = Vector2.new(1, 0.5)
 			stopButton.instance.Position = UDim2.new(1, -(controlHeight + controlGap), 0.5, 0)
-			fieldHolder.Position = UDim2.fromOffset(expanded and 0 or left, 0)
-			fieldHolder.Size = UDim2.new(1, expanded and 0
+			-- The first letter stands over the plus below it.
+			fieldHolder.Position = UDim2.fromOffset(expanded and theme.space.xs or left, 0)
+			fieldHolder.Size = UDim2.new(1, expanded and -theme.space.xs * 2
 				or -(left + right + (modelWidth > 0 and modelWidth + theme.space.sm or 0)), 0, promptHeight())
 			composer.field.instance.PlaceholderText = placeholder(width
-				- (expanded and 0 or left + right + (modelWidth > 0 and modelWidth + theme.space.sm or 0)))
+				- (expanded and theme.space.xs * 2 or left + right + (modelWidth > 0 and modelWidth + theme.space.sm or 0)))
 		end
 		local resizing = false
 		resizeComposer = function()
@@ -943,6 +967,13 @@ return function(env)
 			permissionLabel.Text = shortModes[permissions.mode()] or permissions.MODE_LABELS[permissions.mode()] or permissions.mode()
 			permissionLabel.TextColor3 = permissions.mode() == "full"
 				and theme.color.warn or theme.color.textSecondary
+			permissionShown.Text = permissionLabel.Text
+			-- In view all the time here, so only the sign carries the warning.
+			for _, part in ipairs(permissionIcon:GetDescendants()) do
+				if part:IsA("ImageLabel") then
+					part.ImageColor3 = permissions.mode() == "full" and theme.color.warn or theme.color.textTertiary
+				end
+			end
 
 			local record = providers.active()
 			local problem = providers.admissionProblem()
@@ -1114,6 +1145,8 @@ return function(env)
 			chipHeight = math.max(theme.size.chip, responsive.minTarget())
 			controlHeight = math.max(theme.size.control, responsive.minTarget())
 			plusButton.instance.Size = UDim2.fromOffset(chipHeight, chipHeight)
+			permissionChip.instance.Size = UDim2.fromOffset(0, chipHeight)
+			permissionChip.row.Size = UDim2.fromOffset(0, chipHeight)
 			moreButton.instance.Size = UDim2.fromOffset(chipHeight, chipHeight)
 			sendButton.instance.Size = UDim2.fromOffset(controlHeight, controlHeight)
 			stopButton.instance.Size = UDim2.fromOffset(controlHeight, controlHeight)

@@ -463,22 +463,20 @@ return function(env)
 
 	-- Button variants.
 	--
-	-- `primary` is a cream fill with dark text rather than an accent fill. There is
-	-- normally one of them per view -- send, save, confirm -- and making it the
-	-- brightest thing on the page rather than the most colourful is what leaves the
-	-- accent free to mean something: inline code, a running turn, a risk level. Use
-	-- `accent` when the colour itself is the message.
+	-- `primary` is the accent fill: send, save, confirm. There is one per view at most,
+	-- which is what keeps it readable as the thing to press.
 	local VARIANTS = {
-		primary = function()
-			return {
-				bg = theme.color.solid, bgHover = theme.color.solidHover, bgPress = theme.color.solidPress,
-				text = theme.color.onSolid, stroke = nil, font = "bodyStrong",
-			}
-		end,
 		accent = function()
 			return {
 				bg = theme.color.accent, bgHover = theme.color.accentHot, bgPress = theme.color.accent,
 				text = theme.color.textOnAccent, stroke = nil, font = "bodyStrong",
+			}
+		end,
+		-- The accent as a tint: the one action a pane leads with, without shouting.
+		tinted = function()
+			return {
+				bg = theme.color.accentSurface, bgHover = theme.color.accentMuted, bgPress = theme.color.accentMuted,
+				text = theme.color.accentHot, stroke = theme.color.accentBorder, font = "bodyStrong",
 			}
 		end,
 		-- One step above a card with a hairline, so it reads as a key to press.
@@ -526,6 +524,7 @@ return function(env)
 		end,
 	}
 
+	VARIANTS.primary = VARIANTS.accent
 	local HEIGHTS = { sm = "controlSmall", md = "control", lg = "controlLarge" }
 
 	-- One button implementation with a full state set: rest, hover, press, focus,
