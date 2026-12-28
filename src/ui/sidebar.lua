@@ -596,9 +596,12 @@ return function(env)
 		local identity = profileUI.identity()
 		local identityHeight = theme.text[PROFILE_ROLE].height + theme.text[ROW_ROLE].height
 		local profile, profileMenu, chevron
+		-- Held sideways, a phone gives the second line of the profile to the conversations.
+		local short = responsive.isShort()
+		if short then identityHeight = theme.text[PROFILE_ROLE].height end
 		profile = P.rowButton(sidebar, {
 			name = "ProfileBar",
-			height = math.max(math.max(theme.size.control, responsive.minTarget()) + theme.space.sm * 2,
+			height = math.max(math.max(theme.size.control, responsive.minTarget()) + (short and theme.space.xs or theme.space.sm) * 2,
 				identityHeight + theme.space.hair * 2),
 			radius = theme.radius.lg,
 			gap = theme.space.sm,
@@ -639,6 +642,7 @@ return function(env)
 		local profileDetail = P.text(profileText, {
 			name = "ProfileProvider",
 			text = profileUI.providerLabel(),
+			visible = not short,
 			role = ROW_ROLE,
 			size = UDim2.new(1, 0, 0, theme.text[ROW_ROLE].height),
 			alignY = "Top",

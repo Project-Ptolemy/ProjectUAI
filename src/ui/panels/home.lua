@@ -356,6 +356,8 @@ return function(env)
 			anchor = Vector2.new(0.5, 0.5), position = UDim2.fromScale(0.5, 0.5), zIndex = 2,
 		})
 		icons.brand(brandSlot, theme.size.controlLarge)
+		-- The header carries the mark on a phone; held sideways, the lists need its room.
+		hero.Visible = theme.motif ~= nil or not env.require("ui/responsive").isShort()
 		if theme.greeting then
 			local season = env.require("ui/season")
 			local line = P.row(greeting, { name = "SeasonLine", size = UDim2.new(1, 0, 0, 0), auto = "Y",

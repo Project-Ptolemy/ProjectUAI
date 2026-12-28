@@ -809,7 +809,8 @@ return function(env)
 		else header.Position, header.Size = place, size end
 		if M.navMenu then M.navMenu.instance.Visible = not shown end
 		-- The sidebar carries the name; the page shows the mark once that is closed.
-		if M.headerBrand then M.headerBrand.Visible = theme.handheld or not shown end
+		if M.headerBrand then M.headerBrand.Visible = not shown
+			or theme.handheld and responsive.orientation == "landscape" end
 		if M.navCollapse then
 			M.navCollapse.instance.Visible = responsive.isMobile() or responsive.mode == "window"
 		end

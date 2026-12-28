@@ -37,7 +37,7 @@ accent and mark.
 - **UAI Relay:** live status, clearer cards, whole-row expanders and a new icon.
 - **Roblox client:** a new look with a centred message box on Home, a two-row message
   box, a shorter sidebar, and settings in cards.
-- **Roblox client on phones:** larger text and touch targets, more of the screen used,
+- **Roblox client on phones:** a window nearly twice as large when held sideways, larger text and touch targets, more of the screen used,
   and a window that opens clear of Roblox's own top buttons.
 
 ## Finding your way

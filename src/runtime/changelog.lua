@@ -82,6 +82,7 @@ return function(env)
 					"The window, sidebar, panels, settings pages, Code tabs, menus, dialogs, folders and new messages now move into place, all at the same pace.",
 				} },
 				{ category = "improved", label = "Phones", items = {
+					"Held sideways, the window takes the full height beside Roblox's own buttons and most of the width, nearly twice its former size. Text and buttons are larger too.",
 					"Text and touch targets are larger, and the window uses more of the screen.",
 					"The sidebar opens on your conversations, with one row of controls, full-width names and a row of icons for the tools. Hold a conversation for its menu.",
 					"The window opens clear of Roblox's own top buttons, so its header is always reachable.",

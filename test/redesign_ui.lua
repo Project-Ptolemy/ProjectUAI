@@ -52,4 +52,17 @@ for _, spec in ipairs({ { 1280, 800, false }, { 390, 844, true } }) do
 	check("valid property assignments", #h.instanceState.typeErrors == 0)
 	app.unload()
 end
+-- A phone held sideways: all the height, room for the model's name, nothing under Home's box.
+for _, size in ipairs({ { 844, 390 }, { 667, 375 } }) do
+	local h, app = boot(size[1], size[2], true)
+	local window, responsive = app.app.window.root, app.env.require("ui/responsive")
+	check("the window clears Roblox's own buttons", window.Position.X.Offset >= responsive.TOPBAR_BUTTONS - app.env.require("ui/theme").space.sm * 2)
+	check("and takes the height beside them", window.Size.Y.Offset >= size[2] - 24)
+	check("the model stays in reach", h.byName("ModelChip", window).Visible)
+	check("the greeting drops the repeated mark", not h.byName("HomeHero", window).Visible)
+	app.app.show("vault"); h.settle(1)
+	check("vault filters stay on one row", h.byName("VaultBrowseFilters", window):IsA("ScrollingFrame"))
+	check("no asynchronous errors", #h.errors() == 0)
+	app.unload()
+end
 print("redesign UI: " .. passed .. " checks passed")

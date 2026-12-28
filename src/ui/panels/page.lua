@@ -6,6 +6,7 @@
 -- the inset, so moving between them read as moving between applications.
 return function(env)
 	local theme = env.require("ui/theme")
+	local responsive = env.require("ui/responsive")
 
 	local P = env.require("ui/primitives")
 	local icons = env.require("ui/icons")
@@ -36,7 +37,8 @@ return function(env)
 			layoutOrder = 1,
 		}) or nil
 		local caption
-		if props.caption then
+		-- On a phone held sideways that sentence costs two of the ten rows there are.
+		if props.caption and not (props.optional and responsive.isShort()) then
 			caption = P.text(root, {
 				name = props.captionName or "PageCaption",
 				text = tostring(props.caption),
@@ -48,6 +50,8 @@ return function(env)
 				layoutOrder = 2,
 			})
 		end
+		-- An empty heading would still cost the page the gap that follows it.
+		root.Visible = title ~= nil or caption ~= nil
 		return { root = root, title = title, caption = caption }
 	end
 

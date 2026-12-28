@@ -95,6 +95,9 @@ APK and pair again. Later versions update themselves as before.
 - Motion across the whole client: the window, sidebar, panels, settings pages, Code
   tabs, menus, dialogs, folders, tool details and new messages move into place with
   shared timings.
+- On a phone held sideways the window takes the full height beside Roblox's own buttons
+  and most of the width, nearly twice its former area. Text, buttons and spacing are
+  larger on every phone and tablet, and tablets open a larger window.
 - The Roblox client on phones uses larger text and touch targets, fills more of the
   screen, and opens clear of Roblox's own top buttons.
 - The desktop window opens larger, and double-clicking its header maximises or restores

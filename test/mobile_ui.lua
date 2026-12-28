@@ -82,7 +82,7 @@ for _, touch in ipairs({ false, true }) do
 		check("window reaches the left edge", window.root.AbsolutePosition.X <= 8)
 		drag(h, window.header, 2000, 2000, touch)
 		local viewport = app.env.require("ui/responsive").viewport
-		local bottom = viewport.Y - (touch and 24 or 0)
+		local bottom = viewport.Y - app.env.require("ui/responsive").bottomInset
 		local margin = app.env.require("ui/theme").space.sm
 		check("window reaches the right edge", math.abs(window.root.AbsolutePosition.X + window.root.AbsoluteSize.X - (viewport.X - margin)) <= 1)
 		check("window reaches the bottom without losing the composer", math.abs(window.root.AbsolutePosition.Y + window.root.AbsoluteSize.Y - (bottom - margin)) <= 1)
@@ -182,7 +182,8 @@ scenario("mobile expansion, keyboard and rotation preserve size and draft", func
 	local expand = h.byName("Maximise", window.root)
 	check("handheld uses the same maximise action as desktop", expand ~= nil and expand.AbsoluteSize.Y >= app.env.require("ui/responsive").minTarget())
 	h.click(expand)
-	check("expand uses the available screen height", window.root.Size.Y.Offset > height)
+	check("expand covers more of the screen", window.root.Size.X.Offset > width
+			and window.root.Size.X.Offset * window.root.Size.Y.Offset > width * height)
 	check("expansion keeps the same composer and draft", app.app.chatPanel.composer == composer and composer.field.get() == "Keep this mobile draft")
 	h.click(expand)
 	check("restore returns to the chosen size and position", window.root.Position.X.Offset == x and window.root.Position.Y.Offset == y
@@ -211,12 +212,12 @@ for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 844, 390 }, { 1280, 720 } 
 		check("sidebar is the same mounted component on every width", app.app.sidebar ~= nil)
 		check("sidebar retains the desktop composition at every width", app.app.sideHolder.Visible)
 		check("the regular menu remains available when the sidebar is collapsed", h.byName("Nav_menu", window.root) ~= nil)
-		check("header uses substantially reduced native metrics", window.headerHeight <= 38)
-		check("collapsed composer remains compact", composer.shell.Size.Y.Offset <= (size[2] >= 480 and 80 or 56))
-		check("the desktop header brand and detail remain present", h.byName("HeaderBrand", window.root).Visible
+		check("header uses substantially reduced native metrics", window.headerHeight <= 42)
+		check("collapsed composer remains compact", composer.shell.Size.Y.Offset <= (size[2] >= 480 and 84 or 56))
+		check("the header keeps its detail, and its mark where there is width", h.byName("HeaderBrand", window.root).Visible == (size[1] > size[2])
 			and h.byName("TitleDetail", window.root).Visible)
 		check("the shared welcome view keeps its brand", h.byName("HomeBrand", window.root).Visible)
-		check("the handheld control minimum is reduced", responsive.minTarget() == 24)
+		check("the handheld control minimum is reduced", responsive.minTarget() == 28)
 		for _, name in ipairs({ "Close", "Minimize", "Maximise", "ResizeGrip", "Send", "AddContext", "ComposerOptions", "Starter_explore" }) do
 			local control = assert(h.byName(name, window.root), name)
 			check(name .. " retains its compact target", control.AbsoluteSize.X >= responsive.minTarget() and control.AbsoluteSize.Y >= responsive.minTarget())

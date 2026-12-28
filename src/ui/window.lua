@@ -170,6 +170,10 @@ return function(env)
 			-- reachable. With the keyboard up, the remaining height matters more.
 			local bounds = responsive.usableRect(parent, theme.space.sm,
 				not responsive.isMobile() or responsive.keyboardHeight == 0)
+			-- Beside those buttons there is nothing to stay clear of.
+			if responsive.isShort() and config.get("ui.layout", "auto") == "auto" and not handle.maximised then
+				bounds = responsive.usableRect(parent, theme.space.sm, false)
+			end
 			local _, parentSize = responsive.parentGeometry(parent)
 			local availableY = parentSize.Y > 0 and parentSize.Y or viewport.Y
 			local availableX = parentSize.X > 0 and parentSize.X or viewport.X
@@ -185,7 +189,8 @@ return function(env)
 				local maxPanelHeight = bounds.height
 				local defaultWidth = math.min(geometry.width, maxPanelWidth)
 				local defaultHeight = math.min(geometry.height, maxPanelHeight)
-				if mobile and config.get("ui.layout", "auto") == "auto" and responsive.keyboardHeight == 0 then
+				if mobile and config.get("ui.layout", "auto") == "auto" and responsive.keyboardHeight == 0
+					and not responsive.isShort() then
 					defaultHeight = math.min(defaultHeight, math.floor(maxPanelHeight * 0.92))
 				end
 				local width = defaultWidth

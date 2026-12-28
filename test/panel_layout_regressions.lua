@@ -35,7 +35,7 @@ function config.set(path, value)
 end
 cache["runtime/config"] = config
 local target = 44
-local responsive = { mode = "panel", reduceMotion = true, changed = signal.new("responsive"),
+local responsive = { mode = "panel", reduceMotion = true, isShort = function() return false end, changed = signal.new("responsive"),
 	minTarget = function() return target end, isMobile = function() return false end,
 	describe = function() return "test viewport" end }
 cache["ui/responsive"] = responsive

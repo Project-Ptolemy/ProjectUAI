@@ -855,11 +855,12 @@ return function(env)
 			-- Size to the actual label, not a permanent 144px slot around 'big-pickle'.
 			local measured = math.max(P.measureText(modelLabel.Text, { role = "caption" }).X, modelLabel.TextBounds.X)
 			local wanted = math.ceil(measured) + theme.size.dot + theme.size.icon
-				+ math.ceil(contextLabel.TextBounds.X) + theme.space.xs * 3 + theme.space.sm * 2 + theme.space.xxs
-			local available = width - left - right - (expanded and 0 or theme.size.composerFieldMin)
-			-- A row of its own has room for a long model name; the mode chip comes second.
-			local limit = expanded and theme.size.composerModel * 1.5 or theme.size.composerModel
-			local modelWidth = math.max(0, math.min(wanted, limit, available))
+				+ math.ceil(contextLabel.TextBounds.X) + theme.space.xs * 3 + theme.space.sm * 2 + theme.space.md
+			local available = width - left - right - (expanded and 0
+				-- A small phone would lose the button altogether to a roomy field.
+				or theme.size.composerFieldMin * (theme.handheld and 0.7 or 1))
+			-- A long model name takes what the field can spare; the mode chip comes second.
+			local modelWidth = math.max(0, math.min(wanted, theme.size.composerModel * 1.5, available))
 			local permissionWidth = math.ceil(P.measureText(permissionShown.Text, { role = "caption" }).X)
 				+ theme.size.icon + theme.space.xs + theme.space.sm * 2
 			permissionChip.instance.Visible = expanded and available - modelWidth >= permissionWidth + theme.space.sm
@@ -930,6 +931,12 @@ return function(env)
 			metaRow.Position = UDim2.fromOffset(0, expanded and fieldHeight + theme.space.xs or 0)
 			metaRow.Size = UDim2.new(1, 0, 0, controlHeight)
 			local surfaceHeight = top + inputHeight + inset
+			-- Above a tall keyboard the padding inside the box goes before the box leaves the page.
+			if parent.AbsoluteSize.Y > 0 then
+				local over = util.clamp(noticeHeight + surfaceHeight - parent.AbsoluteSize.Y, 0, inset * 2)
+				surfaceHeight = surfaceHeight - over
+				inputHolder.Position = UDim2.fromOffset(inset, top - math.ceil(over / 2))
+			end
 			-- Outer padding yields when setup text and control targets fill a short window.
 			local fittedTopInset, fittedBottomInset = topInset, bottomInset
 			if parent.AbsoluteSize.Y > 0 then

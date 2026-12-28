@@ -55,7 +55,7 @@ return function(env)
 		local writable = info.writable == true
 		local scroll = P.scroll(parent, { name = "MasterVaultPanel", size = UDim2.fromScale(1, 1),
 			padding = pages.padding(), gap = theme.space.lg })
-		pages.header(scroll.instance, { name = "VaultHeading", caption = "Your Markdown notes and the bundled starter library.", layoutOrder = 1 })
+		pages.header(scroll.instance, { name = "VaultHeading", optional = true, caption = "Your Markdown notes and the bundled starter library.", layoutOrder = 1 })
 		local controls = P.column(scroll.instance, { name = "VaultBrowseControls", auto = "Y", size = UDim2.new(1, 0, 0, 0),
 			gap = theme.space.sm, layoutOrder = 3 })
 		local pagination = P.row(scroll.instance, { name = "VaultPagination", auto = "Y", size = UDim2.new(1, 0, 0, 0),
@@ -75,8 +75,13 @@ return function(env)
 				if loading then pending, resetPending = true, true end
 				if queueLoad then queueLoad(true) end
 			end, onSubmit = function() if load then load(true) end end })
-		local filters = P.row(controls, { name = "VaultBrowseFilters", auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0),
-			gap = theme.space.xs, layoutOrder = 2 })
+		-- On a phone held sideways the filters are one row that slides, not two that stack.
+		local short = env.require("ui/responsive").isShort()
+		local filters = short and P.scroll(controls, { name = "VaultBrowseFilters", horizontal = true, bar = 0,
+			size = UDim2.new(1, 0, 0, math.max(theme.size.controlSmall, env.require("ui/responsive").minTarget())),
+			gap = theme.space.xs, layoutOrder = 2 }).instance
+			or P.row(controls, { name = "VaultBrowseFilters", auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0),
+				gap = theme.space.xs, layoutOrder = 2 })
 		local project = P.field(controls, { name = "VaultProjectFilter", placeholder = "Exact project name", text = state.project, layoutOrder = 3,
 			onChange = function(text, field)
 				if #text > 160 or not util.validUtf8(text) or text:find("%z") then
@@ -215,7 +220,7 @@ return function(env)
 			if writable then editor.open({ scope = state.scope == "game" and "game" or state.scope == "project" and "project" or "global",
 				placeId = place.id, project = state.scope == "project" and state.project or nil }, function() if not destroyed then queueLoad(true) end end) end
 		end })
-		import = P.button(actions, { name = "VaultImport", text = "Import Markdown", variant = "secondary", size = "sm", layoutOrder = 2, onClick = function()
+		import = P.button(actions, { name = "VaultImport", text = short and "Import" or "Import Markdown", variant = "secondary", size = "sm", layoutOrder = 2, onClick = function()
 			if writable then editor.import(function() if not destroyed then queueLoad(true) end end) end
 		end })
 		P.button(actions, { name = "VaultRecoverDrafts", text = "Recover drafts", variant = "ghost", size = "sm",

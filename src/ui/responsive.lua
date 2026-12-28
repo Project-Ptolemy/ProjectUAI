@@ -28,6 +28,8 @@ return function(env)
 	}
 
 	local M = {
+		-- The width Roblox's menu and chat buttons take in the top left corner.
+		TOPBAR_BUTTONS = 148,
 		viewport = Vector2.new(1280, 720),
 		breakpoint = "md",
 		mode = "window",
@@ -120,7 +122,9 @@ return function(env)
 		end)
 
 		-- Mobile chat and the jump button sit at the bottom on a touch device.
-		M.bottomInset = math.max(platformBottom, M.touch and 24 or 0)
+		-- On its side a phone has no height to give away, and the window is beside the
+		-- thumbstick rather than over it.
+		M.bottomInset = math.max(platformBottom, M.touch and (M.isShort() and 8 or 24) or 0)
 
 		M.keyboardHeight, M.keyboardTop = 0, nil
 		pcall(function()
@@ -299,7 +303,7 @@ return function(env)
 	-- oversized alternate presentation. Individual fields also fit their text.
 	function M.minTarget()
 		if M.console then return 48 end
-		if M.isMobile() then return 24 end
+		if M.isMobile() then return 28 end
 		return M.touch and 44 or 28
 	end
 
@@ -309,6 +313,12 @@ return function(env)
 
 	function M.isMobile()
 		return M.deviceMobile
+	end
+
+	-- A phone on its side. Unlike isCompactHeight this ignores the keyboard, so what is
+	-- built from it does not change while someone types.
+	function M.isShort()
+		return M.deviceMobile and M.orientation == "landscape" and M.viewport.Y < 520
 	end
 
 	function M.isCompactHeight()
@@ -325,6 +335,12 @@ return function(env)
 			local portrait = M.orientation == "portrait"
 			local minimumWidth = theme.size.sidebar + theme.size.modalMin + theme.space.xl * 2
 			local automatic = env.require("runtime/config").get("ui.layout", "auto") == "auto"
+			-- Held sideways, the window takes all the height and everything right of
+			-- Roblox's own buttons. The thumbstick and the game keep the left edge.
+			if automatic and M.isShort() then
+				return { width = math.floor(util.clamp(width - M.TOPBAR_BUTTONS, math.min(minimumWidth, width), 1000 * scale)),
+					height = height, anchored = "right" }
+			end
 			-- Auto retains the compact rectangle. Explicit modes change the same
 			-- desktop surface's dimensions and placement without changing its controls.
 			if not automatic and M.mode == "sheet" then
@@ -347,9 +363,9 @@ return function(env)
 				}
 			end
 			return {
-				width = math.floor(math.max(minimumWidth, portrait and math.min(width, 860 * scale)
-					or util.clamp(width / scale * 0.56, 460, 860) * scale)),
-				height = math.floor(util.clamp(height / scale * (portrait and 0.62 or 0.92), 360, 720) * scale),
+				width = math.floor(math.max(minimumWidth, portrait and math.min(width, 1200 * scale)
+					or util.clamp(width / scale * 0.7, 460, 1200) * scale)),
+				height = math.floor(util.clamp(height / scale * (portrait and 0.74 or 0.92), 360, 1000) * scale),
 				anchored = portrait and "bottom" or "right",
 			}
 		end
