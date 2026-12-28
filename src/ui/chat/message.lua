@@ -740,11 +740,19 @@ return function(env)
 
 	-- A sent prompt is a bubble at the right edge, as wide as its text needs.
 	local BUBBLE = 0.86
+	-- A sent message is shown whole. Longer ones travel as a file, so only an old or
+	-- imported message can pass this; it folds after its beginning, never in the middle.
+	local SHOWN = env.require("runtime/attachments").INLINE_LIMIT
+	local function folded(text)
+		text = tostring(text)
+		if #text <= SHOWN then return text end
+		return text:sub(1, env.require("runtime/code_text").clamp(text, SHOWN) - 1) .. "..."
+	end
 	function M.user(parent, text, order, props)
 		if props and props.viewport and not props.mounted then
 			local options = util.copy(props); options.mounted, options.messageState = true, {}
 			return props.viewport.add(parent, { name = "User", order = order, fallback = tostring(text), enter = props.enter,
-				estimate = function(width) return env.require("ui/chat/viewport").estimate(util.truncate(promptText.title(text), 1200), width * BUBBLE - theme.space.lg * 2, theme.space.sm * 2) end,
+				estimate = function(width) return env.require("ui/chat/viewport").estimate(folded(promptText.title(text)), width * BUBBLE - theme.space.lg * 2, theme.space.sm * 2) end,
 				build = function(into) return M.user(into, text, 1, options) end })
 		end
 		local state = props and props.messageState or {}
@@ -783,7 +791,7 @@ return function(env)
 		text = question
 		local label = P.text(body, {
 			visible = #files == 0 or util.trim(question) ~= "",
-			text = state.expanded and tostring(text) or util.truncate(tostring(text), 1200),
+			text = state.expanded and tostring(text) or folded(text),
 			role = "body",
 			layoutOrder = 2,
 			wrap = true,
@@ -792,9 +800,9 @@ return function(env)
 		label.Size = UDim2.new(1, 0, 0, 0)
 		-- The engine cannot size a wrapping label to its longest line, so measure it.
 		local fitted
-		local function fit()
+		local function fit(changed)
 			local room = math.floor(holder.AbsoluteSize.X * BUBBLE)
-			if room <= 0 or fitted == room then return end
+			if room <= 0 or (fitted == room and changed ~= true) then return end
 			fitted = room
 			local inner = room - theme.space.lg * 2
 			local measured = P.measureText(label.Text, { role = "body", width = inner })
@@ -804,16 +812,20 @@ return function(env)
 				strip = strip + P.measureText(util.ellipsis(file.name, 40), { role = "caption" }).X
 					+ theme.size.icon + theme.space.xxs + theme.space.xs * 3
 			end
-			if #tostring(text) > 1200 then wanted = inner end
+			-- Shrinking around text that wraps can wrap it again, so it keeps the full width.
+			if P.measureText(label.Text, { role = "body" }).X > inner then wanted = inner end
 			-- One spare step, so rounding can never wrap the last word.
 			local single = measured.Y <= theme.text.body.height * 1.5
 			-- The measurement runs a little wide; centring one line splits what is left over.
 			label.TextXAlignment = single and #files == 0 and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
 			body.Size = UDim2.new(0, math.ceil(math.min(inner, math.max(wanted, strip) + theme.space.xs)) + theme.space.lg * 2, 0, 0)
+			-- Automatic height can stay at one line after the width changes, and a label
+			-- does not draw wrapped lines that do not fit. Reserve the measured height.
+			label.Size = UDim2.new(1, 0, 0, single and 0 or measured.Y)
 		end
-		holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+		holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fit() end)
 		fit()
-		if #tostring(text) > 1200 then
+		if #tostring(text) > SHOWN then
 			P.button(body, {
 				name = "ExpandMessage",
 				text = state.expanded and "Show less" or "Show full message",
@@ -825,7 +837,8 @@ return function(env)
 				layoutOrder = 4,
 				onClick = function(button)
 					state.expanded = not state.expanded
-					label.Text = state.expanded and tostring(text) or util.truncate(tostring(text), 1200)
+					label.Text = state.expanded and tostring(text) or folded(text)
+					fit(true)
 					button.setText(state.expanded and "Show less" or "Show full message")
 				end,
 			})

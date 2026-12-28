@@ -187,6 +187,9 @@ APK and pair again. Later versions update themselves as before.
 - Your account at the bottom of the sidebar lines up with the chat panel and fills
   only when hovered, pressed or open. A dot on your photo is green when a provider is ready and amber when it needs setup.
 - The window header stops saying "no provider" as soon as one is set up.
+- A sent message that wraps no longer loses its second and later lines in the chat. Messages
+  over 1,200 characters are shown whole too, instead of with "characters omitted" in the
+  middle. The model always received the full text.
 - Pausing, resuming, enabling or disabling Gravity for this session only no longer saves it.
 - Network capture uses the capture ID it accepts: stopping or clearing refuses when another
   capture has started since, and an export can be limited to one capture.

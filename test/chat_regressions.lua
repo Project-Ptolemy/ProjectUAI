@@ -231,8 +231,8 @@ scenario("compact messages keep one quiet menu and long content accessible", fun
 		check(name .. " is absent from messages", harness.byName(name, panel.view.scroll.instance) == nil)
 	end
 	check("copy waits for the pointer", not harness.byName("CopyMessage", user).Visible)
-	harness.click(harness.byName("ExpandMessage", user))
-	check("full user message remains accessible", harness.textOf(user):find(long, 1, true))
+	check("a long message is shown whole, with nothing to expand", harness.textOf(user):find(long, 1, true)
+		and harness.byName("ExpandMessage", user) == nil)
 	check("reply line breaks survive rendering", harness.textOf(agent):find("First line.", 1, true) and harness.textOf(agent):find("Second line.", 1, true))
 	session.emit("assistant:reasoning", { text = "A long reasoning trace." })
 	local reasoning = harness.byName("Reasoning", panel.view.scroll.instance)
@@ -240,6 +240,29 @@ scenario("compact messages keep one quiet menu and long content accessible", fun
 	harness.click(harness.byName("ReasoningHeader", reasoning))
 	check("reasoning can be expanded", harness.byName("Aside", reasoning).Visible)
 	check("message rendering has no thread errors", #harness.errors() == 0)
+end)
+
+scenario("a sent message keeps every line, and only an oversized one folds", function()
+	local harness, handle, panel = boot()
+	local message = handle.env.require("ui/chat/message")
+	local host = panel.view.scroll.instance
+	local whole = string.rep("Line with caf\195\169.\n", 440) .. "last words"
+	local shown = message.user(host, whole, 900)
+	check("a message just under the file limit is complete", #whole > 7000 and shown.label.Text == whole)
+	local wrapped = "the text in the command bar text input color cant be changed. and there should be also a border rad config"
+	local two = message.user(host, wrapped .. " " .. wrapped, 902)
+	local line = handle.env.require("ui/theme").text.body.height
+	check("a wrapped message reserves every line", two.label.Text == wrapped .. " " .. wrapped and two.label.Size.Y.Offset >= line * 2)
+	local one = message.user(host, "short", 903)
+	check("a short one keeps its natural height", one.label.Size.Y.Offset == 0)
+	local old = "\n" .. string.rep("\195\169", 6000)
+	local folded = message.user(host, old, 901)
+	check("an oversized one keeps its beginning and valid text", folded.label.Text:sub(-3) == "..."
+		and old:sub(1, #folded.label.Text - 3) == folded.label.Text:sub(1, -4)
+		and handle.env.require("runtime/util").validUtf8(folded.label.Text))
+	harness.click(harness.byName("ExpandMessage", folded.root))
+	check("and opens in full", folded.label.Text == old)
+	check("no thread errors", #harness.errors() == 0)
 end)
 
 scenario("touch composer keeps its input, toolbar, and targets separated", function()
