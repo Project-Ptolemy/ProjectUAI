@@ -87,6 +87,8 @@ return function()
 				if #result.items == limit then result.complete = false; break end
 				result.items[#result.items + 1] = { first = first, last = last, after = last + 1 }
 			end
+			-- "^" anchors to wherever a search begins, so a second one would match mid-text.
+			if options.pattern and needle:sub(1, 1) == "^" then break end
 			at = math.max(first + 1, last + 1)
 		end
 		return result

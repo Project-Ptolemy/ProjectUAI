@@ -686,9 +686,12 @@ return function(env)
 
 		local list = config.get("providers.list", {})
 		if type(list) ~= "table" then list = {} end
+		-- After the highest in use: a removal leaves gaps, so the count can repeat a number.
+		local last = 0
+		for _, existing in ipairs(list) do last = math.max(last, tonumber(type(existing) == "table" and existing.order) or 0) end
 		if util.trim(record.id) == "" then
 			record.id = ensureId(record.label ~= "" and record.label or record.preset)
-			record.order = #list + 1
+			record.order = last + 1
 			list[#list + 1] = record
 		else
 			local replaced = false
@@ -699,7 +702,7 @@ return function(env)
 				end
 			end
 			if not replaced then
-				record.order = #list + 1
+				record.order = last + 1
 				list[#list + 1] = record
 			end
 		end
@@ -763,7 +766,10 @@ return function(env)
 		end
 		config.set("providers.list", kept)
 		if config.get("providers.active", "") == id then
-			config.set("providers.active", kept[1] and kept[1].id or "")
+			-- The next one shown, preferring one that can be used.
+			local remaining = M.list()
+			local successor = util.find(remaining, function(item) return item.enabled ~= false end) or remaining[1]
+			config.set("providers.active", successor and successor.id or "")
 		end
 		env.require("provider/model_preferences").forget(id)
 		M.changed:fire("remove", id)
@@ -825,8 +831,9 @@ return function(env)
 			if record.id == id then
 				local swapWith = list[index + direction]
 				if not swapWith then return false end
-				local mine, theirs = record.order or index, swapWith.order or (index + direction)
-				record.order, swapWith.order = theirs, mine
+				-- Two saved providers can share a number, and swapping those moves nothing.
+				for position, item in ipairs(list) do item.order = position end
+				record.order, swapWith.order = index + direction, index
 				config.set("providers.list", list)
 				M.changed:fire("order", id)
 				return true

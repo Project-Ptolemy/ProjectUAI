@@ -386,6 +386,10 @@ return function(env)
 				end
 				local offset = math.max(1, math.floor(tonumber(args.offset) or 1))
 				local limit = util.clamp(tonumber(args.limit) or 10, 1, 30)
+				if offset > #all then
+					return { text = string.format("Offset %d is past the end of %s.", offset, util.pluralise(#all, "conversation")),
+						data = { total = #all, conversations = {} } }
+				end
 				local now = clock.ms()
 				local lines, shown = {}, {}
 				for index = offset, math.min(#all, offset + limit - 1) do
@@ -430,7 +434,7 @@ return function(env)
 				local session = sessions.threads[id]
 				if not session then
 					for _, candidate in ipairs(sessions.list()) do
-						if candidate.title == args.id then session = candidate; break end
+						if candidate.title == id and not candidate.headless then session = candidate; break end
 					end
 				end
 				if not session then return H.fail("no conversation with id '" .. id .. "'. Use conversation_list for current ids.") end
@@ -488,9 +492,10 @@ return function(env)
 					local codeText = env.require("runtime/code_text")
 					local matches, lines = {}, {}
 					for _, segment in ipairs(archive) do
-						local from = 1
+						if #matches >= limit then break end
+						local from, lowered = 1, segment.text:lower()
 						while #matches < limit do
-							local at = segment.text:lower():find(needle, from, true)
+							local at = lowered:find(needle, from, true)
 							if not at then break end
 							local start = codeText.clamp(segment.text, math.max(at - 60, 1))
 							local snippet = util.ellipsis(segment.text:sub(start), 320)

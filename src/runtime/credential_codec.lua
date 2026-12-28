@@ -8,7 +8,9 @@ return function(env)
 	local function integer(value, maximum)
 		return type(value) == "number" and value == value and value >= 0 and value <= maximum and value % 1 == 0
 	end
-	local function mask(index) return (83 + (index - 1) * 37) % 256 end
+	-- The mask repeats every 256 bytes, so both loops look it up.
+	local MASK = {}
+	for index = 1, 256 do MASK[index] = (83 + (index - 1) * 37) % 256 end
 	function M.encode(value)
 		if type(value) ~= "table" then return nil, M.error end
 		local ok, body = pcall(util.encode, value)
@@ -16,7 +18,7 @@ return function(env)
 		local data, checksum = {}, 0
 		for index = 1, #body do
 			local byte = string.byte(body, index)
-			data[index] = (byte + mask(index)) % 256
+			data[index] = (byte + MASK[(index - 1) % 256 + 1]) % 256
 			checksum = (checksum * 131 + byte) % MODULUS
 		end
 		return { version = 1, encoding = "uai-bytes-v1", data = data, checksum = checksum }
@@ -33,7 +35,7 @@ return function(env)
 		if count ~= length then return nil, M.error end
 		local chunks, checksum = {}, 0
 		for index = 1, length do
-			local byte = (envelope.data[index] - mask(index)) % 256
+			local byte = (envelope.data[index] - MASK[(index - 1) % 256 + 1]) % 256
 			chunks[index] = string.char(byte)
 			checksum = (checksum * 131 + byte) % MODULUS
 		end

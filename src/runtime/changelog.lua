@@ -1940,11 +1940,16 @@ return function(env)
 
 	-- Automatic notices belong to this client version, even if a notes edit
 	-- accidentally includes a newer release. Unknown versions have no notice.
+	local current, currentVersion
 	function M.current()
 		local running = env.info and env.info.version
 		if not versionParts(running) then return nil end
-		for _, entry in ipairs(M.all()) do if entry.version == running then return entry end end
-		return nil
+		-- The startup notice asks again every moment until it may open.
+		if running ~= currentVersion then
+			current, currentVersion = nil, running
+			for _, entry in ipairs(M.all()) do if entry.version == running then current = entry; break end end
+		end
+		return current
 	end
 
 	function M.shouldShowAutomatically()

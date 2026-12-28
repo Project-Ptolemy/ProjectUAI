@@ -9,11 +9,14 @@ return function(env)
 
 	local function same(left, right, depth)
 		if left == right then return true end
+		depth = depth or 1
 		if type(left) ~= "table" or type(right) ~= "table" or depth > 24 then return false end
 		for key, value in pairs(left) do if not same(value, right[key], depth + 1) then return false end end
 		for key in pairs(right) do if left[key] == nil then return false end end
 		return true
 	end
+
+	M.same = same
 
 	function M.new()
 		local cache = { encoded = 0, reused = 0 }

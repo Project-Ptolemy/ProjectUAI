@@ -6,7 +6,6 @@ return function(env)
 	local sources = env.require("runtime/script_sources")
 	local H = env.require("tools/helpers")
 	local N = env.require("tools/native_helpers")
-	local util = env.require("runtime/util")
 	local codeText = env.require("runtime/code_text")
 	local tools = {}
 	local str, num = { type = "string" }, { type = "integer", minimum = 0 }

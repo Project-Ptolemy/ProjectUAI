@@ -47,6 +47,10 @@ return function(env)
 		text = text:gsub('("([%w_%-]+)"%s*:%s*")([^"]*)(")', function(open, key, value, close)
 			return open .. (secretField(key) and masked(value) or value) .. close
 		end)
+		-- A body cut to fit the log can end inside the secret, before its closing quote.
+		text = text:gsub('("([%w_%-]+)"%s*:%s*")([^"]*)$', function(open, key, value)
+			return open .. (secretField(key) and masked(value) or value)
+		end)
 		text = text:gsub("([?&]([%w_%-]+)=)([^&#%s]+)", function(open, key, value)
 			return open .. (secretField(key) and masked(value) or value)
 		end)

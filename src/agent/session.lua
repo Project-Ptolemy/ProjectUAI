@@ -605,7 +605,7 @@ return function(env)
 			M.listChanged:fire()
 			task.spawn(function()
 				local ok, summary, reason = pcall(function()
-					local note, before, after, why = env.require("agent/loop").compact(session)
+					local note, _, _, why = env.require("agent/loop").compact(session)
 					return note, why
 				end)
 				running = math.max(0, running - 1)

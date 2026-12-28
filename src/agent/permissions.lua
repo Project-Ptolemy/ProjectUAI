@@ -62,9 +62,9 @@ return function(env)
 	-- A rule may name a tool exactly or end in '*' to cover a group. The most
 	-- specific match wins, so `instance_*` = allow with `instance_destroy` = deny
 	-- behaves the way it reads.
-	function M.ruleFor(name)
+	function M.ruleFor(name, list)
 		local best, bestLength = nil, -1
-		for pattern, verdict in pairs(rules()) do
+		for pattern, verdict in pairs(list or rules()) do
 			local matches = false
 			local length = #pattern
 			if pattern == name then
@@ -107,10 +107,18 @@ return function(env)
 
 	-- "allow" | "ask" | "deny", without any user interaction.
 	function M.check(tool)
-		local rule = M.ruleFor(tool.name)
-		if rule == "allow" or rule == "deny" or rule == "ask" then return rule, "rule" end
-		local risk = tool.risk or "write"
-		return (MATRIX[M.mode()][risk] or "ask"), "mode"
+		return M.checker()(tool)
+	end
+
+	-- The same verdict for many tools: the mode and the rules are read once. Use it
+	-- within one synchronous pass, since it does not see a later change.
+	function M.checker()
+		local list, byRisk = rules(), MATRIX[M.mode()]
+		return function(tool)
+			local rule = M.ruleFor(tool.name, list)
+			if rule == "allow" or rule == "deny" or rule == "ask" then return rule, "rule" end
+			return byRisk[tool.risk or "write"] or "ask", "mode"
+		end
 	end
 
 	-- Yields until answered. `emit` is the session's event emitter; the interface

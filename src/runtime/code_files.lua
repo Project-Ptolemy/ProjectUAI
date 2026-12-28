@@ -5,7 +5,6 @@ return function(env)
 	local caps = env.require("runtime/caps")
 	local store = env.require("runtime/code_store")
 	local sources = env.require("runtime/script_sources")
-	local util = env.require("runtime/util")
 	local M = { root = fs.root, view = { expanded = { [""] = true }, pages = {}, y = 0 }, bindings = {} }
 	local function clean(path, allowRoot)
 		path = tostring(path or ""):gsub("\\", "/"):gsub("/+$", "")

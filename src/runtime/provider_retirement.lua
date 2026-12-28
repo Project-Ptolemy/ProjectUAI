@@ -12,13 +12,27 @@ return function(env)
 	}) do
 		fingerprints[(hex:gsub("..", function(pair) return string.char(tonumber(pair, 16)) end))] = true
 	end
+	-- Every settings change and provider lookup checks the same few keys, and SHA-256
+	-- in plain Luau is slow. Each pass keeps only the answers it used, so a removed
+	-- key is forgotten two passes later. Locking the vault clears them at once.
+	local answers, earlier = {}, {}
+	function M.forget()
+		answers, earlier = {}, {}
+	end
 	function M.retiredPreset(id)
 		return id == "projectuai-free" or id == "hcnsec"
 	end
 	function M.retiredKey(value)
 		if type(value) ~= "string" or #value ~= 51 or value:sub(1, 3) ~= "sk-" then return false end
-		local digest = sha.digest(value)
-		return digest ~= nil and fingerprints[digest] == true
+		local known = answers[value]
+		if known == nil then known = earlier[value] end
+		if known == nil then
+			local digest = sha.digest(value)
+			if digest == nil then return false end
+			known = fingerprints[digest] == true
+		end
+		answers[value] = known
+		return known
 	end
 	local function decodeUrl(value)
 		return (value:gsub("%%(%x%x)", function(pair) return string.char(tonumber(pair, 16)) end))
@@ -26,6 +40,7 @@ return function(env)
 	function M.containsKey(value)
 		if type(value) ~= "string" then return false end
 		if value:find("%", 1, true) then value = decodeUrl(value) end
+		if not value:find("sk-", 1, true) then return false end
 		for token in value:gmatch("sk%-[%w_%-]+") do if M.retiredKey(token) then return true end end
 		return false
 	end
@@ -163,6 +178,7 @@ return function(env)
 	end
 	function M.apply(snapshot)
 		if type(snapshot) ~= "table" then return 0 end
+		answers, earlier = {}, answers
 		local changed = 0
 		if type(snapshot.agent) == "table" and snapshot.agent.autoFreeRouting ~= nil then
 			snapshot.agent.autoFreeRouting, changed = nil, 1

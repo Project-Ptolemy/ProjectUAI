@@ -204,7 +204,7 @@ return function(env)
 		for key, value in pairs(node) do
 			if type(value) ~= "table" or util.isEmptyObject(value) then
 				out[key] = value
-			elseif util.count(value) == 0 and not SCHEMA_ARRAYS[key] then
+			elseif next(value) == nil and not SCHEMA_ARRAYS[key] then
 				out[key] = util.emptyObject()
 			else
 				out[key] = normaliseSchema(value, depth)
@@ -226,7 +226,7 @@ return function(env)
 		if opts.profile and opts.profile ~= "all" then
 			profile = env.require("agent/tool_profiles").get(opts.profile)
 		end
-		local out = {}
+		local out, verdict, disabled = {}, permissions.checker(), disabledGroups()
 		for _, name in ipairs(M.order) do
 			local tool = M.tools[name]
 			local allow = true
@@ -236,8 +236,8 @@ return function(env)
 			local toolbox = name == "tool_search"
 			if profile and not toolbox and not profile.tools[name] and not profile.groups[tool.group] then allow = false end
 			if M.missingCapability(tool) then allow = false end
-			if permissions.check(tool) == "deny" then allow = false end
-			if not M.groupEnabled(tool.group) then allow = false end
+			if verdict(tool) == "deny" then allow = false end
+			if disabled[tostring(tool.group)] == true then allow = false end
 			if opts.only and not opts.only[name] then allow = false end
 			-- A tool that must not exist for this conversation at all -- ask_user in a
 			-- subagent, which has no user to ask. Omission rather than refusal: a model

@@ -4,6 +4,7 @@
 return function(env)
 	local util = env.require("runtime/util")
 	local dispose = env.require("runtime/dispose")
+	local retirement = env.require("runtime/provider_retirement")
 	local M = { iterations = 100000, maxIterations = 2000000, maxBytes = 2 * 1024 * 1024,
 		error = "The credential vault is damaged or uses an unsupported format.",
 		passwordError = "Incorrect master password, or the encrypted credential data was changed." }
@@ -33,6 +34,7 @@ return function(env)
 	function M.clear()
 		sessionKey, sessionHeader = nil, nil
 		epoch = epoch + 1
+		retirement.forget()
 	end
 	dispose.add(M.clear, "credential vault key")
 	function M.key(value)

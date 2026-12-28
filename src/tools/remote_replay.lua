@@ -10,7 +10,7 @@ return function(env)
 	local clock = env.require("runtime/clock")
 	local M = {}
 	local plans, serial = {}, 0
-	local function digest(text) local hash = 5381; for i = 1, #text do hash = (hash * 33 + text:byte(i)) % 4294967296 end; return string.format("%08x", hash) end
+	local function digest(text) return string.format("%08x", util.checksum(text)) end
 	local function resolve(args)
 		local graph, remoteId, method, recordId = args.arguments, args.remoteId, args.method, args.recordId
 		local record

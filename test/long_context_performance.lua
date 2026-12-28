@@ -102,7 +102,11 @@ case("repeated JSON encoding reuses bounded UTF-8 repair and cleanup releases it
 		scanned = 0; check("cached encoding preserves exact JSON bytes", util.encode(payload) == first and scanned == 0)
 		local decoded = util.decode(first)
 		check("cache retains Unicode and repaired output", decoded.messages[1].content == source and decoded.messages[2].content == (util.sanitise(invalid)))
-		for index = 1, 300 do util.sanitise(string.format("%04d:", index) .. string.rep("record ", 50)) end
+		for index = 1, 600 do util.sanitise(string.format("%04d-", index) .. string.rep("history ", 50)) end
+		scanned = 0
+		for index = 1, 600 do util.sanitise(string.format("%04d-", index) .. string.rep("history ", 50)) end
+		check("a history of hundreds of messages is not scanned again for each request", scanned == 0)
+		for index = 1, 3000 do util.sanitise(string.format("%04d:", index) .. string.rep("record ", 50)) end
 		scanned = 0; util.sanitise(source)
 		check("the count bound evicts older immutable strings", scanned > 0)
 		local large = {}; for index = 1, 3 do large[index] = string.rep("z", 2 * 1024 * 1024 - 8) .. tostring(index); util.sanitise(large[index]) end

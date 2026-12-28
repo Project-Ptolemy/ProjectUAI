@@ -31,9 +31,7 @@ return function(env)
 		return { hits = hits, misses = misses, entries = cacheCount, bytes = cacheBytes, maxEntries = CACHE_ITEMS, maxBytes = CACHE_BYTES }
 	end
 	function M.hash(source)
-		local value = 5381
-		for i = 1, #source do value = (value * 33 + source:byte(i)) % 4294967296 end
-		return string.format("%08x:%d", value, #source)
+		return string.format("%08x:%d", util.checksum(source), #source)
 	end
 	function M.valid(source)
 		return type(source) == "string" and #source <= M.MAX_FILE and not source:find("%z") and util.validUtf8(source)

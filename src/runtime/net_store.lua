@@ -49,9 +49,7 @@ return function(env)
 	end
 
 	function M.hash(text)
-		local value = 5381
-		for i = 1, #text do value = (value * 33 + text:byte(i)) % 4294967296 end
-		return string.format("%08x", value)
+		return string.format("%08x", util.checksum(text))
 	end
 
 	function M.summary(record)

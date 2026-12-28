@@ -6,7 +6,6 @@
 return function(env)
 	local capture = env.require("runtime/net_capture")
 	local store = env.require("runtime/net_store")
-	local util = env.require("runtime/util")
 	local H = env.require("tools/helpers")
 	local N = env.require("tools/native_helpers").forGroup("net_capture")
 	local tools = {}

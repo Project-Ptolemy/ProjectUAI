@@ -39,9 +39,9 @@ return function(env)
 
 	-- UTF-8 -----------------------------------------------------------------
 
-	-- Written by hand rather than against the `utf8` library, which is a 5.3 addition:
-	-- the client has it, the LuaJIT the test suite runs under does not, and a helper
-	-- this far down the tree has to work in both.
+	-- Written by hand because the LuaJIT the test suite runs under has no `utf8` library,
+	-- and a helper this far down the tree has to work in both. The client's own library
+	-- only speeds up the valid case (`nativeLength` below).
 	--
 	-- Why any of this exists: HttpService:JSONEncode raises "Can't convert to JSON" the
 	-- moment a single string anywhere in the payload is not valid UTF-8. It is a C
@@ -58,20 +58,22 @@ return function(env)
 	-- Retain bounded repair outcomes so long Unicode strings are not rescanned
 	-- for each wrapper, state pulse, retry and save. Small identity/key strings
 	-- never enter this cache; both original and changed bytes count toward it.
-	local TEXT_CACHE_BYTES, TEXT_CACHE_ITEMS, TEXT_CACHE_MIN = 4 * 1024 * 1024, 256, 256
-	local textCache, textCacheOrder, textCacheBytes = {}, {}, 0
+	-- Two generations hold them: a conversation longer than either one still hits
+	-- every time, where evicting the oldest entry would always miss the next string.
+	local TEXT_CACHE_BYTES, TEXT_CACHE_ITEMS, TEXT_CACHE_MIN = 2 * 1024 * 1024, 1024, 256
+	local textCache, textCacheOld, textCacheCount, textCacheBytes = {}, {}, 0, 0
+	local function remember(source, entry)
+		if textCacheCount >= TEXT_CACHE_ITEMS or textCacheBytes + entry.bytes > TEXT_CACHE_BYTES then
+			textCacheOld, textCache, textCacheCount, textCacheBytes = textCache, {}, 0, 0
+		end
+		textCache[source] = entry
+		textCacheCount, textCacheBytes = textCacheCount + 1, textCacheBytes + entry.bytes
+	end
 	local function cacheText(source, text, changed)
 		local bytes = #source + (changed and #text or 0)
-		if #source < TEXT_CACHE_MIN or bytes > TEXT_CACHE_BYTES / 2 then return text, changed end
-		while #textCacheOrder >= TEXT_CACHE_ITEMS or textCacheBytes + bytes > TEXT_CACHE_BYTES do
-			local key = table.remove(textCacheOrder, 1)
-			local entry = textCache[key]
-			textCache[key] = nil
-			textCacheBytes = textCacheBytes - entry.bytes
+		if #source >= TEXT_CACHE_MIN and bytes <= TEXT_CACHE_BYTES then
+			remember(source, { text = text, changed = changed, bytes = bytes })
 		end
-		textCache[source] = { text = text, changed = changed, bytes = bytes }
-		textCacheOrder[#textCacheOrder + 1] = source
-		textCacheBytes = textCacheBytes + bytes
 		return text, changed
 	end
 
@@ -113,8 +115,23 @@ return function(env)
 		return width
 	end
 
+	-- Luau's own scanner is many times faster, and it answers for the valid case. It is
+	-- used only after it has refused what this module refuses: a stray continuation, an
+	-- overlong form, a surrogate, a cut character and a codepoint past U+10FFFF.
+	local nativeLength = type(utf8) == "table" and type(utf8.len) == "function" and utf8.len or nil
+	if nativeLength then
+		local ok, strict = pcall(function()
+			for _, bad in ipairs({ "a\128", "\192\128", "\224\128\128", "\237\160\128", "\226\130", "\244\144\128\128", "\255" }) do
+				if nativeLength(bad) then return false end
+			end
+			return nativeLength("") == 0 and nativeLength("a\226\130\172\240\159\152\128") == 3
+		end)
+		if not ok or not strict then nativeLength = nil end
+	end
+
 	function M.validUtf8(text)
 		text = tostring(text or "")
+		if nativeLength and nativeLength(text) then return true end
 		local size = #text
 		-- The native pattern scan skips ordinary source/prose runs in one call.
 		local index = text:find("[\128-\255]")
@@ -131,7 +148,12 @@ return function(env)
 	function M.sanitise(text)
 		text = tostring(text or "")
 		local cached = textCache[text]
+		if not cached then
+			cached = textCacheOld[text]
+			if cached then remember(text, cached) end
+		end
 		if cached then return cached.text, cached.changed end
+		if nativeLength and nativeLength(text) then return cacheText(text, text, false) end
 		local size = #text
 		local index = text:find("[\128-\255]")
 		local start = 1
@@ -151,7 +173,21 @@ return function(env)
 		return cacheText(text, table.concat(out), true)
 	end
 	function M.clearTextCache()
-		textCache, textCacheOrder, textCacheBytes = {}, {}, 0
+		textCache, textCacheOld, textCacheCount, textCacheBytes = {}, {}, 0, 0
+	end
+
+	-- 32-bit DJB2, continued from `value` when given. Four bytes fit in a double
+	-- between reductions, so a large source costs a quarter of the steps.
+	function M.checksum(text, value)
+		value = value or 5381
+		local size = #text
+		local whole = size - size % 4
+		for index = 1, whole, 4 do
+			local a, b, c, d = text:byte(index, index + 3)
+			value = (value * 1185921 + a * 35937 + b * 1089 + c * 33 + d) % 4294967296
+		end
+		for index = whole + 1, size do value = (value * 33 + text:byte(index)) % 4294967296 end
+		return value
 	end
 
 	-- The largest cut point at or below `index` that does not land inside a character.

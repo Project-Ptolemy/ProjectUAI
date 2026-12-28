@@ -4,7 +4,6 @@ return function(env)
 	local replay = env.require("tools/remote_replay")
 	local exports = env.require("runtime/native_exports")
 	local N = env.require("tools/native_helpers").forGroup("remotes")
-	local util = env.require("runtime/util")
 	local tools = {}
 	local str, num, boolean = { type = "string" }, { type = "integer" }, { type = "boolean" }
 	local ids = { type = "array", items = str, maxItems = 128 }

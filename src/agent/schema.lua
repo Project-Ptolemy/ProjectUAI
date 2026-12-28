@@ -16,20 +16,21 @@ return function(env)
 
 	-- Repair JSON punctuation and literals, never the source code or file contents
 	-- inside a quoted argument. An invalid outer object must not rewrite its data.
-	local function outsideStrings(text, transform)
+	local function outsideStrings(text, transform, inside)
 		local parts, at = {}, 1
 		while at <= #text do
 			local quote = text:find('"', at, true)
 			if not quote then parts[#parts + 1] = transform(text:sub(at)); break end
 			parts[#parts + 1] = transform(text:sub(at, quote - 1))
 			local finish = quote + 1
-			while finish <= #text do
-				local char = text:sub(finish, finish)
-				if char == "\\" then finish = finish + 2
-				elseif char == '"' then finish = finish + 1; break
-				else finish = finish + 1 end
+			while true do
+				local found = text:find('["\\]', finish)
+				if not found then finish = #text + 1; break end
+				if text:sub(found, found) == '"' then finish = found + 1; break end
+				finish = found + 2
 			end
-			parts[#parts + 1] = text:sub(quote, finish - 1)
+			local quoted = text:sub(quote, finish - 1)
+			parts[#parts + 1] = inside and inside(quoted) or quoted
 			at = finish
 		end
 		return table.concat(parts)
@@ -39,17 +40,14 @@ return function(env)
 	-- does not count towards the balance. Also returns the end of a complete outer
 	-- object/array; an inner edit's closing brace must never hide an unfinished tail.
 	local function scanBalance(text)
-		local stack, inString, escaped = {}, false, false
-		for index = 1, #text do
+		local stack, inString, index = {}, false, 0
+		while true do
+			index = text:find(inString and '["\\]' or '["{}%[%]]', index + 1)
+			if not index then break end
 			local char = text:sub(index, index)
 			if inString then
-				if escaped then
-					escaped = false
-				elseif char == "\\" then
-					escaped = true
-				elseif char == '"' then
-					inString = false
-				end
+				-- An escape also covers the character after it.
+				if char == "\\" then index = index + 1 else inString = false end
 			else
 				if char == '"' then
 					inString = true
@@ -111,6 +109,21 @@ return function(env)
 			attempt = util.decode(pythonic)
 			if type(attempt) == "table" then return attempt, "converted Python literals" end
 			text = pythonic
+		end
+
+		-- Code written with real line breaks and tabs inside the quotes. Escaping them
+		-- keeps every character the model wrote.
+		if text:find("[%z\1-\31]") then
+			local escaped = outsideStrings(text, function(part) return part end, function(part)
+				return (part:gsub("[%z\1-\31]", function(char)
+					return char == "\n" and "\\n" or char == "\r" and "\\r" or char == "\t" and "\\t" or string.format("\\u%04x", char:byte())
+				end))
+			end)
+			if escaped ~= text then
+				attempt = util.decode(escaped)
+				if type(attempt) == "table" then return attempt, "escaped line breaks inside quoted text" end
+				text = escaped
+			end
 		end
 
 		local closers, openString = scanBalance(text)

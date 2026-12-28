@@ -152,12 +152,9 @@ return function(env)
 	end
 	-- Revision identifiers detect conflicts; retained original bytes remain the write guard.
 	function M.revision(source)
-		local first, second = 5381, 2166136261
-		for index = 1, #source do
-			local byte = source:byte(index)
-			first, second = (first * 33 + byte) % 4294967296, (second * 65599 + byte) % 4294967296
-		end
-		return string.format("%08x%08x:%d", first, second, #source)
+		local second = 2166136261
+		for index = 1, #source do second = (second * 65599 + source:byte(index)) % 4294967296 end
+		return string.format("%08x%08x:%d", util.checksum(source), second, #source)
 	end
 	return M
 end

@@ -161,9 +161,8 @@ return function(env)
 				-- Skip internal artifacts like FilteredSelection if at game root
 				if not (isGameRoot and (name == "FilteredSelection" or class == "FilteredSelection" or name == "")) then
 					local key = refs.id(object, true)
-					sortable[#sortable + 1] = { object = object, name = name, class = class, id = key }
-					local identity = key .. ":" .. class .. ":" .. name
-					for j = 1, #identity do signature = (signature * 33 + identity:byte(j)) % 4294967296 end
+					sortable[#sortable + 1] = { object = object, name = name, class = class, id = key, folded = tostring(name or ""):lower() }
+					signature = util.checksum(key .. ":" .. class .. ":" .. name, signature)
 				else filtered = filtered + 1 end
 			else unreadable = unreadable + 1 end
 		end
@@ -172,14 +171,12 @@ return function(env)
 				local aOrder = SERVICE_ORDER[a.name] or SERVICE_ORDER[a.class] or 9999
 				local bOrder = SERVICE_ORDER[b.name] or SERVICE_ORDER[b.class] or 9999
 				if aOrder ~= bOrder then return aOrder < bOrder end
-				if a.name:lower() ~= b.name:lower() then return a.name:lower() < b.name:lower() end
+				if a.folded ~= b.folded then return a.folded < b.folded end
 				return a.id < b.id
 			end)
 		else
 			table.sort(sortable, function(a, b)
-				local aName = tostring(a.name or ""):lower()
-				local bName = tostring(b.name or ""):lower()
-				if aName ~= bName then return aName < bName end
+				if a.folded ~= b.folded then return a.folded < b.folded end
 				if a.class ~= b.class then return a.class < b.class end
 				return a.id < b.id
 			end)

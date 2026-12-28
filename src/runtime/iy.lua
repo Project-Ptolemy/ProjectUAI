@@ -20,7 +20,6 @@
 -- parks its ScreenGui, "visible" leaves it exactly as IY drew it. Either way
 -- the agent gets every command through the same execCmd.
 return function(env)
-	local util = env.require("runtime/util")
 	local caps = env.require("runtime/caps")
 	local config = env.require("runtime/config")
 	local clock = env.require("runtime/clock")

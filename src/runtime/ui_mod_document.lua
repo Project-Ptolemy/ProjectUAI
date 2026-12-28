@@ -221,9 +221,9 @@ return function(env)
 		return M.validate(value)
 	end
 	function M.fingerprint(json)
-		local first, second = 5381, 2166136261
-		for index = 1, #json do local byte = json:byte(index); first, second = (first * 33 + byte) % 4294967296, (second * 65599 + byte) % 4294967296 end
-		return string.format("%08x%08x:%d", first, second, #json)
+		local second = 2166136261
+		for index = 1, #json do second = (second * 65599 + json:byte(index)) % 4294967296 end
+		return string.format("%08x%08x:%d", util.checksum(json), second, #json)
 	end
 	return M
 end

@@ -115,7 +115,9 @@ return function(env)
 	end
 
 	function M.remember(key, value)
-		local cleanKey = M.normalizeMemoryKey(key)
+		-- An older memory can still have spaces in its key. Reads prefer that one, so a
+		-- write under the normalized key would never be seen.
+		local cleanKey = M.resolveMemoryKey(key)
 		if cleanKey == "" then return false, "a memory needs a key" end
 		if not M.memoryEnabled() then return false, "memory is disabled in settings" end
 		local list = entries()

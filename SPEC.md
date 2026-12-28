@@ -558,6 +558,8 @@ keys, and migrate legacy personal HCNSEC entries to custom providers. Surviving
 keys keep their aligned names, pauses, accounting IDs and selection policy; unrelated
 provider configuration is preserved. Removing a pinned community key requires
 an explicit reviewed connection Save before using surviving personal keys.
+Each candidate key is hashed once; the answer stays in memory for at most two
+passes over the settings and is dropped when the vault clears its credentials.
 Provider IDs, active selection, fallback
 references and model shortcuts remain valid after filtering. Repeated migration
 is idempotent and never adds a replacement provider or sends network requests.

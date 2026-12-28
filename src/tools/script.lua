@@ -4,7 +4,6 @@
 -- loop checkpoints and a deadline shared by the script and its spawned tasks.
 return function(env)
 	local util = env.require("runtime/util")
-	local caps = env.require("runtime/caps")
 	local H = env.require("tools/helpers")
 	local execution = env.require("tools/execution")
 

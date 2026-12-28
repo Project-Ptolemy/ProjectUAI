@@ -64,6 +64,15 @@ APK and pair again. Later versions update themselves as before.
 - Fetching models after an automatic proxy switch uses the new address's settings.
 - Remote captures cost less, and checking a large settings import is much faster.
 - 999,960 shows as "1M" instead of "1000K", and one minute as "1m 0s".
+- The log hides an API key even when the entry is cut off in the middle of it.
+- Providers can always be moved up and down, also after one was removed. Removing the active
+  provider switches to the next enabled one in your list.
+- Updating an older memory changes that memory. The new text could be saved beside it
+  and never read.
+- A pattern search that starts with `^` matches the start of the script only once.
+- Tool input with real line breaks inside quotes is read instead of refused.
+- Reading a conversation by title no longer picks an internal subagent, and a list offset
+  past the end says so.
 
 ### Added
 
@@ -95,6 +104,9 @@ APK and pair again. Later versions update themselves as before.
   `cache_control` parameter to `false` to turn it off.
 - Streaming does less work for each token, settings are read about five times faster, and
   starting the client reads each saved conversation once instead of twice.
+- Agent steps, long conversations and an idle window use less processing time. Provider keys,
+  tool definitions, permissions and message text are no longer checked again from scratch
+  on every step.
 - The Roblox client has a new look. The page is a rounded card on a darker window, with
   coral kept for the main action.
 - Home centres the message box, with things to start with and recent
