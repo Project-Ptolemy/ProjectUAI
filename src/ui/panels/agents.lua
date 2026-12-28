@@ -68,7 +68,7 @@ return function(env)
 			local calls, finished = counts(record)
 			local pending = calls - finished
 			if pending > 1 then return tostring(pending) .. " tool calls in progress" end
-			if pending > 0 and record.currentTool then return "Running " .. record.currentTool end
+			if pending > 0 and record.currentTool then return env.require("runtime/tool_labels").describe(record.currentTool).active end
 			if pending > 0 then return "A tool call is still in progress" end
 			if record.preview and record.preview.text ~= "" then return "Writing a response" end
 			if record.preview and record.preview.reasoning ~= "" then return "Reasoning" end

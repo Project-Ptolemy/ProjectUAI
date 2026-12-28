@@ -101,7 +101,7 @@ return function(env)
 	end
 
 	local function pathOf(url)
-		local rest = tostring(url or ""):match("^%a[%w+.-]*://[^/]+(.*)$") or ""
+		local rest = tostring(url or ""):match("^%a[%w+.-]*://[^/?#]+(.*)$") or ""
 		rest = rest:gsub("[?#].*$", "")
 		return rest ~= "" and rest or "/"
 	end

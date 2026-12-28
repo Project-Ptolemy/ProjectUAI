@@ -11,6 +11,19 @@ return function(env)
 	local toolLabels = env.require("runtime/tool_labels")
 	local markdown = env.require("ui/markdown")
 	local M = {}
+	-- A question that got no answer is not "Done", and the rest of its result is
+	-- guidance for the model.
+	local UNANSWERED = {
+		{ prefix = "Nobody answered", state = "No answer", text = "Nobody answered within ten minutes." },
+		{ prefix = "The user dismissed", state = "Dismissed", text = "You closed the question without answering." },
+	}
+	local function unanswered(name, result)
+		if name ~= "ask_user" or not result.ok then return nil end
+		for _, item in ipairs(UNANSWERED) do
+			if util.startsWith(tostring(result.text or ""), item.prefix) then return item end
+		end
+		return nil
+	end
 
 	function M.new(render)
 		local A = {}
@@ -320,6 +333,11 @@ return function(env)
 				-- Source code is not a target; it stays behind the row's own caret.
 				local about = result.ok and info.name ~= "ask_user" and type(decoded) == "table" and not decoded.code and render.summarise(decoded, "") or ""
 				preview.Text = singleLine(about ~= "" and answer ~= "" and about .. "  ·  " .. answer or about ~= "" and about or answer, 200)
+				local missed = unanswered(info.name, result)
+				if missed then
+					head.state.Text, head.state.TextColor3 = missed.state, theme.color.textTertiary
+					preview.Text = missed.text
+				end
 				if result.ms then preview.Text = duration(result.ms) .. "  ·  " .. preview.Text end
 				preview.TextColor3 = result.ok and theme.color.textTertiary or (quiet and theme.color.warn or theme.color.danger)
 				if handle.isOpen() then paintResult() end

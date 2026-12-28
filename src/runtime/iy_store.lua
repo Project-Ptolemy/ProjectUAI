@@ -200,13 +200,16 @@ return function(env)
 			return true, fileName .. " is already installed; load it with plugin " .. fileName:gsub("%.iy$", "")
 		end
 
-		local res, dlErr = httpGet(SITE .. entry.file.url, "iy-plugin")
+		local path = entry.file.url:gsub("^/+", ""):gsub(" ", "%%20")
+		local res, dlErr = httpGet(SITE .. path, "iy-plugin")
 		if not res then return false, "could not download it: " .. tostring(dlErr) end
 		if res.status ~= 200 then
 			return false, "the download answered HTTP " .. res.status
 		end
 		local source = tostring(res.body or "")
 		if #source == 0 then return false, "the download was empty" end
+		-- The store's host can answer a missing file with its home page and HTTP 200.
+		if source:find("^[%s\239\187\191]*<") then return false, "the store returned a web page instead of the plugin file" end
 		if #source > 2 * 1024 * 1024 then return false, "plugin source exceeds 2 MiB" end
 		if ctx and ctx.aborted and ctx.aborted() then return false, "cancelled before writing the plugin" end
 		-- A native download can yield long enough for a local editor to create the
@@ -285,7 +288,7 @@ return function(env)
 				local seen = {}
 				for _, name in ipairs(out) do seen[name] = true end
 				for _, path in ipairs(files) do
-					local clean = tostring(path):gsub("^%.?/", "")
+					local clean = tostring(path):gsub("\\", "/"):gsub("^%.?/", "")
 					if clean:sub(-3) == ".iy" and not seen[clean] then
 						out[#out + 1] = clean
 					end

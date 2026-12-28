@@ -70,16 +70,20 @@ return function(env)
 			thinking = "gemini-level", default = "high", exact = true },
 		["claude-fable-5-2"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true, exact = true },
 		["claude-mythos-5-2"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true, exact = true },
-		["claude-fable-5.2"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true, exact = true },
-		["claude-mythos-5.2"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true, exact = true },
 		-- 5.6 models reject sampling, forced tool use and non-adaptive thinking; their API default is medium.
 		["claude-opus-5-6"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "medium", alwaysThinks = true, exact = true },
-		["claude-opus-5.6"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "medium", alwaysThinks = true, exact = true },
 		["claude-sonnet-5-6"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "medium", alwaysThinks = true, exact = true },
-		["claude-sonnet-5.6"] = { sampling = false, effort = FIVE, thinking = "adaptive", default = "medium", alwaysThinks = true, exact = true },
+		["claude-opus-5-5"] = { context = 1000000, output = 128000, sampling = false,
+			effort = FIVE, thinking = "adaptive", default = "medium", alwaysThinks = true },
+		["claude-sonnet-5-5"] = { context = 1000000, output = 128000, sampling = false,
+			effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true },
+		["claude-haiku-5-5"] = { context = 1000000, output = 128000, sampling = false,
+			effort = FIVE, thinking = "adaptive", default = "medium" },
 		["claude-fable-5-1"] = { context = 1000000, output = 128000, sampling = false,
 			effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true },
 		["claude-mythos-5-1"] = { context = 1000000, output = 128000, sampling = false,
+			effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true },
+		["claude-mythos-5"] = { context = 1000000, output = 128000, sampling = false,
 			effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true },
 		["claude-fable-5"] = { context = 1000000, output = 128000, sampling = false,
 			effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true },
@@ -118,10 +122,13 @@ return function(env)
 	function M.of(model, record)
 		local id = tostring(model or ""):lower()
 		if id == "" then return EMPTY end
+		-- Gateways write a Claude version with a dot ("claude-opus-4.8"); the table
+		-- uses Anthropic's own spelling.
+		local name = id:find("claude", 1, true) and id:gsub("(%d)%.(%d)", "%1-%2") or id
 		local best, bestLength = EMPTY, 0
 		for prefix, traits in pairs(TRAITS) do
-			local matches = id:find(prefix, 1, true)
-			if traits.exact then matches = id == prefix or id:sub(-#prefix - 1) == "/" .. prefix end
+			local matches = name:find(prefix, 1, true)
+			if traits.exact then matches = name == prefix or name:sub(-#prefix - 1) == "/" .. prefix end
 			if matches and #prefix > bestLength then
 				best, bestLength = traits, #prefix
 			end

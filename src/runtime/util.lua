@@ -23,6 +23,15 @@ return function(env)
 		return (tostring(text):gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%1"))
 	end
 
+	-- A Lua pattern for text that was lowercased first. Lowering the whole pattern
+	-- would turn a class into its opposite: "%S" into "%s".
+	function M.lowerPattern(pattern)
+		return (tostring(pattern):gsub("(%%?)(.)", function(escape, char)
+			if escape == "" then return char:lower() end
+			return escape .. (char == "u" and "a" or char == "U" and "A" or char)
+		end))
+	end
+
 	function M.split(text, separator)
 		local out = {}
 		local pattern = "([^" .. M.escapePattern(separator) .. "]+)"

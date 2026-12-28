@@ -64,7 +64,8 @@ return function(env)
 					if player then name = player.Name end
 				end)
 			end
-			receive(name, msg.Text, msg.TextChannel and msg.TextChannel.Name, userId, msg.MessageId)
+			-- Displayed text is rich text, so a typed "<" arrives as "&lt;".
+			receive(util.htmlEntities(name), type(msg.Text) == "string" and util.htmlEntities(msg.Text) or nil, msg.TextChannel and msg.TextChannel.Name, userId, msg.MessageId)
 		end), "game chat listener")
 		modern = true
 	end)

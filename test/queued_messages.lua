@@ -122,6 +122,33 @@ case("Stop, provider errors, step limits and deadlines hold unapplied input for 
 	end
 end)
 
+case("a slow answer to a question does not end the turn", function()
+	for _, tool in ipairs({ "ask_user", "slow_fixture" }) do
+		local f = fixture({ id = "answer-" .. tool, ephemeral = true, budgetSeconds = 5 })
+		f.tools({ "agentself" })
+		assert(f.registry.register({ name = "slow_fixture", group = "fixture", risk = "read", description = "Queue fixture wait",
+			parameters = { type = "object", properties = {} }, run = function() f.h.sched.wait(20); return "waited" end }))
+		local question, status, texts = nil, nil, {}
+		f.session.events:connect(function(event)
+			if event.kind == "ask:user" then question = event elseif event.kind == "status" then texts[event.text] = true end
+		end)
+		f.respond = function(index)
+			if index > 1 then return answer("Finished") end
+			return answer("One question", { { id = "call-1", ["function"] = { name = tool, arguments = tool == "ask_user" and '{"question":"Which one?"}' or "{}" } } })
+		end
+		assert(f.session.send("Original", function(_, result) status = result.status end))
+		f.h.sched.advance(20)
+		if question then question.resolve("The left one") end
+		f.h.sched.advance(2)
+		if tool == "ask_user" then
+			check("the reply after a late answer completes", status == "succeeded" and #f.requests == 2 and texts["Waiting for your answer"])
+		else
+			check("time a tool uses still counts", status == "failed" and #f.requests == 1)
+		end
+		f.done()
+	end
+end)
+
 case("a new idle send resumes held messages in their original order", function()
 	local f = fixture()
 	f.respond = function(index) if index == 1 then f.h.sched.wait(0.1); return nil, "Fixture outage" end; return answer() end

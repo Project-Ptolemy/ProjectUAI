@@ -138,10 +138,12 @@ return function(env)
 		-- parked on it belongs to one turn -- and sweeping the whole table when any
 		-- turn ended is what made a second conversation unusable.
 		local session = ctx and ctx.session or nil
+		local release = env.require("agent/user_wait").begin(session)
 
 		local function settle(decision, remember, reason)
 			if answered then return end
 			answered = true
+			release()
 			allowed = decision == true
 			answerSource = reason
 			M.pending[id] = nil

@@ -994,7 +994,9 @@ other as an excerpt; legacy producers supplying only `limited` remain supported.
 Native chat and Cowork put a collapsed work disclosure before the final answer.
 It contains reasoning, tool activity and intermediate assistant updates in
 arrival order. Assistant text sent with `ask_user` stays visible in the transcript
-through the question, its answer and later replay. Completed disclosures use
+through the question, its answer and later replay. A reply that does not end the
+turn closes the disclosure above it: later work opens a new one below the reply, so
+rows stay in the order they happened. Completed disclosures use
 retained turn timestamps for elapsed time. Each tool opens separately to show its
 inputs and result. Live updates and settlement respect the reader's disclosure choice.
 
@@ -1604,6 +1606,10 @@ requires it, since a prompt raised by a background conversation has to reach the
 screen or its own deadline denies every call behind it. Subscribers must skip
 `session.headless` -- a subagent's prompts are forwarded onto its parent's stream,
 so the child's own copy is a duplicate.
+
+The time budget of a user's own turn stops while `ask_user` or a permission prompt
+waits for that conversation (`agent/user_wait`). Overlapping prompts count once. A
+subagent keeps the plain clock, because its caller's tool limit does not stop.
 
 Pending permission requests are per-session too. `permissions.request` records the
 asking session on the entry, `denyAll(reason, session)` sweeps only that

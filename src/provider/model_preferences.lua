@@ -51,11 +51,11 @@ return function(env)
 		config.set("ui.recentModels", all)
 	end
 	function M.ordered(record, models)
-		local rank, out = {}, {}
+		local rank, out, favorites = {}, {}, values("ui.modelFavorites", record)
 		for index, id in ipairs(values("ui.recentModels", record)) do if not rank[id] then rank[id] = index end end
 		for index, id in ipairs(models or {}) do out[#out + 1] = { id = id, index = index } end
 		table.sort(out, function(a, b)
-			local af, bf = M.favorite(record, a.id), M.favorite(record, b.id)
+			local af, bf = favorites[a.id] == true, favorites[b.id] == true
 			if af ~= bf then return af end
 			local ar, br = rank[a.id] or math.huge, rank[b.id] or math.huge
 			if ar ~= br then return ar < br end

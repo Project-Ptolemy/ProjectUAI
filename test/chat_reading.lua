@@ -130,6 +130,62 @@ case("search can reveal progress inside work that is still being restored", func
 	f.healthy(); view.destroy(); f.close()
 end)
 
+case("work after a question opens below the message that asked it", function()
+	local f, session, view = setup()
+	local function rows()
+		local out = {}
+		for _, node in ipairs(view.scroll.instance:GetChildren()) do
+			if node.Name == "ToolRun" or node.Name == "Agent" or node.Name == "User" then out[#out + 1] = node end
+		end
+		table.sort(out, function(a, b) return a.LayoutOrder < b.LayoutOrder end)
+		local names = {}
+		for index = math.max(1, #out - 4), #out do names[#names + 1] = out[index].Name end
+		return table.concat(names, " "), out
+	end
+	session.busy = true
+	session.emit("user", { text = "Rebuild the base" })
+	session.emit("turn:start")
+	session.emit("tool:call", { id = "look", name = "file_read", arguments = "{}" })
+	session.emit("tool:result", { id = "look", name = "file_read", ok = true, text = "Two bases", ms = 5 })
+	session.emit("assistant:text", { text = "I found two possible bases.", intermediate = false, final = false })
+	session.emit("tool:call", { id = "ask", name = "ask_user", arguments = '{"question":"Which one?"}' })
+	session.emit("status", { text = "Waiting for your answer" })
+	Layout.settle(f.h, view, 0.3)
+	local order, list = rows()
+	check("the open question sits below its context", order:sub(-21) == "ToolRun Agent ToolRun")
+	check("the waiting state is on the newest block", f.h.textOf(list[#list]):find("Waiting for your answer", 1, true) ~= nil)
+	check("the finished block no longer looks active", f.h.textOf(list[#list - 2]):find("Worked for", 1, true) ~= nil)
+	session.emit("tool:result", { id = "ask", name = "ask_user", ok = true, text = "The user answered: The left one", ms = 400000 })
+	session.emit("assistant:reasoning", { text = "The left base is the target." })
+	session.emit("tool:call", { id = "build", name = "file_read", arguments = "{}" })
+	session.emit("tool:result", { id = "build", name = "file_read", ok = true, text = "Built", ms = 5 })
+	session.emit("assistant:text", { text = "The left base is rebuilt.", intermediate = false, final = true })
+	session.emit("status", { text = "Saving" })
+	session.emit("turn:end", {}); session.busy = false; session.emit("status", { text = "Ready" })
+	Layout.settle(f.h, view, 0.3)
+	local expected = "User ToolRun Agent ToolRun Agent"
+	check("the work after the answer separates the two replies", rows() == expected)
+	local again = f.env.require("ui/chat/view").new(f.host)
+	view.destroy(); view = again; view.attach(session); Layout.settle(f.h, view, 2)
+	check("a reopened conversation keeps the same order", rows() == expected)
+	f.healthy(); view.destroy(); f.close()
+end)
+
+case("a question nobody answered is not shown as done", function()
+	local f, session, view = setup()
+	local function state(id, result)
+		session.emit("tool:call", { id = id, name = "ask_user", arguments = '{"question":"Which one?"}' })
+		session.emit("tool:result", { id = id, name = "ask_user", ok = true, text = result, ms = 5 })
+		return view.rows[session.log[#session.log].transcriptId].root
+	end
+	local late = f.h.textOf(state("late", "Nobody answered within ten minutes. No answer or consent was given. Continue independent work."))
+	check("a timed-out question says so", late:find("No answer", 1, true) and not late:find("Done", 1, true) and not late:find("consent", 1, true))
+	local closed = f.h.textOf(state("closed", "The user dismissed the question without answering. No answer or consent was given."))
+	check("a closed question says so", closed:find("Dismissed", 1, true) and not closed:find("Done", 1, true))
+	check("an answer stays done", f.h.textOf(state("answered", "The user answered: Left")):find("Done", 1, true) ~= nil)
+	f.healthy(); view.destroy(); f.close()
+end)
+
 case("completed call and child activity replay retains their original rows", function()
 	local f, session, view = setup()
 	session.busy = true

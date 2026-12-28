@@ -391,7 +391,16 @@ return function(env)
 			return options
 		end
 
+		local closeRun
+		-- A reply in the middle of a turn, such as the text before a question, ends the
+		-- block above it. Later work starts a new block below, so the conversation reads
+		-- in the order it happened and two replies never end up next to each other.
 		local function openRun()
+			local answeredAt = view.run and view.run.answeredAt
+			if answeredAt then
+				closeRun(answeredAt)
+				if view.turnAt then view.turnAt = answeredAt end
+			end
 			if not view.run then
 				view.run = message.toolRun(scroll.instance, nextOrder(), view.turnAt or (view.renderingEvent and view.renderingEvent.at), activityOptions)
 			end
@@ -405,7 +414,7 @@ return function(env)
 			return false
 		end
 
-		local function closeRun(at, stopped)
+		function closeRun(at, stopped)
 			local run = view.run
 			view.run = nil
 			if not run then return end
@@ -773,6 +782,9 @@ return function(env)
 						if not view.turnAt then closeRun(event.at) end
 						view.agentHandle = message.agent(scroll.instance, event.text, nextOrder(), view.model, arriving())
 						view.agentHandle.setRequestMetrics(event.outputTokens, event.requestMs)
+					end
+					if event.intermediate ~= true and event.final ~= true and view.run then
+						view.run.answeredAt = event.at or clock.ms()
 					end
 					if event.intermediate ~= true and view.agentHandle.setEvent then view.agentHandle.setEvent(event.transcriptId) end
 					if event.intermediate ~= true and not view.replaying and not view.pinned then

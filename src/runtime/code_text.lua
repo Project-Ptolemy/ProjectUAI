@@ -1,5 +1,5 @@
 -- TextBox positions and slices use one-based UTF-8 bytes; displayed columns use code points.
-return function()
+return function(env)
 	local M = { columns = "Unicode code points", offsets = "1-based UTF-8 bytes" }
 	function M.boundary(text, at)
 		return type(at) == "number" and at == math.floor(at) and at >= 1 and at <= #text + 1
@@ -74,7 +74,9 @@ return function()
 		options = options or {}
 		if type(query) ~= "string" or query == "" then return { items = {}, total = 0, complete = true } end
 		local haystack, needle = text, query
-		if options.caseSensitive == false then haystack, needle = text:lower(), query:lower() end
+		if options.caseSensitive == false then
+			haystack, needle = text:lower(), options.pattern and env.require("runtime/util").lowerPattern(query) or query:lower()
+		end
 		if not pcall(string.find, "", needle, 1, not options.pattern) then return nil, "Invalid Lua pattern" end
 		local result, at = { items = {}, total = 0, complete = true }, 1
 		local limit = math.max(1, math.min(tonumber(options.limit) or 10000, 10000))

@@ -330,9 +330,15 @@ return function(env)
 		-- fifteen-minute ceiling left standing behind a switch labelled unlimited
 		-- stops the same long job at roughly twice the step count and calls it running
 		-- out of time -- the same wall wearing a different sign.
-		local deadline = nil
-		if not unlimited then
-			deadline = clock.ms() + (session.budgetSeconds or 900) * 1000
+		-- Time spent waiting for the user's answer is not the agent's: a question left
+		-- open for ten minutes would otherwise end the turn right after the answer.
+		-- A subagent keeps the plain clock, because its caller's tool limit does too.
+		local userWait = env.require("agent/user_wait")
+		userWait.reset(session)
+		local budgetEnd = not unlimited and clock.ms() + (session.budgetSeconds or 900) * 1000 or nil
+		local function deadlineNow()
+			if not budgetEnd or session.headless then return budgetEnd end
+			return budgetEnd + userWait.total(session)
 		end
 
 		-- Turn totals belong to the turn the user started. A subagent runs this same
@@ -356,6 +362,7 @@ return function(env)
 
 		while unlimited or turn < maxTurns do
 			turn = turn + 1
+			local deadline = deadlineNow()
 			if session.aborted() then
 				return stopped(session)
 			end
@@ -556,8 +563,9 @@ return function(env)
 						})
 					end
 
-					session.emit("status", { text = result.finish == "length" and "Requesting smaller tool calls" or #result.toolCalls == 1
-						and ("Running " .. ((executionCalls[1]["function"] or {}).name or "tool"))
+					session.emit("status", { text = result.finish == "length" and "Requesting smaller tool calls"
+						or askingUser and #result.toolCalls == 1 and "Waiting for your answer" or #result.toolCalls == 1
+						and env.require("runtime/tool_labels").describe((executionCalls[1]["function"] or {}).name).active
 						or ("Running " .. util.pluralise(#result.toolCalls, "tool")) })
 
 					-- The transcript sees a result as soon as that call finishes. Keep the

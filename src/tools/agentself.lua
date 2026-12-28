@@ -610,9 +610,12 @@ return function(env)
 				-- none, the wall is the timeout and the model is told nobody answered.
 				local settled, reply, reason = false, nil, nil
 				local observers, beganAt = {}, clock.ms()
+				-- The turn's time budget does not run while the user is deciding.
+				local release = env.require("agent/user_wait").begin(session)
 				local function settle(why, text)
 					if settled then return false end
 					settled, reply, reason = true, text, why
+					release()
 					-- This request-local channel survives the registry ending its scoped
 					-- emitter. Detach observers before notifying synchronous listeners.
 					local pending = observers

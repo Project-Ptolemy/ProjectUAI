@@ -61,6 +61,22 @@ APK and pair again. Later versions update themselves as before.
 - Pressing a button works for older interfaces that only listen for a plain click.
 - The evidence list shows every recorded result, and cannot read another conversation's.
 - Saving works again after a folder was deleted outside the client.
+- When you answer a question late, the agent's further work and its final message appear
+  below the question. The work used to join the block above it, with both messages stacked
+  underneath.
+- Waiting for your answer or approval no longer uses up the reply's 15 minutes. A late
+  answer could end the reply right after you gave it.
+- A question you did not answer says "No answer" or "Dismissed" instead of "Done".
+- Claude models named with a dot, such as claude-opus-4.8 on OpenRouter, get their effort
+  levels and no longer receive a temperature they refuse. Opus, Sonnet and Haiku 5.5 have
+  their own defaults.
+- Game chat containing <, > or & is read as it was typed, so quiz answers and keyword
+  replies match it.
+- A pattern search that ignores case keeps classes such as %S and %D. They used to match
+  the opposite.
+- The plugin store no longer saves a web page as a plugin when a file is missing. Stopping
+  a chat loop that does not exist says so.
+- The status line says "Reading a file" instead of "Running file_read".
 - Fetching models after an automatic proxy switch uses the new address's settings.
 - Remote captures cost less, and checking a large settings import is much faster.
 - 999,960 shows as "1M" instead of "1000K", and one minute as "1m 0s".

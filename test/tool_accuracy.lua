@@ -43,6 +43,41 @@ case("a Gravity target who left can be removed", function()
 	f.close()
 end)
 
+case("a pattern search without case keeps its character classes", function()
+	local f = F.new(); local util, text = f.env.require("runtime/util"), f.env.require("runtime/code_text")
+	check("classes and literals", util.lowerPattern("%SAb%%C%u[A-Z]") == "%Sab%%c%a[a-z]")
+	local found = assert(text.search("AB 12", "%D+", { pattern = true, caseSensitive = false }))
+	check("%D finds letters, not digits", found.total == 1 and found.items[1].first == 1 and found.items[1].last == 3)
+	local folder = f.h.sandbox.Instance.new("Folder"); folder.Parent = f.h.services.Workspace
+	for _, name in ipairs({ "Door12", "Gate" }) do local part = f.h.sandbox.Instance.new("Part"); part.Name = name; part.Parent = folder end
+	local page = f.run(function() return f.env.require("runtime/explorer").query({ rootId = f.env.require("runtime/instance_refs").id(folder), name = "^%D+$", pattern = true }) end)
+	check("the object search does too", #page.items == 1 and page.items[1].name == "Gate")
+	f.close()
+end)
+
+case("the plugin store's web page is not saved as a plugin", function()
+	local f = F.new()
+	local caps, store, iy = f.env.require("runtime/caps"), f.env.require("runtime/iy_store"), f.env.require("runtime/iy")
+	local files, asked, body = {}, nil, "\n<!DOCTYPE html><html></html>"
+	f.loaded["net/http"] = { send = function(request)
+		if has(request.url, "api.json") then return { ok = true, status = 200, body = f.h.json.encode({ plugins = {
+			{ id = "1", name = "tool", author = "a", files = { { filename = "tool.iy", url = "/files/my tool.iy" } } } } }) } end
+		asked = request.url
+		return { ok = true, status = 200, body = body }
+	end }
+	iy.ensure = function() return true end
+	iy.value = function() return function() end end
+	caps.fn.isfile = function(path) return files[path] ~= nil end
+	caps.fn.readfile = function(path) return files[path] end
+	caps.fn.writefile = function(path, source) files[path] = source end
+	local ok, why = store.install("tool")
+	check("the page is refused", not ok and has(why, "web page") and next(files) == nil)
+	check("the address is valid", asked == "https://iyplugins.pages.dev/files/my%20tool.iy")
+	body = "return {}"
+	check("a real plugin installs", store.install("tool") and files["tool.iy"] == body)
+	f.close()
+end)
+
 case("nan and inf stay text when written as an attribute", function()
 	local f = F.new(); local native = f.env.require("tools/instance_native")
 	local part = f.h.sandbox.Instance.new("Part"); part.Parent = f.h.services.Workspace; part:SetAttribute("Label", "x")
