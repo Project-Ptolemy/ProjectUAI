@@ -77,11 +77,12 @@ return function(env)
 		if options.caseSensitive == false then
 			haystack, needle = text:lower(), options.pattern and env.require("runtime/util").lowerPattern(query) or query:lower()
 		end
-		if not pcall(string.find, "", needle, 1, not options.pattern) then return nil, "Invalid Lua pattern" end
+		if options.pattern and not env.require("runtime/util").validPattern(needle) then return nil, "Invalid Lua pattern" end
 		local result, at = { items = {}, total = 0, complete = true }, 1
 		local limit = math.max(1, math.min(tonumber(options.limit) or 10000, 10000))
 		while at <= #text + 1 do
-			local first, last = haystack:find(needle, at, not options.pattern)
+			local ran, first, last = pcall(string.find, haystack, needle, at, not options.pattern)
+			if not ran then return nil, "This Lua pattern is too complex for this text" end
 			if not first then break end
 			if M.boundary(text, first) and M.boundary(text, last + 1)
 				and (not options.wholeWord or (not wordByte(text:byte(first - 1)) and not wordByte(text:byte(last + 1)))) then

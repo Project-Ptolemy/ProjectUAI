@@ -1359,27 +1359,32 @@ return function(env)
 		if M.sidebar then M.sidebar.refresh() end
 	end
 
-	function M.canBack()
-		return M.history.index > 1
+	-- The nearest place in that direction that still exists and is not already on
+	-- screen. A deleted conversation, or what is left either side of one, is neither.
+	local function nextPlace(step)
+		local index = M.history.index + step
+		while M.history.entries[index] do
+			local entry = M.history.entries[index]
+			local gone = entry.panel == "chat" and entry.sessionId and not sessions.threads[entry.sessionId]
+			local here = entry.panel == M.panel and (entry.panel ~= "chat" or entry.sessionId == sessions.activeId)
+			if not gone and not here then return index end
+			index = index + step
+		end
+		return nil
 	end
 
-	function M.canForward()
-		return M.history.index < #M.history.entries
-	end
-
-	function M.back()
-		if not M.canBack() then return false end
-		M.history.index = M.history.index - 1
-		applyHistory(M.history.entries[M.history.index])
+	local function travel(step)
+		local index = nextPlace(step)
+		if not index then return false end
+		M.history.index = index
+		applyHistory(M.history.entries[index])
 		return true
 	end
 
-	function M.forward()
-		if not M.canForward() then return false end
-		M.history.index = M.history.index + 1
-		applyHistory(M.history.entries[M.history.index])
-		return true
-	end
+	function M.canBack() return nextPlace(-1) ~= nil end
+	function M.canForward() return nextPlace(1) ~= nil end
+	function M.back() return travel(-1) end
+	function M.forward() return travel(1) end
 
 	function M.syncNav()
 		local session = sessions.current()

@@ -2461,6 +2461,21 @@ scenario("the window and its controls respond to input", function()
 	handle.app.forward()
 	check("and forward returns", handle.app.panel, "chat")
 
+	-- A deleted conversation is not a place to return to.
+	local threads = handle.env.require("agent/session")
+	local first = threads.activeId
+	local second = threads.newThread({ title = "Second" }).id
+	local third = threads.newThread({ title = "Third" }).id
+	for _, id in ipairs({ first, second, third }) do handle.app.openSession(id); handle.app.record() end
+	threads.remove(second)
+	handle.app.back()
+	check("back skips a deleted conversation", threads.activeId, first)
+	handle.app.forward()
+	check("and so does forward", threads.activeId, third)
+	threads.remove(first)
+	truthy("the panel before it is still reachable", handle.app.canBack())
+	handle.app.openSession(third)
+
 	-- Drag. The header is the handle; the body deliberately is not, so the
 	-- transcript can still be dragged to scroll.
 	local before = window.root.Position.X.Offset
@@ -3522,7 +3537,13 @@ scenario("quick chat opens on a keypress and sends to the same conversation", fu
 	contains("and the reply", harness.textOf(), "Quick answer.")
 
 	-- Rebinding captures the next key rather than parsing a typed character.
+	local kept
+	quick.captureNext(function(name) kept = name end)
+	harness.press("Escape")
+	check("Escape keeps the current key", kept, "Semicolon")
 	quick.captureNext(function() end)
+	harness.press("LeftShift")
+	check("a modifier on its own is not a shortcut", quick.keyName(), "Semicolon")
 	harness.press("Q")
 	check("the captured key was stored", quick.keyName(), "Q")
 	check("and persisted", handle.config.get("ui.quickKey"), "Q")

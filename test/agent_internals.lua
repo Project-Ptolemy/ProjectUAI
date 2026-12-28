@@ -350,4 +350,15 @@ case("lists sent as JSON text are read as lists", function()
 	check("a decoded list still has to fit", #errors == 1 and has(errors[1], "old is required"))
 	f.healthy(); f.close()
 end)
+
+case("a broken search pattern is refused before it runs", function()
+	local f = F.new(); local util, text = f.env.require("runtime/util"), f.env.require("runtime/code_text")
+	for _, bad in ipairs({ "a[", "a%", "(a", "a)", "%1", "x%b(", "%f(", "[%]" }) do
+		local found, why = text.search("aaa x(1)", bad, { pattern = true })
+		check("refuses " .. bad, found == nil and why == "Invalid Lua pattern")
+	end
+	for _, good in ipairs({ "", "^a+$", "[]]", "[^%]]", "(a)%1", "%b()", "%f[%w]%w+", "()a" }) do check("accepts " .. good, util.validPattern(good)) end
+	check("a literal bracket is only text", #text.search("a[1]", "a[", {}).items == 1)
+	f.healthy(); f.close()
+end)
 suite.finish()

@@ -32,6 +32,50 @@ return function(env)
 		end))
 	end
 
+	-- Whether Lua can run this pattern. Matching it against an empty string is not
+	-- enough: "a[" fails only once the text contains an "a".
+	function M.validPattern(pattern)
+		local at, open, captures = pattern:sub(1, 1) == "^" and 2 or 1, {}, {}
+		local function class()
+			at = at + 1
+			if pattern:sub(at, at) == "^" then at = at + 1 end
+			repeat
+				if at > #pattern then return false end
+				at = at + (pattern:sub(at, at) == "%" and 2 or 1)
+			until pattern:sub(at, at) == "]"
+			at = at + 1
+			return true
+		end
+		while at <= #pattern do
+			local char, after = pattern:sub(at, at), pattern:sub(at + 1, at + 1)
+			if char == "%" then
+				if after == "" then return false
+				elseif after == "b" then
+					if at + 3 > #pattern then return false end
+					at = at + 4
+				elseif after == "f" then
+					at = at + 2
+					if pattern:sub(at, at) ~= "[" or not class() then return false end
+				elseif after:find("%d") then
+					if captures[tonumber(after)] ~= true then return false end
+					at = at + 2
+				else at = at + 2 end
+			elseif char == "[" then
+				if not class() then return false end
+			elseif char == "(" then
+				if #captures >= 32 then return false end
+				captures[#captures + 1] = false
+				open[#open + 1] = #captures
+				at = at + 1
+			elseif char == ")" then
+				if #open == 0 then return false end
+				captures[table.remove(open)] = true
+				at = at + 1
+			else at = at + 1 end
+		end
+		return #open == 0
+	end
+
 	function M.split(text, separator)
 		local out = {}
 		local pattern = "([^" .. M.escapePattern(separator) .. "]+)"

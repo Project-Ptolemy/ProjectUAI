@@ -214,7 +214,7 @@ return function(env)
 		else
 			local root, why = refs.resolve(args.rootId or refs.id(game)); if not root then return nil, why end
 			local needle, class, tag = tostring(args.name or ""):lower(), tostring(args.class or ""), args.tag
-			if args.pattern then needle = util.lowerPattern(args.name or ""); local good = pcall(string.find, "", needle); if not good then return nil, "Invalid name pattern" end end
+			if args.pattern then needle = util.lowerPattern(args.name or ""); if not util.validPattern(needle) then return nil, "Invalid name pattern" end end
 			query = { id = token("query"), at = clock.ms(), items = {}, signature = signature, seen = {}, generation = args.generation }; queries[query.id] = query; at = 1
 			query.stats = scan.descendants(root, { aborted = function() return not alive or query.cancelled or (ctx and ctx.aborted and ctx.aborted()) end }, function(object)
 				local ok, matches = pcall(function()

@@ -203,7 +203,7 @@ return function(env)
 		local shortcuts = build.section("Shortcuts")
 		local slot = R.setting(shortcuts, {
 			label = "Quick chat key",
-			hint = "Opens a small box that sends one message to the current conversation. Select the button, then press a key.",
+			hint = "Opens a small box that sends one message to the current conversation. Select the button, then press a key. Esc keeps the current one.",
 		})
 		local holder = P.row(slot, { size = UDim2.new(1, 0, 0, 0), auto = "Y", alignX = "Right" })
 		local keyButton
@@ -223,6 +223,8 @@ return function(env)
 				end)
 			end,
 		})
+		-- Leaving this page must not let a later keypress become the shortcut.
+		keyButton.instance.Destroying:Connect(quickchat.cancelCapture)
 	end
 
 	-- Privacy -----------------------------------------------------------------

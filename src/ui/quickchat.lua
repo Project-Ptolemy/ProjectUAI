@@ -369,9 +369,14 @@ return function(env)
 			if focused then return end
 
 			if M.capture then
+				-- Shift, Ctrl, Alt and Meta start a combination rather than name a key.
+				local name = input.KeyCode.Name
+				if name == "Unknown" or name:find("^Left%u") or name:find("^Right%u") then
+					if name ~= "LeftBracket" and name ~= "RightBracket" then return end
+				end
 				local pending = M.capture
 				M.capture = nil
-				pending(input.KeyCode)
+				pending(name ~= "Escape" and input.KeyCode or nil)
 				return
 			end
 
@@ -381,9 +386,10 @@ return function(env)
 	end
 
 	-- Settings asks for the next keypress rather than parsing a typed character.
+	-- Escape keeps the current key.
 	function M.captureNext(callback)
 		M.capture = function(keyCode)
-			local name = M.setKey(keyCode)
+			local name = keyCode and M.setKey(keyCode) or M.keyName()
 			if callback then pcall(callback, name) end
 		end
 	end

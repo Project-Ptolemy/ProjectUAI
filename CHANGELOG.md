@@ -114,6 +114,11 @@ APK and pair again. Later versions update themselves as before.
 - A new script in the Code tab never repeats the name of one you still have.
 - Explorer says it is searching while a large game is searched.
 - A shallow object export of a large model is no longer marked as partial.
+- An invalid search pattern such as `a[` is refused with a clear message in code search and
+  Explorer, instead of stopping the search with an error.
+- Back and Forward skip conversations you have deleted.
+- When you choose the Quick Chat key, Esc keeps the current one and Shift, Ctrl or Alt alone is
+  ignored. Leaving the page stops waiting for a key.
 
 ### Added
 
