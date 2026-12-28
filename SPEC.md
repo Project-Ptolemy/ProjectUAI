@@ -1826,7 +1826,9 @@ Failed requests count if dispatched; rejected preparation and cancellation befor
 dispatch do not. A subagent's attribution is captured from its parent before dispatch.
 These local counters persist from their tracking start; past requests are not
 inferred from transcript length. The chat header and context breakdown show the
-conversation total, independent of the currently active provider.
+conversation total, independent of the currently active provider. Both also show the
+share of input read from the provider's cache. `cached` and `cacheInput` grow only for
+requests whose usage reports a cache count, so unreported requests never lower it.
 
 Per-key records use provider ID plus opaque key ID, never credential strings or
 key names. Input and output usage are credited once from normalized provider

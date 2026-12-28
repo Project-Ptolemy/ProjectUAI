@@ -156,6 +156,13 @@ case("usage survives reload without storing keys or private names", function()
 	f.stats.load()
 	check("conversation requests and token counts persist", f.stats.conversationUsage(f.session).requests == 1
 		and f.stats.conversationUsage(f.session).trackedSince == since and f.stats.keyUsage(f.record, 1).tokensOut == 7)
+	local shared = f.accounting.new(f.record, { session = f.session }); shared.dispatch("fixture-first-1111")
+	local cachedResult = shared.attach({ usage = { prompt_tokens = 200, completion_tokens = 1, prompt_tokens_details = { cached_tokens = 199 } } })
+	f.accounting.report(cachedResult.accounting, { prompt_tokens = 200, prompt_cache_hit_tokens = 199 })
+	assert(f.stats.saveNow()); f.stats.load()
+	local cacheRow = f.stats.conversationUsage(f.session)
+	check("reported cache use persists, counts once and never rounds up", cacheRow.cached == 199 and cacheRow.cacheInput == 200
+		and f.accounting.cacheShare(cacheRow) == "99%" and f.accounting.cacheShare({ requests = 3 }) == nil)
 	local copy = f.env.require("runtime/util").deepCopy(f.record); copy.id = "duplicate-provider"
 	check("another provider cannot inherit usage from copied key IDs", f.stats.keyUsage(copy, 1).requests == 0)
 	local data = f.h.json.decode(text)

@@ -88,9 +88,12 @@ return function(env)
 		local requests = P.text(modal.content, {
 			name = "ConversationRequestTotal", text = "", role = "label", wrap = true, auto = "Y", layoutOrder = 13,
 		})
+		local cache = P.text(modal.content, {
+			name = "ConversationCacheShare", text = "", role = "label", wrap = true, auto = "Y", layoutOrder = 14,
+		})
 		P.text(modal.content, { name = "ConversationRequestHint",
 			text = "AI calls in this conversation, including retries, tool follow-ups, summaries and subagents. Counted on this device from this update; earlier requests are not reconstructed.",
-			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y", layoutOrder = 14 })
+			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y", layoutOrder = 15 })
 
 		local function tokens(value) return util.formatNumber(value) .. " tokens" end
 		local function refresh()
@@ -98,6 +101,9 @@ return function(env)
 			if session.removed then modal.close(); return end
 			local recorded = sessions.conversationUsage(session)
 			requests.Text = "This conversation: " .. util.formatNumber(recorded.requests) .. (recorded.requests == 1 and " AI request" or " AI requests")
+			local share = env.require("runtime/request_accounting").cacheShare(recorded)
+			cache.Visible = share ~= nil
+			cache.Text = share and share .. " of input read from cache: " .. util.formatNumber(recorded.cached) .. " of " .. tokens(recorded.cacheInput) or ""
 			local ctx, record = session.ctx, providers.active()
 			local model = record and record.model
 			local window = traits.contextWindow(model, record)

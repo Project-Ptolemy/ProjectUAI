@@ -2,6 +2,7 @@
 -- References contain opaque IDs only; credentials and names never enter statistics.
 return function(env)
 	local clock = env.require("runtime/clock")
+	local util = env.require("runtime/util")
 	local signal = env.require("runtime/signal")
 	local keys = env.require("runtime/provider_keys")
 	local M = { dispatched = signal.new("inference:dispatched"), tokens = signal.new("inference:tokens") }
@@ -29,6 +30,23 @@ return function(env)
 		return math.floor(number)
 	end
 
+	-- Input the provider read from its prompt cache, or nil when it does not say.
+	-- The common nested fields come first, then the flat ones DeepSeek, Moonshot and
+	-- Together report on their own.
+	function M.cachedInput(usage)
+		if type(usage) ~= "table" then return nil end
+		return count(util.get(usage, "prompt_tokens_details.cached_tokens"))
+			or count(util.get(usage, "input_tokens_details.cached_tokens"))
+			or count(usage.prompt_cache_hit_tokens) or count(usage.cached_tokens)
+	end
+
+	-- Share of measured input that came from the cache. Rounded down, so 100% means all.
+	function M.cacheShare(used)
+		local input = tonumber(used and used.cacheInput) or 0
+		if input <= 0 then return nil end
+		return math.floor(math.min(1, (tonumber(used.cached) or 0) / input) * 100) .. "%"
+	end
+
 	-- Providers can report one side without the other. Credit each field once;
 	-- existing agent estimates may fill an absent field after successful parsing.
 	function M.report(reference, usage, fallback)
@@ -44,6 +62,8 @@ return function(env)
 		if reference.input == nil and input ~= nil then
 			reference.input, delta.prompt, changed = input, input, true
 			delta.estimated = inputEstimated
+			local cached = not inputEstimated and M.cachedInput(usage)
+			if cached then delta.cached, delta.cacheInput = math.min(cached, input), input end
 		end
 		if reference.output == nil and output ~= nil then
 			reference.output, delta.completion, changed = output, output, true

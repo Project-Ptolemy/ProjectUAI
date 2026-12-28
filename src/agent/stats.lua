@@ -113,7 +113,7 @@ return function(env)
 	local function usageCounters(value)
 		value = type(value) == "table" and value or {}
 		local out = { estimated = value.estimated == true }
-		for _, name in ipairs({ "requests", "tokensIn", "tokensOut" }) do
+		for _, name in ipairs({ "requests", "tokensIn", "tokensOut", "cached", "cacheInput" }) do
 			local count = number(value[name])
 			out[name] = count <= 9007199254740991 and count == math.floor(count) and count or 0
 		end
@@ -396,6 +396,10 @@ return function(env)
 		for _, row in ipairs(rows) do
 			addUsage(row, "tokensIn", delta.prompt)
 			addUsage(row, "tokensOut", delta.completion)
+			-- Only input whose cache use was reported, so older or silent requests
+			-- cannot pull the share down.
+			addUsage(row, "cached", delta.cached)
+			addUsage(row, "cacheInput", delta.cacheInput)
 			if delta.estimated then row.estimated = true end
 		end
 		if #rows > 0 then M.save(); M.changed:fire(M.data) end

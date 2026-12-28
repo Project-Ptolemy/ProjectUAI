@@ -135,6 +135,8 @@ APK and pair again. Later versions update themselves as before.
 
 ### Added
 
+- The line under the chat title shows how much of the conversation's input was read from the
+  provider's cache, such as **87% cached**. Context details show the token counts.
 - 29 providers in the library: MiniMax, Moonshot, Zhipu, DashScope, SiliconFlow and StepFun
   hosts for both regions, Xiaomi MiMo, LongCat, Tencent TokenHub, Meta, Inception, Poe,
   CoreWeave, DigitalOcean, Crusoe, Vultr, GMI Cloud, Inference.net, io.net, Synthetic,

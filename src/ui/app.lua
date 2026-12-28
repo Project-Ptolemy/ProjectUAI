@@ -1439,10 +1439,20 @@ return function(env)
 		if M.panel ~= "chat" then return end
 		local used = sessions.conversationUsage(sessions.current())
 		local count = util.formatNumber(used.requests)
-		local full = count .. (used.requests == 1 and " request" or " requests") .. " \194\183"
+		local full, short = count .. (used.requests == 1 and " request" or " requests"), count .. " req."
+		local share, dot = env.require("runtime/request_accounting").cacheShare(used), " \194\183"
+		-- Widest first. A narrow header shortens "requests" before it drops the share.
+		local labels = { full .. dot, short }
+		if share then
+			local cache = dot .. " " .. share .. " cached"
+			labels = { full .. cache .. dot, short .. cache, full .. dot, short }
+		end
 		local available = M.requestDetailRow and M.requestDetailRow.AbsoluteSize.X or 0
-		M.requestCountLabel.Text = available > 0 and P.measureText(full, { role = "caption" }).X > available
-			and (count .. " req.") or full
+		local chosen = available > 0 and #labels or 1
+		for index = 1, #labels - 1 do
+			if available > 0 and P.measureText(labels[index], { role = "caption" }).X <= available then chosen = index; break end
+		end
+		M.requestCountLabel.Text = labels[chosen]
 	end
 
 	-- Menus and dialogs -------------------------------------------------------

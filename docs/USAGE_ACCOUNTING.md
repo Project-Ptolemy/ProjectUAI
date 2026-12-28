@@ -9,6 +9,10 @@ Cached input and newly written cache tokens form parts of total input.
 Reasoning tokens form part of total output. Their counters are bounded by those
 totals to prevent double counting, and cache-write totals survive history reload.
 
+The chat header shows the share of a conversation's input that the provider read from its
+cache. It covers only requests whose provider reported cache use, counted on this device
+since that was added, and rounds down. Without a report, no share is shown.
+
 Costs use the [dated provider catalog](PROVIDER_COMPATIBILITY.md#model-prices-and-limits)
 in USD per million text tokens. A zero-cost documented route and an unknown
 price are different states. Known costs are summed, while requests without a
