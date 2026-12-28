@@ -181,6 +181,11 @@ return function(env)
 			if value == "false" or value == 0 then return false, true end
 			return value, false
 		end
+		-- A list or object sent as its own JSON text is that list or object.
+		if (wanted == "array" or wanted == "object") and actual == "string" and value:find("^%s*[%[{]") then
+			local decoded = util.decode(value)
+			if type(decoded) == "table" and (typeOf(decoded) == wanted or next(decoded) == nil) then return decoded, true end
+		end
 		if wanted == "array" and actual ~= "table" then
 			return { value }, true
 		end

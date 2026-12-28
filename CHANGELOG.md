@@ -106,6 +106,13 @@ APK and pair again. Later versions update themselves as before.
 - A blank to fill in, such as "Name: ______", keeps its line in replies.
 - Several tool calls in one reply run separately with providers that do not number them.
 - Tool calls a provider sends without an ID keep their own results from step to step.
+- Permission prompts close when the turn stops or the wait runs out, instead of staying to be
+  answered one by one. A remembered answer or a new mode also settles the calls already waiting.
+- A list the model sends as text is read as a list, instead of failing the tool call.
+- System messages in the game chat are named "System" when the game sends them without a name.
+- Outdenting with the caret at the start of a line no longer moves it to the line above.
+- A new script in the Code tab never repeats the name of one you still have.
+- Explorer says it is searching while a large game is searched.
 - A shallow object export of a large model is no longer marked as partial.
 
 ### Added
@@ -145,8 +152,10 @@ APK and pair again. Later versions update themselves as before.
   on every step.
 - Dragging a slider updates the setting once per step, not on every pointer move, and long
   code blocks in JavaScript, Python and JSON colour faster.
-- The Logs and Tools panels no longer redraw while another panel is open, and the home
+- The Logs, Tools and Providers panels no longer redraw while another panel is open, and the home
   screen opens faster because activity figures are drawn only when you open them.
+- Moving the caret in the Code tab only updates its status line. The tab, its library and its
+  history wait while they are out of sight.
 - File search, code search and reading on-screen text do less work, and a file search over
   many files needs fewer pages.
 - The Roblox client has a new look. The page is a rounded card on a darker window, with

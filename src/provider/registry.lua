@@ -710,7 +710,8 @@ return function(env)
 		if util.trim(config.get("providers.active", "")) == "" then
 			config.set("providers.active", record.id)
 		end
-		M.changed:fire("save", record)
+		-- A caller with more to do before it announces the change does so itself.
+		if not opts.quiet then M.changed:fire("save", record) end
 		return true, record
 	end
 
@@ -811,7 +812,7 @@ return function(env)
 		if not util.find(record.models, function(item) return item == clean end) then
 			table.insert(record.models, 1, clean)
 		end
-		local ok, problems = M.save(record, { force = true })
+		local ok, problems = M.save(record, { force = true, quiet = true })
 		if not ok then
 			record.model, record.models = previousModel, previous
 			return false, type(problems) == "table" and table.concat(problems, "; ") or problems

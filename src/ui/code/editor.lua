@@ -400,8 +400,10 @@ return function(env)
 				local before = #lines[i]
 				if outdent then lines[i] = lines[i]:sub(1, 1) == "\t" and lines[i]:sub(2) or lines[i]:gsub("^    ", "", 1) else lines[i] = "\t" .. lines[i] end
 				local delta = #lines[i] - before
-				if starts[i] <= cursor then cursorDelta = cursorDelta + delta end
-				if selection > 0 and starts[i] <= selection then selectionDelta = selectionDelta + delta end
+				-- A position gives up only what stood to its left, so one at the start of an
+				-- outdented line never slides onto the line above.
+				if starts[i] <= cursor then cursorDelta = cursorDelta + math.max(delta, starts[i] - cursor) end
+				if selection > 0 and starts[i] <= selection then selectionDelta = selectionDelta + math.max(delta, starts[i] - selection) end
 			end
 			if not replaceText(table.concat(lines, "\n")) then return end
 			box.CursorPosition = math.max(1, cursor + cursorDelta); box.SelectionStart = selection > 0 and math.max(1, selection + selectionDelta) or -1; queue()

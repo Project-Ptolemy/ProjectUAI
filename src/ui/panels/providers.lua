@@ -2190,10 +2190,7 @@ return function(env)
 					strokeWidth = free and 1 or nil,
 					selected = id == record.model,
 					layoutOrder = 100 + index,
-					onClick = function()
-						registry.setModel(record.id, id)
-						panel.select(record.id)
-					end,
+					onClick = function() registry.setModel(record.id, id) end,
 				})
 				local slot = P.frame(row.row, {
 					size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
@@ -2458,16 +2455,26 @@ return function(env)
 
 		panel.select(nil)
 
+		-- Every completion reports health. Out of sight that waits for the next look.
+		local visible, stale = true, false
+		function panel.setVisible(value)
+			visible = value == true
+			if visible and stale then stale = false; panel.select(selected) end
+		end
 		panel.unsubscribe = registry.changed:connect(function(reason)
 			if not root.Parent then return end
-			if reason == "health" then
+			if not visible then stale = true
+			elseif reason == "health" then
 				repaintHealth()
 			else
 				panel.select(selected)
 			end
 		end)
 		local unsubscribeVault = config.changed:connect(function(path)
-			if root.Parent and (path == nil or path == "security" or path == "security.vault") then panel.select(selected) end
+			if root.Parent and (path == nil or path == "security" or path == "security.vault") then
+				stale = false
+				panel.select(selected)
+			end
 		end)
 		root.Destroying:Connect(function()
 			pcall(panel.unsubscribe)

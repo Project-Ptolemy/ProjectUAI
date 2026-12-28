@@ -335,4 +335,19 @@ case("a cleared conversation can be named again", function()
 		and util.pluralise(2, "API key") == "2 API keys" and util.pluralise(1, "child") == "1 child")
 	f.healthy(); f.close()
 end)
+
+case("lists sent as JSON text are read as lists", function()
+	local f = F.new(); local schema = f.env.require("agent/schema")
+	local shape = { type = "object", properties = {
+		edits = { type = "array", minItems = 1, items = { type = "object", properties = { old = { type = "string" } }, required = { "old" } } },
+		names = { type = "array", items = { type = "string" } }, options = { type = "object", properties = { depth = { type = "integer" } } },
+	} }
+	local value, errors = schema.validate(shape, { edits = '[{"old":"a"},{"old":"b"}]', names = '["x","y"]', options = '{"depth":"2"}' })
+	check("nested values are decoded and checked", #errors == 0 and value.edits[2].old == "b" and value.names[2] == "y" and value.options.depth == 2)
+	value, errors = schema.validate(shape, { names = "[draft] plan" })
+	check("other text stays one entry", #errors == 0 and value.names[1] == "[draft] plan")
+	value, errors = schema.validate(shape, { edits = '[{"new":"a"}]' })
+	check("a decoded list still has to fit", #errors == 1 and has(errors[1], "old is required"))
+	f.healthy(); f.close()
+end)
 suite.finish()

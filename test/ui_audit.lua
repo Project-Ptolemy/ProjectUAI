@@ -60,6 +60,44 @@ case("permission arguments remain complete and every dismissal settles once", fu
 	f.healthy(); f.close()
 end)
 
+case("permission prompts leave with the calls they ask for", function()
+	local f = F.ui()
+	local session = f.env.require("agent/session").newThread()
+	local prompts, permissions = f.env.require("ui/panels/permission"), f.env.require("agent/permissions")
+	local overlay, clock = f.env.require("ui/overlay"), f.env.require("runtime/clock")
+	prompts.watch(); permissions.setMode("ask"); f.h.settle(0.1)
+	local results = {}
+	local function call(name, tag)
+		clock.spawn(function()
+			local allowed, source = permissions.request({ name = name, risk = "write", group = "fs" }, { tag = tag }, { session = session, emit = session.emit })
+			results[tag] = tostring(allowed) .. " " .. tostring(source)
+		end)
+	end
+	local function modals() return #overlay.open end
+	call("file_write", "a"); call("file_write", "b"); call("file_edit", "c"); f.h.settle(0.1)
+	check("one prompt is shown and two wait", modals() == 1 and #prompts.queue == 2)
+	permissions.denyAll("fixture", session); f.h.settle(0.5)
+	check("stopping the turn closes them all", modals() == 0 and #prompts.queue == 0 and not prompts.showing)
+	check("and nothing was refused in the user's name", results.a == "false cancelled" and results.c == "false cancelled")
+
+	results = {}
+	call("file_write", "a"); call("file_write", "b"); call("file_edit", "c"); f.h.settle(0.1)
+	for _, entry in pairs(permissions.pending) do if entry.args.tag == "a" then entry.resolve(true, true); break end end
+	f.h.settle(0.3)
+	check("a remembered answer covers the same tool's other calls", results.a == "true remembered" and results.b == "true rule" and results.c == nil)
+	check("a different tool still asks", modals() == 1 and prompts.showing and #prompts.queue == 0)
+	permissions.setMode("full"); f.h.settle(0.3)
+	check("a mode that allows it answers the last one", results.c == "true mode" and modals() == 0)
+
+	permissions.setMode("ask"); permissions.clearRules()
+	call("file_write", "d"); f.h.settle(0.1)
+	f.env.require("runtime/config").changed:fire(nil); f.h.settle(0.2)
+	check("an unrelated replacement leaves a prompt open", results.d == nil and modals() == 1)
+	f.h.click(f.h.byName("PermissionAllow", f.env.root)); f.h.settle(0.3)
+	check("pressing Allow still works", results.d == "true asked" and modals() == 0 and not prompts.showing)
+	f.healthy(); f.close()
+end)
+
 case("failures flag Latest and reveal complete orphan results on demand", function()
 	local f = F.ui()
 	local session = f.env.require("agent/session").newThread()

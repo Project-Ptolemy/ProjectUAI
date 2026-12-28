@@ -158,7 +158,7 @@ return function(env)
 		-- newly revealed file rebuilds them.
 		local shownFile = view.selected
 		local off = store.changed:connect(function(event)
-			if not handle.alive or not handle.visible or event.kind == "source" then return end
+			if not handle.alive or not handle.visible then return end
 			if event.kind == "file_saved" or shownFile ~= view.selected then shownFile = view.selected; refresh() else showBinding() end
 		end)
 		function handle.setVisible(visible)

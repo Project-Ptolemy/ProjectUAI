@@ -67,6 +67,16 @@ case("large saved catalogs can be searched without losing focus on health update
 	registry.changed:fire("health", record.id); f.h.settle(0.2)
 	check("health preserves search and rows", f.h.byName("Model_12") == row and search:IsFocused()
 		and f.h.byName("SavedModelSearch"):FindFirstChildOfClass("TextBox") == search)
+	-- Out of sight, reports wait. Choosing a model announces itself once.
+	panel.setVisible(false); registry.changed:fire("save", record); f.h.settle(0.1)
+	check("a hidden panel keeps its rows", f.h.byName("Model_12") == row)
+	panel.setVisible(true)
+	check("and refreshes when it is opened", f.h.byName("Model_12") ~= nil and f.h.byName("Model_12") ~= row)
+	local announced = 0
+	local off = registry.changed:connect(function() announced = announced + 1 end)
+	f.h.click(f.h.byName("Model_12")); off()
+	check("choosing a model redraws once", announced == 1 and record.model == "vendor/model-12")
+	registry.setModel(record.id, "vendor/model-1")
 	typeInto(f, "SavedModelSearch", "missing-id")
 	check("empty result explains recovery without a blank catalog", f.h.byName("NoSavedModelsMatch").Visible and not f.h.byName("SavedModelList").Visible)
 	panel.select(record.id); f.h.settle(0.2)

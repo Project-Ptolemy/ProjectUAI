@@ -1095,7 +1095,8 @@ Capability and conversation-scope checks still apply. A rejected tool result
 distinguishes saved rules, the mode, a user's decision, an unanswered approval
 timeout and cancellation. Timeout/cancellation never claims the user declined,
 executes the pending call, or saves a denial rule. Late answers cannot revive a
-settled prompt. The agent continues other allowed work without a redundant question.
+settled prompt. A settled call withdraws its prompt from the screen and the queue, and
+a saved rule or a mode change settles every waiting call it covers. The agent continues other allowed work without a redundant question.
 
 Stop and scope/permission revocation release tool waiters on the next scheduler
 check without closing native continuations. Cancelled calls suppress late progress

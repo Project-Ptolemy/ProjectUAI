@@ -96,7 +96,7 @@ return function(env)
 		local query = store.workspace.libraryQuery or ""
 		local bar = common.toolbar(root)
 		local mode, search, list, selectButton, newButton, allButton, clearButton, deleteButton, selectionInfo, render, infoTop, infoHeight
-		local alive = true
+		local alive, visible = true, true
 		local selected = store.workspace.librarySelection or {}
 		store.workspace.librarySelection = selected
 		local selecting = store.workspace.librarySelecting == true
@@ -129,7 +129,7 @@ return function(env)
 				end })
 		end
 		render = function()
-			if not alive or not list then return end
+			if not alive or not visible or not list then return end
 			local items, present, match = {}, {}, env.require("runtime/search").compile(query)
 			local function add(kind, item, detail)
 				local id = kind .. ":" .. item.id; present[id] = true
@@ -141,8 +141,8 @@ return function(env)
 			list.set(items, true)
 			local scripts, acts = #store.list(), #store.actions()
 			mode.setText(scripts .. "/" .. limits.documents .. " scripts · " .. acts .. "/" .. limits.actions .. " actions")
-			local count, visible = #chosen(), 0
-			for _, row in ipairs(items) do if row.selected then visible = visible + 1 end end
+			local count, shown = #chosen(), 0
+			for _, row in ipairs(items) do if row.selected then shown = shown + 1 end end
 			selectButton.setText(selecting and "Done" or "Select")
 			mode.instance.Visible, newButton.instance.Visible = not selecting, not selecting
 			allButton.instance.Visible, clearButton.instance.Visible, deleteButton.instance.Visible = selecting, selecting, selecting
@@ -150,7 +150,7 @@ return function(env)
 			allButton.setEnabled(#items > 0); clearButton.setEnabled(count > 0); deleteButton.setEnabled(count > 0)
 			deleteButton.setText("Delete selected (" .. count .. ")")
 			search.instance.PlaceholderText = selecting and "Search names; hidden selections stay selected" or "Search script and action names"
-			selectionInfo.Text = selecting and (count .. " selected" .. (count > visible and (" · " .. (count - visible) .. " hidden by search") or "") .. ". Select rows, then delete once.")
+			selectionInfo.Text = selecting and (count .. " selected" .. (count > shown and (" · " .. (count - shown) .. " hidden by search") or "") .. ". Select rows, then delete once.")
 				or (scripts == limits.documents or acts == limits.actions) and "Library limit reached. Use Select to remove several entries with one confirmation." or ""
 			local listTop = infoTop + (selectionInfo.Text ~= "" and infoHeight or theme.space.sm)
 			list.root.Position, list.root.Size = UDim2.fromOffset(0, listTop), UDim2.new(1, 0, 1, -listTop)
@@ -197,8 +197,13 @@ return function(env)
 				elseif action == "delete" then remove({ row }) end
 			end)
 		end })
-		local off = store.changed:connect(function(event) if event.kind ~= "source" then render() end end)
+		local off = store.changed:connect(function(event) if event.kind ~= "source" and event.kind ~= "preference" then render() end end)
 		local handle = { root = root, list = list, render = render }
+		function handle.setVisible(value)
+			if visible == value then return end
+			visible, list.visible = value, value
+			render()
+		end
 		function handle.destroy() alive = false; store.workspace.libraryY = list.root.CanvasPosition.Y; off(); root:Destroy() end
 		render(); list.root.CanvasPosition = Vector2.new(0, store.workspace.libraryY or 0); return handle
 	end
