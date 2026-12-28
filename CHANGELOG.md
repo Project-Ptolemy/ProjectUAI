@@ -182,6 +182,8 @@ APK and pair again. Later versions update themselves as before.
 - Reading a web page with many unclosed tags no longer hangs the client.
 - When the agent searches its archived context, it now gets up to 12 matches and is told
   when there are more.
+- Failed tool calls are counted in the header line, after the number of calls, instead of
+  on a separate button. Open the line to see which calls failed.
 - Pausing, resuming, enabling or disabling Gravity for this session only no longer saves it.
 - Network capture uses the capture ID it accepts: stopping or clearing refuses when another
   capture has started since, and an export can be limited to one capture.

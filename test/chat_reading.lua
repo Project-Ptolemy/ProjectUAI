@@ -103,7 +103,8 @@ case("opening an activity keeps its header anchored as results finish", function
 	session.emit("tool:call", { id = "reading-error", name = "file_read", arguments = "{}" })
 	f.h.click(header)
 	session.emit("tool:error", { id = "reading-error", name = "file_read", ok = false, text = "Missing file" })
-	check("failure leaves chosen collapse intact and flags the summary", not run.rows.Visible and f.h.textOf(run.root):find("Show 1 failed call", 1, true) ~= nil)
+	check("failure leaves chosen collapse intact and flags the summary", not run.rows.Visible and f.h.byName("RunFailures", run.root).Visible
+		and f.h.byName("RunFailures", run.root).Text == "1 failed call")
 	check("closing rotates the glyph back to the right", caret and caret.Rotation == -90)
 	f.healthy(); view.destroy(); f.close()
 end)

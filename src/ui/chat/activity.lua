@@ -81,11 +81,16 @@ return function(env)
 					truncate = true, auto = "X", flex = "Shrink", size = UDim2.new(0, 0, 1, 0), layoutOrder = 1 })
 				local state = P.text(line, { name = "State", text = "", role = "caption", color = theme.color.textTertiary,
 					auto = "X", size = UDim2.new(0, 0, 1, 0), layoutOrder = 2 })
+				local dot = P.text(line, { name = "FailureDot", text = "•", role = "caption", color = theme.color.textTertiary,
+					auto = "X", size = UDim2.new(0, 0, 1, 0), visible = false, layoutOrder = 3 })
+				local failures = P.text(line, { name = "RunFailures", text = "", role = "caption", color = theme.color.danger,
+					auto = "X", size = UDim2.new(0, 0, 1, 0), visible = false, layoutOrder = 4 })
 				local function lit(value) P.animate(label, "hover", { TextColor3 = value and theme.color.text or theme.color.textSecondary }) end
 				button.MouseEnter:Connect(function() lit(true) end)
 				button.MouseLeave:Connect(function() lit(false) end)
 				local tone = render.disclosure(button, stroke, true)
-				return { root = button, caret = caret, label = label, state = state, preview = preview, tone = tone }
+				return { root = button, caret = caret, label = label, state = state, dot = dot, failures = failures,
+					preview = preview, tone = tone }
 			end
 			local label = P.text(titleHost, { name = "Title", text = "", role = "small", color = theme.color.text,
 				truncate = true, size = withPreview and UDim2.new(1, 0, 0, theme.text.small.height) or UDim2.new(0, 0, 1, 0),
@@ -117,8 +122,8 @@ return function(env)
 
 		function A.toolRun(parent, order, startedAt, opts)
 			local holder = render.wrapper(parent, { name = "ToolRun", layoutOrder = order })
-			-- One line for the turn's work, the calls under it and what went wrong. It has
-			-- no box: an outline around "Worked for 5s" outweighed the answer after it.
+			-- One line for the turn's work, and the calls under it. It has no box: an outline
+			-- around "Worked for 5s" outweighed the answer after it.
 			local card = P.column(holder, { name = "ActivitySurface", size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = 0 })
 			local head = header(card, "RunHeader", nil, nil, nil, true, true)
 			head.preview.Name, head.preview.Visible = "RunDetail", false
@@ -126,48 +131,11 @@ return function(env)
 			head.label.Name, head.state.Name = "RunSummary", "RunState"
 			local rows = column(card, "Calls", 2)
 			P.pad(rows, { left = theme.space.sm, y = theme.space.xxs })
-			-- In line with the header's words, past its chevron.
-			local failureRow = P.row(card, { name = "FailureRow", size = UDim2.new(1, 0, 0, 0), auto = "Y", visible = false, layoutOrder = 3,
-				padding = { left = theme.space.sm + theme.size.icon, top = theme.space.xxs } })
 			local handle = { root = holder, rows = rows, calls = 0, settled = 0, failures = 0 }
-			local failedCalls = {}
-			local showFailures
-			local function failuresOpen()
-				if not (handle.isOpen and handle.isOpen()) then return false end
-				for call in pairs(failedCalls) do
-					if call.root.Parent and (call.isOpen == nil or not call.isOpen()) then return false end
-				end
-				return true
-			end
-			local function updateFailureButton()
-				local count = 0
-				for call in pairs(failedCalls) do if call.root.Parent then count = count + 1 end end
-				showFailures.instance.Visible, failureRow.Visible = count > 0, count > 0
-				if count > 0 then
-					if failuresOpen() then
-						showFailures.setText("Hide failures")
-					else
-						showFailures.setText(string.format("Show %d failed %s", count, count == 1 and "call" or "calls"))
-					end
-				end
-			end
-			showFailures = P.button(failureRow, { name = "ShowFailures", text = "Show failures", variant = "secondary", size = "sm",
-				layoutOrder = 3, icon = "chevron",
-				onClick = function(button)
-					if opts and opts.beforeToggle then opts.beforeToggle(button.instance) end
-					if failuresOpen() then
-						handle.setOpen(false)
-					else
-						handle.setOpen(true)
-						for call in pairs(failedCalls) do if call.root.Parent then call.setOpen(true) end end
-					end
-					updateFailureButton()
-				end })
-			showFailures.instance.Visible = false
 			local started = tonumber(startedAt) or clock.ms()
 			local slot, stop, lineHeight = 0, nil, nil
 			local finished, status, stopped
-			handle.setOpen, handle.isOpen = bindToggle(head, rows, opts, function() updateFailureButton() end)
+			handle.setOpen, handle.isOpen = bindToggle(head, rows, opts)
 			function handle.slot() slot = slot + 1; return slot end
 			local function paint()
 				local pending = math.max(0, handle.calls - handle.settled)
@@ -175,17 +143,17 @@ return function(env)
 				local caption = duration(elapsed)
 				local state = handle.calls > 0 and util.pluralise(handle.calls, "tool call") or ""
 				if status and pending > 0 then state = string.format("%d running", pending) end
-				updateFailureButton()
-				-- The button below already names the failures it can open.
-				local unopened = handle.failures > 0 and not showFailures.instance.Visible
-				if unopened then state = string.format("%d failed", handle.failures) end
 				if status then
 					head.label.Text = status .. (elapsed >= 1000 and ("  ·  " .. caption) or "")
 				else
 					head.label.Text = (stopped and "Stopped after " or handle.calls == 0 and "Thought for " or "Worked for ") .. caption
 				end
 				head.state.Text = state
-				head.state.TextColor3 = unopened and theme.color.danger or (status and theme.color.accent or theme.color.textTertiary)
+				head.state.TextColor3 = status and theme.color.accent or theme.color.textTertiary
+				-- Beside the calls it is a part of. Opening the line shows which ones.
+				head.failures.Text = util.pluralise(handle.failures, "failed call")
+				head.failures.Visible = handle.failures > 0
+				head.dot.Visible = handle.failures > 0 and state ~= ""
 				-- What is happening now, then what the whole turn amounted to.
 				local detail = status and pending > 0 and current or toolLabels.summary(groups)
 				head.preview.Text, head.preview.Visible = detail, detail ~= ""
@@ -215,15 +183,8 @@ return function(env)
 				end
 				paint()
 			end
-			function handle.closed(ok, call)
-				if ok == false then
-					handle.failures = handle.failures + 1
-					if call then
-						failedCalls[call] = true
-						call.onToggle = function() updateFailureButton() end
-						call.root.Destroying:Connect(function() call.onToggle = nil; failedCalls[call] = nil; updateFailureButton() end)
-					end
-				end
+			function handle.closed(ok)
+				if ok == false then handle.failures = handle.failures + 1 end
 				handle.settled = handle.settled + 1
 				paint()
 			end
@@ -297,7 +258,6 @@ return function(env)
 			end
 			handle.setOpen, handle.isOpen = bindToggle(head, detail, opts, function(open)
 				if open then build() end
-				if handle.onToggle then handle.onToggle(open) end
 			end)
 			-- Delegated tasks have their own disclosure. Inspecting a child never needs
 			-- the dispatch JSON or the duplicate tool result to be expanded first.

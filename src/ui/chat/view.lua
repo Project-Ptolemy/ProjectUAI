@@ -817,13 +817,13 @@ return function(env)
 				if handle then
 					handle.finish(event)
 					track(handle, event)
-					if handle.run then handle.run.closed(not failed, handle) end
+					if handle.run then handle.run.closed(not failed) end
 					view.tools[event.id] = nil
 				else
 					local run = openRun()
 					handle = message.toolCall(run.rows, { name = event.name, arguments = "" }, run.slot(), activityOptions)
 					handle.run = run
-					run.opened(event); handle.finish(event); track(handle, event); run.closed(not failed, handle)
+					run.opened(event); handle.finish(event); track(handle, event); run.closed(not failed)
 				end
 				if failed and not view.replaying and not view.pinned then unreadFailures = unreadFailures + 1 end
 				follow()
