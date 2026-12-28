@@ -1699,6 +1699,12 @@ return function(env)
 				refresh()
 			end,
 		})
+		R.actions(card, { {
+			name = "OpenInfiniteYield",
+			text = "Open Infinite Yield",
+			variant = "secondary",
+			onClick = function() env.require("ui/app").show("infinite") end,
+		} }, { layoutOrder = 4 })
 		facts = P.column(card, {
 			name = "IyStatus",
 			size = UDim2.new(1, 0, 0, 0),

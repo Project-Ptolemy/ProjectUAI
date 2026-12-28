@@ -34,6 +34,8 @@ return function(env)
 	local RETRY_MS = 60000
 
 	local M = {
+		-- Loading, the mode, the plugin list or a finished command moved.
+		changed = env.require("runtime/signal").new("iy"),
 		-- "off" | "hidden" | "visible" -- what the user asked for in Settings.
 		-- "off" is not stored state, it is the absence of a request.
 		mode = nil,
@@ -178,7 +180,7 @@ return function(env)
 		end
 	end
 
-	env.require("runtime/dispose").add(stopGuard, "iy.guard")
+	env.require("runtime/dispose").add(function() stopGuard(); M.changed:clear() end, "iy.guard")
 
 	function M.applyGui()
 		local gui = M.value("PARENT")
@@ -328,6 +330,7 @@ return function(env)
 		log.info("iy", "Infinite Yield loaded internally (" .. M.mode .. ")")
 		local guiOk, guiErr = M.applyGui()
 		if not guiOk then log.warn("iy", "GUI mode could not be applied", guiErr) end
+		M.changed:fire("loaded")
 		if M.mode == "off" then return false, "Infinite Yield integration was switched off while loading" end
 		return true, nil
 	end
@@ -346,6 +349,7 @@ return function(env)
 			local ok, err = M.applyGui()
 			if not ok then log.warn("iy", "could not apply the GUI mode", err) end
 		end
+		M.changed:fire("mode")
 		return true
 	end
 

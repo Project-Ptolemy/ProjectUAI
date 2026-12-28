@@ -138,4 +138,16 @@ case("mobile setup controls fit supplied narrow bounds and remain usable with th
 	f.close()
 end)
 
+case("Closing the connection editor takes the provider gallery it opened with it", function()
+	local f = fixture()
+	local h, providers = f.h, f.app.env.require("ui/panels/providers")
+	providers.editor(f.app.providers.blank("custom")); h.settle(0.5)
+	local editor = f.app.env.require("ui/overlay").open[#f.app.env.require("ui/overlay").open]
+	h.click(assert(h.byName("Preset"))); h.settle(0.5)
+	check("the gallery opens over the editor", h.byName("ProviderPicker") ~= nil)
+	editor.close(); h.settle(0.5)
+	check("the gallery does not outlive the form it changes", h.byName("ProviderPicker") == nil)
+	f.close()
+end)
+
 suite.finish()

@@ -300,7 +300,7 @@ Background chat:
 		end
 		lines[#lines + 1] = "Players in server: " .. snapshot.players
 		local iy = env.require("runtime/iy")
-		if iy.isLoaded() then lines[#lines + 1] = "Infinite Yield: loaded; optional native integration." end
+		if iy.isLoaded() then lines[#lines + 1] = "Infinite Yield: loaded; optional native integration. iy_script reaches its live functions; iy_plugin_build makes plugins." end
 		if env.require("runtime/gravity").current() then
 			lines[#lines + 1] = "Project Gravity: connected. Inspect gravity_status and current IDs before changes; read gravity_plugin_read before custom shapes."
 		end

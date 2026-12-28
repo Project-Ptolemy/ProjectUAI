@@ -1263,6 +1263,37 @@ description for a token and limiting descriptions to 120 bytes. Older engines
 without `CMDs` retain name/alias/plugin output. Filtering and result limits remain
 available.
 
+`iy_cmd` watches the command's registered function for one call and IY's `notify`
+for up to `wait` seconds (default 1.5), then puts both back. It reports `finished`,
+`failed`, `running`, `repeating` or, when IY gave no sign, `accepted`. A name missing
+from the registry is refused with similar ones. `iy_value` reads live globals by
+dotted path or lists their names. `iy_script` compiles Luau against IY's environment
+through `setfenv`: reads and global assignments reach IY's own table, `speaker` is the
+local player, and prints are captured until the script returns.
+
+`iy_plugin_build` (`runtime/iy_builder`) turns a command description into a standalone
+`.iy` file. Kinds are `once`, `toggle`, `repeat` and `event`; all but `once` also
+register `un<command>`. Generated code parses typed arguments, reports errors through
+`notify`, releases everything given to `track`, and stops when the plugin is reloaded,
+uninstalled or missing from `PluginsTable` for two checks a second apart. The
+description is embedded in the file; `M.open` returns it only when regenerating it
+gives the same bytes, so an edited or handwritten file is never rebuilt over.
+`update=true` merges commands by name. Files are written through `iy_plugins.write`.
+
+The plugin store reads `data/plugins.json`, falling back to the shorter `data/api.json`,
+and keeps author name and handle, date, description, usage blocks, links, post address,
+every `.iy` file and `loadstring_urls`. `iy_plugin_search` filters by author and sorts;
+`iy_plugin_info` returns the details or, with `source=true`, the code. A repeated name
+means its newest upload. `iy_plugin_install` accepts `file`, `overwrite` and `load`,
+installs the bytes that were read, normalizes filenames IY cannot address and verifies
+registration; a failed load restores the previous file or removes the new one.
+
+The Infinite Yield panel (`ui/panels/infinite`, plugin editor in
+`ui/iy_plugin_editor`) uses the same runtime. It shows engine state and mode, a
+command bar with outcomes and recent commands, and Commands, Plugins, Store and Script
+tabs. `iy.changed` announces loading, mode, plugin and command changes. An editor closed
+without saving keeps its work until another editor opens.
+
 `iy_players` is a read tool with no extra host capability requirement. It delegates
 `selector` to IY's `getPlayer(selector, localPlayer)` and returns `{ names, count }`
 alongside text limited to 50 names by default (maximum 200). Empty matches and
@@ -2342,7 +2373,8 @@ luajit test/check.lua --native # lint, parse and link native modules
 luajit test/code_workspace.lua # shared source/history/actions and UI fixtures
 luajit test/native_workspace.lua # identities, typed edits, capture/replay
 luajit test/run.lua --native # load dist/uai.lua against the mock client, native scenarios
-luajit test/iy_control.lua   # IY selectors, native configuration and plugin contracts
+luajit test/iy_control.lua   # IY selectors, native configuration, command outcomes, live access and plugin building
+luajit test/infinite_panel.lua # Infinite Yield panel, plugin maker, store and script tab
 luajit test/tool_workflows.lua # batch tools, pagination, scopes, cancellation
 luajit test/attachments.lua    # exact saved inputs, compact payloads, upload recovery
 luajit test/gravity.lua        # live adapter and plugin registration contracts

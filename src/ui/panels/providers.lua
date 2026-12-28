@@ -687,6 +687,7 @@ return function(env)
 		end)
 
 		render()
+		return dialog
 	end
 
 	-- The connection modal: preset, name, URL, protocol, auth, key and model.
@@ -701,7 +702,8 @@ return function(env)
 		local adding = util.trim(editing.id) == ""
 		local retainDraft = adding
 		local keyManager, unsubscribeVault
-		local modal = overlay.modal({
+		local modal, presetPicker
+		modal = overlay.modal({
 			title = adding and "Connect a provider" or "Edit connection",
 			description = adding and "Add access, choose a model, and save when you're ready."
 				or "Update this provider's connection and model.",
@@ -717,6 +719,8 @@ return function(env)
 			onClose = function()
 				if unsubscribeVault then unsubscribeVault(); unsubscribeVault = nil end
 				if keyManager and not keyManager.closed then keyManager.close() end
+				-- A gallery left open would change a form that is gone.
+				if presetPicker and not presetPicker.closed then presetPicker.close() end
 				if retainDraft and util.trim(editing.id) == "" then
 					addDraft = draftDirty(editing) and util.deepCopy(editing) or nil
 				end
@@ -1029,7 +1033,7 @@ return function(env)
 					-- workable at nine vendors and is unusable at seventy: it cannot be
 					-- searched, it cannot say what a vendor costs, and it scrolls in a
 					-- 320-pixel column.
-					M.picker({
+					presetPicker = M.picker({
 						tier = catalog.tierOf(catalog.get(editing.preset)),
 						onPick = function(preset) applyPreset(preset.id) end,
 					})

@@ -19,6 +19,8 @@ return function(env)
 		run_luau = { "Running a script", "Ran a script" }, template_run = { "Running a template", "Ran a template" },
 		check_luau = { "Checking a script", "Checked a script" }, script_workflow = { "Updating the script goal", "Updated the script goal" },
 		iy_cmd = { "Running an Infinite Yield command", "Ran an Infinite Yield command" },
+		iy_script = { "Running a script in Infinite Yield", "Ran a script in Infinite Yield" },
+		iy_plugin_build = { "Building a plugin", "Built a plugin" }, iy_plugin_write = { "Writing a plugin", "Wrote a plugin" },
 	})
 	add("read", "document", {
 		file_read = { "Reading a file", "Read a file" }, file_read_many = { "Reading files", "Read files" },

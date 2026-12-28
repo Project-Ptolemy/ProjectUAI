@@ -30,6 +30,7 @@ return function(env)
 		{ id = "mods", label = "UI mods", icon = "palette" },
 		{ id = "providers", label = "Providers", icon = "plug" },
 		{ id = "tools", label = "Tools", icon = "wrench" },
+		{ id = "infinite", label = "Infinite Yield", icon = "terminal" },
 		{ id = "logs", label = "Logs", icon = "document" },
 	}
 

@@ -188,6 +188,7 @@ return Plugin
 		local ok, result, reason = pcall(write, args, ctx)
 		writing[key] = nil
 		if not ok then return nil, "plugin authoring failed: " .. tostring(result) end
+		iy.changed:fire("plugins")
 		return result, reason
 	end
 	return M

@@ -185,7 +185,8 @@ end)
 scenario("IY discovery paginates and plugin authoring accepts saved source", function()
 	local commands, saved = {}, nil
 	for i = 1, 35 do commands[i] = { NAME = "command" .. i, ALIAS = {} } end
-	local h, env = fixture({ ["runtime/iy"] = { ensure = function() return true end, cmdsTable = function() return commands end,
+	local quiet = { fire = function() end }
+	local h, env = fixture({ ["runtime/iy"] = { changed = quiet, ensure = function() return true end, cmdsTable = function() return commands end,
 		descriptions = function() return {} end }, ["runtime/iy_store"] = {}, ["runtime/iy_control"] = {},
 		["runtime/iy_plugins"] = { write = function(args) saved = args.source; return { plugin = args.plugin, validation = "syntax checked" } end } })
 	local tools = {}; for _, tool in ipairs(env.require("tools/iy")) do tools[tool.name] = tool end
@@ -225,7 +226,7 @@ end)
 
 scenario("IY store rejects unsafe filenames and verifies downloaded bytes", function()
 	local registered, requests, destinationChanged = 0, 0, false
-	local h, env = fixture({ ["runtime/iy"] = { ensure = function() return true end, getMode = function() return "hidden" end,
+	local h, env = fixture({ ["runtime/iy"] = { changed = { fire = function() end }, cmdsTable = function() return {} end, ensure = function() return true end, getMode = function() return "hidden" end,
 		value = function() return function() registered = registered + 1 end end } })
 	local caps = env.require("runtime/caps")
 	local store = env.require("runtime/iy_store")

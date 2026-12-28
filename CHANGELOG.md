@@ -12,6 +12,11 @@ APK and pair again. Later versions update themselves as before.
 
 ### Fixed
 
+- Installing a store plugin that is already saved but not loaded now loads it. A plugin that
+  fails to start is reported and removed instead of being called installed, and plugins with
+  a dot in their filename can be installed.
+- Closing the provider editor also closes the provider gallery opened from it. Choosing
+  a provider there afterwards caused an error.
 - The Code tab opens again when the active script is 200,000 bytes or longer, which
   is more than a Roblox text box accepts. The editor shows the start of the script
   as read-only and says so. The complete script stays saved and still runs.
@@ -122,6 +127,15 @@ APK and pair again. Later versions update themselves as before.
 
 ### Added
 
+- **Infinite Yield has its own screen**, under More in the sidebar. Run commands and see
+  what each one did, search every command, manage plugins, install community plugins and
+  run Luau beside Infinite Yield's own functions.
+- **Plugin maker.** Make an Infinite Yield plugin by filling in a form: commands with typed
+  arguments, on and off switches, repeating commands and reactions to events. Switching off,
+  error messages and cleanup are included. Start from an example, reopen a plugin to change
+  it, or edit its source.
+- The agent can read and change Infinite Yield's live values, run code inside it and build
+  or change plugins one command at a time.
 - The loader asks whether to start **Main** or **Beta**, remembers the answer and starts it
   after 10 seconds. Set `getgenv().UAI_CHANNEL` to skip the question. Scripts that pass their
   own context are not asked.
@@ -145,6 +159,11 @@ APK and pair again. Later versions update themselves as before.
 
 ### Improved
 
+- The Infinite Yield plugin store shows each plugin's description, usage, date, size and links,
+  and searches descriptions and authors. The source can be read before installing, an installed
+  plugin can be replaced with the store's copy, and an install lists the commands it added.
+- Infinite Yield commands from the agent report whether they finished, failed or are still
+  running, with any message Infinite Yield showed. Unknown commands suggest similar names.
 - Tool tasks on Anthropic's own API can reuse Claude's prompt cache for the tools,
   instructions and conversation so far, which lowers the cost of each step. Set a raw
   `cache_control` parameter to `false` to turn it off.

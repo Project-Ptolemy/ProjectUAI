@@ -35,6 +35,7 @@ return function(env)
 		{ id = "agents", label = "Subagents", icon = "bot" },
 		{ id = "providers", label = "Providers", icon = "plug" },
 		{ id = "tools", label = "Tools", icon = "wrench" },
+		{ id = "infinite", label = "Infinite Yield", icon = "terminal" },
 		{ id = "settings", label = "Settings", icon = "gear" },
 		{ id = "logs", label = "Logs", icon = "document" },
 	}
@@ -1180,6 +1181,7 @@ return function(env)
 		agents = function(parent) return env.require("ui/panels/agents").new(parent) end,
 		providers = function(parent) return env.require("ui/panels/providers").new(parent) end,
 		tools = function(parent) return env.require("ui/panels/tools").new(parent) end,
+		infinite = function(parent) return env.require("ui/panels/infinite").new(parent) end,
 		settings = function(parent) return env.require("ui/panels/settings").new(parent) end,
 		logs = function(parent) return env.require("ui/panels/logs").new(parent) end,
 	}
