@@ -1919,7 +1919,10 @@ Breakpoints: `xs < 520`, `sm < 900`, `md < 1280`, `lg < 1700`, `xl`. Layout mode
 `sheet` (xs), `panel` (sm, touch-only input, and any portrait orientation), `window` (md+), plus `tv`
 when `GuiService:IsTenFootInterface()`. These modes control placement and bounds;
 phones use the same application components and navigation as desktop. Handheld metrics
-are 0.74 of the desktop's in either orientation. In Auto, a phone held sideways
+are 0.74 of the desktop's in either orientation. A phone at least
+`responsive.ROOMY_HEIGHT` (480) tall when held sideways, and any tablet, is roomy: it
+uses the desktop arrangement (`theme.compactShell` is false), and Auto centres a
+full-height window in a desktop shape. In Auto, a smaller phone held sideways
 (`responsive.isShort()`) gets the full height to the right of Roblox's top bar buttons,
 and pages drop their introductory sentence.
 `runtime/device` identifies handhelds independently of layout: available Android/iOS

@@ -230,7 +230,7 @@ return function(env)
 		-- Both are registered for disposal, because after an unload a config write must
 		-- not rebuild an interface that is no longer there.
 		dispose.add(responsive.modeChanged:connect(function()
-			if theme.handheld ~= responsive.isMobile() then
+			if theme.handheld ~= responsive.isMobile() or theme.compactShell ~= (responsive.isMobile() and not responsive.isRoomy()) then
 				theme.rebuild()
 			else
 				M.layoutNavigation()
@@ -810,7 +810,7 @@ return function(env)
 		if M.navMenu then M.navMenu.instance.Visible = not shown end
 		-- The sidebar carries the name; the page shows the mark once that is closed.
 		if M.headerBrand then M.headerBrand.Visible = not shown
-			or theme.handheld and responsive.orientation == "landscape" end
+			or theme.compactShell and responsive.orientation == "landscape" end
 		if M.navCollapse then
 			M.navCollapse.instance.Visible = responsive.isMobile() or responsive.mode == "window"
 		end
@@ -857,7 +857,7 @@ return function(env)
 			-- Where you were, beside what you are looking at. A phone keeps this pair in
 			-- its sidebar, where there is room.
 			M.navBack, M.navForward = nil, nil
-			if not theme.handheld then
+			if not theme.compactShell then
 				M.navBack = P.iconButton(left, { name = "Nav_back", icon = "arrowLeft", diameter = theme.size.controlSmall,
 					enabled = M.canBack(), onClick = function() M.back() end })
 				M.navForward = P.iconButton(left, { name = "Nav_forward", icon = "arrowRight", diameter = theme.size.controlSmall,
@@ -926,6 +926,14 @@ return function(env)
 			layoutOrder = 2,
 		})
 		titleDetail:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() M.syncRequestCount() end)
+		-- A window dragged narrow keeps its title; the history arrows and the mark yield.
+		local function fitHeader()
+			if not M.navBack or header.AbsoluteSize.X <= 0 then return end
+			local wide = header.AbsoluteSize.X >= theme.size.modalMin * 1.4
+			M.navBack.instance.Visible, M.navForward.instance.Visible = wide, wide
+		end
+		header:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitHeader)
+		fitHeader()
 
 		local right = P.row(header, {
 			name = "Right",
@@ -1043,7 +1051,7 @@ return function(env)
 		local dock = P.scroll(column, { name = "HomeDock", visible = false, gap = 0,
 			padding = { x = theme.space.page, top = theme.space.md, bottom = theme.space.md } })
 		local home, sizeTranscript = nil, nil
-		local function wantsDock() return not theme.handheld and column.AbsoluteSize.Y >= theme.size.homeDock end
+		local function wantsDock() return not theme.compactShell and column.AbsoluteSize.Y >= theme.size.homeDock end
 
 		local middle = P.frame(column, {
 			name = "TranscriptHolder",

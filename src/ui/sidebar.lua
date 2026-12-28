@@ -47,10 +47,10 @@ return function(env)
 		-- `size` by 0.86, so the gaps drifted rather than holding.
 		local ROW_INSET = theme.space.sm
 		local ROW_ICON = theme.size.icon
-		local ROW_ROLE = theme.handheld and "sidebar" or "caption"
-		local STRONG_ROLE = theme.handheld and "sidebarStrong" or "label"
-		local GROUP_ROLE = theme.handheld and "sidebarStrong" or "overline"
-		local PROFILE_ROLE = theme.handheld and "sidebarStrong" or "bodyStrong"
+		local ROW_ROLE = theme.compactShell and "sidebar" or "caption"
+		local STRONG_ROLE = theme.compactShell and "sidebarStrong" or "label"
+		local GROUP_ROLE = theme.compactShell and "sidebarStrong" or "overline"
+		local PROFILE_ROLE = theme.compactShell and "sidebarStrong" or "bodyStrong"
 
 		local sidebar = P.column(parent, {
 			name = "Sidebar",
@@ -71,7 +71,7 @@ return function(env)
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
 			gap = theme.space.xxs,
-			padding = not theme.handheld and { left = theme.space.xs } or nil,
+			padding = not theme.compactShell and { left = theme.space.xs } or nil,
 			layoutOrder = 1,
 		})
 
@@ -88,7 +88,7 @@ return function(env)
 			return button
 		end
 
-		if theme.handheld then
+		if theme.compactShell then
 			navButton("Nav_menu", "bars", 1, function() host.showAppMenu(topNav) end)
 			-- On a phone, search here means the conversations listed below.
 			navButton("Nav_search", "search", 2, function() env.require("ui/conversations").browse(host) end)
@@ -153,7 +153,7 @@ return function(env)
 				end,
 			})
 			-- Three words fit a phone's sidebar; three words and three icons do not.
-			local slot = not theme.handheld and button.icon(icon, 1, selected and theme.color.text or theme.color.textTertiary,
+			local slot = not theme.compactShell and button.icon(icon, 1, selected and theme.color.text or theme.color.textTertiary,
 				theme.size.icon - theme.space.xxs) or nil
 			local label2 = P.text(button.row, {
 				text = label,
@@ -204,7 +204,7 @@ return function(env)
 		-- conversations are what the sidebar opens on. A phone has no width for the names
 		-- under them; opening the last one lists the rest by name.
 		local strip = P.row(actions, { name = "ToolStrip", gap = theme.space.xxs, stretch = true, layoutOrder = 1,
-			size = UDim2.new(1, 0, 0, theme.handheld and math.max(theme.size.controlSmall, responsive.minTarget())
+			size = UDim2.new(1, 0, 0, theme.compactShell and math.max(theme.size.controlSmall, responsive.minTarget())
 				or theme.size.icon + theme.text.caption.height + theme.space.xxs + theme.space.sm * 2) })
 		local function tool(name, icon, text, order, selected, onClick)
 			local button = P.rowButton(strip, { name = name, vertical = true, size = UDim2.new(0, 0, 1, 0), flex = "Fill",
@@ -212,7 +212,7 @@ return function(env)
 				selected = selected, layoutOrder = order, onClick = onClick })
 			local colour = selected and theme.color.text or theme.color.textSecondary
 			local slot = button.icon(icon, 1, colour, ROW_ICON)
-			local label = not theme.handheld and P.text(button.row, { name = "Label", text = text, role = "caption", color = colour,
+			local label = not theme.compactShell and P.text(button.row, { name = "Label", text = text, role = "caption", color = colour,
 				align = "Center", truncate = true, size = UDim2.new(1, 0, 0, theme.text.caption.height), layoutOrder = 2 }) or nil
 			return button, slot, label
 		end
@@ -275,7 +275,7 @@ return function(env)
 				end
 				row.label(label, 2, selected and theme.color.text or theme.color.textSecondary, ROW_ROLE)
 			end
-			if theme.handheld then
+			if theme.compactShell then
 				local folders = P.rowButton(moreList, { name = "ConversationFolders", padding = { x = ROW_INSET },
 					layoutOrder = #MORE_PANELS + 1, onClick = function() host.manageFolders() end })
 				folders.icon("folder", 1, theme.color.textSecondary, ROW_ICON)
@@ -325,7 +325,7 @@ return function(env)
 		-- scroll viewport with history so the profile remains reachable below it.
 		actions.Parent = history.instance
 		actions.LayoutOrder = 1
-		if not theme.handheld then
+		if not theme.compactShell then
 			-- Searching and organising the list belong to its heading, not to rows of their own.
 			local head = P.row(history.instance, { name = "HistoryHead", size = UDim2.new(1, 0, 0, theme.size.controlSmall),
 				padding = { left = ROW_INSET }, gap = theme.space.hair, layoutOrder = 3 })
@@ -453,7 +453,7 @@ return function(env)
 					align = "Right",
 					auto = "X",
 					-- A phone gives the width to the name; the open list shows how many.
-					visible = collapsed or not theme.handheld,
+					visible = collapsed or not theme.compactShell,
 					layoutOrder = 4,
 				})
 				countLabel.Size = UDim2.fromOffset(0, theme.text[ROW_ROLE].height)

@@ -42,7 +42,7 @@ return function(env)
 					onClick = function() env.require("ui/app").openSession(session.id) end })
 				row.icon(meta.pinned and "pin" or session.draft and "pencil" or "message", 1, theme.color.textTertiary)
 				row.label(session.title, 2, theme.color.text, "small")
-				local note, tone = metadata.waiting(meta, theme.handheld), theme.color.accent
+				local note, tone = metadata.waiting(meta, theme.compactShell), theme.color.accent
 				if meta.failures > 0 then tone = theme.color.warn end
 				if note == "" then
 					note, tone = session.draft and "Draft" or clock.describeAge(session.updatedAt), theme.color.textTertiary

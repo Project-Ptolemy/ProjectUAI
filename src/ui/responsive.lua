@@ -30,6 +30,9 @@ return function(env)
 	local M = {
 		-- The width Roblox's menu and chat buttons take in the top left corner.
 		TOPBAR_BUTTONS = 148,
+		topbarLeft = 148,
+		-- The height from which a sideways phone uses the desktop arrangement.
+		ROOMY_HEIGHT = 480,
 		viewport = Vector2.new(1280, 720),
 		breakpoint = "md",
 		mode = "window",
@@ -121,10 +124,22 @@ return function(env)
 			if bottom then platformBottom = math.max(0, bottom.Y) end
 		end)
 
+		-- Voice chat adds a button to Roblox's row, so its real end is measured. Only a
+		-- phone with room to spare moves over for it.
+		M.topbarLeft = M.TOPBAR_BUTTONS
+		if M.isPhoneLandscape() and M.isRoomy() then
+			pcall(function()
+				local free = env.guisvc.TopbarInset
+				if free and free.Width > 0 then
+					M.topbarLeft = math.floor(util.clamp(free.Min.X, M.TOPBAR_BUTTONS, width * 0.3))
+				end
+			end)
+		end
+
 		-- Mobile chat and the jump button sit at the bottom on a touch device.
 		-- On its side a phone has no height to give away, and the window is beside the
 		-- thumbstick rather than over it.
-		M.bottomInset = math.max(platformBottom, M.touch and (M.isShort() and 8 or 24) or 0)
+		M.bottomInset = math.max(platformBottom, M.touch and (M.isPhoneLandscape() and 8 or 24) or 0)
 
 		M.keyboardHeight, M.keyboardTop = 0, nil
 		pcall(function()
@@ -143,11 +158,12 @@ return function(env)
 		end)
 
 		local config = env.require("runtime/config")
-		local previousBreakpoint, previousMode = M.breakpoint, M.mode
+		local previousBreakpoint, previousMode, previousRoomy = M.breakpoint, M.mode, M.roomy
 		M.breakpoint = breakpointFor(width)
 		M.mode = modeFor(M.breakpoint, config.get("ui.layout", "auto"))
 
-		return previousBreakpoint ~= M.breakpoint or previousMode ~= M.mode
+		M.roomy = M.isRoomy()
+		return previousBreakpoint ~= M.breakpoint or previousMode ~= M.mode or previousRoomy ~= nil and previousRoomy ~= M.roomy
 	end
 
 	local generation = 0
@@ -318,7 +334,19 @@ return function(env)
 	-- A phone on its side. Unlike isCompactHeight this ignores the keyboard, so what is
 	-- built from it does not change while someone types.
 	function M.isShort()
-		return M.deviceMobile and M.orientation == "landscape" and M.viewport.Y < 520
+		return M.deviceMobile and M.orientation == "landscape" and M.viewport.Y < M.ROOMY_HEIGHT
+	end
+
+	-- Any phone on its side, small or not. Tablets are taller than this.
+	function M.isPhoneLandscape()
+		return M.deviceMobile and M.orientation == "landscape" and M.viewport.Y < 640
+	end
+
+	-- Enough room for the desktop arrangement. Many phones report about 1160x520.
+	function M.isRoomy()
+		if not M.deviceMobile then return true end
+		if M.orientation == "landscape" then return M.viewport.Y >= M.ROOMY_HEIGHT end
+		return M.viewport.X >= 700
 	end
 
 	-- The 1:1 window is a choice within Auto; a pinned layout has its own shape.
@@ -352,11 +380,24 @@ return function(env)
 				return { width = math.floor(util.clamp(width - M.TOPBAR_BUTTONS, math.min(minimumWidth, width), 1000 * scale)),
 					height = height, anchored = "right" }
 			end
+			-- With more height it keeps a desktop window's shape in the middle, clear of
+			-- the thumbstick and the jump button.
+			if automatic and M.isPhoneLandscape() then
+				local tall = height - theme.space.sm * 2
+				return { width = math.floor(util.clamp(tall * 1.36, math.min(minimumWidth, width), width - M.topbarLeft)),
+					height = height, anchored = "center" }
+			end
 			-- Auto retains the compact rectangle. Explicit modes change the same
 			-- desktop surface's dimensions and placement without changing its controls.
 			if not automatic and M.mode == "sheet" then
 				return { width = width, height = math.floor(height * (portrait and 0.72 or 0.9)), anchored = "bottom" }
 			elseif not automatic and M.mode == "panel" then
+				-- Beside a full sidebar, a phone's panel needs over half of the width for the
+				-- conversation to stay readable.
+				if M.isRoomy() and not portrait then
+					return { width = math.floor(util.clamp(width * 0.56, math.min(minimumWidth, width), 1000 * scale)),
+						height = math.floor(height - theme.space.sm * 2), anchored = "right" }
+				end
 				return {
 					width = math.floor(math.max(minimumWidth, util.clamp(width / scale * 0.52, 320, 460) * scale)),
 					height = math.floor(height - M.inset.Y - 24 * scale),
@@ -367,6 +408,10 @@ return function(env)
 			-- the panel takes that whole side and leaves the game visible on the other.
 			-- A chosen Window stays the smaller floating rectangle.
 			if not automatic then
+				if M.isRoomy() and not portrait then
+					return { width = math.floor(util.clamp(width * 0.54, math.min(minimumWidth, width), 1000 * scale)),
+						height = math.floor(util.clamp(height * 0.86, 360 * scale, 860 * scale)), anchored = "center" }
+				end
 				return {
 					width = math.floor(math.max(minimumWidth, util.clamp(width / scale * 0.44, 460, 780) * scale)),
 					height = math.floor(util.clamp(height / scale * 0.68, 360, 620) * scale),

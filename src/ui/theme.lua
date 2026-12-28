@@ -547,6 +547,9 @@ return function(env)
 		-- Keep this independent of orientation and keyboard height: rotating must
 		-- relayout the existing fields, not rebuild them or resample their text.
 		M.handheld = env.require("ui/responsive").isMobile()
+		-- A phone with room and every tablet use the desktop arrangement at handheld
+		-- metrics; only a small screen folds labels, brand and history buttons away.
+		M.compactShell = M.handheld and not env.require("ui/responsive").isRoomy()
 		M.metricScale = M.handheld and 0.74 or 1
 		spaceScale = spaceScale * M.metricScale
 		sizeScale = sizeScale * M.metricScale
@@ -772,7 +775,7 @@ return function(env)
 			M.size.icon = math.max(14, M.size.icon)
 			M.size.iconLarge = math.max(15, M.size.iconLarge)
 			-- Navigation yields first on a small screen; the conversation needs the room.
-			M.size.sidebar = math.floor(M.size.sidebar * 0.78)
+			M.size.sidebar = math.floor(M.size.sidebar * (M.compactShell and 0.78 or 1.06))
 		end
 
 		-- The transcript column is the one size a setting names directly. Resolved after

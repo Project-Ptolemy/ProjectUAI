@@ -172,7 +172,9 @@ return function(env)
 			local bounds = responsive.usableRect(parent, theme.space.sm,
 				not responsive.isMobile() or responsive.keyboardHeight == 0)
 			-- Beside those buttons there is nothing to stay clear of.
-			if responsive.isShort() and config.get("ui.layout", "auto") == "auto" and not handle.maximised then
+			local layout = config.get("ui.layout", "auto")
+			if responsive.isPhoneLandscape() and not handle.maximised
+				and (layout == "auto" or layout == "panel" and responsive.isRoomy()) then
 				bounds = responsive.usableRect(parent, theme.space.sm, false)
 			end
 			local _, parentSize = responsive.parentGeometry(parent)
@@ -191,7 +193,7 @@ return function(env)
 				local defaultWidth = math.min(geometry.width, maxPanelWidth)
 				local defaultHeight = math.min(geometry.height, maxPanelHeight)
 				if mobile and config.get("ui.layout", "auto") == "auto" and responsive.keyboardHeight == 0
-					and not responsive.isShort() then
+					and not responsive.isPhoneLandscape() then
 					defaultHeight = math.min(defaultHeight, math.floor(maxPanelHeight * 0.92))
 				end
 				local width = defaultWidth
@@ -210,6 +212,10 @@ return function(env)
 				elseif geometry.anchored == "center" then
 					defaultX = bounds.x + (bounds.width - width) / 2
 					defaultY = bounds.y + (bounds.height - height) / 2
+					-- Full height reaches the band Roblox's own buttons sit in.
+					if responsive.isPhoneLandscape() and config.get("ui.layout", "auto") == "auto" then
+						defaultX = math.max(defaultX, math.min(responsive.topbarLeft + theme.space.sm, bounds.x + bounds.width - width))
+					end
 				elseif responsive.isMobile() then defaultY = bounds.y + (bounds.height - height) / 2 end
 				if placed then
 					root.Position = UDim2.fromOffset(

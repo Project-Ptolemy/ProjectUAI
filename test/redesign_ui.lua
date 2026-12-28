@@ -91,4 +91,30 @@ for _, size in ipairs({ { 844, 390 }, { 667, 375 } }) do
 	check("no asynchronous errors", #h.errors() == 0)
 	app.unload()
 end
+-- Many phones report about this much room; they get the desktop arrangement.
+do
+	local h, app = boot(1163, 523, true)
+	local window, responsive = app.app.window.root, app.env.require("ui/responsive")
+	local width, height = window.Size.X.Offset, window.Size.Y.Offset
+	check("a phone with room uses all its height", height >= 523 - 24)
+	check("in the shape of a desktop window", width / height > 1.25 and width / height < 1.45)
+	check("in the middle, clear of Roblox's buttons", window.Position.X.Offset >= responsive.TOPBAR_BUTTONS - 16
+		and math.abs(window.Position.X.Offset + width / 2 - 1163 / 2) <= 16)
+	h.services.GuiService.TopbarInset = { Min = h.sandbox.Vector2.new(256, 0), Width = 1163 - 256 }
+	responsive.refresh("test"); app.app.window.layout("test"); h.settle(0.5)
+	check("and clear of the voice button when there is one", window.Position.X.Offset >= 256 and window.Position.X.Offset + window.Size.X.Offset < 1010)
+	local tool = h.byName("MasterVault", window)
+	check("the four places are named", h.byName("Label", tool) and h.byName("Label", tool).Text == "Vault")
+	check("the message box is in the middle of Home", h.byName("HomeDock", window).Visible)
+	app.config.set("ui.layout", "panel"); h.settle(1.5)
+	window = app.app.window.root
+	check("a chosen Panel leaves the conversation wider than the sidebar",
+		window.Size.X.Offset >= app.env.require("ui/theme").size.sidebar * 2.8)
+	check("and still uses the height", window.Size.Y.Offset >= 523 - 24)
+	app.config.set("ui.layout", "auto"); h.settle(1.5)
+	h.setViewport(844, 390); responsive.refresh("test"); h.settle(1.5)
+	check("a small screen folds back", h.byName("Label", h.byName("MasterVault", app.app.window.root)) == nil)
+	check("no asynchronous errors", #h.errors() == 0)
+	app.unload()
+end
 print("redesign UI: " .. passed .. " checks passed")

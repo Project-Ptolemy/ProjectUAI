@@ -101,6 +101,9 @@ APK and pair again. Later versions update themselves as before.
 - On a phone held sideways the window takes the full height beside Roblox's own buttons
   and most of the width, nearly twice its former area. Text, buttons and spacing are
   larger on every phone and tablet, and tablets open a larger window.
+- Phones with more room, about 1160 by 520, and tablets use the desktop arrangement: a
+  full-height window in the middle, named buttons in the sidebar and the message box in
+  the middle of Home.
 - **Settings > General > Square window** on phones and tablets opens a smaller 1:1 window
   that leaves more of the game in view. It remembers its own size and place.
 - The Roblox client on phones uses larger text and touch targets, fills more of the

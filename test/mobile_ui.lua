@@ -214,7 +214,7 @@ for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 844, 390 }, { 1280, 720 } 
 		check("the regular menu remains available when the sidebar is collapsed", h.byName("Nav_menu", window.root) ~= nil)
 		check("header uses substantially reduced native metrics", window.headerHeight <= 42)
 		check("collapsed composer remains compact", composer.shell.Size.Y.Offset <= (size[2] >= 480 and 84 or 56))
-		check("the header keeps its detail, and its mark where there is width", h.byName("HeaderBrand", window.root).Visible == (size[1] > size[2])
+		check("the header keeps its detail, and its mark where there is width", h.byName("HeaderBrand", window.root).Visible == (size[1] > size[2] and size[2] < responsive.ROOMY_HEIGHT)
 			and h.byName("TitleDetail", window.root).Visible)
 		check("the shared welcome view keeps its brand", h.byName("HomeBrand", window.root).Visible)
 		check("the handheld control minimum is reduced", responsive.minTarget() == 28)
