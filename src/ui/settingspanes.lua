@@ -153,6 +153,14 @@ return function(env)
 				{ value = "window", label = "Window" },
 			},
 		})
+		if responsive.isMobile() then
+			R.toggle(appearance, {
+				name = "SquareWindow",
+				label = "Square window",
+				hint = "A smaller 1:1 window that leaves more of the game in view. Used while Layout is Auto.",
+				path = "ui.squareWindow",
+			})
+		end
 		R.number(appearance, "Text scale", nil, "ui.fontScale", 0.85, 1.4, 0.05)
 
 		local conversation = build.section("Conversation")
@@ -648,7 +656,10 @@ return function(env)
 
 	local function paneCowork(container)
 		local build = builder(container)
-		build.section(nil, "Continue this conversation in a browser on the same computer, through a small local bridge.")
+		-- The page draws its own cards, so this is a caption and no card of rows.
+		R.paragraph(container:FindFirstChild("SettingsPaneHeading") or container,
+			"Continue this conversation in a browser on the same computer, through a small local bridge.",
+			{ layoutOrder = build.order() + 1 })
 		env.require("ui/panels/cowork").rows(container, { layoutOrder = build.order() })
 		build.order()
 	end
@@ -993,7 +1004,8 @@ return function(env)
 		local checked, missing = env.require("runtime/host_check").assess(), {}
 		for index, item in ipairs(checked.missing) do missing[index] = item.name end
 		local facts = {
-			{ key = "Client", value = tostring(env.info and env.info.version or "") },
+			{ key = "Client", value = tostring(env.info and env.info.version or "")
+				.. (env.info and env.info.channel == "beta" and " Beta" or "") },
 			{ key = "Transport", value = caps.http .. (caps.requestName and (" (" .. caps.requestName .. ")") or "") },
 			{ key = "Identity", value = caps.uaSupported and "can be sent" or "cannot be sent here", tone = caps.uaSupported and "good" or "warn" },
 			{ key = "Filesystem", value = caps.fs and "yes" or "no", tone = caps.fs and "good" or "warn" },

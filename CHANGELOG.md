@@ -32,6 +32,9 @@ APK and pair again. Later versions update themselves as before.
 
 ### Added
 
+- The loader asks whether to start **Main** or **Beta**, remembers the answer and starts it
+  after 10 seconds. Set `getgenv().UAI_CHANNEL` to skip the question. Scripts that pass their
+  own context are not asked.
 - **Continue** on the newest failed or stopped reply, in the Roblox client and the
   bridge. It sends straight away and leaves an unfinished draft alone. In the Roblox
   client, failures also offer **Change model** and **Get help**.
@@ -98,10 +101,13 @@ APK and pair again. Later versions update themselves as before.
 - On a phone held sideways the window takes the full height beside Roblox's own buttons
   and most of the width, nearly twice its former area. Text, buttons and spacing are
   larger on every phone and tablet, and tablets open a larger window.
+- **Settings > General > Square window** on phones and tablets opens a smaller 1:1 window
+  that leaves more of the game in view. It remembers its own size and place.
 - The Roblox client on phones uses larger text and touch targets, fills more of the
   screen, and opens clear of Roblox's own top buttons.
-- The desktop window opens larger, and double-clicking its header maximises or restores
-  it.
+- The desktop window opens larger, so toolbars and Home keep to one line, and
+  double-clicking its header maximises or restores it.
+- Dialogs give the row that only held **Close** to their content. The Mod workspace says when no mod is active, and card titles are larger.
 - A shorter sidebar: one search button, folders beside **Browse conversations**, UI mods
   under **More**, a pin on pinned conversations and waiting work at the end of the row.
 - Find a command, Browse conversations, the outline and settings search share one result

@@ -78,7 +78,7 @@ return function(env)
 			icons.draw(props.icon, glyph, theme.size.iconLarge, theme.color.textSecondary)
 		end
 		if props.title then
-			P.text(root, { name = "EmptyTitle", text = props.title, role = "label", align = props.icon and "Center" or nil,
+			P.text(root, { name = "EmptyTitle", text = props.title, role = "bodyStrong", align = props.icon and "Center" or nil,
 				wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 0 })
 		end
 		P.text(root, {

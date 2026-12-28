@@ -687,6 +687,10 @@ return function(env)
 		function view.render(event)
 			if destroyed or not visible then return end
 			view.renderingEvent = event
+			-- Home gives way to whatever the conversation says first. A reply can come
+			-- before any prompt, and would otherwise share Home's short strip.
+			if view.welcomeCard and (event.kind == "assistant:text" or event.kind == "assistant:preview")
+				and util.trim(event.text or event.reasoning or "") ~= "" then dropWelcome() end
 			if (event.kind == "user" or event.kind == "turn:start") and newest(event) then clearRecovery(); clearSuggestions() end
 			if event.kind == "user" then
 				clearPreview()

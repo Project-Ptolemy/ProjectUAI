@@ -33,6 +33,8 @@ return function(env)
 		local introduction = page.header(overview, { name = "UiModsWorkspaceIntro", titleName = "UiModsTitle",
 			title = "Mod workspace", captionName = "UiModsWorkspaceDescription", caption = "", layoutOrder = 1 })
 		local title, description = introduction.title, introduction.caption
+		local idle = page.empty(overview, { name = "UiModsIdle", icon = "palette", title = "No mod is active",
+			text = "A visual mod changes appearance or adds panels. A script mod adds its own controls and behavior.", layoutOrder = 0 })
 		local warning = P.text(overview, { name = "UiModsWorkspaceNotice", text = "", role = "small", visible = false,
 			color = theme.toneColor("warn"), wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 3 })
 		local actions = P.row(overview, { name = "UiModsWorkspaceActions", auto = "Y", wrap = true,
@@ -158,6 +160,11 @@ return function(env)
 			-- The window header already names this page; only a mod or safe mode adds a title.
 			title.Visible = title.Text ~= "Mod workspace"
 			description.Visible = description.Text ~= ""
+			-- With nothing running the page says so in the middle, over the one way forward.
+			idle.Visible = not safeMode and record == nil and run.status ~= "starting"
+			introduction.root.Visible = not idle.Visible
+			actions:FindFirstChildOfClass("UIListLayout").HorizontalAlignment = idle.Visible
+				and Enum.HorizontalAlignment.Center or Enum.HorizontalAlignment.Left
 			warning.Text, warning.Visible = state.error or "", state.error ~= nil
 			local hasPanels = next(tabs) ~= nil
 			panelTitle.Visible, navigation.Visible = hasPanels, hasPanels

@@ -31,6 +31,7 @@ return function(env)
 			-- remember their own geometry without replacing Auto or desktop settings.
 			if mobile then
 				local key = responsive.orientation == "portrait" and "ui.mobileSheet" or "ui.mobilePanel"
+				if responsive.isSquare() then return key .. ".layouts.square" end
 				if config.get("ui.layout", "auto") ~= "auto" then key = key .. ".layouts." .. responsive.mode end
 				return key
 			end

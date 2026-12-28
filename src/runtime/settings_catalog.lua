@@ -9,6 +9,7 @@ return function(env)
 				"Halloween October 30 November 2 Christmas December 20 26 New Year December 31 January 2 "
 					.. "Valentine's Day February 14 Earth Day April 22 Pride June 1 30 Peace September 21 local date schedule holiday" },
 			{ "ui.seasonalEffects", "Seasonal effects", "snow falling hearts leaves confetti fireworks ghosts animation motion theme" },
+			{ "ui.squareWindow", "Square window", "phone tablet mobile 1:1 ratio small compact size" },
 			{ "ui.fontScale", "Text scale", "size accessibility zoom" },
 			{ "ui.showReasoning", "Show reasoning", "thinking" },
 			{ "ui.showToolCode", "Show the code a tool was given", "scripts" },

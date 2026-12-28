@@ -47,6 +47,26 @@ for _, spec in ipairs({ { 1280, 800, false }, { 390, 844, true } }) do
 	check("a narrow row names the failure alone", metadata.waiting({ unread = 2, failures = 1 }, true) == "1 failed"
 		and metadata.waiting({ unread = 2, failures = 1 }) == "2 new / 1 failed")
 	local clock = app.env.require("runtime/clock")
+	local overlay, primitives = app.env.require("ui/overlay"), app.env.require("ui/primitives")
+	local modal = overlay.modal({ title = "One way out" })
+	primitives.text(modal.content, { text = "Body" })
+	local only = primitives.button(modal.footer, { text = "Close", onClick = modal.close })
+	h.settle(0.3)
+	check("a lone Close leaves its row to the body", not modal.footer.Visible)
+	primitives.button(modal.footer, { text = "Refresh" })
+	h.settle(0.3)
+	check("and comes back beside another action", modal.footer.Visible and only.instance.Visible)
+	modal.close(); h.settle(0.5)
+	app.app.show("mods"); h.settle(0.5)
+	check("the mod page says when nothing runs", h.byName("UiModsIdle", root).Visible and h.byName("ManageUiMods", root) ~= nil)
+	app.app.showSettingsDialog("cowork"); h.settle(0.5)
+	for _, item in ipairs(app.app.screen:GetDescendants()) do
+		if item.Name == "Rows" then
+			local filled
+			for _, child in ipairs(item:GetChildren()) do filled = filled or child:IsA("GuiObject") end
+			check("no empty settings card", filled)
+		end
+	end
 	check("ages are given in words", type(clock.describeAge(clock.now and clock.now() or 0)) == "string")
 	check("no asynchronous errors", #h.errors() == 0)
 	check("valid property assignments", #h.instanceState.typeErrors == 0)
@@ -60,6 +80,12 @@ for _, size in ipairs({ { 844, 390 }, { 667, 375 } }) do
 	check("and takes the height beside them", window.Size.Y.Offset >= size[2] - 24)
 	check("the model stays in reach", h.byName("ModelChip", window).Visible)
 	check("the greeting drops the repeated mark", not h.byName("HomeHero", window).Visible)
+	app.config.set("ui.squareWindow", true); h.settle(1)
+	-- The sidebar and conversation need a few pixels more than the smallest phones are tall.
+	check("the square window is as wide as it is tall", math.abs(window.Size.X.Offset - window.Size.Y.Offset) <= 24 and window.Size.X.Offset < size[1] * 0.6)
+	check("and stays on screen", window.Position.X.Offset + window.Size.X.Offset <= size[1])
+	app.config.set("ui.squareWindow", false); h.settle(1)
+	check("the large window returns", window.Size.X.Offset > size[1] * 0.6)
 	app.app.show("vault"); h.settle(1)
 	check("vault filters stay on one row", h.byName("VaultBrowseFilters", window):IsA("ScrollingFrame"))
 	check("no asynchronous errors", #h.errors() == 0)

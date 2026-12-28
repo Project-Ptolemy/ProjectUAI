@@ -28,6 +28,8 @@ return function(env)
 			seasonalThemes = true,
 			seasonalEffects = true,
 			layout = "auto",
+			-- Phones and tablets only: a 1:1 window in place of the large one.
+			squareWindow = false,
 			panel = "chat",
 			fontScale = 1,
 			showReasoning = true,

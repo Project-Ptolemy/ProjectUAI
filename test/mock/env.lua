@@ -116,6 +116,8 @@ function M.new(opts)
 	if opts.executor ~= false then
 		sandbox.identifyexecutor = function() return "OfflineHarness 1.0" end
 		sandbox.getgenv = function() return sandbox end
+		-- A plain run asks which build to start; suites are about the one under test.
+		if opts.channel ~= false then sandbox.UAI_CHANNEL = opts.channel or "stable" end
 		sandbox.gethui = function() return api.coreGui end
 
 		sandbox.request = function(options)

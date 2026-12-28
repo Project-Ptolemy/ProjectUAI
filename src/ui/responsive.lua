@@ -276,7 +276,7 @@ return function(env)
 
 		local config = env.require("runtime/config")
 		releases[#releases + 1] = dispose.add(config.changed:connect(function(path)
-			if path == "ui.layout" then refresh("setting") end
+			if path == "ui.layout" or path == "ui.squareWindow" then refresh("setting") end
 		end), "responsive settings")
 		watch(screenGui.Destroying:Connect(function()
 			if M.screen == screenGui then M.destroy() end
@@ -321,6 +321,12 @@ return function(env)
 		return M.deviceMobile and M.orientation == "landscape" and M.viewport.Y < 520
 	end
 
+	-- The 1:1 window is a choice within Auto; a pinned layout has its own shape.
+	function M.isSquare()
+		local config = env.require("runtime/config")
+		return M.deviceMobile and config.get("ui.layout", "auto") == "auto" and config.get("ui.squareWindow", false) == true
+	end
+
 	function M.isCompactHeight()
 		return M.viewport.Y < 520 or M.keyboardHeight > 0
 	end
@@ -335,6 +341,11 @@ return function(env)
 			local portrait = M.orientation == "portrait"
 			local minimumWidth = theme.size.sidebar + theme.size.modalMin + theme.space.xl * 2
 			local automatic = env.require("runtime/config").get("ui.layout", "auto") == "auto"
+			-- A smaller 1:1 window for people who would rather watch the game.
+			if M.isSquare() then
+				local side = math.floor(math.max(minimumWidth, math.min(math.min(width, height) - theme.space.sm * 2, 760 * scale)))
+				return { width = side, height = side, anchored = portrait and "bottom" or "right" }
+			end
 			-- Held sideways, the window takes all the height and everything right of
 			-- Roblox's own buttons. The thumbstick and the game keep the left edge.
 			if automatic and M.isShort() then
@@ -390,11 +401,11 @@ return function(env)
 				anchored = "center",
 			}
 		end
-		-- Wide enough that the sidebar leaves a readable conversation beside it: at the
-		-- former 44% a 1280-wide screen gave the text about 300 pixels.
+		-- Wide enough that the sidebar leaves a readable conversation beside it, and that
+		-- Home and the page toolbars keep to one line on a 1280-wide screen.
 		return {
-			width = math.floor(util.clamp(width * 0.62, 640, 1120)),
-			height = math.floor(util.clamp(height * 0.78, 360, 800)),
+			width = math.floor(util.clamp(width * 0.7, 640, 1240)),
+			height = math.floor(util.clamp(height * 0.84, 360, 880)),
 			anchored = "center",
 		}
 	end

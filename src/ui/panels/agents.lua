@@ -447,7 +447,7 @@ return function(env)
 		P.text(limits, {
 			name = "LimitsTitle",
 			text = "Limits",
-			role = "label",
+			role = "bodyStrong",
 			color = theme.color.text,
 			layoutOrder = 1,
 		})
@@ -531,7 +531,7 @@ return function(env)
 		P.text(presets, {
 			name = "PresetsTitle",
 			text = "What a subagent is given",
-			role = "label",
+			role = "bodyStrong",
 			color = theme.color.text,
 			layoutOrder = 1,
 		})

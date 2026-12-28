@@ -742,12 +742,22 @@ return function(env)
 				local titleHeight = titleInset() + textHeight(titleLabel, "title")
 				if descriptionLabel then titleHeight = titleHeight + theme.space.hair + textHeight(descriptionLabel, "small") end
 				local hasFooter, footerHeight = false, 0
+				local actions, only = 0, nil
 				for _, child in ipairs(handle.footer:GetChildren()) do
 					if footerEnabled and child:IsA("GuiObject") and child.Visible then
 						hasFooter = true
+						actions, only = actions + 1, child
 						footerHeight = math.max(footerHeight, child.AbsoluteSize.Y, child.Size.Y.Offset)
 					end
 				end
+				-- The corner button already closes it. A whole row that only says so again
+				-- is a row the list above could have had.
+				if actions == 1 and dismissable then
+					for _, label in ipairs(only:GetDescendants()) do
+						if label:IsA("TextLabel") and label.Text == "Close" then hasFooter = false; break end
+					end
+				end
+				local dropped = actions > 0 and not hasFooter
 				local footerBounds = footerLayout.AbsoluteContentSize
 				if footerBounds then footerHeight = math.ceil(math.max(footerHeight, footerBounds.Y)) end
 				footerTotal = hasFooter and (footerHeight + footerPad * 2) or 0
@@ -755,6 +765,13 @@ return function(env)
 				-- Whole pixels, rounded up: a card a fraction short of its body gains a
 				-- scrollbar with nothing to scroll.
 				local bodyHeight = math.ceil(bodyBounds and bodyBounds.Y or handle.content.AbsoluteSize.Y)
+				-- Without a footer to hold the card open, a body that is not measured yet
+				-- keeps one row rather than closing the card up to its heading.
+				if dropped and bodyHeight < closeDiameter then
+					for _, child in ipairs(handle.content:GetChildren()) do
+						if child:IsA("GuiObject") and child.Visible then bodyHeight = closeDiameter; break end
+					end
+				end
 				-- Short keyboard space goes to the body: with less than two controls left
 				-- for it, the header, footer and body insets all tighten.
 				local tight = roomNow < headerTotal + footerTotal + closeDiameter * 2
