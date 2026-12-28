@@ -451,9 +451,18 @@ return function(env)
 
 		render()
 		panel.refresh = render
+		-- Hidden, the panel only notes that it is behind: a busy turn would otherwise
+		-- rebuild every row for each request nobody is looking at.
+		local visible, stale = true, false
 		-- Coalesce a burst while retaining its final entry. A leading-only throttle
 		-- silently left the last requests absent until another event happened.
-		local refreshLater, cancelRefresh = clock.debounce(render, 0.2)
+		local refreshLater, cancelRefresh = clock.debounce(function()
+			if visible then render() else stale = true end
+		end, 0.2)
+		function panel.setVisible(value)
+			visible = value == true
+			if visible and stale then stale = false; render() end
+		end
 		panel.unsubscribeLog = log.changed:connect(function()
 			if panel.view == "log" then refreshLater() end
 		end)

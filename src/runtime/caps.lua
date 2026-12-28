@@ -89,6 +89,7 @@ return function(env)
 		getconnections = callable(getconnections),
 		hookmetamethod = callable(hookmetamethod),
 		getnamecallmethod = callable(getnamecallmethod),
+		setnamecallmethod = callable(setnamecallmethod),
 		hookfunction = callable(hookfunction),
 		newcclosure = callable(newcclosure),
 		checkcaller = callable(checkcaller),

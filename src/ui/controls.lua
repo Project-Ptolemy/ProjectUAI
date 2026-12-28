@@ -256,10 +256,10 @@ return function(env)
 			local alpha = util.clamp((input.Position.X - origin) / span, 0, 1)
 			if stops then
 				local index = math.floor(alpha * (#stops - 1) + 0.5) + 1
-				handle.set(stops[math.max(1, math.min(#stops, index))])
-			else
-				handle.set(min + alpha * (max - min))
-			end
+				alpha = stops[math.max(1, math.min(#stops, index))]
+			else alpha = quantise(min + alpha * (max - min)) end
+			-- Most pointer moves stay within one step; those change nothing.
+			if alpha ~= handle.value then handle.set(alpha) end
 		end
 
 		local hit = Instance.new("TextButton", shell)

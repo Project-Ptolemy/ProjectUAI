@@ -4214,6 +4214,9 @@ scenario("the home card reports the record and nothing else", function()
 		not blank:find("5,387") and not blank:find("1.5B"), blank)
 	-- An empty desktop chat keeps the activity card below the message box.
 	local function activity() return harness.textOf(harness.byName("HomeBelow")) end
+	truthy("a folded card draws no grid", harness.byName("Heatmap") == nil)
+	harness.click(harness.byName("ToggleActivity"))
+	harness.settle(1)
 	contains("and says why it is empty", activity(), "Your activity will appear here as you work")
 
 	local today = clock.dayNumber()
@@ -4238,6 +4241,17 @@ scenario("the home card reports the record and nothing else", function()
 	harness.click(harness.byName("Pill_7d"))
 	harness.settle(1)
 	contains("a week still contains today", activity(), "40")
+
+	-- Closed again it stops redrawing, and opening it catches up.
+	harness.click(harness.byName("ToggleActivity"))
+	harness.settle(1)
+	stats.data.days[clock.keyFromDayNumber(today)].messages = 77
+	stats.changed:fire(stats.data)
+	harness.settle(2)
+	truthy("a closed card is not redrawn", not activity():find("77", 1, true), activity())
+	harness.click(harness.byName("ToggleActivity"))
+	harness.settle(1)
+	contains("and is current when opened", activity(), "77")
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
 end)

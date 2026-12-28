@@ -295,7 +295,14 @@ return function(env)
 
 		rebuild()
 		panel.refresh = rebuild
-		panel.unsubscribe = permissions.changed:connect(rebuild)
+		local visible, stale = true, false
+		panel.unsubscribe = permissions.changed:connect(function()
+			if visible then rebuild() else stale = true end
+		end)
+		function panel.setVisible(value)
+			visible = value == true
+			if visible and stale then stale = false; rebuild() end
+		end
 		column.Destroying:Connect(function() pcall(panel.unsubscribe) end)
 		return panel
 	end

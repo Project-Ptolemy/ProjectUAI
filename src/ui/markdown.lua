@@ -126,8 +126,9 @@ return function(env)
 			end
 			out = padded:sub(2, -2)
 		end
-		underscoreSpans("___", "(.-)", "<b><i>", "</i></b>")
-		underscoreSpans("__", "(.-)", "<b>", "</b>")
+		-- Text has to follow the opener: "Name: ______" is a blank to fill in.
+		underscoreSpans("___", "([^_%s].-)", "<b><i>", "</i></b>")
+		underscoreSpans("__", "([^_%s].-)", "<b>", "</b>")
 		out = out:gsub("%f[%*]%*([^%*%s][^%*\n]*)%*%f[^%*]", function(inner)
 			if inner:find("%s$") then return nil end
 			return "<i>" .. inner .. "</i>"
@@ -165,12 +166,6 @@ return function(env)
 		KEYWORDS[word] = true
 	end
 
-	local LUA_KEYWORDS = {}
-	for word in ("and break do else elseif end false for function if in local nil not or repeat return then true until while "
-		.. "export type typeof continue"):gmatch("%S+") do
-		LUA_KEYWORDS[word] = true
-	end
-
 	function M.highlight(source, language)
 		local text = tostring(source or "")
 		local lang = tostring(language or ""):lower()
@@ -192,21 +187,12 @@ return function(env)
 			out[#out + 1] = escaped
 			index = index + #value
 		end
-		local function longEnd(start)
-			local equals = text:sub(start):match("^%[(=*)%[")
-			if equals == nil then return nil end
-			local closing = "]" .. equals .. "]"
-			local _, finish = text:find(closing, start + #equals + 2, true)
-			return finish or #text
-		end
 		while index <= #text do
-			local rest = text:sub(index)
-			local first, pair = rest:sub(1, 1), rest:sub(1, 2)
-			local comment = (lua and pair == "--") or (js and pair == "//")
-				or (python and first == "#") or (lang == "jsonc" and pair == "//")
+			-- Match in place. Copying the rest of the listing for each token is quadratic.
+			local first, pair = text:sub(index, index), text:sub(index, index + 1)
+			local comment = (js and pair == "//") or (python and first == "#") or (lang == "jsonc" and pair == "//")
 			if comment then
-				local finish = lua and longEnd(index + 2) or nil
-				finish = finish or ((text:find("\n", index, true) or (#text + 1)) - 1)
+				local finish = (text:find("\n", index, true) or (#text + 1)) - 1
 				emit(text:sub(index, finish), "comment")
 			elseif js and pair == "/*" then
 				local _, finish = text:find("*/", index + 2, true)
@@ -225,21 +211,19 @@ return function(env)
 					end
 				end
 				emit(text:sub(index, finish - 1), "string")
-			elseif lua and longEnd(index) then
-				emit(text:sub(index, longEnd(index)), "string")
 			elseif first:match("%d") then
-				local number = rest:match("^0[xX][%da-fA-F]+")
-					or rest:match("^%d+%.?%d*[eE][%+%-]?%d+") or rest:match("^%d+%.?%d*")
+				local number = text:match("^0[xX][%da-fA-F]+", index)
+					or text:match("^%d+%.?%d*[eE][%+%-]?%d+", index) or text:match("^%d+%.?%d*", index)
 				emit(number, "number")
 			elseif first:match("[%a_]") then
-				local word = rest:match("^[%w_]+")
-				local keyword = lua and LUA_KEYWORDS[word] or (not lua and KEYWORDS[word])
+				local word = text:match("^[%w_]+", index)
+				local keyword = KEYWORDS[word]
 				if json then keyword = word == "true" or word == "false" or word == "null" end
 				local tone = keyword and "keyword" or nil
-				if not tone and not json and rest:sub(#word + 1):match("^%s*%(") then tone = "call" end
+				if not tone and not json and text:match("^%s*%(", index + #word) then tone = "call" end
 				emit(word, tone)
 			else
-				emit(rest:match("^%s+") or first)
+				emit(text:match("^%s+", index) or first)
 			end
 		end
 		return table.concat(out)

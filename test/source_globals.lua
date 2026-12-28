@@ -11,7 +11,7 @@ for name in ([[
 	getmetatable getnamecallmethod getnilinstances getscriptbytecode getscripts getthreadidentity hookfunction hookmetamethod
 	http http_request identifyexecutor ipairs isfile isfolder keypress keyrelease listfiles load loadstring makefolder math
 	mouse1click mouse2click mousemoveabs newcclosure next os pairs pcall print queue_on_teleport rawget rawset readfile request
-	require select setclipboard setfenv setfflag setidentity setmetatable setthreadidentity string syn table task time toclipboard
+	require select setclipboard setfenv setfflag setidentity setmetatable setnamecallmethod setthreadidentity string syn table task time toclipboard
 	tonumber tostring type typeof unpack utf8 warn websocket workspace writefile]]):gmatch("%S+") do allowed[name] = true end
 
 local files, problems = 0, {}

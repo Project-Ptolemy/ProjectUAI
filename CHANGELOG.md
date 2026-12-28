@@ -100,6 +100,12 @@ APK and pair again. Later versions update themselves as before.
   used to count toward the size limit.
 - Web pages with uppercase tags, tables or plain blocks keep their line breaks.
 - An attribute can be set to the text "nan" or "inf".
+- Watching outgoing remotes no longer risks changing the game's own calls. While a capture
+  or block rule was on, a `FireServer` could be sent on as a different method.
+- A script saved to a file can be saved again after that file was deleted outside the client.
+- A blank to fill in, such as "Name: ______", keeps its line in replies.
+- Several tool calls in one reply run separately with providers that do not number them.
+- Tool calls a provider sends without an ID keep their own results from step to step.
 - A shallow object export of a large model is no longer marked as partial.
 
 ### Added
@@ -137,6 +143,10 @@ APK and pair again. Later versions update themselves as before.
 - Agent steps, long conversations and an idle window use less processing time. Provider keys,
   tool definitions, permissions and message text are no longer checked again from scratch
   on every step.
+- Dragging a slider updates the setting once per step, not on every pointer move, and long
+  code blocks in JavaScript, Python and JSON colour faster.
+- The Logs and Tools panels no longer redraw while another panel is open, and the home
+  screen opens faster because activity figures are drawn only when you open them.
 - File search, code search and reading on-screen text do less work, and a file search over
   many files needs fewer pages.
 - The Roblox client has a new look. The page is a rounded card on a darker window, with

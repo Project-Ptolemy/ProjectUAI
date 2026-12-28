@@ -458,13 +458,17 @@ return function(env)
 			layoutOrder = 6,
 		})
 		card.Visible = false
-		local cardOpen = false
+		-- Folded away, the figures and the grid's 182 cells are not built, and a turn
+		-- that changes them does no work here. Opening the card draws what is current.
+		local cardOpen, stale = false, true
+		local render
 		P.button(below, {
 			name = "ToggleActivity", text = "Your activity", icon = "chevron", iconDirection = "down",
 			variant = "ghost", size = "sm", layoutOrder = 5,
 			onClick = function(button)
 				local shown = not cardOpen
 				cardOpen = shown
+				if shown and stale then render() end
 				P.fold(card, shown)
 				button.setText(shown and "Hide activity" or "Your activity")
 				local chevron = button.instance:FindFirstChild("IconSlot", true)
@@ -478,7 +482,9 @@ return function(env)
 		}
 		local body = nil
 
-		local function render()
+		render = function()
+			stale = not cardOpen
+			if stale then return end
 			if body then pcall(function() body:Destroy() end) end
 			body = P.column(card, {
 				name = "ActivityBody",

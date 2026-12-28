@@ -77,6 +77,9 @@ check("overlapping markers never cross tags", "**a _b** c_", "**a _b** c_")
 check("a bare address is shown once", "[https://a.test](https://a.test)", "<b>https://a.test</b>")
 check("images keep their label", "![map](https://a.test/m.png)",
 	'<b>map</b> <font color="#CCAABB">https://a.test/m.png</font>')
+check("a blank to fill in keeps its underscores", "Name: ______ and ____ done", "Name: ______ and ____ done")
+check("two short blanks stay blanks", "___ and ___ or __ and __", "___ and ___ or __ and __")
+check("a blank does not disturb emphasis beside it", "______ __bold__ _it_", "______ <b>bold</b> <i>it</i>")
 check("break tags become line breaks", "one<br>two<br/>three", "one\ntwo\nthree")
 
 local function items(source)

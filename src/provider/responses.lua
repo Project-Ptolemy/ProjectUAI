@@ -609,7 +609,7 @@ return function(env)
 		for _, slot in ipairs(order) do
 			if slot.name then
 				calls[#calls + 1] = {
-					id = slot.id or ("call_" .. tostring(#calls + 1)),
+					id = slot.id or util.uid("call"),
 					type = "function",
 					["function"] = { name = slot.name, arguments = table.concat(slot.args) },
 				}

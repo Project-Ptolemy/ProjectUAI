@@ -86,14 +86,14 @@ return function(env)
 		correlation[key] = { object = object, method = method, invocationId = invocationId }
 		return function() correlation[key] = previous end
 	end
-	local function observe(kind, object, method, packed, blocked)
+	local function observe(kind, object, method, packed, blocked, caller)
 		if kind == "finish" then
 			local token, result = object, method
 			if result[1] then local returns = { n = result.n - 1 }; for i = 2, result.n do returns[i - 1] = result[i] end; store.finish(token, token.method == "FireServer" and "forwarded" or "returned", returns)
 			else store.finish(token, "errored", nil, type(result[2]) == "string" and result[2] or "Non-string error") end
 			return
 		end
-		local current = correlation[thread()]
+		local current = correlation[type(caller) == "thread" and caller or thread()]
 		if current and current.object == object and current.method == method then return nil end
 		local origin = "hooked_unknown"
 		if caps.remoteHooks.attribution == "verified" and caps.fn.checkcaller then local ok, own = pcall(caps.fn.checkcaller); if ok then origin = own and "executor" or "game" end end

@@ -350,4 +350,37 @@ case("automatic outgoing capture falls back when the namecall hook fails", funct
 	hooks.stop(); f.healthy(); f.close()
 end)
 
+case("observers cannot change which method a namecall hook forwards", function()
+	for _, restores in ipairs({ true, false }) do
+		local f = F.new(); local caps = f.env.require("runtime/caps"); local hooks = f.env.require("runtime/remote_hooks")
+		-- One name for each thread, as the engine keeps it.
+		local main, names, hook, forwarded = {}, setmetatable({}, { __mode = "k" }), nil, {}
+		local function key() return coroutine.running() or main end
+		local function call(object, method, ...) names[key()] = method; return hook(object, ...) end
+		caps.fn.getnamecallmethod = function() return names[key()] end
+		caps.fn.setnamecallmethod = restores and function(method) names[key()] = method end or nil
+		caps.fn.newcclosure = nil
+		caps.fn.hookmetamethod = function(_, _, closure) hook = closure; return function() forwarded[#forwarded + 1] = names[key()] end end
+		local nativeNew = f.h.Instance.new
+		f.h.sandbox.Instance = { new = function(class, parent)
+			local item = nativeNew(class, parent)
+			item.FireServer = function(self, ...) return call(self, "FireServer", ...) end
+			item.InvokeServer = function(self, ...) return call(self, "InvokeServer", ...) end
+			return item
+		end }
+		local caller, seen
+		local state = assert(hooks.start(function(kind, object, _, _, _, owner)
+			if kind ~= "begin" then return end
+			seen = owner; call(object, "IsDescendantOf", object); return true
+		end, function(object) call(object, "GetFullName"); return false end, "namecall"))
+		local remote = nativeNew("RemoteEvent")
+		local routine = coroutine.create(function() caller = coroutine.running(); call(remote, "FireServer", 1) end)
+		assert(coroutine.resume(routine))
+		check("the remote still receives FireServer" .. (restores and "" or " without a restore function"),
+			state.backend == "namecall" and forwarded[#forwarded] == "FireServer")
+		check("the observer is told which thread called", seen == caller)
+		hooks.stop(); f.healthy(); f.close()
+	end
+end)
+
 suite.finish()
