@@ -4,7 +4,7 @@ local theme = { color = { accentHot = colour, textTertiary = colour }, codeFontE
 local markdown = assert(loadfile("src/ui/markdown.lua"))()({
 	require = function(id)
 		if id == "ui/theme" then return theme end
-		if id == "runtime/util" then return {} end
+		if id == "runtime/util" then return assert(loadfile("src/runtime/util.lua"))()({}) end
 		error("unexpected dependency: " .. tostring(id))
 	end,
 })
@@ -71,4 +71,34 @@ check("long prose preserves inline code and escaped punctuation", long .. " `kep
 	escape(long) .. ' <font color="#CCAABB"><font face="RobotoMono">kept &lt;value&gt;</font></font> *literal* tail')
 assert(escapedCalls <= 8, "ordinary spans must stay bounded around code/escape markers")
 markdown.escape = escape
+check("spaced asterisks are arithmetic", "2 * 3 * 4 and 2 ** 3 ** 4", "2 * 3 * 4 and 2 ** 3 ** 4")
+check("emphasis next to arithmetic still works", "**Total:** 2 * 3 = *six*", "<b>Total:</b> 2 * 3 = <i>six</i>")
+check("overlapping markers never cross tags", "**a _b** c_", "**a _b** c_")
+check("a bare address is shown once", "[https://a.test](https://a.test)", "<b>https://a.test</b>")
+check("images keep their label", "![map](https://a.test/m.png)",
+	'<b>map</b> <font color="#CCAABB">https://a.test/m.png</font>')
+check("break tags become line breaks", "one<br>two<br/>three", "one\ntwo\nthree")
+
+local function items(source)
+	local out = {}
+	for _, block in ipairs(markdown.blocks(source)) do
+		for _, item in ipairs(block.items or {}) do out[#out + 1] = item.depth .. ":" .. (item.marker or "-") .. item.text end
+		if not block.items then out[#out + 1] = block.kind .. ":" .. tostring(block.text) end
+	end
+	return table.concat(out, "|")
+end
+local function blocks(label, source, expected)
+	local actual = items(source)
+	assert(actual == expected, label .. "\nexpected: " .. expected .. "\nactual: " .. actual)
+	checked = checked + 1
+end
+blocks("two-space nesting", "- a\n  - b\n    - c\n- d", "0:-a|1:-b|2:-c|0:-d")
+blocks("four-space nesting is one level", "1. a\n    - b\n    - c\n2. d", "0:1.a|1:-b|1:-c|0:2.d")
+blocks("a dedent returns to its parent", "- a\n    - b\n  - c\n- d", "0:-a|1:-b|1:-c|0:-d")
+blocks("an indented line continues its item", "- **Shop**\n  Sells eggs.\n- Dock", "0:-**Shop**\nSells eggs.|0:-Dock")
+blocks("an unindented line ends the list", "- a\nDone.", "0:-a|text:Done.")
+blocks("closing heading marks are not text", "## Title ##", "heading:Title")
+blocks("a heading keeps a sharp sign", "# About C#", "heading:About C#")
+blocks("a fence in a list sheds the list's indent", "1. Run:\n   ```lua\n   if a then\n     b()\n   end\n   ```",
+	"0:1.Run:|code:if a then\n  b()\nend")
 print("markdown regressions: " .. checked .. " passed")

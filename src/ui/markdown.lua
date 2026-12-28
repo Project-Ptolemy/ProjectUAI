@@ -46,6 +46,16 @@ return function(env)
 		return indexed
 	end
 
+	-- Every tag closes in the reverse order it opened.
+	local function balanced(rich)
+		local open = {}
+		for closing, name in rich:gmatch("<(/?)(%a+)[^>]*>") do
+			if closing == "" then open[#open + 1] = name
+			elseif table.remove(open) ~= name then return false end
+		end
+		return #open == 0
+	end
+
 	-- Inline spans, applied to already-escaped text. Order matters: the two-marker
 	-- forms are consumed before the one-marker forms, or **bold** turns into an
 	-- italic asterisk.
@@ -89,8 +99,17 @@ return function(env)
 		end
 		local out = table.concat(parts)
 
-		out = out:gsub("%*%*%*(.-)%*%*%*", "<b><i>%1</i></b>")
-		out = out:gsub("%*%*(.-)%*%*", "<b>%1</b>")
+		-- A marker with a space inside it is arithmetic or a wildcard, not emphasis:
+		-- "2 * 3 * 4" keeps its asterisks.
+		local function starSpans(marker, opening, closing)
+			local pattern = marker .. "(%S.-)" .. marker
+			out = out:gsub(pattern, function(inner)
+				if inner:find("%s$") or inner:find("^%*") then return nil end
+				return opening .. inner .. closing
+			end)
+		end
+		starSpans("%*%*%*", "<b><i>", "</i></b>")
+		starSpans("%*%*", "<b>", "</b>")
 		-- Word-internal underscores are literal identifier separators. A frontier
 		-- around underscore alone does not distinguish foo_bar_baz from emphasis.
 		local function underscoreSpans(marker, innerPattern, opening, closing)
@@ -109,16 +128,27 @@ return function(env)
 		end
 		underscoreSpans("___", "(.-)", "<b><i>", "</i></b>")
 		underscoreSpans("__", "(.-)", "<b>", "</b>")
-		out = out:gsub("%f[%*]%*([^%*\n]+)%*%f[^%*]", "<i>%1</i>")
+		out = out:gsub("%f[%*]%*([^%*%s][^%*\n]*)%*%f[^%*]", function(inner)
+			if inner:find("%s$") then return nil end
+			return "<i>" .. inner .. "</i>"
+		end)
 		underscoreSpans("_", "([^_\n]+)", "<i>", "</i>")
 		out = out:gsub("~~(.-)~~", "<s>%1</s>")
+		-- Models break lines inside table cells with this tag.
+		out = out:gsub("&lt;[bB][rR]%s*/?&gt;", "\n")
 
 		-- Links render as their label plus the target, because nothing in a Roblox
-		-- text label can be clicked.
-		out = out:gsub("%[([^%]]+)%]%((%S-)%)", function(label, href)
+		-- text label can be clicked. A link labelled with its own address shows it once.
+		out = out:gsub("!?%[([^%]]+)%]%((%S-)%)", function(label, href)
+			if label == href then return "<b>" .. label .. "</b>" end
 			return string.format("<b>%s</b> <font color=\"%s\">%s</font>", label, "#" .. theme.color.textTertiary:ToHex(), href)
 		end)
 
+		-- Markers that overlap, as in "**a _b** c_", would produce crossed tags, and a
+		-- label given crossed tags shows them as text. Readable and plain is better.
+		if not balanced(out) then
+			out = table.concat(parts)
+		end
 		out = out:gsub(sentinel .. "(%d+)" .. sentinel, function(slot)
 			return spans[tonumber(slot)]
 		end)
@@ -312,7 +342,8 @@ return function(env)
 		local lines = util.lines(tostring(source or ""):gsub("\r\n", "\n"):gsub("\r", "\n"))
 
 		local paragraph, bullets, code, quote = {}, nil, nil, nil
-		local codeLang, codeFence = nil, nil
+		local codeLang, codeFence, codeIndent = nil, nil, nil
+		local indents = {}
 
 		local function flushParagraph()
 			if #paragraph == 0 then return end
@@ -339,12 +370,23 @@ return function(env)
 			quote = nil
 		end
 
-		-- Two spaces per level, which is what every generator emits and what the
-		-- renderer indents by.
+		-- Depth is relative: an item is nested when it starts further in than the one
+		-- above it, whether the writer indents by two, three or four spaces. The first
+		-- item of a list has nothing above it, so its own indent decides.
 		local function depthOf(line)
 			local indent = line:match("^([ \t]*)") or ""
-			indent = indent:gsub("\t", "  ")
-			return math.min(math.floor(#indent / 2), 3)
+			local width = #indent:gsub("\t", "    ")
+			if not bullets then
+				indents = {}
+				for level = 1, math.min(math.floor((width + 2) / 4), 3) do indents[level] = width - 1 end
+				indents[#indents + 1] = width
+			else
+				while #indents > 1 and width < indents[#indents] do table.remove(indents) end
+				local top = indents[#indents]
+				if width < top then indents[#indents] = width
+				elseif width > top + 1 then indents[#indents + 1] = width end
+			end
+			return math.min(#indents - 1, 3)
 		end
 
 		local index = 1
@@ -357,13 +399,15 @@ return function(env)
 					blocks[#blocks + 1] = { kind = "code", text = table.concat(code, "\n"), lang = codeLang }
 					code, codeLang, codeFence = nil, nil, nil
 				else
-					code[#code + 1] = line
+					-- A fence inside a list is indented with its item; the code is not.
+					code[#code + 1] = codeIndent > 0 and line:gsub("^" .. (" ?"):rep(codeIndent), "") or line
 				end
 			elseif fence then
 				flushParagraph()
 				flushBullets()
 				flushQuote()
 				code, codeLang, codeFence = {}, tail:match("^%s*(%S+)"), fence
+				codeIndent = math.min(#line:match("^ *"), 12)
 			else
 				local heading, headingText = line:match("^%s*(#+)%s+(.*)$")
 				local quoted = line:match("^%s*>%s?(.*)$")
@@ -381,7 +425,7 @@ return function(env)
 					flushParagraph()
 					flushBullets()
 					flushQuote()
-					blocks[#blocks + 1] = { kind = "heading", text = headingText, level = math.min(#heading, 3) }
+					blocks[#blocks + 1] = { kind = "heading", text = headingText:gsub("%s+#+%s*$", ""), level = math.min(#heading, 3) }
 				elseif line:match("^%s*[%-%*_][%s%-%*_]*$") and #util.trim(line) >= 3 then
 					flushParagraph()
 					flushBullets()
@@ -395,16 +439,21 @@ return function(env)
 				elseif bullet or ordered then
 					flushParagraph()
 					flushQuote()
+					local depth = depthOf(line)
 					bullets = bullets or {}
 					bullets[#bullets + 1] = {
 						text = bullet or ordered,
 						marker = number and (number .. ".") or nil,
-						depth = depthOf(line),
+						depth = depth,
 					}
 				elseif util.trim(line) == "" then
 					flushParagraph()
 					flushBullets()
 					flushQuote()
+				elseif bullets and line:match("^%s") then
+					-- An indented line under an item is the rest of that item.
+					local item = bullets[#bullets]
+					item.text = item.text .. "\n" .. util.trim(line)
 				else
 					flushBullets()
 					flushQuote()
