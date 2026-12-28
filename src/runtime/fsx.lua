@@ -123,12 +123,28 @@ return function(env)
 		return content
 	end
 
+	-- A folder deleted outside the client is still remembered as made, and every
+	-- later write into it would fail. Makes it again; false when it was there.
+	function M.forgotten(full)
+		local dir = full:match("^(.*)/[^/]*$")
+		if not dir or not caps.fn.isfolder then return false end
+		local ok, present = pcall(caps.fn.isfolder, dir)
+		if not ok or present ~= false then return false end
+		for folder in pairs(knownFolders) do
+			if folder == dir or util.startsWith(dir, folder .. "/") or util.startsWith(folder, dir .. "/") then knownFolders[folder] = nil end
+		end
+		return M.ensure(dir)
+	end
+
 	function M.write(path, content, opts)
 		if not M.enabled then return false, caps.reason("fs") end
 		local full, err = M.resolve(path, opts)
 		if not full then return false, err end
 		M.ensure(full:match("^(.*)/[^/]*$") or M.root)
 		local ok, writeErr = pcall(caps.fn.writefile, full, tostring(content))
+		if (not ok or writeErr == false) and M.forgotten(full) then
+			ok, writeErr = pcall(caps.fn.writefile, full, tostring(content))
+		end
 		if not ok or writeErr == false then
 			if writeErr == false then writeErr = "host refused to write " .. full end
 			if opts and opts.sensitive then return false, "host could not write credential storage" end
@@ -190,6 +206,9 @@ return function(env)
 		M.ensure(full:match("^(.*)/[^/]*$") or M.root)
 		if caps.fn.appendfile then
 			local ok, appendErr = pcall(caps.fn.appendfile, full, tostring(content))
+			if (not ok or appendErr == false) and M.forgotten(full) then
+				ok, appendErr = pcall(caps.fn.appendfile, full, tostring(content))
+			end
 			if ok and appendErr ~= false then return true, full end
 			if appendErr == false then appendErr = "host refused to append to " .. full end
 			return false, tostring(appendErr)

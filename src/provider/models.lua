@@ -220,19 +220,29 @@ return function(env)
 
 		local key, token, scope = keyFor(record), {}, scopeFor(record)
 		pending[key] = token
-		local snapshot = registry.shareKeyRotation(record, util.deepCopy(record))
-		local nativeGemini = env.require("provider/chat").styleOf(snapshot) == "gemini"
-		if nativeGemini and (snapshot.query and snapshot.query.alt ~= nil or tostring(snapshot.baseUrl):find("[?&]alt=")) then
-			snapshot.query = util.copy(snapshot.query or {}); snapshot.query.alt = "json"
+		local snapshot, nativeGemini, url, cloudflare, headers, kilo, credential
+		-- Everything below follows the connection, so a recovery that moves it to
+		-- another address has to build all of it again, headers included.
+		local function target()
+			snapshot = registry.shareKeyRotation(record, util.deepCopy(record))
+			nativeGemini = env.require("provider/chat").styleOf(snapshot) == "gemini"
+			if nativeGemini and (snapshot.query and snapshot.query.alt ~= nil or tostring(snapshot.baseUrl):find("[?&]alt=")) then
+				snapshot.query = util.copy(snapshot.query or {}); snapshot.query.alt = "json"
+			end
+			url, cloudflare = cloudflareCatalog.endpoint(registry.endpoint(snapshot, "/models"))
+			-- One discovery uses one key of the pool, also when it is asked twice.
+			credential = credential or registry.nextKey(snapshot) or ""
+			local signed = util.copy(snapshot)
+			signed.apiKey, signed.keyIds, signed.keyPaused, signed.keyMode, signed.selectedKey = credential, nil, nil, nil, nil
+			headers = env.require("provider/chat").headers(signed)
+			kilo = kiloCatalog(url)
+			if kilo then
+				-- Some executor wrappers advertise Brotli without decoding the reply.
+				-- This public catalog supports plain JSON; explicit host headers still win.
+				headers = env.require("net/headers").merge({ Accept = "application/json", ["Accept-Encoding"] = "identity" }, headers)
+			end
 		end
-		local url, cloudflare = cloudflareCatalog.endpoint(registry.endpoint(snapshot, "/models"))
-		local headers = env.require("provider/chat").headers(snapshot)
-		local kilo = kiloCatalog(url)
-		if kilo then
-			-- Some executor wrappers advertise Brotli without decoding the reply.
-			-- This public catalog supports plain JSON; explicit host headers still win.
-			headers = env.require("net/headers").merge({ Accept = "application/json", ["Accept-Encoding"] = "identity" }, headers)
-		end
+		target()
 		local deadline = env.require("net/deadline").at(opts.timeout, opts.deadlineMs)
 		local recovery = proxy.new(record, { aborted = opts.aborted, onRetry = opts.onRetry, deadlineMs = deadline })
 		local function fetch()
@@ -263,8 +273,7 @@ return function(env)
 		end
 		if not cli and pending[key] == token and same(scope, scopeFor(record)) and recovery.recover(res, err) then
 			scope = scopeFor(record)
-			snapshot = util.deepCopy(record)
-			url = registry.endpoint(snapshot, "/models")
+			target()
 			if pending[key] == token then res, err = fetch() end
 		end
 		if res and not cli then decoded, decodeError = util.decode(res.body) end

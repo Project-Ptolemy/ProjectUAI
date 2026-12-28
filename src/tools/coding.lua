@@ -24,7 +24,7 @@ return function(env)
 		for i = at, math.min(#docs, at + 11) do items[#items + 1] = metadata(docs[i], "document") end
 		return N.result({ items = items, activeId = store.activeId(), openIds = store.openIds(), nextOffset = at + #items <= #docs and at + #items or nil }, #items .. " documents")
 	end)
-	N.add(tools, "code_read", "read", "Read the latest live source or a retained version/proposal. Returns the revision for edits and Run; source pages are at most 6,000 bytes.",
+	N.add(tools, "code_read", "read", "Read the latest live source or a retained version/proposal. Returns the revision for edits and Run; source pages are at most 3,500 bytes.",
 		{ tab = str, document_id = str, source_id = str, version_id = str, proposal_id = str, start = { type = "integer", minimum = 1 }, count = { type = "integer", minimum = 1 }, offset = num, limit = num }, {}, function(args)
 		if args.source_id and (ref(args) or args.version_id or args.proposal_id or args.start or args.count) then return N.fail("Use source_id with byte offset/limit, or select a document/version/proposal") end
 		if args.version_id and args.proposal_id then return N.fail("Choose version_id or proposal_id, not both") end

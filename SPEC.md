@@ -1025,6 +1025,13 @@ error, not a crash. Returning `{ ok = false, text = "..." }` reports a semantic
 failure without raising. Dispatch rechecks disabled groups and the session's tool
 filters before execution, including after a pending approval resolves.
 
+`registry.timeoutFor(tool, args, ctx)` resolves a tool's own limit. A tool that runs
+another tool, as `tool_search action=call` does, declares that limit plus the approval
+wait. `helpers.writeProperties` compares its readback with `helpers.sameValue`, which
+allows for 32-bit numbers and 8-bit colours; a value the engine clamped still fails.
+An edit marked `momentary` (such as `Humanoid.Jump`) may read back as cleared.
+Position-only writes go through `legacy_values.moved` and keep the current rotation.
+
 The default `agent.toolProfile` is `focused`. It exposes at most nine families
 (`uai_files`, `uai_code`, `uai_instances`, `uai_game`, `uai_inspect`, `uai_connect`,
 `uai_automate`, `uai_context`, `uai_other`) plus seven eligible direct tools:
@@ -1055,7 +1062,9 @@ continuation. Oversized or expired details are reported as unavailable.
 not issue another request. `json_api.keys` selects exact keys, including dots and
 numeric-looking strings, and preserves `false`. `web_read` accepts a URL or an
 immutable `page_id`, retains four readable-text snapshots/4 MiB for five minutes,
-and rejects responses over 2 MiB or sanitized text over its snapshot limit.
+and rejects responses over 2 MiB or sanitized text over its snapshot limit. Only
+HTML loses its tags: other `text/*` replies are returned as sent, and `<pre>` blocks
+keep their whitespace. A `web_search` snippet belongs to the link that precedes it.
 
 Metadata tools share a 32-entry product cache for 60 seconds and accept explicit
 `refresh=true`. Counts and uptime remain live. Failed or empty API documents are

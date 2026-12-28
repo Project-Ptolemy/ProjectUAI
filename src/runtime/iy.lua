@@ -32,6 +32,7 @@ return function(env)
 	-- source is around a megabyte, and parsing it on a slow client is seconds
 	-- rather than the tens the HTTP transport alone might suggest.
 	local LOAD_TIMEOUT = 45
+	local RETRY_MS = 60000
 
 	local M = {
 		-- "off" | "hidden" | "visible" -- what the user asked for in Settings.
@@ -254,6 +255,7 @@ return function(env)
 		-- on the next look.
 		local captured = setfenv and pcall(setfenv, fn, sandbox)
 
+		M.started = true
 		local ok, runErr = pcall(fn)
 		if not ok then return nil, "the source raised: " .. tostring(runErr) end
 
@@ -306,7 +308,9 @@ return function(env)
 			end
 			return true, nil
 		end
-		if M.loadTried then
+		-- A failed download is worth another try once the network is back. A script
+		-- that already ran is not: a second copy would run beside the first.
+		if M.loadTried and (M.started or clock.since(M.failedAt or 0) < RETRY_MS) then
 			return false, M.loadError or "an earlier load attempt failed"
 		end
 		M.loadTried = true
@@ -315,7 +319,7 @@ return function(env)
 		M.loading = false
 		if not ran then err, ok = ok, false end
 		if not ok then
-			M.loadError = err
+			M.loadError, M.failedAt = err, clock.ms()
 			log.warn("iy", "internal load failed", err)
 			return false, err
 		end

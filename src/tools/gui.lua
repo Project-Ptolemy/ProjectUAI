@@ -207,7 +207,7 @@ return function(env)
 					signal = {
 						type = "string",
 						enum = { "Activated", "MouseButton1Click", "MouseButton1Down" },
-						description = "Which signal to fire. Default Activated, which most modern interfaces use.",
+						description = "Which signal to fire. Default Activated, or MouseButton1Click then MouseButton1Down when the button has no Activated handler.",
 					},
 				},
 				required = { "path" },
@@ -220,16 +220,21 @@ return function(env)
 					return H.fail(button.ClassName .. " is not a button")
 				end
 
-				local signalName = args.signal or "Activated"
-				local okSignal, signal = pcall(function() return button[signalName] end)
-				if not okSignal or not signal then return H.fail("no signal named " .. signalName) end
-
-				local okConn, connections = pcall(caps.fn.getconnections, signal)
-				if not okConn or type(connections) ~= "table" then
-					return H.fail("could not read the connections on that signal")
+				-- Older interfaces listen on MouseButton1Click only. Without an explicit
+				-- choice, the first signal that has a handler is the one a click reaches.
+				local signalName, connections
+				for _, name in ipairs(args.signal and { args.signal } or { "Activated", "MouseButton1Click", "MouseButton1Down" }) do
+					local okSignal, signal = pcall(function() return button[name] end)
+					if not okSignal or not signal then return H.fail("no signal named " .. name) end
+					local okConn, found = pcall(caps.fn.getconnections, signal)
+					if not okConn or type(found) ~= "table" then
+						return H.fail("could not read the connections on that signal")
+					end
+					signalName, connections = name, found
+					if #found > 0 then break end
 				end
 				if #connections == 0 then
-					return H.fail(string.format("%s has no %s handlers; nothing was fired", H.pathOf(button), signalName))
+					return H.fail(string.format("%s has no %s handlers; nothing was fired", H.pathOf(button), args.signal or "click"))
 				end
 				if #connections > 256 then return H.fail("more than 256 handlers; select a more specific button or signal") end
 

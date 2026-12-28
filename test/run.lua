@@ -7355,12 +7355,12 @@ scenario("skills install from github resolves, fetches and saves", function()
 	local harness, handle = bootWith({ provider = false, handler = handler })
 	local skills = handle.env.require("runtime/skills")
 
-	-- owner/repo form: resolves to raw.githubusercontent, main, SKILL.md.
+	-- owner/repo form: resolves to raw.githubusercontent, the default branch, SKILL.md.
 	local ok, name = skills.fromGitHub("DietrichGebert/ponytail", nil)
 	truthy("the install succeeds", ok, name)
 	check("the skill is named", name, "Ponytail")
 	check("one fetch was made", #fetched, 1)
-	contains("at the raw host", fetched[1], "raw.githubusercontent.com/DietrichGebert/ponytail/main/SKILL.md")
+	contains("at the raw host", fetched[1], "raw.githubusercontent.com/DietrichGebert/ponytail/HEAD/SKILL.md")
 
 	local list = skills.list()
 	check("the installed skill is listed", #list, 1)

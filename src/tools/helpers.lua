@@ -16,7 +16,7 @@ return function(env)
 	H.resolve, H.pathOf, H.ROOT_NAMES = paths.resolve, paths.pathOf, paths.ROOT_NAMES
 
 	local legacy = env.require("runtime/legacy_values")
-	H.show, H.coerce = legacy.show, legacy.coerce
+	H.show, H.coerce, H.moved = legacy.show, legacy.coerce, legacy.moved
 
 	-- Formatting -------------------------------------------------------------
 
@@ -147,6 +147,36 @@ return function(env)
 		return string.format("%s on %s%s", what, where, detail and (" -> " .. detail) or "")
 	end
 
+	local PARTS = { Vector2 = { "X", "Y" }, Vector3 = { "X", "Y", "Z" }, Color3 = { "R", "G", "B" },
+		UDim = { "Scale", "Offset" }, NumberRange = { "Min", "Max" } }
+	-- The engine keeps most numbers in 32 bits and may keep a colour in 8, so 16.7
+	-- reads back as 16.700000762939. That is the value that was asked for.
+	local function near(a, b, slack)
+		if a == b then return true end
+		if type(a) ~= "number" or type(b) ~= "number" then return false end
+		return math.abs(a - b) <= (slack or 1e-6 * math.max(1, math.abs(a), math.abs(b)))
+	end
+	function H.sameValue(wanted, observed)
+		if wanted == observed then return true end
+		local kind = typeof(wanted)
+		if kind ~= typeof(observed) then return false end
+		if kind == "number" then return near(wanted, observed) end
+		local ok, same = pcall(function()
+			if PARTS[kind] then
+				for _, key in ipairs(PARTS[kind]) do
+					if not near(wanted[key], observed[key], kind == "Color3" and 0.51 / 255 or nil) then return false end
+				end
+				return true
+			elseif kind == "CFrame" then
+				local a, b = { wanted:GetComponents() }, { observed:GetComponents() }
+				for index = 1, 12 do if not near(a[index], b[index], index > 3 and 1e-4 or nil) then return false end end
+				return true
+			end
+			return false
+		end)
+		return ok and same == true
+	end
+
 	-- Small property batches preflight every read, then report each observed write.
 	-- Engine effects are not atomic and are never described as rolled back.
 	function H.writeProperties(target, edits, label, ctx)
@@ -171,7 +201,9 @@ return function(env)
 				if readable then
 					value = observed
 					if value ~= edit.before then changed = changed + 1 end
-					if ok and value ~= edit.value then ok, problem = false, "engine readback differs from requested value: " .. H.show(value) end
+					-- A momentary flag such as Humanoid.Jump is consumed by the engine and
+					-- may already read back as cleared.
+					if ok and not edit.momentary and not H.sameValue(edit.value, value) then ok, problem = false, "engine readback differs from requested value: " .. H.show(value) end
 				else uncertain = uncertain + 1; ok, problem = false, "readback unavailable after write; effects are uncertain" end
 			end
 			if ok then

@@ -28,7 +28,13 @@ return function(env)
 	-- paints, what the Logs panel keeps and what the bridge uploads, and a raw 0xA0 in
 	-- a TextLabel is a visible replacement glyph rather than an error anyone can trace.
 	local function toText(html)
-		local text = tostring(html)
+		-- A code sample keeps its line breaks and indentation.
+		local samples = {}
+		local text = tostring(html):gsub("%z", "")
+			:gsub("<[pP][rR][eE]%f[%A][^>]*>(.-)</[pP][rR][eE]%s*>", function(code)
+				samples[#samples + 1] = util.htmlEntities((code:gsub("<br%s*/?>", "\n"):gsub("<[^>]+>", "")))
+				return "\n\0" .. #samples .. "\0\n"
+			end)
 			:gsub("<!%-%-.-%-%->", " ")
 			:gsub("<[sS][cC][rR][iI][pP][tT][^>]*>.-</[sS][cC][rR][iI][pP][tT]%s*>", " ")
 			:gsub("<[sS][tT][yY][lL][eE][^>]*>.-</[sS][tT][yY][lL][eE]%s*>", " ")
@@ -41,6 +47,7 @@ return function(env)
 			:gsub("<[^>]+>", " ")
 		text = util.htmlEntities(text)
 		text = text:gsub("[ \t]+", " "):gsub(" ?\n ?", "\n"):gsub("\n\n\n+", "\n\n")
+		text = text:gsub("%z(%d+)%z", function(index) return samples[tonumber(index)] or "" end)
 		return (util.sanitise(util.trim(text)))
 	end
 
@@ -82,25 +89,25 @@ return function(env)
 
 				local limit = H.limit(args.limit, 5, 10)
 				local records = {}
+				-- A snippet belongs to the link above it. Counted on their own, every
+				-- result after a skipped advert got its neighbour's text.
+				local current
 				for attributes, title in res.body:gmatch('<a%s+([^>]*)>(.-)</a>') do
-					if #records >= limit then break end
 					local href = attributes:match('href="([^"]*)"') or attributes:match("href='([^']*)'")
 					local class = attributes:match('class="([^"]*)"') or attributes:match("class='([^']*)'") or ""
-					if href and (" " .. class .. " "):find(" result__a ", 1, true) then
+					class = " " .. class .. " "
+					if class:find(" result__snippet ", 1, true) then
+						if current and not current.snippet then current.snippet = util.ellipsis(toText(title), 260) end
+					elseif href and class:find(" result__a ", 1, true) then
+						if #records >= limit then break end
+						current, href = nil, util.htmlEntities(href)
 						-- Results are wrapped in a redirect; the real URL is the uddg param.
 						local link = href:match("[?&]uddg=([^&]+)")
 						link = link and util.urlDecode(link) or href
 						if link:match("^https?://") and not link:find("^https://duckduckgo%.com") then
-							records[#records + 1] = { title = util.ellipsis(toText(title), 240), url = util.htmlEntities(link) }
+							current = { title = util.ellipsis(toText(title), 240), url = link }
+							records[#records + 1] = current
 						end
-					end
-				end
-
-				local index = 1
-				for snippet in res.body:gmatch('<a[^>]+class="result__snippet"[^>]*>(.-)</a>') do
-					if records[index] then
-						records[index].snippet = util.ellipsis(toText(snippet), 260)
-						index = index + 1
 					end
 				end
 
@@ -160,7 +167,12 @@ return function(env)
 					-- JSON text does not pass through an HTML stripper.
 					local trimmed = util.trim(body)
 					local looksJson = trimmed:sub(1, 1) == "{" or trimmed:sub(1, 1) == "["
-					local text = looksJson and util.sanitise(trimmed) or toText(body)
+					-- Source code and Markdown are full of "<", and stripping tags from them
+					-- deletes whatever stands between one and the next ">".
+					local kind = tostring(env.require("net/headers").get(res.headers or {}, "content-type") or ""):lower()
+					local plain = kind:find("^text/") and not kind:find("html", 1, true) and not kind:find("xml", 1, true)
+						or not kind:find("html", 1, true) and not body:find("<[!/]?%a")
+					local text = (looksJson or plain) and util.sanitise(trimmed) or toText(body)
 					if text == "" then return "The page returned no readable text." end
 					if #text > 4 * 1024 * 1024 then return H.fail("Readable text exceeds the 4 MiB snapshot limit") end
 

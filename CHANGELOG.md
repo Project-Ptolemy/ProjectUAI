@@ -42,6 +42,27 @@ APK and pair again. Later versions update themselves as before.
 - Setting Gravity's part mode to **normal** clears the override.
 - A tool call refused for repeating itself now appears in the conversation.
 - Output limits written like "1,048,576" in a provider's error are read correctly.
+- Setting a number or colour in the game is no longer reported as failed because Roblox
+  rounded it. A walk speed of 16.7 reads back as 16.700001, which is the value asked for.
+- Teleporting, moving the camera or setting a position keeps the way it was facing.
+- A long walk continues to its target. Roblox drops the order after 8 seconds, so it is
+  given again. Stopping the reply stops the character.
+- Large numbers are shown in full, such as 12345.678 instead of 1.235e+04.
+- An unknown BrickColor name is refused instead of turning the part grey.
+- A property that is infinite, such as a mover's force, can be edited in the Explorer.
+- A tool called through tool search gets its own time limit, plus the time you need to
+  approve it. It used to be cut off after 25 seconds.
+- Web search no longer shows a result with its neighbour's description. Pages with source
+  code keep all their text, line breaks and indentation.
+- Skills install from a repository or folder page, from any default branch and from names
+  with underscores. Quoted and multi-line descriptions are read correctly.
+- The Infinite Yield store installs the exact plugin you name, and says so when a removed
+  plugin's file could not be deleted. A failed download is tried again after a minute.
+- Pressing a button works for older interfaces that only listen for a plain click.
+- The evidence list shows every recorded result, and cannot read another conversation's.
+- Saving works again after a folder was deleted outside the client.
+- Fetching models after an automatic proxy switch uses the new address's settings.
+- Remote captures cost less, and checking a large settings import is much faster.
 - 999,960 shows as "1M" instead of "1000K", and one minute as "1m 0s".
 
 ### Added

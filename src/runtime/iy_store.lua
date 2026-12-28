@@ -105,7 +105,7 @@ return function(env)
 				local score = 0
 				if needle == "" then
 					matched = true
-				elseif tostring(entry.id or "") == needle then
+				elseif tostring(entry.id or ""):lower() == needle then
 					matched, score = true, 4
 				elseif name:lower():find(needle, 1, true) then
 					matched, score = true, 3
@@ -151,15 +151,23 @@ return function(env)
 		local ready, reason = iy.ensure()
 		if not ready then return false, reason end
 
-		local results, err = M.search(wanted, 5)
+		local results, err = M.search(wanted)
 		if not results then return false, err end
 		if #results == 0 then
 			return false, "nothing on the store matches '" .. wanted .. "'"
 		end
-		local entry = results[1]
-		if #results > 1 and not (entry.name:lower() == wanted:lower()
-			or entry.id == wanted
-			or (entry.file and entry.file.name:lower() == wanted:lower() .. ".iy")) then
+		-- An exact name wins wherever it sorts, with or without its extension.
+		local needle, entry = wanted:lower(), nil
+		local file = needle:gsub("%.iy$", "") .. ".iy"
+		for _, exact in ipairs({
+			function(item) return item.id:lower() == needle end,
+			function(item) return item.name:lower() == needle end,
+			function(item) return item.file ~= nil and item.file.name:lower() == file end,
+		}) do
+			for _, item in ipairs(results) do if not entry and exact(item) then entry = item end end
+		end
+		if not entry and #results == 1 then entry = results[1] end
+		if not entry then
 			local names = {}
 			for index = 1, math.min(#results, 5) do
 				names[#names + 1] = results[index].name
@@ -244,8 +252,16 @@ return function(env)
 		local ok = pcall(remover, wanted)
 		if not ok then return false, "IY could not remove " .. wanted end
 
+		local deleted = false
 		if caps.fn.delfile then
-			pcall(caps.fn.delfile, wanted)
+			local called, answer = pcall(caps.fn.delfile, wanted)
+			deleted = called and answer ~= false
+		end
+		if not deleted then
+			local checked, present = pcall(function() return caps.fn.isfile(wanted) end)
+			if not checked or present then
+				return false, "IY unregistered " .. wanted .. ", but its file could not be deleted from the workspace"
+			end
 		end
 		return true, wanted
 	end

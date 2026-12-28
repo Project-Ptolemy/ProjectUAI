@@ -116,7 +116,7 @@ return function(env)
 			mouse = safely(function() return env.uis.MouseEnabled end, nil),
 			keyboard = safely(function() return env.uis.KeyboardEnabled end, nil),
 			console = caps and caps.console or gui, studio = caps and caps.studio or nil,
-			layout = config.get("ui.layout"), theme = config.get("ui.theme"), textScale = config.get("ui.textScale") }
+			layout = config.get("ui.layout"), theme = config.get("ui.theme"), textScale = config.get("ui.fontScale") }
 	end
 
 	function M.build()

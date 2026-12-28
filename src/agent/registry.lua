@@ -341,6 +341,22 @@ return function(env)
 		return message .. " No tools are available in this conversation."
 	end
 
+	-- A tool may state its own timeout, as a number or as a function of its arguments --
+	-- dispatch_agent computes one from the subagent budget, which is a setting and
+	-- so cannot be a constant on the definition.
+	function M.timeoutFor(tool, args, ctx)
+		local timeout = tool.timeout
+		if type(timeout) == "function" then
+			local ok, value = pcall(timeout, args, ctx)
+			timeout = ok and tonumber(value) or nil
+		end
+		local function valid(value)
+			value = tonumber(value)
+			return value and value > 0 and value < math.huge and value or nil
+		end
+		return valid(timeout) or valid(config.get("agent.toolTimeout", 25)) or 25
+	end
+
 	-- One call. Always returns a result table; never raises.
 	local function dispatch(call, ctx)
 		local fn = call["function"] or {}
@@ -499,19 +515,7 @@ return function(env)
 			return result
 		end
 
-		-- A tool may state its own timeout, as a number or as a function of nothing --
-		-- dispatch_agent computes one from the subagent budget, which is a setting and
-		-- so cannot be a constant on the definition.
-		local timeout = tool.timeout
-		if type(timeout) == "function" then
-			local okTimeout, value = pcall(timeout, coerced, ctx)
-			timeout = okTimeout and tonumber(value) or nil
-		end
-		local function validTimeout(value)
-			value = tonumber(value)
-			return value and value > 0 and value < math.huge and value or nil
-		end
-		timeout = validTimeout(timeout) or validTimeout(config.get("agent.toolTimeout", 25)) or 25
+		local timeout = M.timeoutFor(tool, coerced, ctx)
 		if blocked() then return result end
 
 		-- The call's id travels with the context so a tool that emits events of its own

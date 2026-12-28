@@ -265,22 +265,25 @@ return function(env)
 			0x80 + (code % 0x40))
 	end
 
+	local ENTITIES = { nbsp = " ", lt = "<", gt = ">", quot = '"', apos = "'", ndash = 0x2013, mdash = 0x2014,
+		lsquo = 0x2018, rsquo = 0x2019, ldquo = 0x201C, rdquo = 0x201D, bull = 0x2022, hellip = 0x2026,
+		middot = 0xB7, copy = 0xA9, reg = 0xAE, trade = 0x2122, times = 0xD7, deg = 0xB0, laquo = 0xAB, raquo = 0xBB,
+		rarr = 0x2192, larr = 0x2190 }
 	function M.htmlEntities(text)
 		return (tostring(text)
-			:gsub("&nbsp;", " ")
-			:gsub("&amp;", "&")
-			:gsub("&lt;", "<")
-			:gsub("&gt;", ">")
-			:gsub("&quot;", '"')
-			:gsub("&#x27;", "'")
-			:gsub("&#39;", "'")
+			:gsub("&(%a+);", function(name)
+				local value = ENTITIES[name]
+				return type(value) == "number" and M.utf8Char(value) or value
+			end)
 			-- Both numeric forms, encoded properly. This was `string.char(code)` under a
 			-- `code < 256` guard, which is exactly backwards: 128..255 became a single
 			-- raw byte -- never valid UTF-8 on its own, and `&#160;` alone was enough to
 			-- take down every subsequent request in the conversation -- while anything
 			-- above 255, such as a curly apostrophe, was silently deleted.
 			:gsub("&#x(%x+);", function(hex) return M.utf8Char(tonumber(hex, 16)) end)
-			:gsub("&#(%d+);", function(digits) return M.utf8Char(tonumber(digits)) end))
+			:gsub("&#(%d+);", function(digits) return M.utf8Char(tonumber(digits)) end)
+			-- Last, or a page explaining "&amp;lt;" would lose what it is explaining.
+			:gsub("&amp;", "&"))
 	end
 
 	-- Tables ----------------------------------------------------------------

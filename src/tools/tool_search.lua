@@ -41,6 +41,15 @@ return function(env)
 				},
 				required = { "action" },
 			},
+			-- A call takes as long as the tool it runs, plus the wait for the user when
+			-- that tool needs approval. The default limit cut long tools off half way.
+			timeout = function(args, ctx)
+				local target = args.action == "call" and registry.get(tostring(args.name or "")) or nil
+				if not target or target.name == "tool_search" then return nil end
+				local permissions = env.require("agent/permissions")
+				local inner = registry.timeoutFor(target, type(args.arguments) == "table" and args.arguments or {}, ctx)
+				return inner + 5 + (permissions.check(target) == "ask" and permissions.ASK_TIMEOUT or 0)
+			end,
 			run = function(args, ctx)
 				local byName, order = scope(ctx)
 				if args.action == "list" then
@@ -80,7 +89,7 @@ return function(env)
 					if name == "tool_search" then return H.fail("tool_search cannot call itself") end
 					if not byName[name] then return H.fail("No tool named '" .. name .. "' is available in this conversation.") end
 					if args.arguments ~= nil and type(args.arguments) ~= "table" then return H.fail("arguments must be an object") end
-					local result = registry.dispatch({ id = "tool_search_call", name = name, arguments = util.encode(args.arguments or util.emptyObject()) }, ctx)
+					local result = registry.dispatch({ id = ctx and ctx.callId or "tool_search_call", name = name, arguments = util.encode(args.arguments or util.emptyObject()) }, ctx)
 					return { ok = result.ok, text = result.text, data = result.data }
 				end
 				return H.fail("unknown action")

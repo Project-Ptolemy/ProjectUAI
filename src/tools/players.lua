@@ -157,7 +157,7 @@ return function(env)
 
 				local offset = util.clamp(tonumber(args.offset) or 4, 0, 60)
 				local destination = target.Position + Vector3.new(offset, 0, 0)
-				return H.writeProperties(mine, { { property = "CFrame", value = CFrame.new(destination) } }, "Move next to " .. player.Name, ctx)
+				return H.writeProperties(mine, { { property = "CFrame", value = H.moved(mine.CFrame, destination) } }, "Move next to " .. player.Name, ctx)
 			end,
 		},
 	}

@@ -19,6 +19,15 @@ return function(env)
 		if value == 0 and 1 / value < 0 then return { kind = "number", special = "-zero" } end
 		return { kind = "number", value = value }
 	end
+	-- A vector may hold infinity (BodyVelocity.MaxForce usually does), which JSON
+	-- cannot carry. Such a component travels by name, like a lone number does.
+	local SPECIAL = { infinity = math.huge, ["-infinity"] = -math.huge, nan = 0 / 0 }
+	local function components(list)
+		for index, value in ipairs(list) do
+			if not finite(value) then list[index] = number(value).special end
+		end
+		return list
+	end
 	local componentNames = {
 		Vector2 = { "X", "Y" }, Vector3 = { "X", "Y", "Z" }, Color3 = { "R", "G", "B" },
 		UDim = { "Scale", "Offset" }, NumberRange = { "Min", "Max" },
@@ -67,9 +76,9 @@ return function(env)
 				end
 				return { kind = "table", node = index }
 			elseif componentNames[kind] then
-				local components = {}; for _, key in ipairs(componentNames[kind]) do components[#components + 1] = value[key] end
-				return { kind = kind, components = components }
-			elseif kind == "CFrame" then return { kind = kind, components = { value:GetComponents() } }
+				local list = {}; for _, key in ipairs(componentNames[kind]) do list[#list + 1] = value[key] end
+				return { kind = kind, components = components(list) }
+			elseif kind == "CFrame" then return { kind = kind, components = components({ value:GetComponents() }) }
 			elseif kind == "UDim2" then return { kind = kind, components = { value.X.Scale, value.X.Offset, value.Y.Scale, value.Y.Offset } }
 			elseif kind == "Rect" then return { kind = kind, components = { value.Min.X, value.Min.Y, value.Max.X, value.Max.Y } }
 			elseif kind == "BrickColor" then return { kind = kind, value = value.Number }
@@ -140,8 +149,14 @@ return function(env)
 				elseif constructors[kind] then
 					local c = node.components
 					if type(c) ~= "table" or #c ~= sizes[kind] then error("Invalid " .. kind .. " components", 0) end
-					for _, value in ipairs(c) do if not finite(value) then error("Components must be finite", 0) end end
-					if kind == "Color3" then for _, value in ipairs(c) do if value < 0 or value > 1 then error("Color components must be 0–1", 0) end end end
+					local plain = {}
+					for index, value in ipairs(c) do
+						if options.allowSpecial and SPECIAL[value] then value = SPECIAL[value] end
+						if type(value) ~= "number" or not options.allowSpecial and not finite(value) then error("Components must be finite", 0) end
+						plain[index] = value
+					end
+					c = plain
+					if kind == "Color3" and not options.allowSpecial then for _, value in ipairs(c) do if value < 0 or value > 1 then error("Color components must be 0–1", 0) end end end
 					if kind == "NumberRange" and c[1] > c[2] then error("NumberRange minimum exceeds maximum", 0) end
 					return constructors[kind](c)
 				elseif kind == "BrickColor" then if not finite(node.value) then error("Invalid BrickColor", 0) end; return BrickColor.new(node.value)
@@ -190,7 +205,7 @@ return function(env)
 		end
 		local ok, value = pcall(work); if not ok then return nil, tostring(value) end; return value
 	end
-	function M.decodeNode(node) local result, why = M.decode({ count = 1, slots = { node }, nodes = {} }); if not result then return false, why end; return true, result[1] end
+	function M.decodeNode(node, options) local result, why = M.decode({ count = 1, slots = { node }, nodes = {} }, options); if not result then return false, why end; return true, result[1] end
 	function M.equal(a, b)
 		if typeof(a) ~= typeof(b) then return false end
 		if type(a) == "number" and a ~= a and b ~= b then return true end
@@ -297,7 +312,7 @@ return function(env)
 			if node.kind == "EnumItem" and (not text(node.enum, 100) or not text(node.name, 100)) then return false end
 			if sizes[node.kind] then
 				if not array(node.components, 12) or #node.components ~= sizes[node.kind] then return false end
-				for _, component in ipairs(node.components) do if not finite(component) then return false end end
+				for _, component in ipairs(node.components) do if not finite(component) and not SPECIAL[component] then return false end end
 			end
 			if node.kind == "table" and (not finite(node.node) or node.node ~= math.floor(node.node) or not (graph.nodes or {})[node.node]) then return false end
 			if node.kind == "string" or node.kind == "buffer" then

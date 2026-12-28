@@ -121,11 +121,12 @@ return function(env)
 	function M.link(parentId, childId, link)
 		local parent, child = index[parentId], index[childId]
 		if not parent or not child then return false end
+		local before = parent.bytes + child.bytes
 		parent.childId, parent.link = childId, link
 		parent.revision = parent.revision + 1
 		child.parentId, child.link = parentId, link
 		child.revision = child.revision + 1
-		measure(parent)
+		bytes = bytes + measure(parent) + measure(child) - before
 		notify("link", childId)
 		return true
 	end

@@ -95,7 +95,7 @@ return function(env)
 					end
 				end
 				if args.sit ~= nil then edits[#edits + 1] = { property = "Sit", value = args.sit == true } end
-				if args.jump == true then edits[#edits + 1] = { property = "Jump", value = true } end
+				if args.jump == true then edits[#edits + 1] = { property = "Jump", value = true, momentary = true } end
 				return H.writeProperties(humanoid, edits, "Character", ctx)
 			end,
 		},
@@ -124,13 +124,22 @@ return function(env)
 
 				local limit = util.clamp(tonumber(args.timeout) or 8, 1, 20)
 				local start = clock.ms()
-				local waited, reason = 0, "timeout"
+				local waited, reason, asked = 0, "timeout", 0
 				while waited < limit do
-					if ctx and ctx.aborted and ctx.aborted() then reason = "cancelled"; break end
+					if ctx and ctx.aborted and ctx.aborted() then
+						reason = "cancelled"
+						pcall(function() humanoid:MoveTo(root.Position) end)
+						break
+					end
 					if env.plr.Character ~= character or not root.Parent or not humanoid.Parent then reason = "character changed"; break end
 					local current = root.Position
 					if (current - target).Magnitude < 4 then
 						return string.format("Arrived at %s after %.1fs", H.show(current), waited)
+					end
+					-- The engine drops a MoveTo after eight seconds, so a longer walk asks again.
+					if waited - asked >= 6 then
+						asked = waited
+						pcall(function() humanoid:MoveTo(target) end)
 					end
 					clock.wait(math.min(0.1, limit - waited))
 					waited = clock.since(start) / 1000
@@ -158,7 +167,7 @@ return function(env)
 				if not root then return H.fail("your character is not loaded") end
 				local target = H.coerce(args.position, Vector3.new(0, 0, 0))
 				if not target then return H.fail("position must be three numbers") end
-				return H.writeProperties(root, { { property = "CFrame", value = CFrame.new(target) } }, "Character teleport", ctx)
+				return H.writeProperties(root, { { property = "CFrame", value = H.moved(root.CFrame, target) } }, "Character teleport", ctx)
 			end,
 		},
 	}

@@ -13,6 +13,7 @@ return function(env)
 	local ASK_TIMEOUT = 180
 
 	local M = {
+		ASK_TIMEOUT = ASK_TIMEOUT,
 		pending = {},
 		changed = signal.new("permissions"),
 	}
