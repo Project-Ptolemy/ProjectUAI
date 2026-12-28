@@ -883,7 +883,12 @@ A reply that ends with reasoning alone settles as a failed turn and retains the
 reasoning in the transcript. An explicit output limit preserves any partial answer
 and reports the limit separately. A Responses `max_output_tokens` interruption
 keeps available prose and reasoning, and excludes unfinished calls and opaque
-replay state. Other provider errors and missing completion markers remain failures.
+replay state. Other provider errors remain failures.
+
+A stream that ends without its completion marker is discarded whole: no text is kept
+and no tool call runs. The agent loop then asks again, at most twice per step, with a
+live note requesting a shorter reply. It does not switch providers. Protocol mismatches,
+stream errors, deadlines and lost responses are never asked again automatically.
 
 An OpenAI-compatible Chat HTTP 400 stating that function tools conflict with the
 default `reasoning_effort` in Chat Completions is a protocol-lane refusal, never a

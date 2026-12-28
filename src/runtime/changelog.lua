@@ -20,7 +20,7 @@ return function(env)
 	local ENTRIES = {
 		{
 			version = "4.3.5",
-			revision = "2026-12-28-cache-share",
+			revision = "2026-12-28-cut-off-replies",
 			date = "December 27, 2026",
 			title = "One version, one design",
 			highlights = "Gives the Roblox client a new look, fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, lets you edit, retry and branch any message, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
@@ -40,6 +40,9 @@ return function(env)
 				{ category = "fixed", label = "Gemini", items = {
 					"Gemini 3 and 4 models work again. They now always get the thinking level they require, and tool calls made by another model or in an older chat no longer end the conversation with an error.",
 					"The Gemini model list shows only models that can chat.",
+				} },
+				{ category = "fixed", label = "Cut-off replies", items = {
+					"When the connection cuts off a reply, UAI now discards it without running its tools and asks for a shorter one, up to twice, instead of stopping. If that fails too, the error says how long the last reply ran and how much arrived.",
 				} },
 				{ category = "improved", label = "First start", items = {
 					"Setting a master password looks like the rest of UAI, ticks each rule as you type, and keeps continuing without encryption in its own card.",

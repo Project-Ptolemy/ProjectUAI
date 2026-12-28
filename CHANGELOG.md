@@ -20,6 +20,9 @@ APK and pair again. Later versions update themselves as before.
 - **Gemini 3 and 4 work again.** They always receive the thinking level they require, and a
   tool call from another model or an older conversation no longer fails for a missing
   thought signature. Speech, picture and live models are left out of the model list.
+- A reply that the provider or connection cuts off no longer ends the turn at once. UAI
+  discards it without running its tools and asks for a shorter one, up to twice. If that
+  fails too, the error says how long the last reply ran and how much arrived.
 - Installing a store plugin that is already saved but not loaded now loads it. A plugin that
   fails to start is reported and removed instead of being called installed, and plugins with
   a dot in their filename can be installed.

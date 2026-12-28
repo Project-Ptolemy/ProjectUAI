@@ -618,7 +618,8 @@ UAI socket gateway has its own upstream origin and cannot route this proxy switc
   Missing-completion diagnostics name the expected final marker. Recognizable
   events from another protocol identify the mismatch and direct the user to
   check Protocol and Base URL. Partial text and complete tool JSON cannot prove
-  completion; `malformed_stream` remains terminal to avoid inference replay.
+  completion; the HTTP layer never resends one. For a missing marker alone, the agent loop
+  discards the reply and asks for a shorter one, at most twice per step.
 - Clear 400/422 parameter refusals can teach bounded request repairs. FastAPI
   validation errors expose field locations/messages without echoing their `input`.
   Repairs and learned output limits follow the endpoint, protocol and model;

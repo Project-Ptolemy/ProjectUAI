@@ -236,7 +236,7 @@ return function(env)
 					error = err,
 				})
 				if err == "aborted" or session.aborted() then return nil, "aborted" end
-				if (response and response.terminal) or env.require("net/http").terminal(err) then return nil, err end
+				if (response and response.terminal) or env.require("net/http").terminal(err) then return nil, err, record, nil, response end
 				-- Recover against the provider that actually refused the prompt, before
 				-- failover. A smaller fallback model can have a different window.
 				if recovered or not chat.contextOverflow(err) or not recoverContext or not recoverContext(record) then
@@ -248,6 +248,20 @@ return function(env)
 		end
 
 		return nil, firstError or "every provider failed"
+	end
+
+	-- A reply that stopped before its completion marker. Nothing in it was used, so
+	-- asking again cannot repeat an action. Lost responses, expired deadlines and
+	-- streams in the wrong protocol are different failures and stay final.
+	local CUT_OFF_LIMIT = 2
+	local function cutOff(err)
+		return tostring(err or ""):find("malformed_stream: stream ended before completion; missing", 1, true) ~= nil
+	end
+	-- Time and size tell a fixed connection limit apart from a random drop.
+	local function received(response)
+		local ms, body = tonumber(response and response.ms), response and response.body
+		if not ms or type(body) ~= "string" then return nil end
+		return string.format("after %s with %.1f KB received", util.formatDuration(ms), #body / 1024)
 	end
 
 	-- Compaction uses whatever provider is healthy, with no tools and a bounded
@@ -354,6 +368,7 @@ return function(env)
 
 		local lastSignature, streak = "", 0
 		local finalText = nil
+		local cutOffNote
 		-- Facts that change by themselves, read once per prompt, so a ticking clock
 		-- does not add an update to every step of a long turn.
 		local snapshot = {}
@@ -413,7 +428,12 @@ return function(env)
 					promptRecord, promptModel, promptProvider = candidate, model, provider
 				end
 				-- Moving state joins the newest message, so earlier ones stay cacheable.
-				ctx.syncLive(live)
+				local sections = live
+				if cutOffNote then
+					sections = util.copy(live or {})
+					sections[#sections + 1] = { key = "delivery", text = cutOffNote }
+				end
+				ctx.syncLive(sections)
 				return { messages = ctx.wire(systemText), tools = definitions,
 					stream = session.stream, onFrame = session.onFrame }
 			end
@@ -428,7 +448,7 @@ return function(env)
 			if summary then session.emit("compact", { summary = summary, before = before, after = ctx.tokens() }) end
 			if compactionAborted() then return stopped(session) end
 			if session.consumeQueued and session.consumeQueued(false, deadline) > 0 then request = requestFor(record); lastSignature, streak = "", 0 end
-			local result, err, usedRecord, accounting = complete(session, requestFor, function(refusedRecord)
+			local function recoverContext(refusedRecord)
 				if session.aborted() then return false end
 				local prior = ctx.tokens()
 				local recoverSummary = config.get("agent.compaction", true) ~= false and summariser(session, refusedRecord) or nil
@@ -437,7 +457,30 @@ return function(env)
 				if not folded then return false end
 				session.emit("compact", { summary = folded, before = prior, after = ctx.tokens() })
 				return true
-			end)
+			end
+			local result, err, usedRecord, accounting, response
+			local cutOffs = 0
+			while true do
+				result, err, usedRecord, accounting, response = complete(session, requestFor, recoverContext)
+				if result or not cutOff(err) or session.aborted() then break end
+				cutOffs = cutOffs + 1
+				local detail = received(response)
+				if cutOffs > CUT_OFF_LIMIT or deadline and clock.ms() >= deadline then
+					if cutOffs > 1 then
+						err = tostring(err) .. " UAI tried " .. cutOffs .. " times" .. (detail and "; the last reply stopped " .. detail or "") .. "."
+					elseif detail then err = tostring(err) .. " It stopped " .. detail .. "." end
+					break
+				end
+				-- The same request would likely reach the same limit, so the next one asks
+				-- for less. The note joins the newest message and leaves the cache intact.
+				cutOffNote = string.format("Step %d, attempt %d: the connection cut off your reply before it finished. It was discarded and none of its tool calls ran. "
+					.. "For your next reply only, think briefly and send much less: one small complete tool call, "
+					.. "with large scripts split into sequential file_write/file_append calls or targeted file_edit edits.", turn, cutOffs)
+				session.emit("request:retry", { provider = (usedRecord or record or {}).label or "Provider",
+					reason = "reply cut off" .. (detail and " " .. detail or "") .. "; asking for a shorter one",
+					wait = 0, attempt = cutOffs + 1, attempts = CUT_OFF_LIMIT + 1 })
+			end
+			cutOffNote = nil
 			record = usedRecord or record
 
 			if not result then
