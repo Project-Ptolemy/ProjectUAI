@@ -101,13 +101,13 @@ APK and pair again. Later versions update themselves as before.
 - On a phone held sideways the window takes the full height beside Roblox's own buttons
   and most of the width, nearly twice its former area. Text, buttons and spacing are
   larger on every phone and tablet, and tablets open a larger window.
-- Phones with more room, about 1160 by 520, and tablets use the desktop arrangement: a
-  full-height window in the middle, named buttons in the sidebar and the message box in
-  the middle of Home.
+- Phones and tablets use the desktop arrangement: a full-height window held sideways,
+  named buttons in the sidebar and the message box in the middle of Home. Mobile text
+  and spacing are smaller by default; Text scale still adjusts them.
 - **Settings > General > Square window** on phones and tablets opens a smaller 1:1 window
   that leaves more of the game in view. It remembers its own size and place.
-- The Roblox client on phones uses larger text and touch targets, fills more of the
-  screen, and opens clear of Roblox's own top buttons.
+- The Roblox client on phones fills more of the screen and opens clear of Roblox's own
+  top buttons.
 - The desktop window opens larger, so toolbars and Home keep to one line, and
   double-clicking its header maximises or restores it.
 - Dialogs give the row that only held **Close** to their content. The Mod workspace says when no mod is active, and card titles are larger.

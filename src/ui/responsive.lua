@@ -31,8 +31,10 @@ return function(env)
 		-- The width Roblox's menu and chat buttons take in the top left corner.
 		TOPBAR_BUTTONS = 148,
 		topbarLeft = 148,
-		-- The height from which a sideways phone uses the desktop arrangement.
-		ROOMY_HEIGHT = 480,
+		-- The shorter side from which a phone uses the desktop arrangement.
+		ROOMY_HEIGHT = 340,
+		-- Below this height the window also takes the full width beside Roblox's buttons.
+		SHORT_HEIGHT = 480,
 		viewport = Vector2.new(1280, 720),
 		breakpoint = "md",
 		mode = "window",
@@ -127,7 +129,7 @@ return function(env)
 		-- Voice chat adds a button to Roblox's row, so its real end is measured. Only a
 		-- phone with room to spare moves over for it.
 		M.topbarLeft = M.TOPBAR_BUTTONS
-		if M.isPhoneLandscape() and M.isRoomy() then
+		if M.isPhoneLandscape() and not M.isShort() then
 			pcall(function()
 				local free = env.guisvc.TopbarInset
 				if free and free.Width > 0 then
@@ -319,7 +321,7 @@ return function(env)
 	-- oversized alternate presentation. Individual fields also fit their text.
 	function M.minTarget()
 		if M.console then return 48 end
-		if M.isMobile() then return 28 end
+		if M.isMobile() then return 24 end
 		return M.touch and 44 or 28
 	end
 
@@ -334,7 +336,7 @@ return function(env)
 	-- A phone on its side. Unlike isCompactHeight this ignores the keyboard, so what is
 	-- built from it does not change while someone types.
 	function M.isShort()
-		return M.deviceMobile and M.orientation == "landscape" and M.viewport.Y < M.ROOMY_HEIGHT
+		return M.deviceMobile and M.orientation == "landscape" and M.viewport.Y < M.SHORT_HEIGHT
 	end
 
 	-- Any phone on its side, small or not. Tablets are taller than this.
@@ -342,11 +344,11 @@ return function(env)
 		return M.deviceMobile and M.orientation == "landscape" and M.viewport.Y < 640
 	end
 
-	-- Enough room for the desktop arrangement. Many phones report about 1160x520.
+	-- Enough room for the desktop arrangement. It is a property of the screen and not of
+	-- how it is held: turning a phone must keep the same fields, selection and dialogs.
 	function M.isRoomy()
 		if not M.deviceMobile then return true end
-		if M.orientation == "landscape" then return M.viewport.Y >= M.ROOMY_HEIGHT end
-		return M.viewport.X >= 700
+		return math.min(M.viewport.X, M.viewport.Y) >= M.ROOMY_HEIGHT and math.max(M.viewport.X, M.viewport.Y) >= 640
 	end
 
 	-- The 1:1 window is a choice within Auto; a pinned layout has its own shape.
@@ -384,7 +386,7 @@ return function(env)
 			-- the thumbstick and the jump button.
 			if automatic and M.isPhoneLandscape() then
 				local tall = height - theme.space.sm * 2
-				return { width = math.floor(util.clamp(tall * 1.36, math.min(minimumWidth, width), width - M.topbarLeft)),
+				return { width = math.floor(util.clamp(tall * 1.3, math.min(minimumWidth, width), width - M.topbarLeft)),
 					height = height, anchored = "center" }
 			end
 			-- Auto retains the compact rectangle. Explicit modes change the same

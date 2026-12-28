@@ -97,6 +97,8 @@ do
 	local window, responsive = app.app.window.root, app.env.require("ui/responsive")
 	local width, height = window.Size.X.Offset, window.Size.Y.Offset
 	check("a phone with room uses all its height", height >= 523 - 24)
+	local theme = app.env.require("ui/theme")
+	check("with text sized for the denser screen", theme.text.body.size == 11 and theme.text.sidebar.size == 9)
 	check("in the shape of a desktop window", width / height > 1.25 and width / height < 1.45)
 	check("in the middle, clear of Roblox's buttons", window.Position.X.Offset >= responsive.TOPBAR_BUTTONS - 16
 		and math.abs(window.Position.X.Offset + width / 2 - 1163 / 2) <= 16)
@@ -112,8 +114,8 @@ do
 		window.Size.X.Offset >= app.env.require("ui/theme").size.sidebar * 2.8)
 	check("and still uses the height", window.Size.Y.Offset >= 523 - 24)
 	app.config.set("ui.layout", "auto"); h.settle(1.5)
-	h.setViewport(844, 390); responsive.refresh("test"); h.settle(1.5)
-	check("a small screen folds back", h.byName("Label", h.byName("MasterVault", app.app.window.root)) == nil)
+	h.setViewport(568, 320); responsive.refresh("test"); h.settle(1.5)
+	check("a tiny screen folds back", h.byName("Label", h.byName("MasterVault", app.app.window.root)) == nil)
 	check("no asynchronous errors", #h.errors() == 0)
 	app.unload()
 end

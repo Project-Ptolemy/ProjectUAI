@@ -30,7 +30,7 @@ for _, size in ipairs({ { 320, 640 }, { 844, 390 } }) do
 	local search = h.byName("ModelFilter", picker.card)
 	check("model search has a 40px touch target", search.AbsoluteSize.Y >= 40)
 	for _, node in ipairs(picker.card:GetDescendants()) do
-		if (node:IsA("TextLabel") or node:IsA("TextBox")) and node.Text ~= "" then check("text respects the handheld reading floor", node.TextSize >= 10) end
+		if (node:IsA("TextLabel") or node:IsA("TextBox")) and node.Text ~= "" then check("text respects the handheld reading floor", node.TextSize >= 9) end
 	end
 	local list = h.byName("ModelScroll", picker.card)
 	local effort = h.byName("Section_ReasoningEffort", picker.card)

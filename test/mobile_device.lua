@@ -20,14 +20,14 @@ for _, item in ipairs({ { "synthetic mouse", nil, false }, { "Android peripheral
 	local window, composer = client.app.window, client.app.chatPanel.composer
 	composer.field.set("Keep this phone draft")
 	local field = composer.field.instance
-	check(item[1] .. " identifies the handheld host independently of layout", client.env.require("runtime/device").isHandheld() and responsive.isMobile() and theme.metricScale == 0.74)
+	check(item[1] .. " identifies the handheld host independently of layout", client.env.require("runtime/device").isHandheld() and responsive.isMobile() and theme.metricScale == 0.62)
 	check(item[1] .. " starts with compact native controls", window.root.Size.X.Offset < responsive.viewport.X * 0.75 and window.root.Size.Y.Offset < responsive.viewport.Y)
 	client.config.set("ui.layout", "window"); h.settle(0.4)
-	check(item[1] .. " explicit Window keeps mobile dimensions and the existing field", theme.metricScale == 0.74
+	check(item[1] .. " explicit Window keeps mobile dimensions and the existing field", theme.metricScale == 0.62
 		and client.app.window == window and composer.field.instance == field and composer.field.get() == "Keep this phone draft")
 	h.setViewport(800, 1280); h.settle(0.4)
 	h.setViewport(1280, 800); h.settle(0.4)
-	check(item[1] .. " rotations cannot expand the phone interface into desktop metrics", theme.metricScale == 0.74
+	check(item[1] .. " rotations cannot expand the phone interface into desktop metrics", theme.metricScale == 0.62
 		and responsive.isMobile() and window.root.Size.X.Offset < responsive.viewport.X * 0.75 and window.root.Size.Y.Offset < responsive.viewport.Y
 		and composer.field.instance == field and composer.field.get() == "Keep this phone draft")
 	check(item[1] .. " never overwrites normal desktop placement", not client.config.get("ui.window.placed"))

@@ -47,7 +47,7 @@ for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 844, 390 }, { 834, 1194 } 
 		composer.field.set("A short draft\nWith a second line")
 		field.Focused:Fire()
 		local resting = composer.shell.Size.Y.Offset
-		check("focus and newlines keep the compact composer", resting <= (size[2] >= 480 and 84 or 56))
+		check("focus and newlines keep the compact composer", resting <= (size[2] >= 480 and 84 or 72))
 		field.CursorPosition, field.SelectionStart = 10, 4
 		composer.setExpanded(true, false)
 		check("expansion increases editable space", composer.shell.Size.Y.Offset > resting)

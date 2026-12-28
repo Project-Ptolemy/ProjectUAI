@@ -343,20 +343,20 @@ return function(env)
 	-- and a resolved Enum.Font baked in here could not follow them.
 	local BASE_TEXT = {
 		-- The greeting is the one line set in a serif: it is a voice, not a label.
-		display = { size = 32, mobileSize = 21, weight = "display", line = M.line.tight },
-		title = { size = 20, mobileSize = 15, weight = "strong", line = M.line.tight },
-		heading = { size = 17, mobileSize = 14, weight = "strong", line = M.line.snug },
-		body = { size = 15, mobileSize = 13, weight = "regular", line = M.line.reading },
-		bodyStrong = { size = 15, mobileSize = 13, weight = "medium", line = M.line.reading },
-		small = { size = 13, mobileSize = 12, weight = "regular", line = M.line.normal },
-		label = { size = 12, mobileSize = 12, weight = "medium", line = M.line.tight },
-		caption = { size = 12, mobileSize = 11, weight = "regular", line = M.line.snug },
+		display = { size = 32, mobileSize = 17, weight = "display", line = M.line.tight },
+		title = { size = 20, mobileSize = 12, weight = "strong", line = M.line.tight },
+		heading = { size = 17, mobileSize = 11, weight = "strong", line = M.line.snug },
+		body = { size = 15, mobileSize = 11, weight = "regular", line = M.line.reading },
+		bodyStrong = { size = 15, mobileSize = 11, weight = "medium", line = M.line.reading },
+		small = { size = 13, mobileSize = 10, weight = "regular", line = M.line.normal },
+		label = { size = 12, mobileSize = 10, weight = "medium", line = M.line.tight },
+		caption = { size = 12, mobileSize = 9, weight = "regular", line = M.line.snug },
 		-- Navigation has less room than conversation text on the handheld sidebar.
-		sidebar = { size = 12, mobileSize = 11, weight = "regular", line = M.line.snug },
-		sidebarStrong = { size = 12, mobileSize = 11, weight = "medium", line = M.line.tight },
-		overline = { size = 11, mobileSize = 11, weight = "medium", line = M.line.tight },
-		mono = { size = 13, mobileSize = 12, weight = "mono", line = M.line.normal },
-		monoSmall = { size = 12, mobileSize = 11, weight = "mono", line = M.line.normal },
+		sidebar = { size = 12, mobileSize = 9, weight = "regular", line = M.line.snug },
+		sidebarStrong = { size = 12, mobileSize = 9, weight = "medium", line = M.line.tight },
+		overline = { size = 11, mobileSize = 9, weight = "medium", line = M.line.tight },
+		mono = { size = 13, mobileSize = 10, weight = "mono", line = M.line.normal },
+		monoSmall = { size = 12, mobileSize = 9, weight = "mono", line = M.line.normal },
 	}
 
 	local BASE_SPACE = {
@@ -547,10 +547,10 @@ return function(env)
 		-- Keep this independent of orientation and keyboard height: rotating must
 		-- relayout the existing fields, not rebuild them or resample their text.
 		M.handheld = env.require("ui/responsive").isMobile()
-		-- A phone with room and every tablet use the desktop arrangement at handheld
-		-- metrics; only a small screen folds labels, brand and history buttons away.
+		-- Sideways phones and tablets use the desktop arrangement at handheld metrics;
+		-- only a narrow or tiny screen folds labels, brand and history buttons away.
 		M.compactShell = M.handheld and not env.require("ui/responsive").isRoomy()
-		M.metricScale = M.handheld and 0.74 or 1
+		M.metricScale = M.handheld and 0.62 or 1
 		spaceScale = spaceScale * M.metricScale
 		sizeScale = sizeScale * M.metricScale
 		for name, value in pairs(BASE_RADIUS) do
@@ -772,8 +772,8 @@ return function(env)
 		M.size.codeStatus = math.max(M.size.codeStatus, M.text.caption.height + M.space.hair * 2)
 		if M.handheld then
 			-- The existing icon artwork has a one-pixel stroke at twelve pixels.
-			M.size.icon = math.max(14, M.size.icon)
-			M.size.iconLarge = math.max(15, M.size.iconLarge)
+			M.size.icon = math.max(12, M.size.icon)
+			M.size.iconLarge = math.max(14, M.size.iconLarge)
 			-- Navigation yields first on a small screen; the conversation needs the room.
 			M.size.sidebar = math.floor(M.size.sidebar * (M.compactShell and 0.78 or 1.06))
 		end

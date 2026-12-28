@@ -213,11 +213,11 @@ for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 844, 390 }, { 1280, 720 } 
 		check("sidebar retains the desktop composition at every width", app.app.sideHolder.Visible)
 		check("the regular menu remains available when the sidebar is collapsed", h.byName("Nav_menu", window.root) ~= nil)
 		check("header uses substantially reduced native metrics", window.headerHeight <= 42)
-		check("collapsed composer remains compact", composer.shell.Size.Y.Offset <= (size[2] >= 480 and 84 or 56))
-		check("the header keeps its detail, and its mark where there is width", h.byName("HeaderBrand", window.root).Visible == (size[1] > size[2] and size[2] < responsive.ROOMY_HEIGHT)
+		check("collapsed composer remains compact", composer.shell.Size.Y.Offset <= (size[2] >= 480 and 84 or 72))
+		check("the header keeps its detail, and its mark where there is width", h.byName("HeaderBrand", window.root).Visible == (not responsive.isRoomy() and size[1] > size[2])
 			and h.byName("TitleDetail", window.root).Visible)
 		check("the shared welcome view keeps its brand", h.byName("HomeBrand", window.root).Visible)
-		check("the handheld control minimum is reduced", responsive.minTarget() == 28)
+		check("the handheld control minimum is reduced", responsive.minTarget() == 24)
 		for _, name in ipairs({ "Close", "Minimize", "Maximise", "ResizeGrip", "Send", "AddContext", "ComposerOptions", "Starter_explore" }) do
 			local control = assert(h.byName(name, window.root), name)
 			check(name .. " retains its compact target", control.AbsoluteSize.X >= responsive.minTarget() and control.AbsoluteSize.Y >= responsive.minTarget())
@@ -253,7 +253,7 @@ scenario("handheld keeps compact desktop geometry with readable text and icons",
 			math.abs(theme[entry[1]][entry[2]] - desktopTheme[entry[1]][entry[2]] * theme.metricScale) <= 1)
 	end
 	for _, role in ipairs({ "body", "caption", "title", "mono" }) do
-		check(role .. " text stays small without falling below the reading floor", theme.text[role].size >= 10
+		check(role .. " text stays small without falling below the reading floor", theme.text[role].size >= 9
 			and theme.text[role].size < desktopTheme.text[role].size)
 	end
 	check("standard icons retain a full-pixel artwork stroke", theme.size.icon >= 12 and theme.size.iconLarge >= 12)

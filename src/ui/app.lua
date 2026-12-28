@@ -929,7 +929,7 @@ return function(env)
 		-- A window dragged narrow keeps its title; the history arrows and the mark yield.
 		local function fitHeader()
 			if not M.navBack or header.AbsoluteSize.X <= 0 then return end
-			local wide = header.AbsoluteSize.X >= theme.size.modalMin * 1.4
+			local wide = header.AbsoluteSize.X >= theme.size.modalMin * 1.6
 			M.navBack.instance.Visible, M.navForward.instance.Visible = wide, wide
 		end
 		header:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitHeader)
