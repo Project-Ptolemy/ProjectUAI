@@ -60,7 +60,7 @@ return function(env)
 			-- rows and the history are five separate things, and at a uniform xs they read
 			-- as one undifferentiated stack.
 			gap = theme.space.sm,
-			-- The account card ends level with the main panel beside it.
+			-- The account ends level with the main panel beside it.
 			padding = { x = theme.space.sm, top = theme.space.md, bottom = theme.compactShell and theme.space.md or theme.space.sm },
 		})
 
@@ -591,8 +591,8 @@ return function(env)
 
 		handle.renderHistory()
 
-		-- The account, on the same filled shape as the mode switch above. It needs no rule
-		-- over it: the card is its own edge.
+		-- The account sits straight on the sidebar, and fills only under the pointer or
+		-- while its menu is open.
 		local identity = profileUI.identity()
 		local identityHeight = theme.text[STRONG_ROLE].height + theme.text[ROW_ROLE].height
 		local profile, profileMenu, chevron
@@ -603,7 +603,6 @@ return function(env)
 			name = "ProfileBar",
 			height = math.max(math.max(theme.size.control, responsive.minTarget()) + (short and theme.space.xs or theme.space.sm) * 2,
 				identityHeight + theme.space.hair * 2),
-			bg = theme.color.surface,
 			radius = theme.radius.lg,
 			gap = theme.space.sm,
 			padding = { x = ROW_INSET },
@@ -622,12 +621,12 @@ return function(env)
 			end,
 		})
 		local avatar = profileUI.avatar(profile.row, identity, theme.size.profileAvatar, 1)
-		-- Whether a message can be sent, on the photo's corner. The ring is the card's own
+		-- Whether a message can be sent, on the photo's corner. The ring is the sidebar's
 		-- colour, so the dot reads as cut out of the photo.
 		local status = P.frame(avatar, { name = "ProfileStatus", size = UDim2.fromOffset(theme.space.sm, theme.space.sm),
 			position = UDim2.fromScale(1, 1), anchor = Vector2.new(1, 1), bg = theme.color.success,
 			radius = theme.radius.pill, zIndex = 3 })
-		P.stroke(status, theme.color.surface, theme.stroke.focus)
+		P.stroke(status, theme.color.sidebar, theme.stroke.focus)
 		local profileText = P.column(profile.row, {
 			name = "ProfileIdentity",
 			size = UDim2.new(0, 0, 0, identityHeight),

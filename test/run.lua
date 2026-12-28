@@ -7642,7 +7642,15 @@ scenario("the account card shows whether a provider is ready", function()
 		local colour = handle.env.require("ui/theme").color
 		local card = harness.byName("ProfileBar")
 		local wanted = ready and colour.success or colour.warn
-		check("the card is filled", card.BackgroundTransparency, 0)
+		check("the account is clear at rest", card.BackgroundTransparency, 1)
+		card.MouseEnter:Fire(); harness.settle(0.5)
+		check("it fills under the pointer", card.BackgroundTransparency, 0)
+		card.MouseLeave:Fire(); harness.settle(0.5)
+		check("and clears again", card.BackgroundTransparency, 1)
+		harness.click(card); harness.settle(0.5)
+		check("it stays filled while its menu is open", card.BackgroundTransparency, 0)
+		handle.env.require("ui/overlay").closeAll(); harness.settle(0.5)
+		check("and clears when the menu closes", card.BackgroundTransparency, 1)
 		truthy("its dot matches the provider", harness.byName("ProfileStatus", card).BackgroundColor3 == wanted)
 		truthy("a missing provider is amber in words too", (harness.byName("ProfileProvider", card).TextColor3 == colour.warn) == not ready)
 		if ready then

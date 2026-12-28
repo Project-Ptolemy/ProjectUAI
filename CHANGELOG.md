@@ -184,8 +184,8 @@ APK and pair again. Later versions update themselves as before.
   when there are more.
 - Failed tool calls are counted in the header line, after the number of calls, instead of
   on a separate button. Open the line to see which calls failed.
-- Your account at the bottom of the sidebar is a filled card that lines up with the chat
-  panel. A dot on your photo is green when a provider is ready and amber when it needs setup.
+- Your account at the bottom of the sidebar lines up with the chat panel and fills
+  only when hovered, pressed or open. A dot on your photo is green when a provider is ready and amber when it needs setup.
 - The window header stops saying "no provider" as soon as one is set up.
 - Pausing, resuming, enabling or disabling Gravity for this session only no longer saves it.
 - Network capture uses the capture ID it accepts: stopping or clearing refuses when another
