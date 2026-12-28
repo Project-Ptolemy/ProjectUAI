@@ -155,14 +155,17 @@ scenario("a community plugin is installed only after it is confirmed", function(
 	local store, installed = f.env.require("runtime/iy_store"), nil
 	store.search = function(query)
 		if query == "none" then return {} end
-		return { { id = "a1", name = "Radar", author = "Someone", date = "2026-01-02T00:00:00", description = "**Shows** players", usage = { "radar on" }, scripts = { "https://raw.test/x.lua" }, file = { name = "radar.iy" } },
-			{ id = "a2", name = "Bare", author = "", date = "", description = "", usage = {}, scripts = {} } }
+		return { { id = "a1", name = "Radar", author = "Someone", date = "2026-01-02T00:00:00", description = "**Shows** players", usage = { "radar on" }, scripts = { "https://raw.test/x.lua" }, post = "https://post.test/1", links = { "https://post.test/1", "https://docs.test" }, file = { name = "radar.iy" } },
+			{ id = "a2", name = "Bare", author = "", date = "", description = "", usage = {}, scripts = {}, post = "", links = {} } }
 	end
 	store.install = function(id) installed = id; return true, "Saved radar.iy" end
 	f.panel.open("store"); f.h.settle(0.5)
 	check("results are listed", f.h.byName("StorePlugin") ~= nil)
 	f.click("Main")
-	check("details show what the author wrote", f.node("StoreDescription").Text == "Shows players" and has(f.node("RemoteScript").Text, "raw.test"))
+	check("details show what the author wrote", f.node("StoreDescription").Text == "Shows players" and has(f.node("RemoteScript"):FindFirstChildWhichIsA("TextLabel").Text, "raw.test"))
+	local links = 0
+	for _, item in ipairs(f.app.screen:GetDescendants()) do if item.Name == "CopyLink" then links = links + 1 end end
+	check("each link is offered once: " .. links, links == (f.env.require("runtime/caps").clipboard and 2 or 0))
 	f.env.require("ui/overlay").closeAll(); f.h.settle(0.3)
 	f.click("Install"); check("nothing is installed yet", installed == nil)
 	f.env.require("ui/overlay").closeAll(); f.h.settle(0.3)

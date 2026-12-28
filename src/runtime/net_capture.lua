@@ -550,7 +550,7 @@ return function(env)
 
 	function M.export(args)
 		args = args or {}
-		local records = store.export(args.record_ids)
+		local records = store.export(args.record_ids, args.session_id)
 		if #records == 0 then return nil, "No capture records to export." end
 		local envelope = { format = "uai-net-capture", version = 1, exportedAt = clock.ms(),
 			placeId = game and game.PlaceId or nil, sessionId = session and session.id or nil, records = records }

@@ -254,7 +254,10 @@ case("a persistent capture has no expiry", function()
 	check("it starts without a deadline: " .. tostring(result.text), result.ok and f.env.require("runtime/net_capture").state().expiresAt == nil)
 	f.h.sched.advance(400)
 	check("it is still running", f.env.require("runtime/net_capture").status == "running")
-	f.dispatch("net_capture", { action = "stop" })
+	result = f.dispatch("net_capture", { action = "stop", session_id = "netcap:other" })
+	check("another capture's stop is refused: " .. tostring(result.text), not result.ok and f.env.require("runtime/net_capture").status == "running")
+	f.dispatch("net_capture", { action = "stop", session_id = f.env.require("runtime/net_capture").state().sessionId })
+	check("its own stop goes through", f.env.require("runtime/net_capture").status == "stopped")
 	f.healthy(); f.close()
 end)
 
@@ -333,6 +336,40 @@ case("a cleared conversation can be named again", function()
 	local util = f.env.require("runtime/util")
 	check("irregular plurals read correctly", util.pluralise(3, "direct child") == "3 direct children" and util.pluralise(2, "memory entry") == "2 memory entries"
 		and util.pluralise(2, "API key") == "2 API keys" and util.pluralise(1, "child") == "1 child")
+	f.healthy(); f.close()
+end)
+
+case("argument names the tool does not have are settled or reported", function()
+	local f = F.new(); f.tools({}); local schema = f.env.require("agent/schema")
+	local shape = { type = "object", properties = { instance_id = { type = "string" }, limit = { type = "integer" }, free = { type = "object", properties = {} },
+		row = { type = "object", properties = { new_text = { type = "string" } } } }, required = { "instance_id" } }
+	local value, errors, _, unknown = schema.validate(shape, { instanceId = "a", Limit = "3", row = { newText = "x", colour = 1 }, free = { any = 1 } })
+	check("another spelling of the same letters is read", #errors == 0 and value.instance_id == "a" and value.instanceId == nil and value.limit == 3 and value.row.new_text == "x")
+	check("an undeclared nested name is listed with its path", #unknown == 1 and unknown[1] == "row.colour" and value.free.any == 1)
+	value, errors, _, unknown = schema.validate(shape, { instance_id = "a", instanceId = "b" })
+	check("a declared value is never replaced", value.instance_id == "a" and unknown[1] == "instanceId")
+	_, _, _, unknown = schema.validate({ type = "object", properties = {} }, { text = "x" })
+	check("a blank field list is left alone", #unknown == 0)
+	_, _, _, unknown = schema.validate({ type = "object", properties = f.env.require("runtime/util").emptyObject() }, { text = "x" })
+	check("a tool marked as taking nothing reports it", unknown[1] == "text")
+	local got
+	f.registry.register({ name = "fixture_names", group = "fs", risk = "read", description = "Read the fixture", parameters = shape,
+		run = function(args) got = args; return "read" end })
+	local result = f.dispatch("fixture_names", { instance_id = "a", depth = 4 })
+	check("the call still runs", result.ok and got.instance_id == "a")
+	check("the model is told what was ignored and what is accepted: " .. tostring(result.text),
+		has(result.modelText or result.text, "Ignored unknown argument depth. Accepted: free, instance_id, limit, row."))
+	result = f.dispatch("fixture_names", { target = "a" })
+	check("a refusal names it too: " .. tostring(result.text), not result.ok and has(result.text, "instance_id is required") and has(result.text, "unknown argument target"))
+	f.healthy(); f.close()
+end)
+
+case("shared parameters explain themselves to the model", function()
+	local f = F.new(); f.tools({ "coding", "net_capture" })
+	local tool = f.registry.tools.code_read.parameters.properties
+	check("a bare page offset has a meaning", has(tool.offset.description, "nextOffset"))
+	local own = f.registry.tools.net_capture.parameters.properties
+	check("a tool's own words are kept", has(own.session_id.description, "refuse if another capture"))
 	f.healthy(); f.close()
 end)
 

@@ -279,8 +279,8 @@ return function(env)
 			context.x1.IsLaunching = action == "launch"
 			return { action = action, isLaunching = context.x1.IsLaunching, note = M.refresh(context, false) }
 		end
-		if action == "pause" or action == "resume" then return M.configure({ values = { Paused = action == "pause" } }, ctx) end
-		if action == "disable" or action == "enable" then return M.configure({ values = { Disabled = action == "disable" } }, ctx) end
+		if action == "pause" or action == "resume" then return M.configure({ values = { Paused = action == "pause" }, persist = args.persist }, ctx) end
+		if action == "disable" or action == "enable" then return M.configure({ values = { Disabled = action == "disable" }, persist = args.persist }, ctx) end
 		local method = ({ start = "f4", recenter = "f4", stop = "f5", reroll = "reroll_seeds" })[action]
 		if not method or type(context.x4[method]) ~= "function" then return nil, "unsupported Gravity action" end
 		local position

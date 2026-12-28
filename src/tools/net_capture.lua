@@ -81,8 +81,12 @@ return function(env)
 			persistent = boolean,
 			destination = { type = "string", maxLength = 512 },
 			record_ids = ids,
-			session_id = str,
+			session_id = { type = "string", description = "stop and clear: refuse if another capture has started since. export: only this capture's records." },
 		}, { "action" }, function(args, ctx)
+			local running = capture.state().sessionId
+			if (args.action == "stop" or args.action == "clear") and args.session_id and running ~= args.session_id then
+				return N.fail("The current capture is " .. tostring(running or "none") .. ", not " .. args.session_id .. ". Nothing was changed.")
+			end
 			if args.action == "start" then
 				local data, why = capture.start({ mode = args.mode, host = args.host, method = args.method,
 					duration = args.duration, persistent = args.persistent }, ctx)
@@ -106,7 +110,7 @@ return function(env)
 				local state = capture.clear()
 				return N.result(state, "Capture records cleared. The running capture, if any, continues.")
 			elseif args.action == "export" then
-				local data, why = capture.export({ record_ids = args.record_ids, destination = args.destination })
+				local data, why = capture.export({ record_ids = args.record_ids, destination = args.destination, session_id = args.session_id })
 				if not data then return N.fail(why) end
 				return N.result(data, string.format("Wrote %d capture record(s) to %s (%d bytes).",
 					data.records or 0, tostring(data.path or "the workspace"), data.captureBytes or 0))

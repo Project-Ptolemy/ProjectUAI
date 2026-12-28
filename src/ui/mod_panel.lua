@@ -73,9 +73,9 @@ return function(env)
 							if not handle.alive or not visible then return end
 							local current = models.snapshot(key)
 							if not current then return end
-							local options = {}
+							local chosen, options = retainedValue(controlId), {}
 							for _, option in ipairs(entry.options) do
-								options[#options + 1] = { label = option.label, value = option.value }
+								options[#options + 1] = { label = option.label, value = option.value, selected = option.value == chosen }
 							end
 							if entry.menu and entry.menu.close then entry.menu.close() end
 							entry.menu = overlay.menu({ target = button.instance, options = options, onSelect = function(value)

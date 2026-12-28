@@ -9,7 +9,7 @@ return function(env)
 		{ id = "code", icon = "code", label = "Open Code", detail = "Editor, files, explorer, remotes, history and scripts", kind = "panel" },
 		{ id = "providers", icon = "plug", label = "Providers library", detail = "Add a provider, endpoint, API key or model", kind = "panel" },
 		{ id = "tools", icon = "wrench", label = "Review tools", detail = "Search capabilities and tool permissions", kind = "panel" },
-		{ id = "infinite", icon = "terminal", label = "Open Infinite Yield", detail = "Run commands, manage plugins, make a plugin, script its live functions", kind = "panel" },
+		{ id = "infinite", icon = "infinity", label = "Open Infinite Yield", detail = "Run commands, manage plugins, make a plugin, script its live functions", kind = "panel" },
 		{ id = "agents", icon = "bot", label = "Monitor subagents", detail = "Background tasks, progress and reports", kind = "panel" },
 		{ id = "cowork", icon = "monitor", label = "Open Cowork", detail = "Browser workspace and local bridge connection", kind = "panel" },
 		{ id = "logs", icon = "document", label = "Open Logs", detail = "Requests, transport failures and diagnostics", kind = "panel" },

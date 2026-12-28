@@ -159,6 +159,19 @@ APK and pair again. Later versions update themselves as before.
 
 ### Improved
 
+- A conversation set not to be saved no longer keeps large tool results in the workspace,
+  and clearing or deleting a conversation removes the results kept for it. Results kept by
+  subagents are no longer left behind.
+- The support bundle counts the messages in each conversation instead of always reporting
+  zero, and leaves out conversation titles, which can quote the first message.
+- Tools say so when the agent sends an argument they do not have, and read `instanceId` as
+  `instance_id`. A misspelled filter or option used to be dropped without a word.
+- 178 tool parameters that reached the agent as a bare name now say what they mean.
+- Pausing, resuming, enabling or disabling Gravity for this session only no longer saves it.
+- Network capture uses the capture ID it accepts: stopping or clearing refuses when another
+  capture has started since, and an export can be limited to one capture.
+- The Infinite Yield screen has icons on its tabs, rows and actions. A store plugin's page
+  lists its author, date, file and links, with a button to copy each link.
 - The Infinite Yield plugin store shows each plugin's description, usage, date, size and links,
   and searches descriptions and authors. The source can be read before installing, an installed
   plugin can be replaced with the store's copy, and an install lists the commands it added.

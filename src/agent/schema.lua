@@ -200,6 +200,32 @@ return function(env)
 		if #out.errors >= MAX_ERRORS then out.stopped = true end
 	end
 
+	local function plainKey(key) return (key:lower():gsub("[_%-%s]", "")) end
+
+	-- Reads instanceId as instance_id: the same letters under one undeclared name,
+	-- where the declared one is absent. Anything else undeclared is kept in place and
+	-- listed, because dropping it unsaid leaves the caller sure it was applied.
+	local function settleKeys(properties, value, path, out)
+		local strays = {}
+		for key in pairs(value) do
+			if type(key) == "string" and properties[key] == nil then strays[#strays + 1] = key end
+		end
+		if #strays == 0 then return end
+		table.sort(strays)
+		for _, key in ipairs(strays) do
+			local match
+			for name in pairs(properties) do
+				if type(name) == "string" and plainKey(name) == plainKey(key) then match = name; break end
+			end
+			if match and value[match] == nil then
+				value[match], value[key] = value[key], nil
+				out.coercions[#out.coercions + 1] = path .. "." .. key
+			else
+				out.unknown[#out.unknown + 1] = path == "arguments" and key or (path:gsub("^arguments%.", "") .. "." .. key)
+			end
+		end
+	end
+
 	local function checkValue(schema, value, path, out, depth)
 		if out.stopped then return value end
 		out.values = out.values + 1
@@ -279,6 +305,12 @@ return function(env)
 		end
 
 		if actual == "object" and type(schema.properties) == "table" then
+			-- A blank field list says nothing about what is accepted, so it is left open.
+			-- The marked empty object is a tool that takes no arguments.
+			local none = util.isEmptyObject(schema.properties)
+			if not schema.additionalProperties and next(schema.properties) ~= nil and (depth == 0 or not none) then
+				settleKeys(none and {} or schema.properties, value, path, out)
+			end
 			for _, key in ipairs(schema.required or {}) do
 				if #out.errors >= MAX_ERRORS then out.stopped = true; break end
 				if value[key] == nil then
@@ -312,13 +344,24 @@ return function(env)
 		return value
 	end
 
-	-- Returns coerced, errors, notes. The caller decides whether a non-empty error
-	-- list is fatal; for a tool call it is, and the message goes back to the model
-	-- as a tool error so it can correct itself on the next turn.
+	-- Returns coerced, errors, notes and undeclared names. The caller decides whether
+	-- a non-empty error list is fatal; for a tool call it is, and the message goes
+	-- back to the model as a tool error so it can correct itself on the next turn.
 	function M.validate(schema, value)
-		local out = { errors = {}, coercions = {}, values = 0 }
+		local out = { errors = {}, coercions = {}, unknown = {}, values = 0 }
 		local coerced = checkValue(schema or {}, value, "arguments", out, 0)
-		return coerced, out.errors, out.coercions
+		return coerced, out.errors, out.coercions, out.unknown
+	end
+
+	-- One sentence naming arguments the schema does not have, or nil.
+	function M.unknownNote(schema, unknown)
+		if not unknown or #unknown == 0 then return nil end
+		local shown = {}
+		for index = 1, math.min(#unknown, 6) do shown[index] = util.ellipsis(unknown[index], 60) end
+		local properties = type(schema) == "table" and schema.properties
+		local names = type(properties) == "table" and not util.isEmptyObject(properties) and util.keys(properties, true) or {}
+		return string.format("Ignored unknown argument%s %s. %s", #unknown == 1 and "" or "s", table.concat(shown, ", "),
+			#names > 0 and ("Accepted: " .. table.concat(names, ", ") .. ".") or "This tool takes no arguments.")
 	end
 
 	-- Human-readable parameter list, for the tools panel.

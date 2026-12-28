@@ -17,8 +17,10 @@ return function(env)
 	local C = env.require("ui/controls")
 	local page = env.require("ui/panels/page")
 	local overlay = env.require("ui/overlay")
+	local icons = env.require("ui/icons")
 	local M = {}
 	local PAGE = 40
+	local unpackValues = table.unpack or unpack
 	local OUTCOMES = {
 		finished = { "Finished", "good" }, running = { "Still running", "info" }, repeating = { "Repeating", "info" },
 		accepted = { "Sent", "neutral" }, failed = { "Failed", "bad" },
@@ -28,6 +30,17 @@ return function(env)
 		for _, child in ipairs(holder:GetChildren()) do
 			if child:IsA("GuiObject") then child:Destroy() end
 		end
+	end
+
+	-- An icon on its own small tile, the way a list says what kind of thing a row is.
+	local function badge(parent, icon, tone, order)
+		local side = theme.size.control
+		local tile = P.frame(parent, { name = "IconTile", size = UDim2.fromOffset(side, side), bg = theme.color.surfaceActive,
+			radius = theme.radius.md, layoutOrder = order })
+		local slot = P.frame(tile, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
+			anchor = Vector2.new(0.5, 0.5), position = UDim2.fromScale(0.5, 0.5) })
+		icons.draw(icon, slot, theme.size.icon, tone or theme.color.textSecondary)
+		return tile
 	end
 
 	function M.new(parent)
@@ -41,6 +54,7 @@ return function(env)
 
 		local engine = P.card(body, { name = "IyEngine", gap = theme.space.sm, padding = theme.space.md, layoutOrder = 1 })
 		local stateRow = P.row(engine, { auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 1 })
+		badge(stateRow, "infinity", theme.color.accent, 0)
 		local dot = P.statusDot(stateRow, { layoutOrder = 1 })
 		local stateText = P.text(stateRow, { name = "IyState", text = "", role = "bodyStrong", wrap = true, auto = "Y",
 			size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 2 })
@@ -65,7 +79,7 @@ return function(env)
 				if ok and ready and after then after() end
 			end)
 		end
-		load = P.button(engine, { name = "LoadInfiniteYield", text = "Load Infinite Yield", variant = "primary", size = "sm",
+		load = P.button(engine, { name = "LoadInfiniteYield", text = "Load Infinite Yield", icon = "download", variant = "primary", size = "sm",
 			layoutOrder = 4, onClick = function() start() end })
 
 		-- Command bar ------------------------------------------------------------
@@ -99,7 +113,7 @@ return function(env)
 		end
 		command = P.field(line, { name = "IyCommand", placeholder = "Command, such as speed 50", size = UDim2.new(0, 0, 0, math.max(theme.size.control, responsive.minTarget())),
 			flex = "Fill", layoutOrder = 1, onSubmit = function(text) run(text) end })
-		runButton = P.button(line, { name = "RunIyCommand", text = "Run", variant = "primary", layoutOrder = 2,
+		runButton = P.button(line, { name = "RunIyCommand", text = "Run", icon = "play", variant = "primary", layoutOrder = 2,
 			onClick = function() run(command.get()) end })
 		outcome = P.text(bar, { name = "IyOutcome", text = "", role = "small", wrap = true, auto = "Y", visible = false,
 			size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
@@ -112,7 +126,7 @@ return function(env)
 				if not seen[entry.command] and count < 5 then
 					seen[entry.command], count = true, count + 1
 					local text = entry.command
-					P.button(recent, { name = "Recent", text = util.ellipsis(text, 28), size = "sm", variant = "secondary", layoutOrder = count,
+					P.button(recent, { name = "Recent", text = util.ellipsis(text, 28), icon = "refresh", size = "sm", variant = "secondary", layoutOrder = count,
 						onClick = function() command.set(text); run(text) end })
 				end
 			end
@@ -123,9 +137,13 @@ return function(env)
 
 		local content
 		local paint = {}
+		-- Four labels already fill a phone's width; an icon there would cut them off.
+		local pictured = not responsive.isNarrow()
 		panel.tabs = C.segmented(body, { name = "IyTabs", fill = true, layoutOrder = 3, value = tab, options = {
-			{ value = "commands", label = "Commands" }, { value = "plugins", label = "Plugins" },
-			{ value = "store", label = "Store" }, { value = "script", label = "Script" },
+			{ value = "commands", label = "Commands", icon = pictured and "terminal" or nil },
+			{ value = "plugins", label = "Plugins", icon = pictured and "puzzle" or nil },
+			{ value = "store", label = "Store", icon = pictured and "store" or nil },
+			{ value = "script", label = "Script", icon = pictured and "code" or nil },
 		}, onChange = function(value)
 			tab = value
 			clear(content)
@@ -141,11 +159,13 @@ return function(env)
 			return list.row(function(host, order)
 				local row = P.row(host, { name = props.name, auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.xs,
 					padding = { right = theme.space.xs }, layoutOrder = order })
-				local main = P.rowButton(row, { name = "Main", auto = "Y", size = UDim2.new(0, 0, 0, 0), flex = "Fill", vertical = true,
-					gap = theme.space.hair, padding = { x = theme.space.md, y = theme.space.sm }, layoutOrder = 1, onClick = props.onClick })
-				P.text(main.row, { text = props.title, role = "label", wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
+				local main = P.rowButton(row, { name = "Main", auto = "Y", size = UDim2.new(0, 0, 0, 0), flex = "Fill",
+					gap = theme.space.md, padding = { x = theme.space.md, y = theme.space.sm }, layoutOrder = 1, onClick = props.onClick })
+				badge(main.row, props.icon, props.iconColor, 1)
+				local words = P.column(main.row, { name = "Words", auto = "Y", size = UDim2.new(0, 0, 0, 0), flex = "Fill", gap = theme.space.hair, layoutOrder = 2 })
+				P.text(words, { text = props.title, role = "label", wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
 				if props.note and props.note ~= "" then
-					P.text(main.row, { text = props.note, role = "caption", color = props.noteColor or theme.color.textTertiary, wrap = true, auto = "Y",
+					P.text(words, { text = props.note, role = "caption", color = props.noteColor or theme.color.textTertiary, wrap = true, auto = "Y",
 						size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
 				end
 				if props.actions then props.actions(row) end
@@ -168,7 +188,7 @@ return function(env)
 				local entry = matches[index]
 				local note = util.ellipsis(entry.description, 200)
 				if entry.plugin then note = note .. (note ~= "" and " · " or "") .. entry.plugin end
-				entryRow(list, { name = "Command", title = entry.signature, note = note,
+				entryRow(list, { name = "Command", icon = entry.plugin and "puzzle" or "terminal", title = entry.signature, note = note,
 					-- Filling the bar leaves room for arguments; the button runs it as it is.
 					onClick = function()
 						command.set(entry.name .. " ")
@@ -176,7 +196,7 @@ return function(env)
 						command.focus()
 					end,
 					actions = function(row)
-						P.iconButton(row, { name = "RunCommand", icon = "enter", diameter = theme.size.control, layoutOrder = 2,
+						P.iconButton(row, { name = "RunCommand", icon = "play", diameter = theme.size.control, layoutOrder = 2,
 							onClick = function() command.set(entry.name); scroll.instance.CanvasPosition = Vector2.new(0, 0); run(entry.name) end })
 					end })
 			end
@@ -249,13 +269,13 @@ return function(env)
 				-- IY keeps its own settings in a file with the same ending.
 				if name:lower() ~= "iy_fe.iy" then
 					list = list or page.list(content, { layoutOrder = 3 })
-					entryRow(list, { name = "Plugin", title = name,
+					entryRow(list, { name = "Plugin", icon = "puzzle", iconColor = live[name] and theme.color.success or nil, title = name,
 						note = live[name] and "Loaded · " .. util.pluralise(counts[name] or 0, "command") or "Not loaded",
 						noteColor = live[name] and theme.color.success or nil,
 						onClick = function() edit(name) end,
 						actions = function(row)
 							local more
-							more = P.iconButton(row, { name = "PluginActions", icon = "bars", diameter = theme.size.control, layoutOrder = 2, onClick = function()
+							more = P.iconButton(row, { name = "PluginActions", icon = "ellipsis", diameter = theme.size.control, layoutOrder = 2, onClick = function()
 								overlay.menu({ target = more.instance, options = {
 									{ label = "Edit", value = "edit", icon = "pencil" },
 									{ label = live[name] and "Reload" or "Load", value = "load", icon = "refresh" },
@@ -295,7 +315,7 @@ return function(env)
 				end
 			end
 			if not list then
-				page.empty(content, { name = "NoPlugins", icon = "plug", title = "No plugins yet",
+				page.empty(content, { name = "NoPlugins", icon = "puzzle", title = "No plugins yet",
 					text = "Make your own commands here, ask the agent for one, or install one from the store.", layoutOrder = 3 })
 			end
 		end
@@ -314,24 +334,47 @@ return function(env)
 				end })
 		end
 		local function details(entry)
-			local modal = overlay.modal({ title = entry.name, description = (entry.author ~= "" and "by " .. entry.author or "Community plugin")
-				.. (entry.date ~= "" and " · " .. entry.date:sub(1, 10) or ""), width = theme.size.modalWide, height = theme.size.modalCode, scroll = true })
+			local modal = overlay.modal({ title = entry.name, width = theme.size.modalWide, height = theme.size.modalCode, scroll = true })
 			if not modal then return end
 			local column = P.column(modal.content, { name = "StoreDetails", auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.md, layoutOrder = 1 })
+			local function fact(parent, icon, text, order, color, role)
+				local row = P.row(parent, { name = "Fact", auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = order })
+				local slot = P.frame(row, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 })
+				icons.draw(icon, slot, theme.size.icon, color or theme.color.textTertiary)
+				P.text(row, { text = text, role = role or "small", color = color or theme.color.textSecondary, wrap = true, auto = "Y",
+					size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 2 })
+				return row
+			end
+			local facts = P.column(column, { name = "StoreFacts", auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.xs, layoutOrder = 0 })
+			fact(facts, "user", entry.author ~= "" and entry.author or "Unknown author", 1)
+			if entry.date ~= "" then fact(facts, "calendar", entry.date:sub(1, 10), 2) end
+			if entry.file then fact(facts, "document", entry.file.name, 3) end
 			P.text(column, { name = "StoreDescription", text = entry.description ~= "" and env.require("ui/markdown").plain(entry.description) or "The author gave no description.",
 				role = "small", color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
 			for index, usage in ipairs(entry.usage) do
 				if not entry.description:find(usage, 1, true) then
-					P.text(column, { text = usage, role = "monoSmall", wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 + index })
+					fact(column, "terminal", usage, 1 + index, nil, "monoSmall")
 				end
 			end
 			for index, url in ipairs(entry.scripts) do
-				P.text(column, { name = "RemoteScript", text = "Fetches code from " .. url, role = "small", color = theme.color.warn, wrap = true, auto = "Y",
-					size = UDim2.new(1, 0, 0, 0), layoutOrder = 100 + index })
+				fact(column, "download", "Fetches code from " .. url, 100 + index, theme.color.warn).Name = "RemoteScript"
+			end
+			local pages, listed = {}, {}
+			for _, url in ipairs({ entry.post, unpackValues(entry.links) }) do
+				if url ~= "" and not listed[url] then listed[url] = true; pages[#pages + 1] = url end
+			end
+			for index, url in ipairs(pages) do
+				local row = fact(column, "globe", url, 200 + index)
+				if caps.clipboard then
+					P.iconButton(row, { name = "CopyLink", icon = "copy", diameter = theme.size.controlSmall, layoutOrder = 3, onClick = function()
+						local ok, why = env.require("runtime/clipboard").write(url)
+						overlay.toast(ok and "Link copied" or why, ok and "good" or "warn", 2)
+					end })
+				end
 			end
 			if not entry.file then return end
 			local view
-			view = P.button(modal.footer, { name = "ViewStoreSource", text = "View source", variant = "ghost", size = "sm", layoutOrder = 1, onClick = function()
+			view = P.button(modal.footer, { name = "ViewStoreSource", text = "View source", icon = "code", variant = "ghost", size = "sm", layoutOrder = 1, onClick = function()
 				view.setBusy(true)
 				clock.spawn(function()
 					local ok, source, why = pcall(store.source, entry)
@@ -342,7 +385,7 @@ return function(env)
 					overlay.code({ title = entry.file.name, code = #source > 60000 and source:sub(1, 60000) .. "\n-- The rest is not shown." or source })
 				end)
 			end })
-			P.button(modal.footer, { name = "InstallDetails", text = "Install", variant = "primary", size = "sm", layoutOrder = 2,
+			P.button(modal.footer, { name = "InstallDetails", text = "Install", icon = "download", variant = "primary", size = "sm", layoutOrder = 2,
 				onClick = function() modal.close(); install(entry) end })
 		end
 		function paint.store()
@@ -370,10 +413,15 @@ return function(env)
 						if entry.date ~= "" then facts[#facts + 1] = entry.date:sub(1, 10) end
 						if not entry.file then facts[#facts + 1] = "no file to install" end
 						local about = util.ellipsis(entry.description:gsub("[%s#*`>_~|]+", " "), 140)
-						entryRow(list, { name = "StorePlugin", title = entry.name, note = table.concat(facts, " · ") .. (util.trim(about) ~= "" and "\n" .. util.trim(about) or ""),
+						entryRow(list, { name = "StorePlugin", icon = entry.file and "store" or "info", title = entry.name, note = table.concat(facts, " · ") .. (util.trim(about) ~= "" and "\n" .. util.trim(about) or ""),
 							onClick = function() details(entry) end,
 							actions = entry.file and function(row)
-								P.button(row, { name = "Install", text = "Install", size = "sm", variant = "secondary", layoutOrder = 2, onClick = function() install(entry) end })
+								-- On a phone the words need the width more than the button does.
+								if responsive.isNarrow() then
+									P.iconButton(row, { name = "Install", icon = "download", diameter = theme.size.control, layoutOrder = 2, onClick = function() install(entry) end })
+								else
+									P.button(row, { name = "Install", text = "Install", icon = "download", size = "sm", variant = "secondary", layoutOrder = 2, onClick = function() install(entry) end })
+								end
 							end or nil })
 					end
 					if #found > PAGE then
@@ -400,7 +448,7 @@ return function(env)
 			P.field(content, { name = "IyScript", text = script, multiline = true, role = "mono", height = theme.size.promptTextarea, layoutOrder = 2,
 				onChange = function(text) script = text end })
 			local output, runScript
-			runScript = P.button(content, { name = "RunIyScript", text = "Run script", variant = "primary", size = "sm", layoutOrder = 3, onClick = function()
+			runScript = P.button(content, { name = "RunIyScript", text = "Run script", icon = "play", variant = "primary", size = "sm", layoutOrder = 3, onClick = function()
 				runScript.setBusy(true)
 				clock.spawn(function()
 					local ok, result, why, before = pcall(function()

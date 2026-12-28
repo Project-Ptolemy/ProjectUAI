@@ -193,6 +193,10 @@ return function(env)
 
 	function M.record(session, tool, text, data, info)
 		if not M.enabled or type(session) ~= "table" then return nil end
+		-- An unsaved conversation writes nothing, a deleted one must not come back
+		-- through a tool that was still running, and a subagent's folder would outlive
+		-- it with nothing left to find or remove it.
+		if session.ephemeral or session.removed or session.headless then return nil end
 		local id = clean(session.id)
 		if not id then return nil end
 		tool = tostring(tool or "unknown")
@@ -306,6 +310,7 @@ return function(env)
 				local path = type(file) == "table" and file.path or file
 				if type(path) == "string" then pcall(fs.delete, dir .. "/" .. path:gsub("^.*/", "")) end
 			end
+			if #files > 0 then pcall(fs.delete, dir) end
 		end
 		return true
 	end

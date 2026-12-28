@@ -35,7 +35,7 @@ return function(env)
 		{ id = "agents", label = "Subagents", icon = "bot" },
 		{ id = "providers", label = "Providers", icon = "plug" },
 		{ id = "tools", label = "Tools", icon = "wrench" },
-		{ id = "infinite", label = "Infinite Yield", icon = "terminal" },
+		{ id = "infinite", label = "Infinite Yield", icon = "infinity" },
 		{ id = "settings", label = "Settings", icon = "gear" },
 		{ id = "logs", label = "Logs", icon = "document" },
 	}

@@ -106,8 +106,8 @@ function render(node, parentLayout = null, parentProps = {}) {
     const text = p.RichText ? String(p.Text).replace(/<[^>]+>/g, '').replace(/&(quot|apos|lt|gt|amp);/g,
       (_, name) => ({ quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' })[name]) : p.Text;
     style.color = color(p.TextColor3, p.TextTransparency || 0);
-    style.fontFamily = /Code|Mono|UbuntuMono/.test(p.Font || '') ? 'Consolas, monospace'
-      : /Merriweather/.test(p.Font || '') ? "Georgia, 'DejaVu Serif', serif" : 'Arial, sans-serif';
+    style.fontFamily = /Code|Mono|UbuntuMono/.test(p.Font || '') ? "'JetBrains Mono', Consolas, monospace"
+      : /Merriweather/.test(p.Font || '') ? "Georgia, 'DejaVu Serif', serif" : "Inter, Arial, sans-serif";
     style.fontWeight = /Bold|Semibold|Medium/.test(p.Font || '') ? '600' : '400';
     style.fontSize = `${p.TextSize || 14}px`; style.lineHeight = p.LineHeight || 1;
     style.textAlign = (p.TextXAlignment || 'Center').toLowerCase();
@@ -119,7 +119,7 @@ function render(node, parentLayout = null, parentProps = {}) {
     }).replace(/<\/font>/g, '</span>') : escape(text);
     contents = `<span style="display:block;width:100%;flex-shrink:0;white-space:${p.TextWrapped ? 'pre-wrap' : 'pre'};overflow:hidden;overflow-wrap:anywhere;text-overflow:${p.TextTruncate === 'AtEnd' ? 'ellipsis' : 'clip'}">${markup}</span>`;
   } else if (node.class === 'TextBox' && p.PlaceholderText) {
-    style.fontFamily = 'Arial, sans-serif'; style.fontSize = `${p.TextSize || 14}px`;
+    style.fontFamily = 'Inter, Arial, sans-serif'; style.fontSize = `${p.TextSize || 14}px`;
     style.color = color(p.PlaceholderColor3); style.display = 'flex'; style.alignItems = 'center';
     contents = `<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escape(p.PlaceholderText)}</span>`;
   }

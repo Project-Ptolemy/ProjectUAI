@@ -1053,7 +1053,13 @@ when a schema is requested or a call runs. Existing profiles and `all` remain
 selectable; consolidation changes declarations without deleting tools.
 
 Schema validation preserves already-valid union types and bounds recursive work
-to depth 32, 8,192 visited values and 16 reported errors. Declared oversized
+to depth 32, 8,192 visited values and 16 reported errors. A name the schema does not
+declare is read as the declared one it matches without case, dashes and underscores,
+unless that one was sent too. Any other undeclared name does not stop the call; the
+result ends with the ignored names and the accepted ones. Objects that declare no
+fields, and schemas with `additionalProperties`, are left alone. `agent/tool_vocabulary`
+describes the paging, capture and revision parameters many tools share when a tool
+declares them without words of its own. Declared oversized
 arrays fail before member coercion. Invalid worker counts fall back to eight;
 tool result order remains the original call order. Fitting native summary/detail
 receipts reach the model immediately. References are exposed only for the

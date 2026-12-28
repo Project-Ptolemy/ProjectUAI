@@ -40,7 +40,10 @@ return function(env)
 		end
 		tool.risk = tool.risk or "write"
 		tool.group = tool.group or "misc"
+		-- Without a declaration there is nothing to say an argument is wrong by.
+		tool.schemaless = tool.parameters == nil or tool.schemaless
 		tool.parameters = tool.parameters or { type = "object", properties = util.emptyObject(), required = {} }
+		env.require("agent/tool_vocabulary").describe(tool.parameters)
 		M.tools[tool.name] = tool
 		sequence = sequence + 1
 		registrations[tool.name] = sequence
@@ -450,10 +453,11 @@ return function(env)
 		end
 		if repairNote then log.debug("tools", name .. ": " .. repairNote) end
 
-		local coerced, errors = schema.validate(tool.parameters, args)
+		local coerced, errors, _, unknown = schema.validate(tool.parameters, args)
+		local stray = not tool.schemaless and schema.unknownNote(tool.parameters, unknown) or nil
 		if #errors > 0 then
 			result.text = string.format("%s was called with invalid arguments: %s",
-				name, table.concat(errors, "; "))
+				name, table.concat(errors, "; ")) .. (stray and (". " .. stray) or "")
 			result.error = "invalid arguments"
 			result.args = coerced
 			result.ms = clock.since(started)
@@ -618,6 +622,12 @@ return function(env)
 		local modelOk, modelText = pcall(formatter.render, text, after.data, cap, tool.group, readerAvailable, referenceAllowed)
 		if modelOk then result.modelText = modelText
 		else result.modelText = "Structured tool result could not be formatted. Narrow the original query; the original receipt remains in the UI." end
+		-- After the cap, so a long result cannot push the correction out.
+		if stray then
+			-- modelText is absent when the model reads the same text as the user.
+			if result.modelText then result.modelText = result.modelText .. "\n" .. stray end
+			result.text = result.text .. "\n" .. stray
+		end
 		result.ms = clock.since(started)
 		if ctx and ctx.session and ctx.session.id then
 			local okEvidence, evidence = pcall(env.require, "runtime/evidence")

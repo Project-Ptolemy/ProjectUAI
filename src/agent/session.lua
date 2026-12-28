@@ -42,6 +42,15 @@ return function(env)
 		return historyIO(id, fsx.delete, THREAD_DIR .. "/" .. id .. ".json")
 	end
 
+	-- Retained tool results belong to the conversation and go when it does. The module
+	-- is loaded for this: a conversation from an earlier run can have results on disk
+	-- before any tool has run in this one.
+	local function forgetEvidence(session)
+		if not fsx.enabled then return end
+		local ok, why = pcall(function() env.require("runtime/evidence").clear(session) end)
+		if not ok then log.warn("session", "could not remove retained tool results", why) end
+	end
+
 	-- How long a pasted message may be before it stops being a message. A long script
 	-- pasted into the composer is reference material, not a request: sent whole it
 	-- drowns the turn, and the model's only use for it is file_read anyway. Over this
@@ -697,6 +706,7 @@ return function(env)
 			session.goals = nil
 			-- The plan goes with the conversation it belonged to.
 			state.clearTodos(session)
+			forgetEvidence(session)
 			session.emit("cleared", {})
 			session.emit("status", { text = "Ready" })
 			M.persist(session)
@@ -825,6 +835,7 @@ return function(env)
 			session.ephemeral = value == true
 			if session.ephemeral and fsx.enabled then
 				deleteHistory(session.id)
+				forgetEvidence(session)
 			else
 				M.persist(session)
 			end
@@ -1094,8 +1105,7 @@ return function(env)
 		if subagents then subagents.stopAll(session) end
 		M.threads[id] = nil
 		if fsx.enabled then deleteHistory(id) end
-		local evidence = env.loadedModules and env.loadedModules["runtime/evidence"]
-		if evidence then pcall(evidence.clear, session) end
+		forgetEvidence(session)
 		if M.activeId == id then
 			local remaining = M.list()
 			M.activeId = remaining[1] and remaining[1].id or nil

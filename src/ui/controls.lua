@@ -514,15 +514,37 @@ return function(env)
 			local flex = Instance.new("UIFlexItem", button)
 			flex.FlexMode = Enum.UIFlexMode.Fill
 
-			local label = P.text(button, {
-				text = option.label or tostring(value),
+			local text = option.label or tostring(value)
+			local holder = button
+			if option.icon then
+				holder = P.row(button, { name = "SegmentBody", size = UDim2.fromScale(1, 1), gap = theme.space.xxs, alignX = "Center" })
+			end
+			local label = P.text(holder, {
+				text = text,
 				truncate = true,
 				padding = { x = theme.space.xs },
 				role = "label",
 				color = value == props.value and theme.color.text or theme.color.textSecondary,
 				align = "Center",
 				size = UDim2.new(1, 0, 1, 0),
+				layoutOrder = 2,
 			})
+			if option.icon then
+				-- The icon gives way when the segment has no room for both: a cut-off
+				-- label says less than one without a picture.
+				local slot = P.frame(holder, { name = "SegmentIcon", size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 })
+				env.require("ui/icons").draw(option.icon, slot, theme.size.icon, theme.color.textSecondary)
+				local needed = math.ceil(P.measureText(text, { role = "label" }).X) + theme.size.icon + theme.space.xxs + theme.space.xs * 2
+				local function fit()
+					local room = button.AbsoluteSize.X
+					local shown = room == 0 or room >= needed
+					slot.Visible = shown
+					label.AutomaticSize = shown and Enum.AutomaticSize.X or Enum.AutomaticSize.None
+					label.Size = shown and UDim2.fromScale(0, 1) or UDim2.fromScale(1, 1)
+				end
+				button:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+				fit()
+			end
 
 			local outline = P.stroke(button, theme.color.accent)
 			outline.Transparency = 1

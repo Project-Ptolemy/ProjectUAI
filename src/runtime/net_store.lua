@@ -265,15 +265,17 @@ return function(env)
 		return { text = text, nodes = nodes, edges = edges, roots = roots, shown = shown, truncated = shown < #nodes }
 	end
 
-	function M.export(ids)
+	function M.export(ids, sessionId)
 		local list = {}
 		if type(ids) == "table" and #ids > 0 then
 			for _, id in ipairs(ids) do
 				local record = index[id]
-				if record then list[#list + 1] = util.deepCopy(record) end
+				if record and (not sessionId or record.sessionId == sessionId) then list[#list + 1] = util.deepCopy(record) end
 			end
 		else
-			for i = first, last do list[#list + 1] = util.deepCopy(records[i]) end
+			for i = first, last do
+				if not sessionId or records[i].sessionId == sessionId then list[#list + 1] = util.deepCopy(records[i]) end
+			end
 		end
 		return list
 	end
