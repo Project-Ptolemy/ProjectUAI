@@ -235,7 +235,9 @@ The full bundle is a chunk called with an optional table. `init.lua` chooses:
 
 1. The explicitly supplied table, if the argument is a table.
 2. Otherwise `getgenv().UAI_CONTEXT`, if available and a table.
-3. Otherwise a new empty table.
+3. Otherwise a new empty table. In this case only, the loader first asks whether to
+   start Main or Beta and yields until it is answered or ten seconds pass. Pass a
+   table, even an empty one, to start immediately.
 
 The chosen table is available as `uai.env.context`. It is not deep-copied.
 Recognized integration fields are:

@@ -22,6 +22,8 @@ local replacementConfig, replacementVault
 
 local VERSION = "4.3.5"
 local FOLDER = "UAI"
+-- "stable" on main, "beta" on the beta branch. Only a stable build offers the other.
+local CHANNEL = "stable"
 local BUILD = type(__UAI_BUILD) == "string" and __UAI_BUILD or VERSION
 
 local slotName = "__ProjectUAIClient"
@@ -207,7 +209,7 @@ local services = setmetatable({}, {
 })
 
 local env = {
-	info = { name = "UAI", version = VERSION, build = BUILD, folder = FOLDER },
+	info = { name = "UAI", version = VERSION, build = BUILD, folder = FOLDER, channel = CHANNEL },
 	services = services,
 }
 
@@ -629,6 +631,37 @@ local function cleanupStartup(why)
 	slot.blocked = not drained or #(failures or {}) > 0 or not detached
 	local boot = loaded["ui/boot"]
 	if boot then pcall(boot.fail, why) end
+end
+
+-- A plain run of the released loader asks which build to start. A script that passes
+-- a context, or sets getgenv().UAI_CHANNEL to "main" or "beta", has already decided.
+-- An executor without getgenv can set it in _G.
+if CHANNEL == "stable" and hostContext == nil and not rawget(registry, "__ProjectUAIChosen")
+	and not (globalTable and type(globalTable.UAI_CONTEXT) == "table") then
+	local picked, choice, close = pcall(function()
+		local channel = env.require("ui/channel")
+		local wanted = channel.valid((globalTable and globalTable.UAI_CHANNEL) or rawget(registry, "UAI_CHANNEL"))
+		if wanted then return wanted end
+		return channel.ask()
+	end)
+	if not picked then
+		warn("[uai] The version choice could not be shown: " .. tostring(choice))
+	elseif not choice then
+		warn("[uai] Choose a version in the card that is already open.")
+		return nil
+	elseif choice == "beta" then
+		local run, why = env.require("ui/channel").fetch()
+		if close then close() end
+		if run then
+			-- Whatever the branch holds, the answer stands: it must not ask again.
+			rawset(registry, "__ProjectUAIChosen", true)
+			local started, handle = pcall(run)
+			rawset(registry, "__ProjectUAIChosen", nil)
+			if not started then warn("[uai] Beta stopped while starting: " .. tostring(handle)) end
+			return started and handle or nil
+		end
+		warn("[uai] Beta " .. tostring(why) .. ". Starting Main instead.")
+	elseif close then close() end
 end
 
 local claimed, reservation, reason = pcall(acquireSlot)

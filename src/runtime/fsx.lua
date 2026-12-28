@@ -343,6 +343,7 @@ return function(env)
 		["config.json"] = true,
 		["config.vault.pending.json"] = true,
 		["stats.json"] = true,
+		["channel.txt"] = true,
 		["workspace.json"] = true,
 		["sessions"] = true,
 		["export"] = true,

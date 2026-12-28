@@ -125,6 +125,13 @@ may yield and queue another call without losing that new call. UTF-8 validation
 and repair preserve their byte/character contracts while processing contiguous
 ASCII or valid spans.
 
+`init.lua` names its build's channel in `CHANNEL`: `stable` on main, `beta` on the
+beta branch. A stable build run without a context first shows `ui/channel`, which
+offers both, keeps the answer in `UAI/channel.txt` and starts the last one after ten
+seconds. Beta is downloaded, checked and run in place of this build; any failure
+starts this one. `getgenv().UAI_CHANNEL` answers in advance. A beta build never asks,
+so set the constant back when merging beta into main.
+
 `runtime/boot_progress` receives real Prepare, Restore and Open milestones from
 `init.lua`; `ui/boot` presents the responsive startup card. Loaded-module counts
 remain separate from stage progress because feature modules load lazily. Elapsed
