@@ -691,7 +691,8 @@ return function(env)
 			session.turns = 0
 			session.toolEpoch = {}
 			session.abortFlag = false
-			session.title = "New chat"
+			-- The name described what was cleared, so the next message may set a new one.
+			session.title, session.named = "New chat", false
 			session.workflow = nil
 			session.goals = nil
 			-- The plan goes with the conversation it belonged to.

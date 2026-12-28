@@ -135,6 +135,15 @@ scenario("templates preserve data, execution failures and temporary connection c
 	local invalid = run("template_run", { id = "json_roundtrip", values = { JSON = "not JSON" } })
 	check("nested runtime errors remain failures", not invalid.ok and invalid.data.status == "runtime_error")
 	check("unsupported placeholder types are refused", not run("template_run", { id = "json_roundtrip", values = { JSON = {} } }).ok)
+	local realOs = h.sandbox.os
+	h.sandbox.os = setmetatable({ clock = function() return h.sched.now end }, { __index = realOs })
+	h.sandbox.fakeRemote = { FireServer = function() end }
+	local timed = { id = "remote_spam", values = { REMOTE = "fakeRemote", ACTION = "x", SECONDS = 20 } }
+	local sent = run("template_run", timed, 30)
+	check("a timed template outlasts the default deadline: " .. tostring(sent and sent.text), sent and sent.ok and contains(sent.text, "Fired"))
+	timed.values.SECONDS = 60
+	check("a run no deadline can cover is refused", not run("template_run", timed).ok)
+	h.sandbox.os = realOs
 	local original = h.services.RunService.RenderStepped.Connect
 	local connected, disconnected = 0, 0
 	-- Synthetic signal spy: tracks ownership without asserting native rendering.

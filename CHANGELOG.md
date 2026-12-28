@@ -70,6 +70,10 @@ APK and pair again. Later versions update themselves as before.
 - Claude models named with a dot, such as claude-opus-4.8 on OpenRouter, get their effort
   levels and no longer receive a temperature they refuse. Opus, Sonnet and Haiku 5.5 have
   their own defaults.
+- Dragging with the agent's mouse lets go where the pointer was moved to. It used to let
+  go where the button was pressed. Punctuation keys such as / and ; can be pressed.
+- A renamed conversation that is cleared can get a new title from its next message.
+- The remote template keeps firing for the time you set. It used to stop after 10 seconds.
 - Game chat containing <, > or & is read as it was typed, so quiz answers and keyword
   replies match it.
 - A pattern search that ignores case keeps classes such as %S and %D. They used to match
@@ -128,6 +132,8 @@ APK and pair again. Later versions update themselves as before.
   `cache_control` parameter to `false` to turn it off.
 - Streaming does less work for each token, settings are read about five times faster, and
   starting the client reads each saved conversation once instead of twice.
+- Conversation search waits for a pause in typing before it reads your saved chats, so
+  typing stays smooth with long histories.
 - Agent steps, long conversations and an idle window use less processing time. Provider keys,
   tool definitions, permissions and message text are no longer checked again from scratch
   on every step.

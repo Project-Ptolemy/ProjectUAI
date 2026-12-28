@@ -266,7 +266,13 @@ return function(env)
 	end
 
 	function M.pluralise(count, word)
-		return tostring(count) .. " " .. word .. (count == 1 and "" or "s")
+		local many = word
+		if count ~= 1 then
+			if word:match("child$") then many = word .. "ren"
+			elseif word:match("[^aeiou]y$") then many = word:sub(1, -2) .. "ies"
+			else many = word .. "s" end
+		end
+		return tostring(count) .. " " .. many
 	end
 
 	function M.urlEncode(text)

@@ -1805,12 +1805,17 @@ return function(env)
 			end
 		end
 
+		-- Every saved transcript is read for a search, so wait for a pause in typing.
+		local searchSoon, stopSearch = clock.debounce(render, theme.motion.fast)
+		modal.scrim.Destroying:Connect(stopSearch)
 		local field = P.field(modal.content, {
 			name = "SearchField",
 			placeholder = "Search",
 			layoutOrder = 1,
-			onChange = function(text) render(text) end,
-			onSubmit = function(text) render(text) end,
+			onChange = function(text)
+				if util.trim(text) == "" then stopSearch(); render(text) else searchSoon(text) end
+			end,
+			onSubmit = function(text) stopSearch(); render(text) end,
 		})
 		render("")
 		local focusSoon, stopFocus = clock.debounce(function() if not modal.closed then field.focus() end end, theme.motion.fast)

@@ -92,6 +92,7 @@ for _, viewport in ipairs({ { 320, 568 }, { 390, 844 }, { 844, 390 }, { 1280, 80
 	check("creating a folder chat preserves the previous draft", uai.app.chatPanel.composer.field.get() == "Keep my original draft")
 	local search = uai.app.showSearch()
 	h.byName("SearchField", search.card):FindFirstChildOfClass("TextBox").Text = "Across games"
+	h.settle(0.2)
 	local result = h.byName("Result_1", search.card)
 	check("shared search matches folder labels", result ~= nil and h.textOf(result):find("Portable scripts", 1, true) ~= nil and h.byName("Result_2", search.card) == nil)
 	h.click(result); h.settle(0.3)

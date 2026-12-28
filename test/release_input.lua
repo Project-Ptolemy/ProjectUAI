@@ -216,6 +216,29 @@ case("coordinates never fall back to a click at the wrong cursor position", func
 	f.healthy(); f.close()
 end)
 
+case("a dragged button is released where it was moved to", function()
+	local f, ctx = fixture(); local sent = {}
+	f.h.services.VirtualInputManager.SendMouseButtonEvent = function(_, x, y, _, down) sent[#sent + 1] = { x, y, down } end
+	f.h.services.VirtualInputManager.SendMouseMoveEvent = function() end
+	local function mouse(args) return f.dispatch("mouse_click", args, ctx) end
+	assert(mouse({ action = "down", x = 10, y = 20 }).ok)
+	local released = mouse({ action = "up", x = 300, y = 400 })
+	check("release uses its own coordinates", released.ok and sent[2][1] == 300 and sent[2][2] == 400 and sent[2][3] == false)
+	assert(mouse({ action = "down", x = 10, y = 20 }).ok and mouse({ action = "move", x = 70, y = 80 }).ok)
+	released = mouse({ action = "up" })
+	check("release without coordinates follows the last move", released.ok and sent[4][1] == 70 and sent[4][2] == 80
+		and released.text:find("(70, 80)", 1, true) ~= nil)
+	f.healthy(); f.close()
+end)
+
+case("punctuation keys are accepted as characters", function()
+	local f, ctx = fixture(); local seen = {}
+	f.h.services.VirtualInputManager.SendKeyEvent = function(_, down, key) if down then seen[#seen + 1] = key.Name end end
+	for _, key in ipairs({ "/", ".", ";", "[", "\\" }) do f.dispatch("key_press", { key = key }, ctx) end
+	check("each character reaches its key: " .. table.concat(seen, " "), table.concat(seen, " "):lower() == "slash period semicolon leftbracket backslash")
+	f.healthy(); f.close()
+end)
+
 case("cancellation during provider preparation prevents down", function()
 	local f = fixture(); local cancelled, downs = false, 0
 	f.h.services.VirtualUser.CaptureController = function() cancelled = true end

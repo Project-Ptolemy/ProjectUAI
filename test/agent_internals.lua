@@ -323,4 +323,16 @@ case("replacing a prompt refreshes a connected browser", function()
 	for _, line in ipairs(h.console.warnings) do check("no handler failed", not line:find("handler failed", 1, true)) end
 	app.destroy()
 end)
+
+case("a cleared conversation can be named again", function()
+	local f = F.new(); local sessions = f.env.require("agent/session")
+	local session = assert(sessions.newThread())
+	session.rename("Old subject"); session.clear()
+	check("the name leaves with its messages", session.title == "New chat" and not session.named)
+	check("the agent may name what follows", session.renameByAgent("New subject") ~= false and session.title == "New subject")
+	local util = f.env.require("runtime/util")
+	check("irregular plurals read correctly", util.pluralise(3, "direct child") == "3 direct children" and util.pluralise(2, "memory entry") == "2 memory entries"
+		and util.pluralise(2, "API key") == "2 API keys" and util.pluralise(1, "child") == "1 child")
+	f.healthy(); f.close()
+end)
 suite.finish()
