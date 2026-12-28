@@ -140,7 +140,8 @@ return function(env)
 
 		-- Links render as their label plus the target, because nothing in a Roblox
 		-- text label can be clicked. A link labelled with its own address shows it once.
-		out = out:gsub("!?%[([^%]]+)%]%((%S-)%)", function(label, href)
+		-- A label stops at the next bracket, so a run of "[" is not searched from each one.
+		out = out:gsub("!?%[([^%[%]]+)%]%(([^%s%)]*)%)", function(label, href)
 			if label == href then return "<b>" .. label .. "</b>" end
 			return string.format("<b>%s</b> <font color=\"%s\">%s</font>", label, "#" .. theme.color.textTertiary:ToHex(), href)
 		end)
@@ -213,7 +214,11 @@ return function(env)
 				emit(text:sub(index, finish - 1), "string")
 			elseif first:match("%d") then
 				local number = text:match("^0[xX][%da-fA-F]+", index)
-					or text:match("^%d+%.?%d*[eE][%+%-]?%d+", index) or text:match("^%d+%.?%d*", index)
+				if not number then
+					number = text:match("^%d+", index)
+					number = number .. (text:match("^%.%d*", index + #number) or "")
+					number = number .. (text:match("^[eE][%+%-]?%d+", index + #number) or "")
+				end
 				emit(number, "number")
 			elseif first:match("[%a_]") then
 				local word = text:match("^[%w_]+", index)
@@ -500,8 +505,8 @@ return function(env)
 			:gsub("\n#+%s*", "\n")
 			:gsub("^>%s?", "")
 			:gsub("\n>%s?", "\n")
-			:gsub("%[([^%]]+)%]%(%S-%)", "%1")
-		out = out:gsub("[ \t]+\n", "\n"):gsub("\n\n\n+", "\n\n")
+			:gsub("%[([^%[%]]+)%]%([^%s%)]*%)", "%1")
+		out = out:gsub("%f[ \t][ \t]+\n", "\n"):gsub("\n\n\n+", "\n\n")
 		return util.trim(out)
 	end
 

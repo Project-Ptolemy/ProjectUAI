@@ -1040,7 +1040,6 @@ return function(env)
 			if not hasModel then
 				contextDot.BackgroundColor3 = theme.color.warn
 			end
-			fitLabels()
 			resizeComposer()
 			syncSend()
 		end

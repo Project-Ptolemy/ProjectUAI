@@ -6,7 +6,11 @@ return function(env)
 	-- Strings ---------------------------------------------------------------
 
 	function M.trim(text)
-		return (tostring(text or ""):match("^%s*(.-)%s*$"))
+		text = tostring(text or "")
+		-- Finds each end directly. The usual `^%s*(.-)%s*$` retries the end at every
+		-- character, and a long run of spaces inside a file or a reply froze the client.
+		local first = text:find("%S")
+		return first and text:match(".*%S", first) or ""
 	end
 
 	function M.startsWith(text, prefix)

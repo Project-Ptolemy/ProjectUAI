@@ -117,7 +117,7 @@ case("conversation search skips paste reads when scoped and reports bounded scan
 	local f = F.new(); f.tools({ "agentself" })
 	local sessions = f.env.require("agent/session")
 	local current = assert(sessions.newThread({ ephemeral = true }))
-	local other = assert(sessions.newThread({ ephemeral = true, title = "Prior work", activate = false }))
+	local other = assert(sessions.newThread({ title = "Prior work", activate = false }))
 	other.ctx.pushUser("Find the lighthouse script")
 	local fs = f.env.require("runtime/fsx"); local reads = 0
 	fs.list = function() local items = {}; for index = 1, 200 do items[index] = { path = "paste" .. index, name = "paste" .. index } end; return items end
@@ -129,6 +129,27 @@ case("conversation search skips paste reads when scoped and reports bounded scan
 	local bounded = f.dispatch("conversation_search", { query = "missing", scope = "pastes" }, ctx, 3)
 	check("paste reads stop at the documented count", bounded.ok and reads == 128 and bounded.data.pastesRead == 128)
 	check("a partial search never proves absence", bounded.data.complete == false and has(bounded.text, "incomplete"))
+	f.healthy(); f.close()
+end)
+
+case("an unsaved conversation is only visible to itself", function()
+	local f = F.new(); f.tools({ "agentself" })
+	local sessions = f.env.require("agent/session")
+	local current = assert(sessions.newThread({ title = "Saved work" })); current.ctx.pushUser("hello")
+	local secret = assert(sessions.newThread({ ephemeral = true, title = "Private work", activate = false }))
+	secret.ctx.pushUser("Find the lighthouse script")
+	local ctx = { session = current, aborted = function() return false end }
+	local listed = f.dispatch("conversation_list", {}, ctx)
+	check("it is not listed", listed.ok and listed.data.total == 1 and not has(listed.text, "lighthouse"))
+	local found = f.dispatch("conversation_search", { query = "lighthouse", scope = "conversations" }, ctx)
+	check("search does not reach it", found.ok and found.data.count == 0)
+	local byId = f.dispatch("conversation_read", { id = secret.id }, ctx)
+	check("its ID is refused with the reason", not byId.ok and has(byId.text, "not saved") and not has(byId.text, "lighthouse"))
+	check("so is its title", not f.dispatch("conversation_read", { id = "Private work" }, ctx).ok)
+	local own = f.dispatch("conversation_read", { id = secret.id }, { session = secret, aborted = ctx.aborted })
+	check("it can still read itself", own.ok and has(own.text, "lighthouse"))
+	secret.setEphemeral(false)
+	check("saving it again brings it back", f.dispatch("conversation_list", {}, ctx).data.total == 2)
 	f.healthy(); f.close()
 end)
 

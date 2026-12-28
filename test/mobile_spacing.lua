@@ -106,6 +106,11 @@ scenario("quick chat keeps mobile newlines, selection and actions through rotati
 	check("quick send retains a compact target", send.AbsoluteSize.Y >= app.env.require("ui/responsive").minTarget())
 	keyboard(h, 230)
 	check("quick chat clears the keyboard", card.AbsolutePosition.Y + card.AbsoluteSize.Y <= 160)
+	local draft = field.Text
+	field.Text = "   "
+	check("Send is off with nothing to send", send.Active == false)
+	field.Text = draft
+	check("and on again with a message", send.Active == true)
 	h.click(send)
 	check("explicit Send submits once", sends == 1 and quick.field.get() == "" and not quick.visible)
 	healthy(h); app.unload()

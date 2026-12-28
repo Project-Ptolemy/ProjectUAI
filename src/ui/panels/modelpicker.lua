@@ -33,6 +33,10 @@ return function(env)
 		local filter, freeOnly, fetching = "", false, false
 		local favoritesOnly, toolsOnly = false, false
 		local rows, render, filterRows, renderEffort, fit = {}, nil, nil, nil, nil
+		-- A gateway can list hundreds of models. Rows are drawn a batch at a time as the
+		-- list is scrolled; search and filters still look at every model.
+		local BATCH = 40
+		local limit, matched, paintRow = BATCH, 0, nil
 		local signature, effortSignature, fitting = nil, nil, false
 		local effortLevels, effortSending, effortHeight, effortLabel = nil, nil, 0, nil
 		local function notify() if not modal.closed and onChange then onChange() end end
@@ -63,11 +67,11 @@ return function(env)
 			size = UDim2.new(1, 0, 0, control) })
 		local search = P.field(searchRow, { name = "ModelFilter", placeholder = "Search models…", role = "small",
 			size = UDim2.new(1, -(filterWidth + theme.space.sm), 0, control),
-			onChange = function(text) filter = text; if filterRows then filterRows() end end })
+			onChange = function(text) filter, limit = text, BATCH; if filterRows then filterRows() end end })
 		local freeButton = P.button(searchRow, { name = "FreeOnly", text = "Free only", width = filterWidth,
 			position = UDim2.new(1, -filterWidth, 0, 0), size = "md", role = "small", variant = "ghost",
 			onClick = function(button)
-				freeOnly = not freeOnly
+				freeOnly, limit = not freeOnly, BATCH
 				button.setVariant(freeOnly and "secondary" or "ghost")
 				filterRows()
 			end })
@@ -126,9 +130,12 @@ return function(env)
 				local match = matchQuery(entry.id) ~= nil and (not freeOnly or entry.free)
 					and (not favoritesOnly or preferences.favorite(record, entry.id))
 					and (not toolsOnly or traits.of(entry.id, record).tools == true)
-				entry.button.instance.Visible = match
 				if match then visible = visible + 1 end
+				local shown = match and visible <= limit
+				if shown and not entry.button then paintRow(entry, record) end
+				if entry.button then entry.button.instance.Visible = shown end
 			end
+			matched = visible
 			count.Text = visible == #rows and util.pluralise(#rows, "model") or string.format("%d of %s", visible, util.pluralise(#rows, "model"))
 			empty.Visible = visible == 0
 			empty.Text = #rows == 0 and "No models yet. Use Refresh or add a model ID."
@@ -228,6 +235,45 @@ return function(env)
 		modal.scroll.instance:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if fit then fit() end end)
 		modal.scroll.instance:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(function() if fit then fit() end end)
 
+		-- Draws one model's row the first time it is needed and refreshes it after that.
+		paintRow = function(entry, record)
+			local id = entry.id
+			local selected = record ~= nil and id == record.model
+			if not entry.button then
+				local button = P.rowButton(list.instance, { name = "Model_" .. id, height = modelHeight,
+					selected = selected, bgSelected = theme.color.surfaceActive, radius = theme.radius.sm,
+					stroke = entry.free, strokeColor = entry.free and P.freeModelOutline(theme.color.surface) or nil,
+					strokeWidth = entry.free and 1 or nil,
+					padding = { x = theme.space.sm }, gap = theme.space.sm, layoutOrder = entry.order,
+					onClick = function()
+						local ok, why = providers.setModel(record.id, id)
+						if not ok then overlay.toast(tostring(why or "Unable to select this model"), "warn", 3); return end
+						notify()
+					end })
+				local copy = P.column(button.row, { name = "ModelDetails", size = UDim2.new(0, 0, 0, 0),
+					auto = "Y", flex = "Fill", gap = theme.space.hair, layoutOrder = 1 })
+				entry.label = P.text(copy, { name = "ModelName", text = id, role = "small",
+					size = UDim2.new(1, 0, 0, theme.text.small.height), truncate = true, layoutOrder = 1 })
+				entry.meta = P.text(copy, { name = "ModelMetadata", text = "", role = "caption",
+					size = UDim2.new(1, 0, 0, theme.text.caption.height), truncate = true, layoutOrder = 2 })
+				entry.button, entry.mark = button, button.icon("check", 3, theme.color.textSecondary)
+			end
+			entry.button.instance.LayoutOrder = entry.order
+			entry.button.setSelected(selected)
+			entry.label.TextColor3 = selected and theme.color.text or theme.color.textSecondary
+			entry.mark.Visible = selected
+			local badge = traits.badge(id, record)
+			local text = entry.free and ("Free" .. (badge and "  ·  " .. badge or "")) or (badge or "")
+			if preferences.favorite(record, id) then text = "Favorite" .. (text ~= "" and "  ·  " .. text or "") end
+			entry.meta.Text, entry.meta.Visible = text, text ~= ""
+			entry.meta.TextColor3 = entry.free and theme.color.success or theme.color.textTertiary
+		end
+		list.instance:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			if modal.closed or matched <= limit or not list.atBottom(modelHeight * 6) then return end
+			limit = limit + BATCH
+			filterRows()
+		end)
+
 		render = function()
 			if modal.closed then return end
 			local record = providers.active()
@@ -244,52 +290,18 @@ return function(env)
 			for index, id in ipairs(known) do order[id] = index end
 			local nextSignature = (record and record.id or "") .. "\0" .. table.concat(labels, "\0")
 			if signature ~= nextSignature then
-				for _, entry in ipairs(rows) do entry.button.instance:Destroy() end
+				for _, entry in ipairs(rows) do if entry.button then entry.button.instance:Destroy() end end
 				rows = {}
 				list.instance.CanvasPosition = Vector2.new(0, 0)
-				for index, id in ipairs(known) do
-					local selected = id == record.model
-					local free = models.isFree(record, id)
-					local button = P.rowButton(list.instance, { name = "Model_" .. id, height = modelHeight,
-						selected = selected, bgSelected = theme.color.surfaceActive, radius = theme.radius.sm,
-						stroke = free, strokeColor = free and P.freeModelOutline(theme.color.surface) or nil,
-						strokeWidth = free and 1 or nil,
-						padding = { x = theme.space.sm }, gap = theme.space.sm, layoutOrder = index,
-						onClick = function()
-							local ok, why = providers.setModel(record.id, id)
-							if not ok then overlay.toast(tostring(why or "Unable to select this model"), "warn", 3); return end
-							notify()
-						end })
-					local copy = P.column(button.row, { name = "ModelDetails", size = UDim2.new(0, 0, 0, 0),
-						auto = "Y", flex = "Fill", gap = theme.space.hair, layoutOrder = 1 })
-					local label = P.text(copy, { name = "ModelName", text = id, role = "small",
-						color = selected and theme.color.text or theme.color.textSecondary,
-						size = UDim2.new(1, 0, 0, theme.text.small.height), truncate = true, layoutOrder = 1 })
-					local badge = traits.badge(id, record)
-					local meta = P.text(copy, { name = "ModelMetadata", text = badge or "", role = "caption", color = theme.color.textTertiary,
-						size = UDim2.new(1, 0, 0, theme.text.caption.height), truncate = true, layoutOrder = 2 })
-					local mark = button.icon("check", 3, theme.color.textSecondary)
-					mark.Visible = selected
-					rows[#rows + 1] = { id = id, free = free, button = button, label = label, mark = mark, meta = meta }
-				end
+				limit = BATCH
+				for _, id in ipairs(known) do rows[#rows + 1] = { id = id, free = models.isFree(record, id) } end
 				signature = nextSignature
 			end
 			for _, entry in ipairs(rows) do
-				local selected = record and entry.id == record.model
-				entry.button.instance.LayoutOrder = order[entry.id]
-				entry.button.setSelected(selected)
-				entry.label.TextColor3 = selected and theme.color.text or theme.color.textSecondary
-				entry.mark.Visible = selected == true
-				local badge = traits.badge(entry.id, record)
-				entry.label.Text = entry.id
-				entry.meta.Text = entry.free and ("Free" .. (badge and "  ·  " .. badge or "")) or (badge or "")
-				entry.meta.TextColor3 = entry.free and theme.color.success or theme.color.textTertiary
-				entry.meta.Visible = entry.meta.Text ~= ""
-				if preferences.favorite(record, entry.id) then
-					entry.meta.Text = "Favorite" .. (entry.meta.Text ~= "" and "  ·  " .. entry.meta.Text or "")
-					entry.meta.Visible = true
-				end
+				entry.order = order[entry.id]
+				if entry.button then paintRow(entry, record) end
 			end
+			table.sort(rows, function(a, b) return a.order < b.order end)
 			filterRows()
 			renderEffort()
 			local chrome = modal.card.Size.Y.Offset - modal.scroll.instance.Size.Y.Offset
@@ -349,12 +361,12 @@ return function(env)
 				overlay.menu({ target = button.instance, rowHeight = control, options = options, onSelect = function(value)
 					if value == "manage" then modal.close(); env.require("ui/app").show("providers"); return end
 					if value == "free" then
-						freeOnly = not freeOnly; freeButton.setVariant(freeOnly and "secondary" or "ghost"); filterRows(); return
+						freeOnly, limit = not freeOnly, BATCH; freeButton.setVariant(freeOnly and "secondary" or "ghost"); filterRows(); return
 					end
-					if value == "favorites" then favoritesOnly = not favoritesOnly; filterRows(); return end
-					if value == "tools" then toolsOnly = not toolsOnly; filterRows(); return end
+					if value == "favorites" then favoritesOnly, limit = not favoritesOnly, BATCH; filterRows(); return end
+					if value == "tools" then toolsOnly, limit = not toolsOnly, BATCH; filterRows(); return end
 					if value == "clear" then
-						filter, freeOnly, favoritesOnly, toolsOnly = "", false, false, false
+						filter, freeOnly, favoritesOnly, toolsOnly, limit = "", false, false, false, BATCH
 						search.set(""); freeButton.setVariant("ghost"); filterRows(); return
 					end
 					if not record then overlay.toast("Add a provider first", "info", 2); return end
@@ -415,7 +427,7 @@ return function(env)
 			modalProps.minTarget = target
 			sizeFooter()
 			freeButton.instance.Size = UDim2.fromOffset(math.max(filterWidth, target), control)
-			for _, entry in ipairs(rows) do entry.button.instance.Size = UDim2.new(1, 0, 0, modelHeight) end
+			for _, entry in ipairs(rows) do if entry.button then entry.button.instance.Size = UDim2.new(1, 0, 0, modelHeight) end end
 			render()
 		end)
 		modal.scrim.Destroying:Connect(function() unsubscribe(); unsubscribeModels(); unsubscribeBridge(); unsubscribeConfig(); unsubscribeResponsive() end)

@@ -1088,6 +1088,7 @@ Metadata tools share a 32-entry product cache for 60 seconds and accept explicit
 `refresh=true`. Counts and uptime remain live. Failed or empty API documents are
 errors, and the native `place_info` path does not require executor HTTP.
 
+The conversation tools never show an unsaved conversation to another one.
 `conversation_search` accepts `scope=all|conversations|pastes`. Each pass reads at
 most 128 paste files/8 MiB and scans at most 12,000 conversation entries/8 MiB.
 The last whole value may cross the byte budget. Limited or unreadable searches
@@ -2021,7 +2022,8 @@ large type and compact density are combined. Compact multiline fields reduce
 their vertical inset as needed to keep the first line readable, preserving the
 same field, draft and selection through expansion and keyboard changes.
 
-The model and saved-provider pickers use 40px touch targets for their primary
+The model picker draws rows 40 at a time as its list is scrolled; search, filters and
+the count cover the whole catalogue. The model and saved-provider pickers use 40px touch targets for their primary
 controls and may use more available vertical space for the catalogue. This
 does not reposition or rescale the main window. The model catalogue always has
 its own scrolling viewport; provider, search and footer controls stay fixed.
@@ -2327,7 +2329,7 @@ Capture holds at most 1,000 records within 4 MiB, 128 pending outcomes, 2,048 in
 subscriptions, 10 pins within an additional 1 MiB, and 32 KiB per typed graph
 (16 KiB per string, 256 slots/table nodes, depth 12, 1,024 values). Summaries report
 omissions/eviction gaps; details/bytes paginate. View filters, admission filters and
-exact-target blocking rules are separate. Pause stops recording; Stop also disarms
+exact-target blocking rules are separate; capture state lists each rule and its ID. Pause stops recording; Stop also disarms
 rules. Native and tool Start default to 30 seconds; persistence is explicit. The UI
 requires a selected remote by default; all-game and subtree capture are explicit.
 Private queue eviction preserves public ordering, cursor gaps, pins and late
@@ -2387,6 +2389,8 @@ luajit test/code_workspace.lua # shared source/history/actions and UI fixtures
 luajit test/native_workspace.lua # identities, typed edits, capture/replay
 luajit test/run.lua --native # load dist/uai.lua against the mock client, native scenarios
 luajit test/iy_control.lua   # IY selectors, native configuration, command outcomes, live access and plugin building
+luajit test/remote_rules.lua # outgoing blocking rules through the agent tools
+luajit test/text_cost.lua # cleaning and drawing awkward text stays linear
 luajit test/infinite_panel.lua # Infinite Yield panel, plugin maker, store and script tab
 luajit test/tool_workflows.lua # batch tools, pagination, scopes, cancellation
 luajit test/attachments.lua    # exact saved inputs, compact payloads, upload recovery

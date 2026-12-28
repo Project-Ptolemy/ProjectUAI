@@ -169,6 +169,14 @@ APK and pair again. Later versions update themselves as before.
 - 178 tool parameters that reached the agent as a bare name now say what they mean.
 - When OpenCode refuses a free Zen model, the error says why and offers a one-tap switch to Kilo Code, which has free models over its API with no key, account or bridge.
 - Resizing the window no longer recolours every visible code block.
+- The model picker opens quickly for providers with hundreds of models.
+- Quick Chat's Send button stays off until there is something to send.
+- Remote capture status lists each blocking rule with its ID, so the agent can remove one
+  rule without clearing them all. Code, capture and filter tools explain more of their inputs.
+- A conversation you chose not to save is no longer listed, searched or read by the agent
+  in your other conversations.
+- Long replies take less work to draw while they arrive, and text with long runs of spaces,
+  digits or brackets no longer freezes the client.
 - Pausing, resuming, enabling or disabling Gravity for this session only no longer saves it.
 - Network capture uses the capture ID it accepts: stopping or clearing refuses when another
   capture has started since, and an export can be limited to one capture.

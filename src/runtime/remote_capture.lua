@@ -27,6 +27,11 @@ return function(env)
 		result.mode, result.backend, result.monitored, result.omitted = mode, M.backend, incomingCount, M.omitted or 0
 		result.incomingLimit = incomingLimit
 		result.owner, result.selectedId, result.ruleCount, result.ruleRevision = owner, M.selectedId, #M.rules, M.ruleRevision
+		-- remove needs a rule's ID, so the state names every rule rather than counting them.
+		result.rules = {}
+		for i, rule in ipairs(M.rules) do
+			result.rules[i] = { id = rule.id, remoteId = rule.remoteId, method = rule.method, policy = rule.policy, origin = rule.origin }
+		end
 		result.ownerSessionId, result.reason = M.ownerSessionId, M.reason
 		result.coverage, result.filter, result.expiresAt = hooks.coverage(), util.deepCopy(M.filter), M.expiresAt
 		result.scopeIds, result.rootId = util.keys(scope), root and refs.id(root)

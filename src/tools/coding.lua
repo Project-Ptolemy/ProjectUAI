@@ -24,7 +24,7 @@ return function(env)
 		return N.result({ items = items, activeId = store.activeId(), openIds = store.openIds(), nextOffset = at + #items <= #docs and at + #items or nil }, #items .. " documents")
 	end)
 	N.add(tools, "code_read", "read", "Read the latest live source or a retained version/proposal. Returns the revision for edits and Run; source pages are at most 3,500 bytes.",
-		{ tab = str, document_id = str, source_id = str, version_id = str, proposal_id = str, start = { type = "integer", minimum = 1 }, count = { type = "integer", minimum = 1 }, offset = num, limit = num }, {}, function(args)
+		{ tab = str, document_id = str, source_id = str, version_id = str, proposal_id = str, start = { type = "integer", minimum = 1, description = "First line to read; use instead of offset." }, count = { type = "integer", minimum = 1, description = "Lines to read from start." }, offset = num, limit = num }, {}, function(args)
 		if args.source_id and (ref(args) or args.version_id or args.proposal_id or args.start or args.count) then return N.fail("Use source_id with byte offset/limit, or select a document/version/proposal") end
 		if args.version_id and args.proposal_id then return N.fail("Choose version_id or proposal_id, not both") end
 		if args.start and args.offset then return N.fail("Choose a line start or byte offset, not both") end
@@ -58,12 +58,12 @@ return function(env)
 		if not doc then return N.fail(why) end; return N.result(metadata(doc), "Wrote " .. doc.name .. " at revision " .. doc.revision)
 	end, function(args) if args.new then return {} end; return bind(args) end)
 	N.add(tools, "code_edit", "write", "Replace an inclusive line range against expected_revision, preserving source outside the range. Never selects or runs the document.",
-		{ tab = str, document_id = str, start = num, finish = num, code = sourceSchema, expected_revision = num }, { "start", "finish", "code", "expected_revision" }, function(args, ctx, prepared)
+		{ tab = str, document_id = str, start = { type = "integer", minimum = 1, description = "First line to replace, counting from 1." }, finish = { type = "integer", minimum = 1, description = "Last line to replace, included." }, code = { type = "string", maxLength = 256000, description = "Replacement text. To insert, repeat the line you replace." }, expected_revision = num }, { "start", "finish", "code", "expected_revision" }, function(args, ctx, prepared)
 		local doc, why = store.replaceLines(prepared and prepared.documentId or ref(args), args.start, args.finish, args.code, { expected_revision = args.expected_revision, origin = "tool" })
 		if not doc then return N.fail(why) end; return N.result(metadata(doc), "Applied line edit at revision " .. doc.revision)
 	end, bind)
 	N.add(tools, "code_search", "read", "Search live documents. Literal query is the default; pattern explicitly enables a Lua pattern. Results include source offsets and revisions.",
-		{ query = str, pattern = str, tab = str, document_id = str, offset = num, case_sensitive = { type = "boolean" }, whole_word = { type = "boolean" } }, {}, function(args)
+		{ query = { type = "string", description = "Literal text." }, pattern = { type = "string", description = "Lua pattern, instead of query." }, tab = str, document_id = str, offset = num, case_sensitive = { type = "boolean" }, whole_word = { type = "boolean" } }, {}, function(args)
 		if args.query ~= nil and args.pattern ~= nil then return N.fail("Provide either query or pattern, not both") end
 		local matches, why, cursor, counts = store.search(args.query or args.pattern, { document = ref(args), pattern = args.pattern ~= nil and args.query == nil, offset = args.offset, limit = 10, caseSensitive = args.case_sensitive, wholeWord = args.whole_word })
 		if not matches then return N.fail(why) end; return N.result({ items = matches, nextOffset = cursor, complete = counts.complete, retainedMatches = counts.retainedMatches }, #matches .. " matches")
@@ -104,7 +104,7 @@ return function(env)
 			min = { type = "number" }, max = { type = "number" },
 			default = { description = "Optional default value matching the declared type; strings up to 4096 bytes." },
 			choices = { type = "array", minItems = 1, maxItems = 32, items = { type = "string", maxLength = 4096 }, description = "Required for choice inputs; distinct string values." },
-		}, required = { "key", "type" } }, maxItems = 12 }, action_id = str, expected_revision = num, source_revision = num }, { "document_id", "name", "source_revision" }, function(args)
+		}, required = { "key", "type" } }, maxItems = 12 }, action_id = str, expected_revision = num, source_revision = { type = "integer", minimum = 0, description = "Document revision to snapshot, from code_read." } }, { "document_id", "name", "source_revision" }, function(args)
 		local item, why = store.saveAction(args.document_id, args.name, args.inputs or {}, { id = args.action_id, expected_revision = args.expected_revision, source_revision = args.source_revision }); if not item then return N.fail(why) end
 		return N.result({ id = item.id, revision = item.revision, sourceRevision = item.sourceRevision, status = "saved" }, "Saved action snapshot")
 	end)
@@ -115,7 +115,7 @@ return function(env)
 		return N.result({ actionId = item.id, revision = item.revision, name = item.name, description = item.description, inputs = item.inputs, documentId = item.documentId, sourceRevision = item.sourceRevision, bytes = #item.source }, "Saved action definition; use section=source to inspect code")
 	end)
 	local actionRun = N.add(tools, "code_action_run", "danger", "Run a saved action revision with validated data inputs. Input strings are never compiled or interpolated.",
-		{ action_id = str, expected_revision = num, inputs = { type = "object" }, timeout = { type = "number", minimum = 1, maximum = 60 } }, { "action_id", "expected_revision" }, function(args, ctx)
+		{ action_id = str, expected_revision = num, inputs = { type = "object", description = "Values by input key, as code_action_read lists them." }, timeout = { type = "number", minimum = 1, maximum = 60 } }, { "action_id", "expected_revision" }, function(args, ctx)
 		local snapshot, why = runner.actionSnapshot(args.action_id, args.expected_revision, args.inputs or {}, "tool"); if not snapshot then return N.fail(why) end; return runner.run(snapshot, ctx, args.timeout)
 	end)
 	actionRun.needs, actionRun.timeout = { "exec" }, function(args) return execution.timeout(args) + 5 end

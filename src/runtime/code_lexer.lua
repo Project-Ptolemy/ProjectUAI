@@ -58,9 +58,16 @@ return function(env)
 					local call = text:match("^%s*%(", i + #word)
 					add(keywords[word] and "keyword" or call and "call" or "text", i, i + #word - 1)
 				elseif char:match("%d") or rest:match("^%.%d") then
-					local number = text:match("^0[xX][%x_]+%.?[%x_]*[pP][%+%-]?[%d_]+", i) or text:match("^0[xX][%x_]+", i)
-						or text:match("^0[bB][01_]+", i) or text:match("^%d[%d_]*%.?[%d_]*[eE][%+%-]?[%d_]+", i)
-						or text:match("^%.%d[%d_]*", i) or text:match("^%d[%d_]*%.?[%d_]*", i)
+					-- One part at a time. A single pattern with two runs of digits tries every
+					-- way of sharing a long number between them.
+					local number = text:match("^0[xX][%x_]+", i)
+					if number then number = number .. (text:match("^%.?[%x_]*[pP][%+%-]?[%d_]+", i + #number) or "")
+					else number = text:match("^0[bB][01_]+", i) end
+					if not number then
+						number = text:match("^%d[%d_]*", i) or ""
+						number = number .. (text:match("^%.[%d_]*", i + #number) or "")
+						number = number .. (text:match("^[eE][%+%-]?[%d_]+", i + #number) or "")
+					end
 					if number:sub(-1) == "." and text:sub(i + #number, i + #number) == "." then number = number:sub(1, -2) end
 					add("number", i, i + #number - 1)
 				else add("text", i, i) end

@@ -55,7 +55,7 @@ return function(env)
 
 	-- Ends a provider's own words as a sentence, so advice can follow it.
 	function M.sentence(text, advice)
-		text = tostring(text or ""):gsub("[%s%.]+$", "")
+		text = tostring(text or ""):match("^.*[^%s%.]") or ""
 		return text .. (text:find("[!?]$") and " " or ". ") .. (advice or "")
 	end
 
@@ -91,7 +91,8 @@ return function(env)
 		local text = tostring(message or "")
 		local at = text:find("\nHelp and updates: " .. M.invite, 1, true)
 		if at then text = text:sub(1, at - 1) end
-		return (text:gsub("%s*%(599%)%s*$", ""))
+		local status = text:find("%(599%)%s*$")
+		return status and (text:sub(1, status - 1):match("^.*%S") or "") or text
 	end
 
 	function M.opencodeFreeUsage()

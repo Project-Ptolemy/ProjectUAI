@@ -22,7 +22,7 @@ return function(env)
 
 	local M = { visible = false, mounted = false }
 	local visibilityGeneration = 0
-	local refreshHint
+	local refreshHint, refreshSend
 
 	local DEFAULT_KEY = "Semicolon"
 
@@ -126,6 +126,7 @@ return function(env)
 			layoutOrder = 2,
 			onFocus = function() P.animate(outline, "hover", { Color = theme.color.accent }) end,
 			onBlur = function() P.animate(outline, "hover", { Color = theme.color.border }) end,
+			onChange = function() refreshSend(providers.admissionProblem()) end,
 			onSubmit = function(text) if not mobile then M.submit(text) end end,
 		})
 
@@ -241,11 +242,16 @@ return function(env)
 		return M.root
 	end
 
+	-- Send is only offered when there is something to send and somewhere to send it.
+	refreshSend = function(problem)
+		if M.sendButton then M.sendButton.setEnabled(problem == nil and util.trim(M.field.get()) ~= "") end
+	end
+
 	refreshHint = function()
 		if not M.hint then return end
 		local record = providers.active()
 		local problem = providers.admissionProblem()
-		M.sendButton.setEnabled(problem == nil)
+		refreshSend(problem)
 		M.providerSetupButton.instance.Visible = problem ~= nil
 		M.hint.TextColor3 = problem and theme.color.textSecondary or theme.color.textTertiary
 		M.hint.Visible = true

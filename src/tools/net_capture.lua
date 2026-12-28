@@ -13,8 +13,8 @@ return function(env)
 	local str = { type = "string" }
 	local boolean = { type = "boolean" }
 	local integer = { type = "integer", minimum = 1 }
-	local hosts = { type = "array", items = str, maxItems = 16 }
-	local methods = { type = "array", items = str, maxItems = 8 }
+	local hosts = { type = "array", items = str, maxItems = 16, description = "start: only record these hosts and their subdomains." }
+	local methods = { type = "array", items = str, maxItems = 8, description = "start: only record these HTTP methods." }
 	local ids = { type = "array", items = str, maxItems = 100 }
 
 	local watching
@@ -78,7 +78,7 @@ return function(env)
 			host = hosts,
 			method = methods,
 			duration = { type = "number", minimum = 1, maximum = 300, description = "Seconds; default 120. Ignored when persistent=true." },
-			persistent = boolean,
+			persistent = { type = "boolean", description = "start: record until stopped instead of for duration." },
 			destination = { type = "string", maxLength = 512 },
 			record_ids = ids,
 			session_id = { type = "string", description = "stop and clear: refuse if another capture has started since. export: only this capture's records." },
@@ -126,11 +126,11 @@ return function(env)
 		{
 			action = { type = "string", enum = { "list", "read", "chain" } },
 			kind = { type = "string", enum = { "http", "chunk", "module" } },
-			host = str,
+			host = { type = "string", description = "Part of the host name." },
 			method = str,
-			url = str,
+			url = { type = "string", description = "Part of the URL." },
 			status = { type = "integer", minimum = 100, maximum = 599 },
-			suspected = boolean,
+			suspected = { type = "boolean", description = "Only responses that look like code." },
 			after_sequence = { type = "integer", minimum = 0 },
 			limit = { type = "integer", minimum = 1, maximum = 20 },
 			record_id = str,

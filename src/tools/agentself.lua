@@ -130,6 +130,12 @@ return function(env)
 		return result
 	end
 
+	-- The user chose not to save an ephemeral conversation. Quoting it anywhere else
+	-- would write it into that chat's history, so only the conversation itself sees it.
+	local function private(session, ctx)
+		return session.ephemeral == true and session ~= (ctx and ctx.session)
+	end
+
 	-- A previous conversation rendered for review by the agent. Built from the
 	-- durable transcript (the full persisted history), falling back to the model
 	-- context for a thread that predates stored logs. Condensed by default: long
@@ -253,7 +259,7 @@ return function(env)
 			for _, session in ipairs(sessions.list()) do
 				if aborted(ctx) then return H.fail("conversation search was aborted") end
 				if #matches >= limit or events > SEARCH_EVENTS or messageBytes >= SEARCH_BYTES then limited = true; break end
-				if session ~= (ctx and ctx.session) and not session.headless then
+				if session ~= (ctx and ctx.session) and not session.headless and not private(session, ctx) then
 					local found = false
 					for _, message in ipairs(session.ctx.messages or {}) do
 						local role = not message.internal and (message.role == "user" and "the user" or message.role == "assistant" and "you")
@@ -371,7 +377,7 @@ return function(env)
 				local needle = util.trim(tostring(args.query or "")):lower()
 				local all = {}
 				for _, session in ipairs(sessions.list()) do
-					if not session.headless then
+					if not session.headless and not private(session, ctx) then
 						local preview = openingLine(session)
 						-- A thread with no user message is an untouched chat: nothing to review.
 						if preview and (needle == "" or tostring(session.title):lower():find(needle, 1, true)
@@ -434,11 +440,12 @@ return function(env)
 				local session = sessions.threads[id]
 				if not session then
 					for _, candidate in ipairs(sessions.list()) do
-						if candidate.title == id and not candidate.headless then session = candidate; break end
+						if candidate.title == id and not candidate.headless and not private(candidate, ctx) then session = candidate; break end
 					end
 				end
 				if not session then return H.fail("no conversation with id '" .. id .. "'. Use conversation_list for current ids.") end
 				if session.headless then return H.fail("that id is an internal subagent session, not a conversation.") end
+				if private(session, ctx) then return H.fail("that conversation is not saved, so it stays private and cannot be read from another one.") end
 				local full = args.full == true
 				local body = readableTranscript(session, full)
 				if util.trim(body) == "" then body = "(this conversation has no readable messages yet)" end
