@@ -15,6 +15,19 @@ return function(env)
 			or freeUsageMessage(value)
 	end
 
+	-- OpenCode's own terms for its free models, and what works over an API instead.
+	local FREE_CHAT = "OpenCode keeps its free Chat models for OpenCode itself, so other apps can be refused at any time. "
+		.. "For free models by API, use Kilo Code: it needs no key, account or bridge. "
+		.. "Paid Zen and Go models work here with your own OpenCode key. "
+
+	-- Whether a failure is OpenCode declining a free model rather than a broken setup.
+	function M.opencodeFreeRefusal(message)
+		local lower = tostring(message or ""):lower()
+		return freeUsageText(message) or lower:find("freetiererror", 1, true) ~= nil
+			or lower:find("can only be used from within opencode", 1, true) ~= nil
+			or lower:find("does not verify public free chat access", 1, true) ~= nil
+	end
+
 	-- Callers decode complete JSON before applying this retry policy. Ordinary
 	-- rate limits, completion text and partial SSE frames cannot establish it.
 	function M.isOpencodeFreeUsage(payload)
@@ -63,7 +76,8 @@ return function(env)
 		elseif problem == "retired" and not lower:find("a 410 does not validate", 1, true) then
 			text = M.sentence(text) .. "Select OpenCode Go for a Go subscription or OpenCode Zen for Zen access. "
 				.. "A 410 does not validate your key or subscription."
-		elseif not problem and not lower:find("requires the uai relay app", 1, true) and (lower:find("freetiererror", 1, true)
+		elseif not problem and not lower:find("requires the uai relay app", 1, true)
+			and not lower:find("keeps its free chat models for opencode itself", 1, true) and (lower:find("freetiererror", 1, true)
 			or lower:find("can only be used from within opencode", 1, true)) then
 			text = M.sentence(text, M.opencode())
 		end
@@ -81,16 +95,12 @@ return function(env)
 	end
 
 	function M.opencodeFreeUsage()
-		return "OpenCode refused this direct free-model request. Use the current UAI client and a supported free Chat model. "
-			.. "Direct free Chat API access depends on the host transport; Project UAI Desktop Bridge supplies compatible API-key transport. "
+		return "OpenCode refused this direct free-model request. " .. FREE_CHAT
 			.. "The installed CLI can still have access through the optional installed OpenCode tunnel. Changing keys may not restore it."
 	end
 
 	function M.opencode()
-		return "Direct free Chat API access depends on the model and host transport. Update UAI and use a supported Chat model. "
-			.. "Project UAI Desktop Bridge supplies compatible API-key transport; its optional installed OpenCode CLI has a separate model catalog. "
-			.. "For mobile requests that need a relay, install and start the UAI Relay app from Discord, then connect it in UAI. "
-			.. "The OpenCode proxy is retired."
+		return FREE_CHAT .. "An installed OpenCode CLI has a separate model catalog through the optional desktop bridge."
 	end
 
 	return M

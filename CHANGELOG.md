@@ -167,6 +167,8 @@ APK and pair again. Later versions update themselves as before.
 - Tools say so when the agent sends an argument they do not have, and read `instanceId` as
   `instance_id`. A misspelled filter or option used to be dropped without a word.
 - 178 tool parameters that reached the agent as a bare name now say what they mean.
+- When OpenCode refuses a free Zen model, the error says why and offers a one-tap switch to Kilo Code, which has free models over its API with no key, account or bridge.
+- Resizing the window no longer recolours every visible code block.
 - Pausing, resuming, enabling or disabling Gravity for this session only no longer saves it.
 - Network capture uses the capture ID it accepts: stopping or clearing refuses when another
   capture has started since, and an export can be limited to one capture.

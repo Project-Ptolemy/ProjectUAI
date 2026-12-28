@@ -348,16 +348,21 @@ return function(env)
 		-- call's listing passes its own, because there are several of them per turn.
 		local foldAt = math.max(tonumber(props.maxLines) or CODE_LINES, 1)
 
+		local painted
 		local function paint()
 			local shown = lines
 			if not expanded and #lines > foldAt then
 				shown = util.slice(lines, 1, foldAt)
 			end
-			body.Text = markdown.highlight(table.concat(shown, "\n"), props.lang)
-			if gutterLabel then
-				local numbers = {}
-				for index = 1, #shown do numbers[index] = tostring(index) end
-				gutterLabel.Text = table.concat(numbers, "\n")
+			-- A resize changes the box, not the code: only a fold needs new markup.
+			if painted ~= #shown then
+				painted = #shown
+				body.Text = markdown.highlight(table.concat(shown, "\n"), props.lang)
+				if gutterLabel then
+					local numbers = {}
+					for index = 1, #shown do numbers[index] = tostring(index) end
+					gutterLabel.Text = table.concat(numbers, "\n")
+				end
 			end
 			local height = #shown * lineHeight
 			local fullHeight = height + padY * 2 + theme.size.scrollbar
@@ -792,7 +797,8 @@ return function(env)
 			if room <= 0 or fitted == room then return end
 			fitted = room
 			local inner = room - theme.space.lg * 2
-			local wanted = P.measureText(label.Text, { role = "body", width = inner }).X
+			local measured = P.measureText(label.Text, { role = "body", width = inner })
+			local wanted = measured.X
 			local strip = 0
 			for _, file in ipairs(files) do
 				strip = strip + P.measureText(util.ellipsis(file.name, 40), { role = "caption" }).X
@@ -800,7 +806,7 @@ return function(env)
 			end
 			if #tostring(text) > 1200 then wanted = inner end
 			-- One spare step, so rounding can never wrap the last word.
-			local single = P.measureText(label.Text, { role = "body", width = inner }).Y <= theme.text.body.height * 1.5
+			local single = measured.Y <= theme.text.body.height * 1.5
 			-- The measurement runs a little wide; centring one line splits what is left over.
 			label.TextXAlignment = single and #files == 0 and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
 			body.Size = UDim2.new(0, math.ceil(math.min(inner, math.max(wanted, strip) + theme.space.xs)) + theme.space.lg * 2, 0, 0)
@@ -1395,9 +1401,22 @@ return function(env)
 		-- The next step, where the reader already is. Only the newest failure has one.
 		local actions
 		if props.onContinue then
+			local freeHelp = bad and env.require("runtime/support").opencodeFreeRefusal(props.text)
 			actions = P.row(holder, { name = "RecoveryActions", size = UDim2.new(1, 0, 0, 0), auto = "Y",
 				wrap = true, gap = theme.space.xs, layoutOrder = 3 })
-			P.button(actions, { name = "ContinueTurn", text = "Continue", variant = "primary", size = "sm",
+			-- Continuing would only be refused again, so another free model comes first.
+			if freeHelp then
+				local route = env.require("provider/keyless_route")
+				P.button(actions, { name = "UseKeylessRoute", text = "Use " .. route.label .. " for free", variant = "primary", size = "sm",
+					layoutOrder = 0, onClick = function()
+						local ok, why = route.use()
+						local overlay = env.require("ui/overlay")
+						if not ok then overlay.toast(tostring(why), "warn", 4); return end
+						overlay.toast("Now using " .. route.label .. ". Your messages go to its gateway.", "good", 4)
+						if props.onRetry then props.onRetry() end
+					end })
+			end
+			P.button(actions, { name = "ContinueTurn", text = "Continue", variant = freeHelp and "secondary" or "primary", size = "sm",
 				layoutOrder = 1, onClick = props.onContinue })
 			if props.onRetry then
 				P.button(actions, { name = "RetryTurn", text = "Retry", variant = "secondary", size = "sm",

@@ -19,9 +19,9 @@ suite.case("provider statuses, transport and streamed failures include one invit
 		local text = adapter.errorText({ status = 403, body = f.h.json.encode({ error = {
 			type = "invalid_request_error", [field] = "FreeTierError", message = "Access denied",
 		} }) })
-		suite.check("mixed error fields retain workaround guidance", text:find("Access denied", 1, true) and text:find("UAI Relay app", 1, true))
+		suite.check("mixed error fields retain workaround guidance", text:find("Access denied", 1, true) and text:find("use Kilo Code", 1, true))
 	end
-	suite.check("stream failures also show mobile guidance", support.error("stream error: FreeTierError"):find("UAI Relay app", 1, true))
+	suite.check("stream failures also show mobile guidance", support.error("stream error: FreeTierError"):find("use Kilo Code", 1, true))
 	for _, field in ipairs({ "type", "name", "code" }) do
 		local text = adapter.errorText({ status = 429, body = f.h.json.encode({ error = {
 			type = "invalid_request_error", [field] = "FreeUsageLimitError", message = "Access denied",
@@ -29,9 +29,8 @@ suite.case("provider statuses, transport and streamed failures include one invit
 		suite.check("free usage status and detail survive", text:find("429", 1, true) and text:find("Access denied", 1, true))
 		suite.check("direct refusal preserves the working CLI option", text:find("installed CLI can still have access", 1, true)
 			and text:find("installed OpenCode tunnel", 1, true))
-		suite.check("direct refusal explains model and host requirements", text:find("supported free Chat model", 1, true)
-			and text:find("Direct free Chat API access depends on the host transport", 1, true)
-			and text:find("compatible API-key transport", 1, true))
+		suite.check("direct refusal names a keyless alternative", text:find("keeps its free Chat models for OpenCode itself", 1, true)
+			and text:find("needs no key, account or bridge", 1, true))
 		suite.check("key replacement makes no free-access promise", text:find("Changing keys may not restore it", 1, true))
 		suite.check("free usage guidance is idempotent", support.error(text) == text)
 	end

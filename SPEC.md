@@ -482,6 +482,13 @@ model and messages; Responses bodies never receive this default token. Current
 catalog Chat models retain Chat even if old learned metadata selected Responses.
 Other models retain their documented adapter and authentication requirements.
 
+OpenCode documents its free Chat models as available only inside OpenCode, so a
+direct request can be refused at any time. `support.opencodeFreeRefusal` recognizes
+that refusal. The newest failed turn then offers `provider/keyless_route`, which adds
+or reuses the official keyless Kilo Code connection, selects a free model, makes it
+active and retries. It runs only when pressed, because the conversation goes to a
+different company.
+
 Exact Zen Chat and Responses requests include reusable truthful `<env>` context
 with `Working directory: Roblox runtime` and `Platform: Roblox`. It is added in
 system/instructions context without mutating original conversation history. The
