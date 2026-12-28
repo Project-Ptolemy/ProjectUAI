@@ -316,8 +316,8 @@ return function(env)
 		[400] = "the provider rejected the request",
 		[401] = "the API key was rejected",
 		[402] = "the account is out of credit",
-		[403] = "the provider refused the request -- the key may lack access to it",
-		[404] = "endpoint or model not found -- check the base URL and model name",
+		[403] = "the provider refused the request; the key may lack access to it",
+		[404] = "endpoint or model not found; check the base URL and model name",
 		[410] = "the endpoint has been retired",
 		[413] = "the request was too large",
 		[422] = "the provider could not process the request",
@@ -364,7 +364,7 @@ return function(env)
 		if edge then
 			return string.format(
 				"stopped before it reached the API (%d) by %s. It answered with an HTML page "
-				.. "rather than JSON, so the key, the model and the account are not implicated -- "
+				.. "rather than JSON, so the key, the model and the account are not implicated: "
 				.. "the request itself was refused. Turning off the Claude Code identity for this "
 				.. "provider is the one thing this client can change about how it looks.",
 				status, edge)
@@ -376,7 +376,7 @@ return function(env)
 				local failure = type(decoded.error) == "table" and decoded.error or decoded
 				message = type(decoded.error) == "string" and decoded.error
 					or tostring(failure.message or failure.type or failure.name or failure.code or "FreeUsageLimitError")
-				if not env.require("runtime/support").opencodeProblem(message) then message = message .. " -- FreeUsageLimitError" end
+				if not env.require("runtime/support").opencodeProblem(message) then message = message .. " (FreeUsageLimitError)" end
 			elseif type(decoded.error) == "table" then
 				local errType = tostring(decoded.error.type or decoded.error.name or decoded.error.code or "")
 				local errMsg = tostring(decoded.error.message or "")
@@ -384,11 +384,12 @@ return function(env)
 					message = errMsg
 				elseif tostring(decoded.error.type):lower() == "freetiererror" or tostring(decoded.error.name):lower() == "freetiererror"
 					or tostring(decoded.error.code):lower() == "freetiererror" or errMsg:lower():find("can only be used from within opencode", 1, true) then
-					message = (errMsg ~= "" and errMsg or "Error from provider (Console): OpenCode's free tier can only be used from within OpenCode")
-						.. " -- " .. env.require("runtime/support").opencode()
+					local support = env.require("runtime/support")
+					message = support.sentence(errMsg ~= "" and errMsg or "Error from provider (Console): OpenCode's free tier can only be used from within OpenCode",
+						support.opencode())
 				elseif errType == "ModelProtocolUnsupported" or errMsg:find("does not support this protocol", 1, true) then
 					message = (errMsg ~= "" and errMsg or "Model does not support this protocol")
-						.. " -- the model does not answer on this route"
+						.. "; the model does not answer on this route"
 				else
 					message = decoded.error.message or decoded.error.type or decoded.error.code
 				end
@@ -431,7 +432,7 @@ return function(env)
 		-- accounts for it, and the answer is in the response headers the Requests view
 		-- now keeps rather than anywhere in this string.
 		if (not message or message == "") and res and util.trim(res.body or "") == "" then
-			return string.format("%s (%d), and the response had no body -- see the Requests view",
+			return string.format("%s (%d), and the response had no body. See Requests in Logs",
 				prefix or "the request was refused", status)
 		end
 		if message and prefix then return string.format("%s (%d): %s", prefix, status, message) end

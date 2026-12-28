@@ -193,7 +193,7 @@ return function(env)
 							end
 						end
 						if not decompiled then
-							local reason = " Decompilers tried -- " .. table.concat(attempts, "; ") .. "."
+							local reason = " Decompilers tried: " .. table.concat(attempts, "; ") .. "."
 							if attempted then
 								return nil, "Decompiler failed to return source." .. reason, failure("decompiler_failure", "Decompiler failed to return source; host error text was omitted." .. reason, instanceId, "decompiled")
 							end

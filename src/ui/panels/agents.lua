@@ -428,7 +428,8 @@ return function(env)
 			end
 			if #records == 0 and not emptyState then
 				emptyState = page.empty(list, {
-					text = "Nothing is delegated right now. Subagents appear here while they run, and their reports stay when they finish.",
+					icon = "bot", title = "Nothing is delegated right now",
+					text = "Subagents appear here while they run, and their reports stay when they finish.",
 					layoutOrder = 1,
 				})
 			elseif #records > 0 and emptyState then

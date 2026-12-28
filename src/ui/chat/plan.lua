@@ -8,7 +8,7 @@ return function(env)
 	local M = {}
 	function M.open(session)
 		if not session then return nil end
-		local modal = overlay.modal({ title = "Conversation plan", description = session.title, width = theme.size.modalWide, scroll = true })
+		local modal = overlay.modal({ title = "Conversation plan", description = session.title, width = theme.size.modalWide, scroll = true, fitContent = true })
 		if not modal then return nil end
 		local status = P.text(modal.content, { name = "PlanStatus", text = "", role = "caption", color = theme.color.textTertiary,
 			wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
@@ -18,10 +18,12 @@ return function(env)
 		local function refresh()
 			if modal.closed then return end
 			for _, child in ipairs(body:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
-			local items, done = snapshots.items(session.todos), 0
-			for _, item in ipairs(items) do if item.status == "done" then done = done + 1 end end
+			local items, done, dropped = snapshots.items(session.todos), 0, 0
+			for _, item in ipairs(items) do
+				if item.status == "done" then done = done + 1 elseif item.status == "dropped" then dropped = dropped + 1 end
+			end
 			status.Text = #items == 0 and "No task plan yet. UAI writes one when a request takes several steps."
-				or string.format("%d of %d complete", done, #items)
+				or string.format("%d of %d complete", done, #items - dropped) .. (dropped > 0 and string.format("  ·  %d skipped", dropped) or "")
 			todo.rows(body, items, true)
 			if copy then copy.setEnabled(#items > 0) end
 		end

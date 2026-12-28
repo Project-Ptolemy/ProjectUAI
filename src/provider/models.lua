@@ -310,14 +310,14 @@ return function(env)
 
 		if pending[key] ~= token or not same(scope, scopeFor(record)) then
 			if pending[key] == token then pending[key] = nil end
-			return {}, support.error("model discovery was superseded or the connection changed -- fetch again")
+			return {}, support.error("model discovery was superseded or the connection changed; fetch again")
 		end
 		pending[key] = nil
 		if not res or not res.ok or type(decoded) ~= "table" or decoded.error ~= nil then
 			if cli then return {}, support.error(err or "Could not read Cline's free model list.") end
 			local note = "could not read the model list"
 			if kilo and res and res.ok and decodeError then note = kiloDecodeProblem(res) end
-			if res and res.status == 404 then note = "this endpoint has no /models route -- add a model by hand" end
+			if res and res.status == 404 then note = "this endpoint has no /models route; add a model by hand" end
 			if res and res.status == 401 then note = "the API key was rejected" end
 			if res and res.status == 403 then note = "the key is not allowed to list models" end
 			if cloudflare and not res and err then
@@ -378,9 +378,9 @@ return function(env)
 		table.sort(found)
 		if #found == 0 then
 			M.cache[key] = nil
-			if invalid > 0 then return {}, support.error("the catalog returned invalid model ids -- enter an exact valid id manually") end
-			if excluded > 0 then return {}, support.error("the catalog has no compatible chat models -- check the provider's API documentation or add an id manually") end
-			return {}, support.error("the endpoint returned an empty list -- add a model by hand")
+			if invalid > 0 then return {}, support.error("the catalog returned invalid model ids; enter an exact valid id manually") end
+			if excluded > 0 then return {}, support.error("the catalog has no compatible chat models; check the provider's API documentation or add an id manually") end
+			return {}, support.error("the endpoint returned an empty list; add a model by hand")
 		end
 		M.cache[key] = { at = clock.ms(), models = found, scope = scope }
 		M.changed:fire(record.id, found)
@@ -389,7 +389,7 @@ return function(env)
 		if partial then note = note .. "; catalog page limit reached, additional IDs may be entered manually" end
 		if excluded > 0 then note = note .. string.format("; %d non-chat entries hidden", excluded) end
 		if invalid > 0 then note = note .. string.format("; %d invalid model ids hidden", invalid) end
-		if registry.isOpencodeGo(record) then note = note .. "; public list -- subscription access is checked when you send" end
+		if registry.isOpencodeGo(record) then note = note .. "; public list, subscription access is checked when you send" end
 		return found, note
 	end
 

@@ -8,6 +8,7 @@ return function(env)
 	local theme = env.require("ui/theme")
 
 	local P = env.require("ui/primitives")
+	local icons = env.require("ui/icons")
 
 	local M = {}
 
@@ -51,20 +52,38 @@ return function(env)
 	end
 
 	-- One plain sentence where the content would be, and at most one way forward.
-	-- props: name, text, layoutOrder, action, actionName, onAction.
+	-- A page that has never held anything also brings an `icon` and a `title`, set in
+	-- the middle so it reads as waiting rather than broken. A search without a match
+	-- stays a plain line under its field.
+	-- props: name, icon, title, text, layoutOrder, action, actionName, onAction.
 	function M.empty(parent, props)
 		local root = P.column(parent, {
 			name = props.name or "Empty",
 			size = UDim2.new(1, 0, 0, 0),
 			auto = "Y",
-			gap = theme.space.md,
+			gap = props.icon and theme.space.xs or theme.space.md,
+			alignX = props.icon and "Center" or nil,
+			padding = props.icon and { x = theme.space.lg, y = theme.space.xxl } or nil,
 			layoutOrder = props.layoutOrder,
 		})
+		if props.icon then
+			local tile = P.frame(root, { name = "EmptyIcon", size = UDim2.fromOffset(theme.size.control, theme.size.control),
+				bg = theme.color.surfaceRaised, radius = theme.radius.lg, layoutOrder = -1 })
+			local glyph = P.frame(tile, { size = UDim2.fromOffset(theme.size.iconLarge, theme.size.iconLarge),
+				anchor = Vector2.new(0.5, 0.5), position = UDim2.fromScale(0.5, 0.5) })
+			icons.draw(props.icon, glyph, theme.size.iconLarge, theme.color.textSecondary)
+		end
+		if props.title then
+			P.text(root, { name = "EmptyTitle", text = props.title, role = "label", align = props.icon and "Center" or nil,
+				wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 0 })
+		end
 		P.text(root, {
 			name = "EmptyText",
 			text = tostring(props.text or ""),
 			role = "small",
 			color = theme.color.textSecondary,
+			align = props.icon and "Center" or nil,
+			maxSize = props.icon and Vector2.new(theme.size.readingNarrow, math.huge) or nil,
 			wrap = true,
 			auto = "Y",
 			layoutOrder = 1,

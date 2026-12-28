@@ -146,8 +146,9 @@ return function(env)
 			status.Text = resultText
 			if #page.items == 0 then
 				local localNotes = state.origin == "notes" and state.query == "" and state.kind == "" and state.status == ""
-				pages.empty(rows, { name = "VaultEmpty", text = localNotes
-					and ("No saved notes in this scope." .. (writable and " Create a note or import a Markdown file." or ""))
+				pages.empty(rows, { name = "VaultEmpty", icon = localNotes and "book" or nil,
+					title = localNotes and "No saved notes in this scope" or nil, text = localNotes
+					and (writable and "Create a note or import a Markdown file." or "Notes are read-only on this host.")
 					or "No matching notes. Try a broader scope or a different search." })
 				return
 			end

@@ -423,9 +423,9 @@ return function(env)
 				end
 				countLabel.Text = util.pluralise(#entries, "request") .. (filter ~= "" and (" matched / " .. #http.history .. " kept") or " kept")
 				if #entries == 0 then
-					page.empty(scroll.instance, { text = filter ~= ""
+					page.empty(scroll.instance, { icon = filter == "" and "globe" or nil, title = filter == "" and "No requests yet" or nil, text = filter ~= ""
 						and "No matching requests. Try fewer words, an HTTP status or a provider host."
-						or "No requests yet. They appear here with their status and duration after you send a message.", layoutOrder = 1 })
+						or "They appear here with their status and duration after you send a message.", layoutOrder = 1 })
 					return
 				end
 				local list = page.list(scroll.instance, { layoutOrder = 1 })
@@ -436,9 +436,9 @@ return function(env)
 				local entries = util.reverse(log.filter(nil, filter))
 				countLabel.Text = util.pluralise(#entries, "line") .. (filter ~= "" and (" matched / " .. #log.entries .. " kept") or " kept")
 				if #entries == 0 then
-					page.empty(scroll.instance, { text = filter ~= ""
+					page.empty(scroll.instance, { icon = filter == "" and "list" or nil, title = filter == "" and "No log entries yet" or nil, text = filter ~= ""
 						and "No matching log entries. Try a source, level or a word from the details."
-						or "No log entries yet. Application events appear here as they occur.", layoutOrder = 1 })
+						or "Application events appear here as they occur.", layoutOrder = 1 })
 					return
 				end
 				local list = page.list(scroll.instance, { layoutOrder = 1 })

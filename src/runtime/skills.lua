@@ -265,7 +265,7 @@ return function(env)
 		if not res then return false, "could not reach the repository: " .. tostring(err) end
 		if not res.ok then
 			return false, string.format(
-				"the repository answered HTTP %d -- the file may sit on a branch other than main, or at a path other than the one given",
+				"the repository answered HTTP %d; the file may sit on a branch other than main, or at a path other than the one given",
 				res.status)
 		end
 		local content = tostring(res.body or "")

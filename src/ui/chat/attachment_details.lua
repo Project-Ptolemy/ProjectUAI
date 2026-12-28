@@ -6,7 +6,7 @@ return function(env)
 	local summary = env.require("runtime/attachment_summary")
 	local M = {}
 	function M.open(entries, remove)
-		local modal = overlay.modal({ title = "Draft attachments", description = "Removing an attachment keeps its original file.", width = theme.size.modalWide, scroll = true })
+		local modal = overlay.modal({ title = "Draft attachments", description = "Removing an attachment keeps its original file.", width = theme.size.modalWide, scroll = true, fitContent = true })
 		if not modal then return nil end
 		for index, entry in ipairs(entries) do
 			local value = summary.describe(entry)

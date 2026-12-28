@@ -620,51 +620,5 @@ return function(env)
 		return row, value
 	end
 
-	-- One quiet sentence, an optional line of help and at most one action. The
-	-- wording carries the state, so there is no emblem and no heading above it.
-	function C.emptyState(parent, props)
-		props = props or {}
-		local column = P.column(parent, {
-			name = "Empty",
-			size = UDim2.new(1, 0, 0, 0),
-			auto = "Y",
-			gap = theme.space.xxs,
-			alignX = "Center",
-			padding = { y = theme.space.xxl, x = theme.space.lg },
-			layoutOrder = props.layoutOrder,
-		})
-		P.text(column, {
-			text = tostring(props.title or ""),
-			layoutOrder = 2,
-			role = "small",
-			color = theme.color.textSecondary,
-			align = "Center",
-			auto = "Y",
-			wrap = true,
-		})
-		if props.description then
-			P.text(column, {
-				text = props.description,
-				layoutOrder = 3,
-				maxSize = Vector2.new(theme.size.readingNarrow, math.huge),
-				role = "small",
-				color = theme.color.textTertiary,
-				align = "Center",
-				wrap = true,
-				auto = "Y",
-			})
-		end
-		if props.action then
-			local wrapper = P.row(column, { size = UDim2.new(1, 0, 0, 0), auto = "Y", alignX = "Center", layoutOrder = 4, padding = { top = theme.space.sm } })
-			P.button(wrapper, {
-				text = props.action,
-				variant = "secondary",
-				size = "sm",
-				onClick = props.onAction,
-			})
-		end
-		return column
-	end
-
 	return C
 end

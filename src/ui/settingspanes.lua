@@ -1332,7 +1332,7 @@ return function(env)
 			name = "CustomInstructions",
 			path = "agent.customInstructions",
 			height = theme.size.formTextarea,
-			placeholder = "e.g. Reply short. I build obby games. My alt account is DaveAlt99 -- ignore it when counting players.",
+			placeholder = "e.g. Reply short. I build obby games. My alt account is DaveAlt99, so ignore it when counting players.",
 			hint = "Saved when you leave the box. Applies from the next turn, subagents included.",
 		})
 		R.actions(custom, { {
