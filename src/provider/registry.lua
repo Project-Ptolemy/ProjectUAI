@@ -17,11 +17,24 @@ return function(env)
 
 	local COOLDOWN_AFTER = 3
 	local COOLDOWN_SECONDS = 45
-	local DIRECT_OPENAI_RESPONSES = {
-		["gpt-6.2-astra"] = true, ["gpt-6.2-sol"] = true,
-		["gpt-6-astra"] = true, ["gpt-6.1-sol"] = true, ["gpt-6.1-terra"] = true,
-		["gpt-6-sol"] = true, ["gpt-6-luna"] = true,
+	-- GPT-5 models OpenAI documents on Responses. Pro, Codex and Cyber have no Chat
+	-- route, and the others keep their reasoning between tool calls only there.
+	local OPENAI_RESPONSES = {
+		["gpt-5.1"] = true, ["gpt-5.2"] = true, ["gpt-5.2-pro"] = true, ["gpt-5.3-codex"] = true,
+		["gpt-5.4"] = true, ["gpt-5.4-mini"] = true, ["gpt-5.4-nano"] = true, ["gpt-5.4-pro"] = true,
+		["gpt-5.5"] = true, ["gpt-5.5-pro"] = true, ["gpt-5.6"] = true, ["gpt-5.6-sol"] = true,
+		["gpt-5.6-terra"] = true, ["gpt-5.6-luna"] = true, ["gpt-5.6-cyber"] = true,
+		["gpt-daybreak-blue-latest"] = true, ["gpt-daybreak-red-latest"] = true,
 	}
+	-- From GPT-6 on, tool calls need Responses, so later models start there too.
+	local function openaiResponsesModel(model)
+		if type(model) ~= "string" then return false end
+		local id = model:gsub("%-%d%d%d%d%-%d%d%-%d%d$", "")
+		if OPENAI_RESPONSES[id] then return true end
+		local major = tonumber(id:match("^gpt%-(%d+)%-[%l%-]+$") or id:match("^gpt%-(%d+)%.%d+%-[%l%-]+$")
+			or id:match("^gpt%-(%d+)$") or id:match("^gpt%-(%d+)%.%d+$"))
+		return major ~= nil and major >= 6 and major < 100 and not id:find("chat", 1, true)
+	end
 
 	local M = {
 		changed = signal.new("providers"),
@@ -228,7 +241,7 @@ return function(env)
 	-- Official GPT-6 references require Responses for tools or reasoning with
 	-- tools. Namespaced aliases, custom routes and other API kinds stay separate.
 	function M.isDirectOpenaiResponses(record)
-		return type(record) == "table" and DIRECT_OPENAI_RESPONSES[record.model] == true
+		return type(record) == "table" and openaiResponsesModel(record.model)
 			and (record.api == nil or record.api == "openai") and util.trim(record.baseUrl) ~= ""
 			and env.require("provider/model_info").provider(record) == "openai"
 	end

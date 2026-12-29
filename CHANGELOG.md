@@ -20,6 +20,14 @@ APK and pair again. Later versions update themselves as before.
 - **Gemini 3 and 4 work again.** They always receive the thinking level they require, and a
   tool call from another model or an older conversation no longer fails for a missing
   thought signature. Speech, picture and live models are left out of the model list.
+- **OpenAI.** GPT-6.3 Astra, GPT-5.1 through 5.6 and later models use OpenAI's Responses API
+  on its own endpoint. Pro, Codex and Cyber models failed before because they have no other
+  route. The system prompt is now cached on GPT-6.2 and later, which charged full price for it
+  on every step. Accounts without organization verification no longer fail when OpenAI refuses
+  thinking summaries or streaming. The model list hides entries that cannot chat, and dated
+  GPT-5.4 and 5.5 snapshots use the long-context price.
+- **Claude.** Opus 4.6 and Sonnet 4.6 no longer receive a temperature they refuse while thinking.
+  The OpenAI-compatible Anthropic entry says that it has no prompt caching or visible thinking.
 - A reply that the provider or connection cuts off no longer ends the turn at once. UAI
   discards it without running its tools and asks for a shorter one, up to twice. If that
   fails too, the error says how long the last reply ran and how much arrived.

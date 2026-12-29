@@ -79,8 +79,10 @@ return function(env)
 		completion = completion or count(fallback and fallback.completion) or 0
 
 		local cached = env.require("runtime/request_accounting").cachedInput(usage) or 0
-		local created = count(util.get(usage or {}, "cache_creation_input_tokens",
-			util.get(usage or {}, "prompt_tokens_details.cache_creation_tokens", 0))) or 0
+		local created = count(util.get(usage, "cache_creation_input_tokens"))
+			or count(util.get(usage, "prompt_tokens_details.cache_creation_tokens"))
+			or count(util.get(usage, "input_tokens_details.cache_write_tokens"))
+			or count(util.get(usage, "prompt_tokens_details.cache_write_tokens")) or 0
 		local reasoning = count(util.get(usage or {}, "completion_tokens_details.reasoning_tokens",
 			util.get(usage or {}, "output_tokens_details.reasoning_tokens", 0))) or 0
 		cached = math.min(cached, prompt)

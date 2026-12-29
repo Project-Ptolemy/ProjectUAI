@@ -166,6 +166,21 @@
 			"url": "https://docs.together.ai/docs/deprecations.md",
 			"sha256": "013d4ed0e43d9279bb239e9b82b86928b32d7211e6f89409f58f775d1b9ae776",
 			"retrievedAt": "2026-12-28T20:03:49.744Z"
+		},
+		"openai-cyber-6-2": {
+			"url": "https://developers.openai.com/api/docs/models/gpt-6.2-cyber.md",
+			"sha256": "5685b4b1a1671160d56354cfbae9afd0fb05e4baa12dd7b19fcf499685c7ab1c",
+			"retrievedAt": "2026-12-28T23:54:52.000Z"
+		},
+		"openai-gpt-5-4": {
+			"url": "https://developers.openai.com/api/docs/models/gpt-5.4.md",
+			"sha256": "a80a314220696f48201cefd34839abf04d275f579bf78fe531b50f888e066b0d",
+			"retrievedAt": "2026-12-28T23:54:52.000Z"
+		},
+		"openai-gpt-5-5": {
+			"url": "https://developers.openai.com/api/docs/models/gpt-5.5.md",
+			"sha256": "7c71cbe86ce883129128daf640cad6063043fbecc10c29506393f9d0b6f0351f",
+			"retrievedAt": "2026-12-28T23:54:52.000Z"
 		}
 	},
 	"providers": {
@@ -404,6 +419,114 @@
 				"tools": true,
 				"reasoning": true,
 				"pricingNote": "Standard text-token rates with 30-minute cache writes. Prompts above 272000 input tokens use the long-context rate for the full request ($16 input, $60 output, $0.80 cache read, $20 30-minute cache write per million)."
+			},
+			"gpt-5.4-2026-03-05": {
+				"source": "openai-gpt-5-4",
+				"price": {
+					"input": 2.5,
+					"output": 15,
+					"cacheRead": 0.25,
+					"tiers": [
+						{
+							"above": 272000,
+							"input": 5.0,
+							"output": 22.5,
+							"cacheRead": 0.5
+						}
+					]
+				},
+				"context": 1050000,
+				"input": 922000,
+				"output": 128000,
+				"tools": true,
+				"reasoning": true,
+				"pricingNote": "Standard text-token rates of the documented GPT-5.4 snapshot. Prompts above 272000 input tokens use the long-context rate for the full request."
+			},
+			"gpt-5.5-2026-04-23": {
+				"source": "openai-gpt-5-5",
+				"price": {
+					"input": 5,
+					"output": 30,
+					"cacheRead": 0.5,
+					"tiers": [
+						{
+							"above": 272000,
+							"input": 10,
+							"output": 45.0,
+							"cacheRead": 1.0
+						}
+					]
+				},
+				"context": 1050000,
+				"input": 922000,
+				"output": 128000,
+				"tools": true,
+				"reasoning": true,
+				"pricingNote": "Standard text-token rates of the documented GPT-5.5 snapshot. Prompts above 272000 input tokens use the long-context rate for the full request."
+			},
+			"gpt-5.4-pro-2026-03-05": {
+				"source": "openai-pricing-md",
+				"price": {
+					"input": 30,
+					"output": 180,
+					"tiers": [
+						{
+							"above": 272000,
+							"input": 60,
+							"output": 270.0
+						}
+					]
+				},
+				"context": 1050000,
+				"input": 922000,
+				"output": 128000,
+				"tools": true,
+				"reasoning": true,
+				"pricingNote": "Standard text-token rates of the documented GPT-5.4 Pro snapshot. Prompts above 272000 input tokens use the long-context rate for the full request."
+			},
+			"gpt-5.5-pro-2026-04-23": {
+				"source": "openai-pricing-md",
+				"price": {
+					"input": 30,
+					"output": 180,
+					"tiers": [
+						{
+							"above": 272000,
+							"input": 60,
+							"output": 270.0
+						}
+					]
+				},
+				"context": 1050000,
+				"input": 922000,
+				"output": 128000,
+				"tools": true,
+				"reasoning": true,
+				"pricingNote": "Standard text-token rates of the documented GPT-5.5 Pro snapshot. Prompts above 272000 input tokens use the long-context rate for the full request."
+			},
+			"gpt-6.2-cyber": {
+				"source": "openai-cyber-6-2",
+				"price": {
+					"input": 40,
+					"output": 200,
+					"cacheRead": 2,
+					"cacheWrite": 50,
+					"tiers": [
+						{
+							"above": 272000,
+							"input": 80,
+							"output": 300,
+							"cacheRead": 4,
+							"cacheWrite": 100
+						}
+					]
+				},
+				"context": 1050000,
+				"input": 922000,
+				"output": 128000,
+				"tools": false,
+				"reasoning": true,
+				"pricingNote": "Approved organizations only. Standard text-token rates with 30-minute cache writes; function calling and streaming are not documented for this model."
 			}
 		},
 		"anthropic": {

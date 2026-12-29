@@ -84,6 +84,43 @@ return function(env)
 		return ok and out or nil, not ok and tostring(out) or nil
 	end
 
+	-- What OpenAI refuses until an organization is verified. The request works
+	-- without either one, so the lesson is kept for this connection.
+	local SUMMARY_KEY, STREAM_KEY = "reasoning_summary", "response_stream"
+	-- Documented without streaming support.
+	local WHOLE_ONLY = { ["gpt-5.5-pro"] = true, ["gpt-6.2-cyber"] = true }
+	local function learned(record, key)
+		if record.repairScope ~= nil and record.repairScope ~= registry.compatibilityKey(record) then return false end
+		for _, value in ipairs(record.repairs or {}) do if value == key then return true end end
+		return false
+	end
+	local function learn(record, key)
+		if learned(record, key) then return end
+		local scope = registry.compatibilityKey(record)
+		local repairs = (record.repairScope == nil or record.repairScope == scope) and util.copy(record.repairs or {}) or {}
+		repairs[#repairs + 1] = key
+		record.repairScope, record.repairs = scope, repairs
+		if registry.get(record.id) == record then registry.save(record, { force = true }) end
+	end
+	-- Takes out what the refusal names. Returns a short reason when it changed anything.
+	local function verificationRepair(record, body, res, message)
+		if not directOpenai(record) or not res or res.ok or res.terminal
+			or res.status ~= 400 and res.status ~= 403 then return nil end
+		local text = tostring(message or ""):lower()
+		if not text:find("verified", 1, true) and not text:find("verification", 1, true) then return nil end
+		if text:find("summar", 1, true) and type(body.reasoning) == "table" and body.reasoning.summary ~= nil then
+			body.reasoning = util.copy(body.reasoning); body.reasoning.summary = nil
+			if next(body.reasoning) == nil then body.reasoning = nil end
+			learn(record, SUMMARY_KEY)
+			return "left out thinking summaries; this OpenAI organization is not verified"
+		elseif text:find("stream", 1, true) and body.stream == true and not env.require("net/transport").streamForced() then
+			body.stream = false
+			learn(record, STREAM_KEY)
+			return "asked for the whole reply at once; this OpenAI organization is not verified"
+		end
+		return nil
+	end
+
 	local RESPONSES_KEY = "responses_protocol"
 	function M.key() return RESPONSES_KEY end
 
@@ -246,11 +283,16 @@ return function(env)
 	function M.inputFor(messages, record)
 		local input, instructions = {}, {}
 		local scope = historyScope(record)
+		local direct = directOpenai(record)
 		for _, message in ipairs(messages or {}) do
 			local role = message.role
 			if role == "system" or role == "developer" then
 				local text = textOf(message.content)
-				if util.trim(text) ~= "" then instructions[#instructions + 1] = text end
+				-- GPT-6.2 and later read `instructions` after the conversation and never
+				-- cache them. A developer message at the start is cached on every model.
+				if util.trim(text) == "" then text = nil
+				elseif direct then input[#input + 1] = { role = "developer", content = text }
+				else instructions[#instructions + 1] = text end
 			elseif role == "tool" then
 				input[#input + 1] = {
 					type = "function_call_output",
@@ -360,12 +402,13 @@ return function(env)
 		if direct then
 			local stream = request.stream
 			if stream == nil then stream = record.stream ~= false and config.get("agent.stream", true) end
+			if WHOLE_ONLY[(record.model:gsub("%-%d%d%d%d%-%d%d%-%d%d$", ""))] or learned(record, STREAM_KEY) then stream = false end
 			if env.require("net/transport").streamForced() then stream = true end
 			body.stream, body.store = stream, false
 			local level = env.require("provider/openai").effortFor(record, request)
 			local reasoning = {}
 			if level then reasoning.effort = level end
-			if config.get("ui.showReasoning", true) ~= false then reasoning.summary = "auto" end
+			if config.get("ui.showReasoning", true) ~= false and not learned(record, SUMMARY_KEY) then reasoning.summary = "auto" end
 			if next(reasoning) then body.reasoning = reasoning end
 		end
 		if instructions ~= "" then body.instructions = instructions end
@@ -754,6 +797,14 @@ return function(env)
 		if not http.terminal(err) and env.require("provider/sampling").repair(record, body, res,
 			env.require("provider/openai").errorText(res, err), scope, owns) then
 			if request.onRetry then request.onRetry({ attempt = 1, attempts = 2, wait = 0, reason = "omitted unsupported temperature", status = res.status }) end
+			res, err = fire()
+		end
+		-- Summaries and streaming are refused one at a time.
+		for _ = 1, 2 do
+			if http.terminal(err) or not owns() or registry.compatibilityKey(record) ~= scope then break end
+			local repaired = verificationRepair(record, body, res, env.require("provider/openai").errorText(res, err))
+			if not repaired then break end
+			if request.onRetry then request.onRetry({ attempt = 1, attempts = 2, wait = 0, reason = repaired, status = res.status }) end
 			res, err = fire()
 		end
 		if not owns() or registry.compatibilityKey(record) ~= scope then return nil, "aborted" end

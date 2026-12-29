@@ -213,7 +213,9 @@ for _, row in ipairs(MATRIX) do
 			return { StatusCode = 200, Body = ": fixture heartbeat\r\n\r\n" .. table.concat(chunks), Headers = { ["Content-Type"] = "text/event-stream" } }
 		end
 		local found = f.run(function() return f.env.require("provider/models").discover(record) end)
-		check("discovery keeps all model ids", #found == 2 and found[1] == "embedding-fixture")
+		-- The official OpenAI list is known well enough to leave out what cannot chat.
+		if row[1] == "openai" then check("discovery hides OpenAI's embedding models", #found == 1 and found[1] ~= "embedding-fixture")
+		else check("discovery keeps all model ids", #found == 2 and found[1] == "embedding-fixture") end
 		local first, why = complete(f, record, { messages = { { role = "system", content = "fixture instructions" }, { role = "user", content = "use tool" } }, tools = TOOLS, stream = false, maxTokens = 256 })
 		check("JSON completion succeeded: " .. tostring(why), first ~= nil and #first.toolCalls == 1)
 		local call = first.toolCalls[1]

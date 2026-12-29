@@ -329,6 +329,17 @@ return function(env)
 		for key, value in pairs(record.params or {}) do body[key] = value end
 		for key, value in pairs(request.extra or {}) do body[key] = value end
 		env.require("provider/sampling").apply(record, request, body)
+		if isNative(record) then
+			-- Claude 4.6 takes only its default temperature while it thinks, and no
+			-- model takes temperature and top_p together.
+			local thinks = type(body.thinking) == "table" and (body.thinking.type == "adaptive" or body.thinking.type == "enabled")
+			if thinks then
+				if body.temperature ~= 1 then body.temperature = nil end
+				body.top_k = nil
+				if (tonumber(body.top_p) or 0) < 0.95 then body.top_p = nil end
+			end
+			if body.top_p ~= nil then body.temperature = nil end
+		end
 		openai.enforceOutputCeiling(record, body, request.outputCeiling)
 		nativeThinkingContract(record, body)
 		bindThinking(record, body)

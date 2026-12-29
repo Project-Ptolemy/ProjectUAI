@@ -349,8 +349,9 @@ return function(env)
 		local rows = decoded.data or decoded.models or decoded
 		if not cli then env.require("provider/opencode_public").observe(record, url, decoded) end
 		local found, seen, excluded, invalid = {}, {}, 0, 0
-		local geminiModels = env.require("provider/gemini_models")
-		local google = env.require("provider/model_info").provider(record) == "google"
+		local owner = env.require("provider/model_info").provider(record)
+		local vendor = owner == "google" and env.require("provider/gemini_models")
+			or owner == "openai" and env.require("provider/openai_models") or nil
 		if type(rows) == "table" then
 			for index, row in ipairs(rows) do
 				if index > 10000 then partial = true; break end
@@ -366,7 +367,7 @@ return function(env)
 				if id ~= "" and (not modelCatalog.accepts(url, row) or cloudflare and not cloudflareCatalog.accepts(row)) then
 					id, excluded = "", excluded + 1
 				end
-				if id ~= "" and google and not geminiModels.isChat(id) then id, excluded = "", excluded + 1 end
+				if id ~= "" and vendor and not vendor.isChat(id) then id, excluded = "", excluded + 1 end
 				if nativeGemini then
 					id = id:gsub("^models/", "")
 					if type(row) == "table" and type(row.supportedGenerationMethods) == "table" then

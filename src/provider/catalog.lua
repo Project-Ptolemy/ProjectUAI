@@ -409,7 +409,7 @@ return function(env)
 			label = "Anthropic (OpenAI-compatible)",
 			tier = "paid",
 			order = 3,
-			description = "Anthropic's OpenAI-compatible endpoint for clients that speak Chat Completions.",
+			description = "Compatibility endpoint without prompt caching or visible thinking. Use the Messages API entry unless you need this one.",
 			cost = "Pay as you go \194\183 top up",
 			tags = { "claude", "anthropic", "compatible" },
 			baseUrl = "https://api.anthropic.com/v1",
@@ -419,7 +419,7 @@ return function(env)
 			-- The compatibility route wants the version header; it is harmless
 			-- elsewhere but only defaulted on here.
 			headers = { ["anthropic-version"] = "2023-06-01" },
-			note = "Anthropic's OpenAI-compatible endpoint. Tool calling works; some sampling fields are ignored.",
+			note = "This endpoint has no prompt caching, so every step pays full price, and it hides thinking and ignores the effort setting. Anthropic (Messages API) has all three.",
 		},
 
 		{

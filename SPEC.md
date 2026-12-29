@@ -870,7 +870,8 @@ Responses tool assembly binds item IDs, call IDs and output positions to one
 slot. Full argument events replace streamed fragments; nonempty final output
 replaces superseded partial calls. Streamed and whole responses enforce shared
 limits of 64 calls and 256,000 argument bytes. Exceeding either limit is terminal.
-Exact documented direct OpenAI GPT-6/6.1 tool routes select Responses and default
+Direct OpenAI GPT-5.1 and later text models select Responses, send the system prompt
+as a leading developer message so it can be cached, and default
 to stateless requests, including their full official `/v1/responses` URLs.
 Encrypted reasoning is requested even when reasoning summaries are hidden.
 Original ordered output items, including encrypted reasoning,

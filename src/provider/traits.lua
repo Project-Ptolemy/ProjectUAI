@@ -44,6 +44,19 @@ return function(env)
 		["gpt-6-luna"] = { effort = SIX, default = "medium", exact = true },
 		["gpt-5.6-sol"] = { effort = SIX, default = "medium", exact = true },
 		["gpt-5.6"] = { effort = SIX, default = "medium", exact = true },
+		["gpt-5.6-terra"] = { effort = SIX, default = "medium", exact = true },
+		["gpt-5.6-luna"] = { effort = SIX, default = "medium", exact = true },
+		["gpt-daybreak-blue-latest"] = { effort = SIX, default = "medium", exact = true },
+		["gpt-5.5"] = { effort = { "none", "low", "medium", "high", "xhigh" }, default = "medium", exact = true },
+		["gpt-5.5-pro"] = { sampling = false, effort = { "medium", "high", "xhigh" }, default = "high", exact = true },
+		["gpt-5.4"] = { effort = { "none", "low", "medium", "high", "xhigh" }, default = "none", exact = true },
+		["gpt-5.4-mini"] = { effort = { "none", "low", "medium", "high", "xhigh" }, default = "none", exact = true },
+		["gpt-5.4-nano"] = { effort = { "none", "low", "medium", "high", "xhigh" }, default = "none", exact = true },
+		["gpt-5.4-pro"] = { sampling = false, effort = { "medium", "high", "xhigh" }, default = "medium", exact = true },
+		["gpt-5.3-codex"] = { sampling = false, effort = { "low", "medium", "high", "xhigh" }, exact = true },
+		["gpt-5.2"] = { effort = { "none", "low", "medium", "high", "xhigh" }, default = "none", exact = true },
+		["gpt-5.2-pro"] = { sampling = false, effort = { "medium", "high", "xhigh" }, exact = true },
+		["gpt-5.1"] = { effort = { "none", "low", "medium", "high" }, default = "none", exact = true },
 		["gemini-2.5-pro"] = { effort = { "low", "medium", "high" }, thinking = "gemini-budget", thinkingMax = 32768 },
 		["gemini-2.5-flash"] = { effort = { "low", "medium", "high" }, thinking = "gemini-budget", thinkingMax = 24576 },
 		["gemini-2.5-flash-image"] = {},
@@ -105,6 +118,8 @@ return function(env)
 			effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true },
 		["claude-fable-5"] = { context = 1000000, output = 128000, sampling = false,
 			effort = FIVE, thinking = "adaptive", default = "high", alwaysThinks = true },
+		["claude-mythos-preview"] = { context = 1000000, output = 128000, sampling = false,
+			effort = FOUR, thinking = "adaptive", default = "high", alwaysThinks = true },
 		-- Opus 5 thinks by default, unlike 4.8 and 4.7, and refuses a disabled
 		-- thinking block above effort "high".
 		["claude-opus-5"] = { context = 1000000, output = 128000, sampling = false,
@@ -143,6 +158,8 @@ return function(env)
 		-- Gateways write a Claude version with a dot ("claude-opus-4.8"); the table
 		-- uses Anthropic's own spelling.
 		local name = id:find("claude", 1, true) and id:gsub("(%d)%.(%d)", "%1-%2") or id
+		-- A dated OpenAI snapshot behaves like the model it pins.
+		if name:find("gpt-", 1, true) then name = name:gsub("%-%d%d%d%d%-%d%d%-%d%d$", "") end
 		local best, bestLength = EMPTY, 0
 		for prefix, traits in pairs(TRAITS) do
 			local matches = name:find(prefix, 1, true)

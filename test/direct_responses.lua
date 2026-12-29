@@ -56,9 +56,12 @@ local function tools()
 	}
 end
 
-case("only exact supported IDs and official HTTPS routes select Responses", function()
+case("only documented models and official HTTPS routes select Responses", function()
 	local f = fixture(); local util = f.env.require("runtime/util")
-	for _, id in ipairs({ "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna" }) do
+	for _, id in ipairs({ "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.2-cyber", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra",
+		"gpt-6-sol", "gpt-6-luna", "gpt-6-cyber", "gpt-6.1-terra-2099-01-01", "gpt-7", "gpt-7.1-sol", "gpt-5.6", "gpt-5.6-sol", "gpt-5.6-terra",
+		"gpt-5.6-luna", "gpt-5.6-cyber", "gpt-5.5", "gpt-5.5-pro", "gpt-5.5-pro-2026-04-23", "gpt-5.4", "gpt-5.4-mini", "gpt-5.4-nano",
+		"gpt-5.4-pro", "gpt-5.3-codex", "gpt-5.2", "gpt-5.2-pro", "gpt-5.1" }) do
 		for _, base in ipairs({ "https://api.openai.com/v1", "https://api.openai.com:443/v1/chat/completions?tenant=old",
 			"https://api.openai.com/v1/responses?tenant=old" }) do
 			local record = util.copy(f.record); record.model, record.baseUrl, record.query = id, base, { tenant = "new" }
@@ -72,8 +75,9 @@ case("only exact supported IDs and official HTTPS routes select Responses", func
 	local legacy = util.copy(f.record); legacy.api = nil
 	check("the legacy default API remains OpenAI", f.registry.isDirectOpenaiResponses(legacy))
 	for _, edit in ipairs({
-		{ model = "gpt-6.1-terra-2099-01-01" }, { model = "openai/gpt-6.1-terra" }, { model = "GPT-6.1-TERRA" },
-		{ model = "not-gpt-6.1-terra" }, { model = "gpt-5.6-sol" }, { api = "anthropic" }, { api = "gemini" },
+		{ model = "gpt-4o" }, { model = "gpt-4.1" }, { model = "chat-latest" }, { model = "gpt-5-chat-latest" }, { model = "gpt-7-chat-latest" },
+		{ model = "gpt-oss-120b" }, { model = "gpt-realtime-2.1" }, { model = "gpt-audio-1.5" }, { model = "openai/gpt-6.1-terra" }, { model = "GPT-6.1-TERRA" },
+		{ model = "not-gpt-6.1-terra" }, { api = "anthropic" }, { api = "gemini" },
 		{ baseUrl = "https://gateway.example/v1/responses" }, { baseUrl = "https://api.openai.com/custom/v1/responses" },
 		{ baseUrl = "https://api.openai.com:8443/v1/responses" }, { baseUrl = "http://api.openai.com/v1/responses" },
 		{ baseUrl = "https://api.openai.com.example/v1/responses" },
@@ -135,7 +139,8 @@ case("direct bodies preserve optional schemas, effort and compatible includes", 
 		and body.tools[1].parameters.required[1] == "path" and body.tools[1].parameters.properties.label.type == "string")
 	check("explicit strict choice and flat named tool choice are retained", body.tools[2].strict == true
 		and body.tool_choice.type == "function" and body.tool_choice.name == "read_fixture" and body.tool_choice["function"] == nil)
-	check("post-override output ceiling and instructions remain effective", body.max_output_tokens == 1024 and body.instructions == "System fixture" and #body.input == 1)
+	check("post-override output ceiling and instructions remain effective", body.max_output_tokens == 1024 and body.instructions == nil
+		and #body.input == 2 and body.input[1].role == "developer" and body.input[1].content == "System fixture" and body.input[2].role == "user")
 	body.tools[1].parameters.properties.label.type = "number"
 	check("building or editing a body does not mutate caller schemas", source[1]["function"].strict == nil
 		and source[1]["function"].parameters.properties.label.type == "string" and f.record.params.max_output_tokens == 1000000)
@@ -161,6 +166,61 @@ case("direct bodies preserve optional schemas, effort and compatible includes", 
 	f.env.require("net/transport").streamForced = function() return true end
 	request.stream = false
 	check("transport streaming overrides a direct nonstreaming preference", f.responses.buildBody(f.record, request).stream == true)
+	f.done()
+end)
+
+case("documented thinking levels and streaming limits hold for every direct model", function()
+	local f = fixture()
+	local function built(model, effort) f.record.model = model; return f.responses.buildBody(f.record, f.request({ effort = effort })) end
+	for _, row in ipairs({ { "gpt-6.3-astra", "none", "low" }, { "gpt-6.3-astra", "max", "max" }, { "gpt-5.5-pro", "low", "medium" }, { "gpt-5.4-pro", "none", "medium" },
+		{ "gpt-5.2-pro", "max", "xhigh" }, { "gpt-5.3-codex", "none", "low" }, { "gpt-5.4", "none", "none" }, { "gpt-5.1", "max", "high" },
+		{ "gpt-5.4-2026-03-05", "max", "xhigh" }, { "gpt-5.6-luna", "max", "max" } }) do
+		check(row[1] .. " turns " .. row[2] .. " into " .. row[3], built(row[1], row[2]).reasoning.effort == row[3])
+	end
+	check("a model without streaming gets a whole reply", built("gpt-5.5-pro").stream == false and built("gpt-5.4-pro").stream == true)
+	f.done()
+end)
+
+case("an unverified organization still gets replies and is asked only once", function()
+	local f = fixture(); assert(f.registry.save(f.record)); f.record = f.registry.get(f.record.id)
+	local function refusal(text, param)
+		return { StatusCode = 400, Body = f.h.json.encode({ error = { message = text, type = "invalid_request_error", param = param } }) }
+	end
+	f.handler(function(entry)
+		local body = f.h.json.decode(entry.body)
+		if body.reasoning and body.reasoning.summary then return refusal("Your organization must be verified to generate reasoning summaries.", "reasoning.summary") end
+		if body.stream then return refusal("Your organization must be verified to stream this model.", "stream") end
+		return f.reply()
+	end)
+	local result = assert(f.complete({ stream = true }))
+	check("each refused option is removed once", result.content == "Fixture complete" and #f.sent == 3)
+	check("thinking effort is kept", f.h.json.decode(f.sent[3].body).reasoning.effort == "low")
+	assert(f.complete({ stream = true }))
+	check("the next request starts without them", #f.sent == 4)
+	f.done()
+
+	local other = fixture()
+	other.handler(function() return { StatusCode = 400, Body = other.h.json.encode({ error = { message = "Invalid reasoning.summary value" } }) } end)
+	check("other refusals are not repaired", not other.complete({ stream = true }) and #other.sent == 1)
+	other.done()
+end)
+
+case("the official model list keeps only models that can chat", function()
+	local f = fixture(); local listed = {}
+	for _, id in ipairs({ "gpt-6.3-astra", "gpt-5.5-pro", "gpt-6-luna", "chat-latest", "gpt-4o", "o3", "ft:gpt-4.1:team:voice:abc", "text-embedding-3-large",
+		"gpt-4o-mini-tts", "tts-1-hd", "whisper-1", "dall-e-3", "gpt-image-2.6-flare", "gpt-audio-1.5", "gpt-realtime-2.1", "gpt-4o-transcribe",
+		"omni-moderation-latest", "sora-2", "babbage-002", "gpt-3.5-turbo-instruct", "gpt-5-search-api" }) do listed[#listed + 1] = { id = id } end
+	f.handler(function() return { StatusCode = 200, Body = f.h.json.encode({ data = listed }) } end)
+	local found, note = f.run(function() return f.env.require("provider/models").discover(f.record) end, 0.3)
+	check("chat models stay and other products are hidden", #found == 7 and has(note, "14 non-chat entries hidden"))
+	f.done()
+end)
+
+case("reported cache writes are counted at their own price", function()
+	local f = fixture(); local usage = f.env.require("agent/usage")
+	local spent = usage.record({ input_tokens = 1000, output_tokens = 0, input_tokens_details = { cached_tokens = 200, cache_write_tokens = 800 } },
+		"gpt-6.2-sol", nil, { baseUrl = "https://api.openai.com/v1" })
+	check("reads and writes use OpenAI's rates", math.abs(spent.cost - (200 * 0.1 + 800 * 2.5) / 1e6) < 1e-12 and usage.session.cacheCreated == 800)
 	f.done()
 end)
 
@@ -237,19 +297,19 @@ case("JSON and SSE preserve encrypted reasoning through context reload without c
 			and not has(encoded, "fixture-query-credential") and not has(encoded, "fixture-bearer-key") and not has(encoded, "api.openai.com"))
 		local restored = f.env.require("agent/context").new(); assert(restored.restore(util.decode(encoded)))
 		local body = f.responses.buildBody(f.record, { messages = restored.wire("System fixture"), stream = false })
-		check("reload preserves original output-item order " .. mode, #body.input == 5 and body.input[2].type == "reasoning"
-			and body.input[3].id == "fc-fixture" and body.input[4].id == "msg-fixture" and body.input[5].type == "function_call_output")
-		check("reload preserves full ciphertext and call/result identity " .. mode, body.input[2].encrypted_content == ciphertext
-			and body.input[3].call_id == body.input[5].call_id and body.input[5].output == "Fixture result")
-		body.input[2].encrypted_content = "wire mutation"
+		check("reload preserves original output-item order " .. mode, #body.input == 6 and body.input[3].type == "reasoning"
+			and body.input[4].id == "fc-fixture" and body.input[5].id == "msg-fixture" and body.input[6].type == "function_call_output")
+		check("reload preserves full ciphertext and call/result identity " .. mode, body.input[3].encrypted_content == ciphertext
+			and body.input[4].call_id == body.input[6].call_id and body.input[6].output == "Fixture result")
+		body.input[3].encrypted_content = "wire mutation"
 		check("request body edits cannot alter restored history " .. mode, restored.messages[2].responsesItems[1].encrypted_content == ciphertext)
 		local second = assert(f.complete({ messages = restored.wire("System fixture"), stream = false }))
 		local replay = f.h.json.decode(f.sent[2].body)
-		check("complete dispatch actually replays signed state " .. mode, replay.input[2].encrypted_content == ciphertext and second.responsesScope == ctx.messages[2].responsesScope)
+		check("complete dispatch actually replays signed state " .. mode, replay.input[3].encrypted_content == ciphertext and second.responsesScope == ctx.messages[2].responsesScope)
 		local changed = util.copy(f.record); changed.model = "gpt-6-sol"
 		local migrated = f.responses.buildBody(changed, { messages = restored.wire("System fixture") })
-		check("a different model cannot replay opaque state " .. mode, not has(util.encode(migrated), ciphertext) and migrated.input[2].type == nil
-			and migrated.input[3].type == "function_call" and migrated.input[4].type == "function_call_output")
+		check("a different model cannot replay opaque state " .. mode, not has(util.encode(migrated), ciphertext) and migrated.input[3].type == nil
+			and migrated.input[4].type == "function_call" and migrated.input[5].type == "function_call_output")
 		changed = util.copy(f.record); changed.query = { token = "different-query-credential" }
 		check("a changed query also changes the scope " .. mode, not has(util.encode(f.responses.buildBody(changed, { messages = restored.wire("System fixture") })), ciphertext))
 		f.done()

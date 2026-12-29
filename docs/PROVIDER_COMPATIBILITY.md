@@ -219,13 +219,26 @@ The December 28 review used these primary model and request references.
 ## Direct OpenAI Responses
 
 On the exact HTTPS `api.openai.com/v1` route, UAI proactively uses `/responses`
-for `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-astra`, `gpt-6.1-sol`,
-`gpt-6.1-terra`, `gpt-6-sol` and `gpt-6-luna`.
+for every GPT-6 or later text model, and for GPT-5.1 through GPT-5.6 including their
+Pro, Codex, mini, nano, Terra, Luna and Cyber variants. Dated snapshots follow their
+model. GPT-4, `chat-latest` and other chat aliases stay on Chat Completions. GPT-6.2
+Cyber also needs OpenAI's approval and its `access_programs` value in raw parameters.
+
+The system prompt is sent as a developer message at the start of `input`. GPT-6.2 and
+later place `instructions` after the conversation and bill them uncached every time.
+Cache writes are read from `cache_write_tokens` and priced at their own rate.
+
+An organization that is not verified may be refused thinking summaries or streaming.
+UAI then leaves out the refused option, sends the request again and remembers it for
+that endpoint and model. `gpt-5.5-pro` and `gpt-6.2-cyber`
+are always asked for a whole reply. The model picker hides speech, picture, embedding
+and search entries of the official OpenAI list; an ID can still be entered by hand.
+
 The saved API remains Chat Completions or its legacy default; standard port 443
 and full official `/chat/completions` or `/responses` URLs are supported.
 Endpoint replacement retains configured query parameters. Namespaced aliases,
-invented snapshots, alternate ports, custom paths/hosts and other API kinds do
-not inherit this routing. Existing GPT-5.6 and custom Chat routes keep their protocol.
+alternate ports, custom paths/hosts and other API kinds do not inherit this routing.
+Custom Chat routes keep their protocol.
 Direct raw `model` overrides must match the selected model; a mismatch fails
 before dispatch so returned opaque state cannot be saved under another model's scope.
 
@@ -725,6 +738,7 @@ luajit test/provider_editor.lua
 node test/model_pricing.js
 luajit test/model_pricing.lua
 luajit test/direct_responses.lua
+luajit test/model_contracts.lua
 luajit test/anthropic_current_models.lua
 luajit test/gemini_provider.lua
 node tools/sync_pricing.js --check
