@@ -67,7 +67,7 @@ return function(env)
 			{ "ui.sidebarCollapsed", "Start with the sidebar collapsed", "navigation collapse" },
 			{ "ui.sidebarExpanded", "Keep the panel list open", "navigation expand sidebar" },
 		} },
-		{ "developer", "Developer", "identity diagnostics executor", {
+		{ "developer", "Developer", "identity diagnostics executor report problem bug support bundle error help", {
 			{ "identity.claudeUa", "Send the Claude Code identity", "user agent headers" },
 			{ "identity.version", "Identity version", "user agent" },
 		} },

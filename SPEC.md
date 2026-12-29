@@ -2088,6 +2088,15 @@ donate rests that request for 14. An opt-out saved by an older version becomes a
 does not qualify for automatic display; screen destruction and runtime disposal
 release the watcher.
 
+`runtime/support_bundle` collects the redacted diagnostics and `runtime/problem_report`
+renders them as text; `ui/report` is their only window. The bundle keeps what a provider
+or tool said when it failed, never a successful body, message, tool argument or saved
+credential, and removes every configured secret by exact value along with the player's
+name and ID. The window works from one snapshot, so the preview, copy, short version and
+file agree. Nothing is uploaded. A visible window offers the report after two fatal errors
+in ten minutes, at most once per loaded client and every 12 hours; free-model refusals do
+not count, and `ui.notifications = false` turns the offer off.
+
 The introduction is an app-owned modal. It opens once when the mounted window
 is visible and enabled, deferring while an overlay, focused text field or request
 is active. Showing it marks it seen; a manual open also consumes a pending

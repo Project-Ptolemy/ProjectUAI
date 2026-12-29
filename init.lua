@@ -692,6 +692,7 @@ local ok, result = pcall(function()
 end)
 if not ok then
 	warn("[uai] failed to start: " .. tostring(result))
+	warn("[uai] Please report this on our Discord with a screenshot of the console: https://discord.gg/9xYyyYuKap")
 	if starting then cleanupStartup(result) end
 end
 if not slot.client and not slot.blocked then releaseSlot() end

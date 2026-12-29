@@ -86,9 +86,9 @@ and removed with it.
 ## Support bundle
 
 `support_bundle` writes a versioned `uai-support` JSON file under
-`exports/uai-support-<time>.json` and returns its verified path. The same action
-is available as **Create support bundle** in **Settings → Developer →
-Diagnostics**.
+`exports/uai-support-<time>.json` and returns its verified path. **Save file** in
+**Report a problem** writes the same JSON beside a readable text version. See
+[Reporting a problem](DIAGNOSTICS.md#reporting-a-problem).
 
 It contains:
 
@@ -97,14 +97,17 @@ It contains:
 - redacted configuration shape and provider health
 - permission mode and rules
 - enabled tool groups and profile
-- session metadata (ids, titles, message counts — not messages)
-- recent HTTP failures without response bodies
+- session metadata (ids and message counts, not titles or messages)
+- recent requests, with what the provider answered only when a request failed
+- recent tool and reply errors, likely causes, and the order of recent steps by tool name
+- device, Roblox and executor versions, missing executor functions, relay state and usage
 - recent redacted log lines
 - viewport, input mode and UI settings
 
 It deliberately excludes API keys, authorization/cookie values, custom header
 values, memory entries and custom instructions, conversation text, file contents
-and captured payloads. It is local-only; nothing is uploaded. A full
+and captured payloads. Saved credentials and the player's name are also removed by
+exact value from every line. It is local-only; nothing is uploaded. A full
 configuration export is still the separate, key-bearing migration path.
 
 ## Verification

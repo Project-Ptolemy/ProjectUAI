@@ -24,6 +24,7 @@ return function(env)
 		{ id = "focus", icon = "pencil", label = "Focus message", detail = "Return to your current composer draft", kind = "action" },
 		{ id = "shortcuts", icon = "keyboard", label = "Keyboard shortcuts", detail = "Keys for commands, search, settings and focus", kind = "action" },
 		{ id = "host", icon = "shield", label = "Check this host", detail = "Missing functions and what stops working without them", kind = "action" },
+		{ id = "report", icon = "shield", label = "Report a problem", detail = "Copy a diagnostic report for our Discord: bug, error, crash, support, help", kind = "action" },
 		{ id = "tutorial", icon = "graduation", label = "Open Tutorial", detail = "Getting started and choosing a provider", kind = "action" },
 	}
 	function M.find(query, extra, limit)

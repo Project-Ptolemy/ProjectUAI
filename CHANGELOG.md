@@ -10,6 +10,19 @@ SDK **1.1.0**, relay protocol `2`.
 Android cannot install it over 3.7.2 or older. Uninstall the old app, install the new
 APK and pair again. Later versions update themselves as before.
 
+### Report a problem
+
+- **Report this problem** under a failed reply opens a diagnostic report to paste in
+  [Discord](https://discord.gg/9xYyyYuKap). It is also in the profile menu, Logs,
+  Settings > Developer, Find a command and `/report`. After two failures in ten minutes
+  UAI offers it, at most twice a day.
+- The report and the support bundle now include the provider's answer to failed requests,
+  tool errors, likely causes, recent steps, the executor's missing functions, device and
+  Roblox versions, relay state and usage. There is a short version for one Discord message
+  and a file to attach.
+- Saved credentials are removed by exact value, not only by known key formats, and the
+  player's name, user ID and desktop user folder are removed too. Nothing is uploaded.
+
 ### Script windows (UI LIB 1.7.0)
 
 - UI LIB is active again and redesigned. Windows have a slim title bar, text

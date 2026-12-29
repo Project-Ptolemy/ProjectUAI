@@ -164,6 +164,15 @@ return function(env)
 						clock.delay(2, function() if not dialog.closed then button.setText("Copy details") end end)
 					end })
 			end
+			local failed = kind == "requests" and (entry.error or (tonumber(entry.status) or 0) >= 400) or kind ~= "requests" and entry.level == "error"
+			if failed then
+				P.button(dialog.footer, { name = "ReportEntry", text = "Report this problem", variant = "primary", size = "sm", layoutOrder = 3,
+					onClick = function()
+						local problem = kind == "requests" and (entry.error or "HTTP " .. tostring(entry.status)) or entry.message
+						dialog.close()
+						env.require("ui/report").open({ problem = problem })
+					end })
+			end
 			P.button(dialog.footer, { name = "CloseDetails", text = "Close", variant = "ghost", size = "sm", layoutOrder = 2,
 				onClick = function() dialog.close() end })
 		end
@@ -219,6 +228,9 @@ return function(env)
 		-- short of the right edge or overlapping them.
 		P.spacer(actions, { grow = true, size = UDim2.new(0, 0, 0, 1), layoutOrder = 2 })
 
+		local reportButton = P.button(actions, { name = "ReportProblem", text = "Report a problem", variant = "secondary", size = "sm", layoutOrder = 3,
+			onClick = function() env.require("ui/report").open() end })
+		reportButton.instance.LayoutOrder = 3
 		if caps.clipboard then
 			local copy = P.button(actions, {
 				name = "CopyDiagnostics",
@@ -237,7 +249,7 @@ return function(env)
 					end)
 				end,
 			})
-			copy.instance.LayoutOrder = 3
+			copy.instance.LayoutOrder = 4
 		end
 		local clear = P.button(actions, {
 			name = "ClearDiagnostics",
@@ -250,7 +262,7 @@ return function(env)
 				render()
 			end,
 		})
-		clear.instance.LayoutOrder = 4
+		clear.instance.LayoutOrder = 5
 
 		local listHolder = P.frame(column, { name = "LogListHolder", size = UDim2.new(1, 0, 0, 0),
 			flex = "Fill", layoutOrder = 2 })

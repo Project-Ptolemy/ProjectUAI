@@ -37,6 +37,7 @@ return function(env)
 			{ id = "compact", detail = "Summarise older messages to free context", icon = "sliders", run = function() composer.compact() end },
 			{ id = "goals", detail = "Open micro-goals", icon = "target", run = function() app().showGoals() end },
 			{ id = "export", detail = "Copy or save as Markdown", icon = "download", run = function() app().exportConversation() end },
+			{ id = "report", detail = "Report a problem with full diagnostics", icon = "shield", run = function() env.require("ui/report").open() end },
 			{ id = "rename", detail = "Give this conversation a title", icon = "pencil", run = function() env.require("ui/conversations").rename(sessions.current()) end },
 			{ id = "clear", detail = "Discard this conversation's messages", icon = "trash", run = function() composer.clearConversation() end },
 		}

@@ -41,6 +41,8 @@ return function(env)
 		P.text(card, { name = "CommunityCopyHint", text = "Open this link in your browser or Discord.",
 			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y",
 			size = UDim2.new(1, 0, 0, 0), layoutOrder = 3 })
+		P.button(modal.content, { name = "CommunityReport", text = "Something broken? Make a report to post there", variant = "secondary", size = "sm",
+			layoutOrder = 3, onClick = function() modal.close(); env.require("ui/report").open() end })
 		P.text(modal.content, { name = "CommunityReminderNote", text = "Joining is optional. Copying the invite pauses this reminder for a month.",
 			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y",
 			size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })

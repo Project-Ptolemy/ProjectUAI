@@ -91,5 +91,12 @@ Choose **Unload UAI** in the app/profile menu, or run:
 getgenv().UAI.destroy()
 ```
 
-[Join Discord](https://discord.gg/9xYyyYuKap) for help and project news.
+## Something not working?
+
+Choose **Report this problem** under the error, or **Report a problem** in the profile
+menu. Copy the report, [join our Discord](https://discord.gg/9xYyyYuKap) and paste it there.
+It has the versions, executor, provider, failed requests, tool errors and log we need to find
+the bug. It leaves out your API keys, Roblox name, chat messages and scripts, and UAI never
+sends it anywhere by itself. [What the report contains](docs/DIAGNOSTICS.md#reporting-a-problem).
+
 [MIT licensed](LICENSE).

@@ -72,7 +72,8 @@ return function(env)
 			title = "Join the community",
 			body = "Provider help, executor quirks and release news live in the Discord.",
 			items = {
-				"The invite is also in the profile menu; reminders stop once copied.",
+				"If something breaks, choose Report this problem under the error and paste the report there. It leaves out your keys and messages.",
+				"The invite and Report a problem are also in the profile menu.",
 			},
 			action = { label = "Open Discord invite", value = "discord" },
 		},

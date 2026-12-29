@@ -81,6 +81,8 @@ return function(env)
 			-- `disabled` is read once, from older settings, and then cleared.
 			communityInvite = { lastShown = 0, snoozedUntil = 0, disabled = false },
 			donationPrompt = { lastShown = 0, snoozedUntil = 0 },
+			-- When the "Still not working?" offer to make a report last appeared.
+			reportPrompt = { lastShown = 0 },
 			-- The intro tour's first-run gate. Set when the tour is shown, so a
 			-- fresh install sees it once; the profile menu's Tutorial entry opens
 			-- it again whether the flag is set or not.

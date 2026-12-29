@@ -23,3 +23,37 @@ marker for long values. Redaction runs before trimming, including retained
 tails. Bursts are coalesced for display while retaining the latest event.
 These limits bound diagnostic storage; they do not truncate model context or
 tool source files.
+
+## Reporting a problem
+
+**Report a problem** writes one report that answers the questions we would otherwise have
+to ask. Open it from:
+
+- **Report this problem** under a failed reply, or in the details of a failed request
+- **Report a problem** in the profile menu, in **Logs** or in **Settings > Developer**
+- `/report` in the message box, or **Find a command**
+
+Say what you were doing, press **Copy report**, then paste it in
+[our Discord](https://discord.gg/9xYyyYuKap). **Copy short** fits in one Discord message.
+**Save file** writes a text file to attach, with a JSON file beside it that also holds your
+settings. When replies fail twice within ten minutes, UAI offers to make a report, at most
+twice a day. Turning off **Notify while minimized** turns that offer off too.
+
+The report contains:
+
+- your description and the error on screen
+- UAI version, build and channel; executor, its version and which functions it has or lacks
+- device type, screen size, Roblox version, language, ping and the game's name and ID
+- the provider, model, protocol and limits in use, and each provider's success and failure counts
+- likely causes in plain words
+- the last 30 requests with status, duration, transport and trace ID, and for failed ones what
+  the provider answered
+- the last 20 errors in the open conversation, including which tool failed and why
+- the order and timing of recent steps, by tool name only
+- agent settings, permissions, relay state, usage totals and the last 120 log lines
+
+It never contains API keys, header or query values, your Roblox name or user ID, chat
+messages, replies, tool arguments, scripts, memory or custom instructions. Known key formats
+are masked, and every credential saved in UAI is removed by its exact value. Error text comes
+from tools and providers and can quote something from your work, so read the preview before
+you post. UAI does not upload the report.

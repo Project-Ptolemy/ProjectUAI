@@ -144,6 +144,9 @@ if arg[3] == "failure" then
 		session.emit("user", { text = "continue" })
 		session.emit("error", { message = "Kilo Code: The provider closed the connection without replying. The request was not repeated; try again or choose another model. (599)" })
 		write(h, app, "failure-" .. width .. "x" .. height, width, height, 0, "RecoveryActions")
+		app.env.require("ui/report").open({ problem = "Kilo Code: The provider closed the connection without replying. (599)" })
+		h.settle(1)
+		write(h, app, "report-" .. width .. "x" .. height, width, height)
 		app.destroy()
 	end
 	return

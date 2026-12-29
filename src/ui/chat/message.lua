@@ -1439,9 +1439,11 @@ return function(env)
 				P.button(actions, { name = "RecoveryModel", text = "Change model", variant = "secondary", size = "sm",
 					layoutOrder = 3, onClick = props.onModel })
 			end
-			if bad and not help then
-				P.button(actions, { name = "RecoveryHelp", text = "Get help", variant = "ghost", size = "sm",
-					layoutOrder = 4, onClick = function() env.require("ui/community").open() end })
+			if bad then
+				P.button(actions, { name = "RecoveryHelp", text = "Report this problem", variant = "secondary", size = "sm",
+					layoutOrder = 4, onClick = function() env.require("ui/report").open({ problem = props.text }) end })
+				P.text(holder, { name = "ReportHint", text = "Keeps happening? Post a report on our Discord and we can help fix it.",
+					role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 4 })
 			end
 		end
 		return { root = holder, label = label, help = help, actions = actions }

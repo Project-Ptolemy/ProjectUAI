@@ -594,7 +594,10 @@ return function(env)
 						ctx.pushToolResult(call.id, name, refusal)
 					end
 					session.emit("status", { text = "Breaking a repeat loop" })
-					log.warn("loop", "repeat limit hit on " .. util.ellipsis(signature, 120))
+					-- Names only: arguments can hold the user's own scripts, and logs get shared.
+					local repeated = {}
+					for _, call in ipairs(executionCalls) do repeated[#repeated + 1] = tostring((call["function"] or {}).name or "tool") end
+					log.warn("loop", "repeat limit hit on " .. util.ellipsis(table.concat(repeated, ", "), 120))
 				else
 					for index, call in ipairs(executionCalls) do
 						local fn = call["function"] or {}

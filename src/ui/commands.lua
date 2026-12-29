@@ -21,7 +21,7 @@ return function(env)
 		agent = "reasoning effort temperature context compaction budgets timeout requests per minute rpm rate cap",
 		permissions = "allow ask read only rules tool access",
 		desktop_general = "updates desktop auto start discover",
-		developer = "MCP debugging diagnostics",
+		developer = "MCP debugging diagnostics report problem bug support",
 		skills = "instructions inventory skill files",
 		connectors = "Obsidian vault notes integrations MCP",
 		obsidian = "local Markdown vault notes browse search backlinks edit bridge",
@@ -66,6 +66,7 @@ return function(env)
 			elseif entry.id == "microGoals" then app.showGoals()
 			elseif entry.id == "uiMods" then app.showUiMods()
 			elseif entry.id == "host" then env.require("ui/host_notice").open()
+			elseif entry.id == "report" then env.require("ui/report").open()
 			elseif entry.id == "tutorial" then env.require("ui/tutorial").open() end
 			if entry.id == "scriptGoal" then env.require("ui/code/workflow").open() end
 		end

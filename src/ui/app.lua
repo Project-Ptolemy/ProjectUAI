@@ -397,6 +397,7 @@ return function(env)
 		env.require("ui/panels/ask").watch()
 		local releaseCommunity = dispose.add(env.require("ui/community").watch(M), "community invitation")
 		screen.Destroying:Connect(releaseCommunity)
+		dispose.add(env.require("ui/report").watch(M), "problem report offer")
 		-- The tutorial owns its pending display and screen-destruction listener.
 		-- It waits for a visible, available window after the boot indicator leaves.
 		dispose.add(env.require("ui/tutorial").firstRun(M), "intro tour")
@@ -1623,6 +1624,7 @@ return function(env)
 				{ label = "ProjectUAI", value = "project", icon = "brand" },
 				{ label = "About this build", value = "about", icon = "info" },
 				{ label = "Tutorial", value = "tutorial", icon = "graduation" },
+				{ label = "Report a problem", value = "report", icon = "shield" },
 				{ label = "Join Discord", value = "discord", icon = "message" },
 				{ label = "Donate", value = "donate", icon = "heart" },
 				{ divider = true },
@@ -1645,6 +1647,8 @@ return function(env)
 					M.showAbout()
 				elseif value == "tutorial" then
 					env.require("ui/tutorial").open()
+				elseif value == "report" then
+					env.require("ui/report").open()
 				elseif value == "discord" then
 					M.joinDiscord()
 				elseif value == "donate" then

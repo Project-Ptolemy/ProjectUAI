@@ -40,4 +40,7 @@ destroying the ScreenGui alone leaves runtime work alive.
 
 Native Roblox rendering, IME, touch and executor continuations require checks on
 the affected device. An offline mock passing does not rule out a host-specific issue.
-[Discord support](https://discord.gg/9xYyyYuKap) can help narrow it down.
+
+Still stuck? Choose **Report a problem** in the profile menu, copy the
+[diagnostic report](DIAGNOSTICS.md#reporting-a-problem) and paste it in
+[our Discord](https://discord.gg/9xYyyYuKap). It already contains the details above.

@@ -1029,7 +1029,7 @@ humanoid.<span class="tok-fn">WalkSpeed</span> = CONFIG.walkSpeed</code></pre><p
             <ul class="tool-list">
               <li class="tool-row" data-tool-name="support_bundle">
                 <div class="tool-row-heading"><code>support_bundle</code><span class="risk risk-write">Write</span></div>
-                <p>Write a redacted support bundle for this client: version/build, place, capabilities, provider health, permissions, enabled tools, session metadata, recent HTTP failures and logs, UI/device facts. API keys, authorization values, conversation text, file contents and captured payloads are excluded. The file is local; nothing is uploaded.</p>
+                <p>Write a redacted support bundle for this client: version/build, place, capabilities, provider health, permissions, enabled tools, session metadata, recent HTTP failures and logs, tool failures, likely causes, UI/device facts. Use it when the user reports a UAI bug or an error that keeps returning. API keys, authorization values, conversation text, file contents and captured payloads are excluded. The file is local; nothing is uploaded.</p>
               </li>
             </ul>
           </details>
@@ -1219,6 +1219,7 @@ uai.sdk.<span class="tok-fn">request</span>(session, <span class="tok-str">"Expl
         <details><summary>Does it work on a phone?</summary><p>Yes, in a mobile executor with the functions a task needs. On Android, UAI Relay helps when long replies get cut off.</p></details>
         <details><summary>Can I limit how many requests it makes?</summary><p>Yes. Set requests per minute for everything, for one provider, or both. Retries and subagents count, and waiting requests can be cancelled.</p></details>
         <details><summary>What if I forget my master password?</summary><p>It cannot be recovered. You can reset the vault, which deletes the saved keys, and add them again.</p></details>
+        <details><summary>Something broke. What do I do?</summary><p>Choose <strong>Report this problem</strong> under the error, copy the report and paste it in <a href="https://discord.gg/9xYyyYuKap" target="_blank" rel="noopener">our Discord</a>. It has the details we need to find the bug and leaves out your API keys, Roblox name and messages. Nothing is sent until you post it.</p></details>
         <details><summary>How do I close it completely?</summary><p>Choose Unload UAI in the profile menu, or run <code>getgenv().UAI.destroy()</code>. Deleting only the window leaves UAI running.</p></details>
         
         </div>

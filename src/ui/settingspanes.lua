@@ -1026,7 +1026,7 @@ return function(env)
 		local build = builder(container)
 
 		local logs = build.section("Diagnostics",
-			"Requests and log entries kept in this run.")
+			"Something broken? Report a problem makes a full diagnostic report to post on our Discord, without your API keys or messages.")
 		local counts = P.text(logs, {
 			name = "LogCounts",
 			text = "",
@@ -1045,6 +1045,12 @@ return function(env)
 		describeCounts()
 		R.actions(logs, {
 			{
+				name = "ReportProblem",
+				text = "Report a problem",
+				variant = "primary",
+				onClick = function() env.require("ui/report").open() end,
+			},
+			{
 				name = "OpenLogs",
 				text = "Open the log",
 				variant = "secondary",
@@ -1057,19 +1063,6 @@ return function(env)
 				text = "Refresh",
 				variant = "ghost",
 				onClick = describeCounts,
-			},
-			{
-				name = "CreateSupportBundle",
-				text = "Create support bundle",
-				variant = "ghost",
-				onClick = function()
-					local result, why = env.require("runtime/support_bundle").write()
-					if result then
-						overlay.toast("Support bundle written to " .. tostring(result.path or "the workspace"), "good", 4)
-					else
-						overlay.toast("Could not write the support bundle: " .. tostring(why), "warn", 4)
-					end
-				end,
 			},
 			{
 				name = "ClearEvidence",
