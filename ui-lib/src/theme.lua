@@ -20,7 +20,7 @@ return function(env)
 	function M.defaults()
 		return { Theme = "Dark", Palette = "Neutral", Contrast = "Standard", Density = "Comfortable",
 			Shape = "Rounded", Typography = "Sans", TabHeader = "Hidden", Colors = {},
-			CornerRadius = shape.radius("Rounded"), TextScale = 1, ReducedMotion = false, SeasonalTheme = true }
+			CornerRadius = shape.radius("Rounded"), TextScale = 1, ReducedMotion = false }
 	end
 	function M.normalizeAppearance(options, current)
 		assert(type(options) == "table", "Appearance must be a table")
@@ -28,7 +28,7 @@ return function(env)
 		for key, value in pairs(current or {}) do result[key] = value end
 		for key, value in pairs(options) do
 			if key == "Theme" then assert(value == "Dark" or value == "Light", "Theme must be Dark or Light")
-			elseif key == "Palette" then assert(palettes.valid(value), "Unknown Palette")
+			elseif key == "Palette" then assert(palettes.valid(value), "Unknown Palette"); value = palettes.canonical(value)
 			elseif key == "Contrast" then assert(value == "Standard" or value == "High", "Contrast must be Standard or High")
 			elseif key == "Density" then assert(density.valid(value), "Unknown Density")
 			elseif key == "Shape" then assert(shape.valid(value) or value == "Custom", "Unknown Shape")
@@ -36,7 +36,10 @@ return function(env)
 			elseif key == "TabHeader" then assert(value == "Simple" or value == "Detailed" or value == "Hidden", "Unknown TabHeader")
 			elseif key == "Accent" then if value ~= false then color(value, "Accent") end
 			elseif key == "Colors" then assert(type(value) == "table", "Colors must be a table")
-			elseif key == "ReducedMotion" or key == "SeasonalTheme" then assert(type(value) == "boolean", key .. " must be a boolean")
+			elseif key == "ReducedMotion" then assert(type(value) == "boolean", key .. " must be a boolean")
+			elseif key == "SeasonalTheme" then
+				-- Accepted from scripts and profiles written for 1.6; it has no effect.
+				assert(type(value) == "boolean", key .. " must be a boolean"); value = nil
 			elseif key == "CornerRadius" or key == "TextScale" then
 				local low, high = key == "CornerRadius" and 0 or 0.85, key == "CornerRadius" and 16 or 1.5
 				assert(type(value) == "number" and value == value and value >= low and value <= high, key .. " is outside its supported range")
@@ -62,8 +65,8 @@ return function(env)
 		for key, value in pairs(colors or {}) do result[key] = value end
 		if accent then result.OnAccent = colors and colors.OnAccent or contrast.foreground(result.Accent) end
 		if colors and colors.Primary and not colors.OnPrimary then result.OnPrimary = contrast.foreground(result.Primary) end
-		-- Everyday palettes draw the main action in the accent, custom or not.
-		if not palettes.isSeasonal(palette) and not (colors and colors.Primary) then
+		-- Every palette draws the main action in the accent, custom or not.
+		if not (colors and colors.Primary) then
 			result.Primary = result.Accent
 			result.OnPrimary = colors and colors.OnPrimary or result.OnAccent
 		end

@@ -40,6 +40,8 @@ for line in read("test/fixtures/ui_library_v1_6_api.txt"):gmatch("[^\r\n]+") do
 	local found = false
 	if list then
 		for _, value in ipairs(offered[list] or {}) do found = found or tostring(value) == choice end
+		-- Holiday palettes are gone, but a script that names one must still run.
+		if not found and list == "Palette" then found = UI:GetPalette(choice, "Dark") ~= nil end
 	else
 		local kind, name = line:match("^(%w+)%.(%w+)$")
 		found = kind ~= nil and targets[kind] ~= nil and targets[kind][name] ~= nil

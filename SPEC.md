@@ -245,16 +245,9 @@ The v1 API and configuration format are stable: scripts written for 1.6 load the
 same URL without edits. `test/ui_library_compat.lua` holds the frozen 1.6 API
 surface, showcase and profile.
 
-The library's `SeasonalTheme` preference defaults to true. Ordinary saved
-palettes temporarily resolve to Halloween October 30–November 2, Christmas
-December 20–26, and NewYear December 31–January 2 annually, inclusive, using
-the player's local date. Additional seasons are Valentine February 14, EarthDay
-April 22, Pride June 1–30, and Peace September 21. Explicit seasonal palettes
-take precedence year-round.
-Dark/Light mode and custom colors remain in effect; profiles keep the saved
-palette and automatic preference. `GetActivePalette()` exposes the effective
-palette. Owned date checks update live windows within 60 seconds and stop on
-destruction/replacement; hosts without a local calendar keep the saved palette.
+The library has no calendar themes. Holiday palette names and `SeasonalTheme` from
+1.6 scripts and profiles are accepted: the names resolve to Neutral and the switch
+has no effect. The client's own seasonal themes are separate.
 
 UI LIB 1.6.0 adds `NumberInput`, selectable `TextView`, searchable/paged `ItemList`,
 `ActionGroup`, `Callout` and `KeyValue`. Item lists retain at most 500 records with
@@ -1926,7 +1919,9 @@ for text, so a token cannot be retuned into something unreadable.
 Seasonal appearance adds `ui.theme` (`default`, `halloween`, `christmas`,
 `newyear`, `valentine`, `earthday`, `pride`, or `peace`) and `ui.seasonalThemes`
 (true by default). The default theme follows
-the same inclusive local-date schedule as UI LIB; a named theme applies
+an inclusive schedule on the player's local date: Valentine February 14, Earth
+Day April 22, Pride June 1–30, Peace September 21, Halloween October 30–November
+2, Christmas December 20–26 and New Year December 31–January 2; a named theme applies
 year-round. Each season is a hue and tint applied to the standard ramp at equal
 brightness, plus an accent, a second colour, a colour sequence, a greeting and a set
 of icons. `ui/season` draws the window outline, sidebar tint, home scene

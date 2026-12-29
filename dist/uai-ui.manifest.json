@@ -1,8 +1,8 @@
 {
   "format": "project-uai-ui",
   "version": "1.7.0",
-  "sha256": "2a726d6dd45751bac10308ada2da2fa56c26202216f0d1de7bb4e048419c6c52",
-  "bytes": 255526,
+  "sha256": "11d94549b57892d20b213daf4ce6b881767ed504fbf628df9d6e625d9c8242de",
+  "bytes": 245098,
   "loaderSha256": "9b442518b403da2e3ab09d4f9c841fbb8c8700b1b84bd1d5aaca4456671a1f99",
   "modules": [
     {
@@ -77,8 +77,8 @@
     },
     {
       "id": "library",
-      "bytes": 4045,
-      "sha256": "51b2242b9df5530d9325a7e11046f392b7843bd4db2d9cab9872d2f71cded02b"
+      "bytes": 3179,
+      "sha256": "4d3a13421543c088b0befec8091d3837cf7b9d7158703d961c79e5726dda3435"
     },
     {
       "id": "motion",
@@ -97,18 +97,13 @@
     },
     {
       "id": "palettes",
-      "bytes": 11174,
-      "sha256": "ae5ab4e4b7a2aaf1c7cb2e62661a9c9a2636e7657cb4dfaef7dd0b8ab639e902"
+      "bytes": 3330,
+      "sha256": "fc614221806b1a5cd5cdfc878952d45a56db30affac01159d05e27b9a2b55775"
     },
     {
       "id": "profiles",
       "bytes": 2149,
       "sha256": "448a5ffa4cd8a7b51ab06f11f1e04460fc332b4ad5364bab0ea6f2ed85f0ae13"
-    },
-    {
-      "id": "seasons",
-      "bytes": 1628,
-      "sha256": "9f590e17e2773faedd01671f4ce611b7b358a6b37a0159babdf2912035d2f59c"
     },
     {
       "id": "shape",
@@ -137,8 +132,8 @@
     },
     {
       "id": "theme",
-      "bytes": 5200,
-      "sha256": "df3f71a69804c4742237217ab433e267d5946004006bf225ddd18ceb57f92c91"
+      "bytes": 5341,
+      "sha256": "03df11183d87025523199768d7ad3fa93fb51fd5ae548f3097fd9ad154e80b9b"
     },
     {
       "id": "typography",
@@ -157,8 +152,8 @@
     },
     {
       "id": "window",
-      "bytes": 49486,
-      "sha256": "280393b8a272700bd7607988832271e070e48407c8a61e6412fceb5240e3b0a3"
+      "bytes": 49313,
+      "sha256": "ea1ffd719d60f1e725aef1fb7ad90c712224768858e80e33722e9a63a7439240"
     }
   ]
 }

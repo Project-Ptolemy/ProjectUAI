@@ -16,6 +16,8 @@ APK and pair again. Later versions update themselves as before.
   navigation and compact rows, and contain only what the script declares. The bottom
   attribution, logo, player profile and Appearance tab are gone. The search field and
   theme button are opt-in. A small "Made with Project UAI" line ends each page.
+- Script windows no longer have seasonal themes. Holiday palettes in existing scripts and
+  profiles load as Neutral. The seasonal themes of Project UAI itself are unchanged.
 - Windows fit their content, and a script with one tab opens as a small window without
   navigation. Fields, menus, buttons and readouts line up in one right-hand column.
 - Minimizing rolls the window up into its title bar; restoring rolls it back out where

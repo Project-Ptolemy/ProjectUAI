@@ -36,6 +36,7 @@ return function(env)
 				{ category = "improved", label = "Script windows", items = {
 					"UI LIB 1.7 has a new, simpler design. Windows show only what the script added: the bottom label, logo, player profile and Appearance tab are gone. Minimizing rolls a window up into its title bar and back.",
 					"Windows fit their content, so small scripts open in small windows, and controls line up in one column. A small Made with Project UAI line ends each page.",
+					"Script windows no longer change color on holidays. Project UAI's own seasonal themes stay.",
 					"It fits phones, tablets and small windows better, and the resize grip no longer covers controls. Scripts can show live status at the top of the screen, which stays while the window is minimized.",
 					"The agent uses UI LIB again for new script interfaces, and Code offers an interface starter. Scripts already using the library switch to the new design by themselves and keep their saved settings.",
 				} },
