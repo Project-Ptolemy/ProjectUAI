@@ -127,7 +127,7 @@ function render(node, parentLayout = null, parentProps = {}) {
     const asset = path.join(__dirname, '..', 'assets', 'icons', path.basename(p.Image));
     if (fs.existsSync(asset)) {
       const data = fs.readFileSync(asset).toString('base64');
-      contents += node.name === 'ReportGuidePicture' ? `<img src="data:image/png;base64,${data}" style="position:absolute;inset:0;width:100%;height:100%">`
+      contents += /Picture$/.test(node.name) ? `<img src="data:image/png;base64,${data}" style="position:absolute;inset:0;width:100%;height:100%;border-radius:14px">`
         : `<div style="position:absolute;inset:0;background:${color(p.ImageColor3, p.ImageTransparency || 0)};mask:url(data:image/png;base64,${data}) center / contain no-repeat"></div>`;
     }
   }

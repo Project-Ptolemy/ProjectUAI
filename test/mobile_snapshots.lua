@@ -1,7 +1,7 @@
 -- Export UI instances from the shipped bundle under LuaJIT or Lune for offline image QA.
 -- This is a layout preview, not a substitute for Roblox's native text renderer.
--- luajit test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|failure|major-release]
--- lune run test/lune_runner.luau test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|failure|major-release]
+-- luajit test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|failure|tutorial|major-release]
+-- lune run test/lune_runner.luau test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|failure|tutorial|major-release]
 package.path = "test/?.lua;test/mock/?.lua;" .. package.path
 local envMock = require("env")
 -- The embedded icon files, as a host with getcustomasset shows them. Without it every
@@ -147,6 +147,23 @@ if arg[3] == "failure" then
 		app.env.require("ui/report").open({ problem = "Kilo Code: The provider closed the connection without replying. (599)" })
 		h.settle(1)
 		write(h, app, "report-" .. width .. "x" .. height, width, height)
+		app.destroy()
+	end
+	return
+end
+
+if arg[3] == "tutorial" then
+	for _, size in ipairs({ { 390, 844 }, { 844, 390 }, { 1280, 720 } }) do
+		local width, height = size[1], size[2]
+		local h = newHost(); h.setViewport(width, height)
+		h.services.UserInputService.TouchEnabled = width < 900
+		local app = assert(h.boot(bundle))
+		require("password_fixture")(h, app); h.settle(3)
+		local tour = app.env.require("ui/tutorial").open()
+		for page = 1, 6 do
+			tour.render(page); h.settle(0.5)
+			write(h, app, "tutorial-" .. page .. "-" .. width .. "x" .. height, width, height)
+		end
 		app.destroy()
 	end
 	return

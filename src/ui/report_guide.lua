@@ -9,7 +9,6 @@ return function(env)
 	local fsx = env.require("runtime/fsx")
 	local log = env.require("runtime/log")
 	local theme = env.require("ui/theme")
-	local icons = env.require("ui/icons")
 	local P = env.require("ui/primitives")
 	local M = {}
 	M.URL = "https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/assets/report-guide.webm"
@@ -37,23 +36,10 @@ return function(env)
 
 	-- props.say shows a sentence in the window. Returns nil when pictures are unavailable.
 	function M.add(parent, props)
-		local image = icons.image("reportGuide")
-		if not image then return nil end
+		if not env.require("ui/picture").available("reportGuide") then return nil end
 		local alive, player, busy = true, nil, false
 		local holder = P.column(parent, { name = "ReportGuide", size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.sm, layoutOrder = props.layoutOrder })
-		local screen = P.frame(holder, { name = "ReportGuideScreen", size = UDim2.new(1, 0, 0, 0), bg = theme.color.surfaceRaised, layoutOrder = 1 })
-		screen.ClipsDescendants = true
-		-- Height follows the width the window gives it.
-		local function fit()
-			local height = math.floor(screen.AbsoluteSize.X * 9 / 16 + 0.5)
-			if screen.Size.Y.Offset ~= height then screen.Size = UDim2.new(1, 0, 0, height) end
-		end
-		screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-		fit()
-		Instance.new("UICorner", screen).CornerRadius = UDim.new(0, theme.radius.lg)
-		local picture = Instance.new("ImageLabel", screen)
-		picture.Name, picture.Image, picture.BackgroundTransparency, picture.Size = "ReportGuidePicture", image, 1, UDim2.fromScale(1, 1)
-		Instance.new("UICorner", picture).CornerRadius = UDim.new(0, theme.radius.lg)
+		local screen, picture = env.require("ui/picture").add(holder, { name = "ReportGuidePicture", image = "reportGuide", ratio = 16 / 9, layoutOrder = 1 })
 
 		local button
 		local function stop()

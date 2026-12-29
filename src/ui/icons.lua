@@ -58,6 +58,8 @@ return function(env)
 		spark = "sparkles",
 		moon = "moon-white",
 		reportGuide = "report-guide",
+		tourWelcome = "tour-welcome", tourExplore = "tour-explore", tourModel = "tour-model",
+		tourPermission = "tour-permission", tourCommunity = "tour-community", tourSupport = "tour-support",
 	}
 
 	-- Drawn by tools/draw_icons.js, one file per name. Without custom assets a glyph

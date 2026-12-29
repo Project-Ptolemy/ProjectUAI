@@ -25,6 +25,7 @@ return function(env)
 	local PAGES = {
 		{
 			icon = "brand",
+			picture = "tourWelcome",
 			title = "Welcome to Project UAI",
 			body = "Ask questions, explore this place, or build a script. UAI connects "
 				.. "a model to tools inside Roblox.",
@@ -37,6 +38,7 @@ return function(env)
 		},
 		{
 			icon = "search",
+			picture = "tourExplore",
 			title = "Find your way around",
 			body = "Use the sidebar to move between conversations and tools.",
 			items = {
@@ -47,6 +49,7 @@ return function(env)
 		},
 		{
 			icon = "sliders",
+			picture = "tourModel",
 			title = "Connect a model",
 			body = "Open the Providers library and choose a service, local server or custom endpoint.",
 			items = {
@@ -58,6 +61,7 @@ return function(env)
 		},
 		{
 			icon = "check",
+			picture = "tourPermission",
 			title = "Decide what runs",
 			body = "New installs start in Allow everything. Use the chip under the "
 				.. "composer to choose how tools get permission.",
@@ -69,6 +73,7 @@ return function(env)
 		},
 		{
 			icon = "globe",
+			picture = "tourCommunity",
 			title = "Join the community",
 			body = "Provider help, executor quirks and release news live in the Discord.",
 			items = {
@@ -79,6 +84,7 @@ return function(env)
 		},
 		{
 			icon = "spark",
+			picture = "tourSupport",
 			title = "Support the project",
 			body = "UAI is free to use. Optional donations help keep the project running. Reopen this guide any time from your profile menu.",
 			items = {
@@ -144,6 +150,10 @@ return function(env)
 			return order
 		end
 
+		-- The picture replaces the small mark beside the title; without it the mark stays.
+		local pictured = tour.pictures and env.require("ui/picture").add(inner, { name = "TourPicture", image = page.picture,
+			ratio = 12 / 5, layoutOrder = nextOrder() }) ~= nil or false
+
 		local head = P.row(inner, {
 			name = "TourHead",
 			size = UDim2.new(1, 0, 0, 0),
@@ -152,15 +162,17 @@ return function(env)
 			alignY = "Center",
 			layoutOrder = nextOrder(),
 		})
-		local mark = P.frame(head, {
-			name = "TourMark",
-			size = UDim2.fromOffset(MARK_SIZE, MARK_SIZE),
-			layoutOrder = 1,
-		})
-		if page.icon == "brand" then
-			icons.brand(mark, MARK_SIZE)
-		else
-			icons.draw(page.icon, mark, MARK_SIZE, theme.color.textSecondary)
+		if not pictured then
+			local mark = P.frame(head, {
+				name = "TourMark",
+				size = UDim2.fromOffset(MARK_SIZE, MARK_SIZE),
+				layoutOrder = 1,
+			})
+			if page.icon == "brand" then
+				icons.brand(mark, MARK_SIZE)
+			else
+				icons.draw(page.icon, mark, MARK_SIZE, theme.color.textSecondary)
+			end
 		end
 		P.text(head, {
 			name = "TourTitle",
@@ -168,7 +180,7 @@ return function(env)
 			role = "heading",
 			wrap = true,
 			auto = "Y",
-			size = UDim2.new(1, -(MARK_SIZE + theme.space.sm), 0, 0),
+			size = UDim2.new(1, pictured and 0 or -(MARK_SIZE + theme.space.sm), 0, 0),
 			layoutOrder = 2,
 		})
 
@@ -285,9 +297,13 @@ return function(env)
 
 		-- The card fits its page and only ever grows, so Next stays under the pointer
 		-- instead of moving with every page.
+		-- With pictures every page is tall, so the card keeps one height and its buttons
+		-- stay in reach while the text scrolls.
+		local pictures = env.require("ui/picture").available(PAGES[1].picture)
 		local modal = overlay.modal({
 			title = "Getting started",
 			width = theme.size.modalWide,
+			scroll = pictures or nil, pinFooter = pictures or nil,
 			onClose = function() current = nil end,
 		})
 		if not modal then return nil end
@@ -319,7 +335,7 @@ return function(env)
 			held.MinSize = Vector2.new(0, heldHeight)
 		end)
 
-		local tour = { modal = modal, page = page, inner = inner, index = 0, dots = {} }
+		local tour = { modal = modal, page = page, inner = inner, pictures = pictures, index = 0, dots = {} }
 		tour.render = function(index) render(tour, index) end
 
 		-- Sized for the widest state: one pill plus the rest dots. The layout

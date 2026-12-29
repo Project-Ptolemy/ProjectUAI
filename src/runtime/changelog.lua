@@ -20,7 +20,7 @@ return function(env)
 	local ENTRIES = {
 		{
 			version = "4.3.5",
-			revision = "2026-12-29-report-guide",
+			revision = "2026-12-29-tutorial-art",
 			date = "December 27, 2026",
 			title = "One version, one design",
 			highlights = "Gives the Roblox client a new look, fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, lets you edit, retry and branch any message, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
@@ -33,6 +33,9 @@ return function(env)
 					"The report has what we need to find a bug: versions, executor, provider, failed requests with the provider's answer, tool errors, likely causes, recent steps and the log. A short version fits in one Discord message.",
 					"The report window shows the steps in a picture, with a short video you can watch if your executor supports custom assets.",
 					"It leaves out API keys, your Roblox name, chat messages and scripts. Nothing is sent until you post it, and you can read it first.",
+				} },
+				{ category = "improved", label = "A tutorial with pictures", items = {
+					"Every page of Getting started now has its own picture. Open Tutorial in the profile menu to see them.",
 				} },
 				{ category = "improved", label = "Cheaper long conversations", items = {
 					"Each step now repeats the one before it exactly, so providers bill far more of a conversation at their cached rate. Todos, memory and the time used to sit at the start and made DeepSeek and others charge full price again whenever one changed.",

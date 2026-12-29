@@ -230,6 +230,32 @@ case("touch navigation retains adaptive sizing and working page controls", funct
 	f.healthy(); f.close()
 end)
 
+case("every page has its own picture, and none is needed", function()
+	local f = F.ui(390, 844)
+	local caps, tutorial = f.env.require("runtime/caps"), f.env.require("ui/tutorial")
+	caps.fn.customasset = nil
+	local tour = tutorial.open()
+	check("without custom assets a page keeps its mark", f.h.byName("TourPicture") == nil and f.h.byName("TourMark") ~= nil)
+	tour.modal.close(); f.h.settle(0.5)
+	caps.fn.customasset = function(path) return "rbxasset://" .. path end
+	tour = tutorial.open()
+	local seen, count = {}, 0
+	for index = 1, 6 do
+		local picture, screen = f.h.byName("TourPicture"), f.h.byName("TourPictureScreen")
+		check("page " .. index .. " shows a picture in place of the mark", picture ~= nil and f.h.byName("TourMark") == nil)
+		check("it keeps its shape on page " .. index, math.abs(screen.AbsoluteSize.X / screen.Size.Y.Offset - 2.4) < 0.05)
+		if not seen[picture.Image] then seen[picture.Image] = true; count = count + 1 end
+		if index < 6 then f.h.click(f.h.byName("TourNext")); f.h.settle(0.3) end
+	end
+	check("no picture repeats", count == 6)
+	f.healthy(); f.close()
+	local short = F.ui(844, 390)
+	short.env.require("runtime/caps").fn.customasset = function(path) return "rbxasset://" .. path end
+	short.env.require("ui/tutorial").open()
+	check("a phone held sideways keeps its room for the words", short.h.byName("TourPicture") == nil and short.h.byName("TourMark") ~= nil)
+	short.healthy(); short.close()
+end)
+
 case("chat and provider actions navigate after releasing the tour", function()
 	local f = F.ui(900, 650)
 	local tutorial, overlay = f.env.require("ui/tutorial"), f.env.require("ui/overlay")

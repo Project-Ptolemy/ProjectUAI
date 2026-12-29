@@ -2102,6 +2102,9 @@ picture is packed with the icons. The video is fetched only on request, accepted
 exact byte size, and stays optional: the written steps remain, and any failure returns to
 the picture with a sentence saying so.
 
+Illustrations are PNG files packed with the icons and drawn by `ui/picture`, which returns
+nil without `getcustomasset` or on a screen too short to keep the text in view; tutorial pages then keep their title mark.
+
 The introduction is an app-owned modal. It opens once when the mounted window
 is visible and enabled, deferring while an overlay, focused text field or request
 is active. Showing it marks it seen; a manual open also consumes a pending

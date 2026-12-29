@@ -26,6 +26,11 @@ APK and pair again. Later versions update themselves as before.
 - Saved credentials are removed by exact value, not only by known key formats, and the
   player's name, user ID and desktop user folder are removed too. Nothing is uploaded.
 
+### Illustrated tutorial
+
+- Each of the six Getting started pages has its own picture, on executors that support
+  `getcustomasset`. The pictures are built in, so nothing is downloaded.
+
 ### Script windows (UI LIB 1.7.0)
 
 - UI LIB is active again and redesigned. Windows have a slim title bar, text
