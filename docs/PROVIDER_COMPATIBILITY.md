@@ -364,7 +364,8 @@ Gemini 2.5 uses `thinkingBudget`. Gemini 3 and later always receive a
 sends the model's documented default level. They also refuse a tool call that returns
 without its thought signature, so a call from another model, provider or older saved
 conversation carries Google's documented placeholder instead. This applies to the
-native and OpenAI-compatible routes.
+native and OpenAI-compatible routes, including custom endpoints that relay a Gemini
+model or drop its signatures. Other models never receive the placeholder.
 Gemini 3 and 4 native requests leave temperature at the provider default when
 unset. Gemini 3.5 and newer Flash models, Gemini 4 and Helium omit unsupported
 sampling parameters. The model list leaves out Google's speech, picture, embedding and

@@ -77,7 +77,10 @@ return function(env)
 	function M.wireMessages(messages, record)
 		local out = {}
 		local scope = record and registry.compatibilityKey(record)
-		local google = record and env.require("provider/model_info").provider(record) == "google"
+		-- Google checks signatures behind a relay too, and a custom host has no known
+		-- provider. Catalogued resellers such as OpenRouter keep their own replay format.
+		local provider = record and env.require("provider/model_info").provider(record)
+		local signed = record and (provider == nil or provider == "google")
 			and env.require("provider/gemini_models").needsSignature(record.model)
 		for _, message in ipairs(messages or {}) do
 			local entry = { role = message.role }
@@ -93,8 +96,9 @@ return function(env)
 					for index, call in ipairs(message.toolCalls) do
 						local extra = call.extraContent and scope and call.extraScope == scope and call.extraContent or nil
 						-- Google refuses the first call of a step without a signature. A call
-						-- another model made has none, so it gets the documented placeholder.
-						if google and index == 1 and not extra then
+						-- another model made, or whose signature a relay dropped, has none, so it
+						-- gets the documented placeholder.
+						if signed and index == 1 and not extra then
 							extra = { google = { thought_signature = env.require("provider/gemini_models").SKIP_SIGNATURE } }
 						end
 						entry.tool_calls[#entry.tool_calls + 1] = {

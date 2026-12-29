@@ -275,6 +275,61 @@ case("Google's OpenAI endpoint returns each signature to the call it came with",
 	f.done()
 end)
 
+case("a custom OpenAI-compatible endpoint keeps Gemini's signature rules", function()
+	local f = fixture()
+	local openai = f.env.require("provider/openai")
+	local PLACEHOLDER = "skip_thought_signature_validator"
+	local function route(model, base, preset)
+		local record = f.registry.blank(preset or "custom")
+		record.id, record.apiKey, record.api, record.authStyle = "relay-fixture", "fixture-relay-key", "openai", "bearer"
+		record.baseUrl, record.model, record.stream = base or "https://relay.example/v1", model, true
+		return record
+	end
+	local function signatures(messages, record)
+		local out = {}
+		for _, message in ipairs(openai.wireMessages(messages, record)) do
+			for _, call in ipairs(message.tool_calls or {}) do
+				out[#out + 1] = call.extra_content and call.extra_content.google.thought_signature or "none"
+			end
+		end
+		return table.concat(out, " ")
+	end
+	for _, model in ipairs({ "gemini-helium", "gemini-4-hydrogen", "gemini-4-neon" }) do
+		local body = openai.buildBody(route(model), { messages = borrowed(), stream = true, maxTokens = 128000, temperature = 0.4, effort = "medium" })
+		check(model .. " gets supported parameters", body.max_tokens == 65536 and body.temperature == nil and body.reasoning_effort == "medium" and body.stream == true)
+		check(model .. " gets the placeholder on the first call only", signatures(borrowed(), route(model)) == PLACEHOLDER .. " none")
+	end
+	check("a vendor prefix is recognized", signatures(borrowed(), route("google/gemini-4-neon")) == PLACEHOLDER .. " none")
+	for _, model in ipairs({ "claude-opus-5-6", "gpt-6.2-sol", "deepseek-v4-pro", "gemini-2.5-flash", "not-gemini-4", "" }) do
+		check("'" .. model .. "' receives no extra_content", signatures(borrowed(), route(model)) == "none none")
+	end
+	check("OpenRouter keeps its own replay format", signatures(borrowed(), route("google/gemini-4-neon", "https://openrouter.ai/api/v1", "openrouter")) == "none none")
+
+	-- One streamed step, with or without the signature the relay should forward.
+	local function step(signature)
+		f.h.http.handler = function()
+			local call = { index = 0, id = "c1", type = "function", ["function"] = { name = "look", arguments = "{}" },
+				extra_content = signature and { google = { thought_signature = signature } } or nil }
+			return { StatusCode = 200, Headers = { ["content-type"] = "text/event-stream" }, Body = "data: "
+				.. f.h.json.encode({ choices = { { delta = { tool_calls = { call } } } } })
+				.. '\n\ndata: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}\n\ndata: [DONE]\n\n' }
+		end
+		f.record = route("gemini-helium")
+		local ctx = f.env.require("agent/context").new()
+		ctx.pushUser("Look")
+		ctx.pushAssistant(assert(f.complete({ messages = ctx.wire("Rules"), stream = true })))
+		ctx.pushToolResult("c1", "look", "One")
+		return ctx.wire("Rules")
+	end
+	local history = step("signed-one")
+	check("a real signature returns to its own route", signatures(history, route("gemini-helium")) == "signed-one")
+	check("another Gemini model gets the placeholder, not the signature", signatures(history, route("gemini-4-neon")) == PLACEHOLDER)
+	check("another host gets the placeholder, not the signature", signatures(history, route("gemini-helium", "https://other.example/v1")) == PLACEHOLDER)
+	check("a Claude model on the same host gets neither", signatures(history, route("claude-opus-5-6")) == "none")
+	check("a signature the relay dropped is replaced", signatures(step(nil), route("gemini-helium")) == PLACEHOLDER)
+	f.done()
+end)
+
 case("OpenRouter reasoning blocks are replayed whole on their own route", function()
 	local f = fixture()
 	local sse, openai = f.env.require("net/sse"), f.env.require("provider/openai")

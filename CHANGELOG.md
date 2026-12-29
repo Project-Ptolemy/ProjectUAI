@@ -39,7 +39,8 @@ APK and pair again. Later versions update themselves as before.
   gets the caching option it documents, and a conversation stays on one API key.
 - **Gemini 3 and 4 work again.** They always receive the thinking level they require, and a
   tool call from another model or an older conversation no longer fails for a missing
-  thought signature. Speech, picture and live models are left out of the model list.
+  thought signature, including through a custom OpenAI-compatible endpoint. Speech, picture
+  and live models are left out of the model list.
 - **OpenAI.** GPT-6.3 Astra, GPT-5.1 through 5.6 and later models use OpenAI's Responses API
   on its own endpoint. Pro, Codex and Cyber models failed before because they have no other
   route. The system prompt is now cached on GPT-6.2 and later, which charged full price for it
