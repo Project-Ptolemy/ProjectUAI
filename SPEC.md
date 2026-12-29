@@ -2097,6 +2097,11 @@ file agree. Nothing is uploaded. A visible window offers the report after two fa
 in ten minutes, at most once per loaded client and every 12 hours; free-model refusals do
 not count, and `ui.notifications = false` turns the offer off.
 
+`ui/report_guide` adds the picture and video to that window through `getcustomasset`. The
+picture is packed with the icons. The video is fetched only on request, accepted only at its
+exact byte size, and stays optional: the written steps remain, and any failure returns to
+the picture with a sentence saying so.
+
 The introduction is an app-owned modal. It opens once when the mounted window
 is visible and enabled, deferring while an overlay, focused text field or request
 is active. Showing it marks it seen; a manual open also consumes a pending

@@ -20,6 +20,9 @@ APK and pair again. Later versions update themselves as before.
   tool errors, likely causes, recent steps, the executor's missing functions, device and
   Roblox versions, relay state and usage. There is a short version for one Discord message
   and a file to attach.
+- The report window opens with a picture of the steps and a 23-second video with sound,
+  on executors that support `getcustomasset`. The video downloads only when you tap
+  **Watch the video**, and is kept for next time.
 - Saved credentials are removed by exact value, not only by known key formats, and the
   player's name, user ID and desktop user folder are removed too. Nothing is uploaded.
 

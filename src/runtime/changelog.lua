@@ -20,7 +20,7 @@ return function(env)
 	local ENTRIES = {
 		{
 			version = "4.3.5",
-			revision = "2026-12-29-reports",
+			revision = "2026-12-29-report-guide",
 			date = "December 27, 2026",
 			title = "One version, one design",
 			highlights = "Gives the Roblox client a new look, fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, lets you edit, retry and branch any message, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
@@ -31,6 +31,7 @@ return function(env)
 				{ category = "added", label = "Report a problem", items = {
 					"When something breaks, choose Report this problem under the error, copy the report and paste it in our Discord. It is also in the profile menu, Logs, Settings > Developer and as /report.",
 					"The report has what we need to find a bug: versions, executor, provider, failed requests with the provider's answer, tool errors, likely causes, recent steps and the log. A short version fits in one Discord message.",
+					"The report window shows the steps in a picture, with a short video you can watch if your executor supports custom assets.",
 					"It leaves out API keys, your Roblox name, chat messages and scripts. Nothing is sent until you post it, and you can read it first.",
 				} },
 				{ category = "improved", label = "Cheaper long conversations", items = {

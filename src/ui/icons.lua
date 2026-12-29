@@ -57,6 +57,7 @@ return function(env)
 		ellipsis = "ellipsis",
 		spark = "sparkles",
 		moon = "moon-white",
+		reportGuide = "report-guide",
 	}
 
 	-- Drawn by tools/draw_icons.js, one file per name. Without custom assets a glyph
@@ -108,6 +109,9 @@ return function(env)
 
 		return nil
 	end
+
+	-- A full-colour picture packed with the icons, or nil where custom assets are missing.
+	function M.image(name) return getCustomIcon(name) end
 
 	local tinyFallbacks = setmetatable({}, { __mode = "k" })
 

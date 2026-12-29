@@ -62,13 +62,14 @@ return function(env)
 		local invite = P.field(steps, { name = "ReportInvite", text = support.invite, readOnly = true, role = "small", layoutOrder = 3 })
 		line(steps, "ReportStep", "3. Paste the report there. If it is too long, post the short version or attach the saved file.", 4)
 
-		local feedback = line(modal.content, "ReportFeedback", "", 0, "small", theme.color.text)
+		local feedback = line(modal.content, "ReportFeedback", "", -1, "small", theme.color.text)
 		feedback.Visible = false
 		local function say(text)
 			if modal.closed then return end
 			feedback.Text, feedback.Visible = text, true
 			modal.scroll.instance.CanvasPosition = Vector2.new(0, 0)
 		end
+		env.require("ui/report_guide").add(modal.content, { layoutOrder = 0, say = say })
 		local function copy(text, done)
 			local ok = clipboard.write(text)
 			if ok then say(done) else say("Could not copy. Select the text below, or save the report as a file.") end

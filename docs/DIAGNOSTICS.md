@@ -39,6 +39,11 @@ Say what you were doing, press **Copy report**, then paste it in
 settings. When replies fail twice within ten minutes, UAI offers to make a report, at most
 twice a day. Turning off **Notify while minimized** turns that offer off too.
 
+A picture at the top of the window shows the steps, and **Watch the video** plays them.
+Both need an executor with file access and `getcustomasset`. The picture is built in; the
+video (1.4 MB) is downloaded from this repository only when asked for, and kept in
+`UAI/media`.
+
 The report contains:
 
 - your description and the error on screen

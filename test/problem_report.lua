@@ -127,4 +127,39 @@ case("a report is offered when replies keep failing, once", function()
 	stop(); f.healthy(); f.close()
 end)
 
+case("the guide shows a picture and plays the video only on request", function()
+	local f = setup()
+	local caps, http = f.env.require("runtime/caps"), f.env.require("net/http")
+	local guide, h = f.env.require("ui/report_guide"), f.h
+	caps.fn.customasset = nil
+	local modal = f.env.require("ui/report").open()
+	check("without custom assets the written steps remain", h.byName("ReportGuide", modal.card) == nil and h.byName("ReportSteps", modal.card) ~= nil)
+	caps.fn.customasset = function(path) return "rbxasset://" .. path end
+	local file = assert(io.open("assets/report-guide.webm", "rb")); local bytes = file:read("*a"); file:close()
+	local fetched, body = 0, bytes:sub(1, 5000)
+	http.send = function(spec) fetched = fetched + 1; check("it comes from this repository", spec.url == guide.URL); return { status = 200, body = body } end
+	modal = f.env.require("ui/report").open()
+	check("opening shows the picture and downloads nothing", has(h.byName("ReportGuidePicture", modal.card).Image, "report-guide.png") and fetched == 0)
+	local play = h.byName("ReportGuidePlay", modal.card)
+	h.click(play); h.settle(0.3)
+	check("a cut-off download is refused", has(h.byName("ReportFeedback", modal.card).Text, "Could not download") and h.byName("ReportGuideVideo", modal.card) == nil)
+	body = bytes; h.click(play); h.settle(12)
+	check("a host that cannot play it returns to the picture", has(h.byName("ReportFeedback", modal.card).Text, "cannot play") and h.byName("ReportGuidePicture", modal.card).Visible)
+	local video
+	caps.fn.customasset = function(path)
+		h.sandbox.task.delay(0.5, function()
+			video = h.byName("ReportGuideVideo", modal.card)
+			if video then video.Play, video.IsLoaded = function() end, true end
+		end)
+		return "rbxasset://" .. path
+	end
+	h.click(play); h.settle(1)
+	check("the video element exists while it plays", video ~= nil and h.byName("ReportGuideVideo", modal.card) == video)
+	check("it plays from the saved copy", fetched == 2 and has(video.Video, "report-guide-1.webm") and not h.byName("ReportGuidePicture", modal.card).Visible)
+	h.click(play)
+	check("it can be stopped", h.byName("ReportGuideVideo", modal.card) == nil and h.byName("ReportGuidePicture", modal.card).Visible)
+	h.click(play); modal.close(); h.settle(12)
+	f.healthy(); f.close()
+end)
+
 suite.finish()
