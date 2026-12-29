@@ -2,6 +2,9 @@
 return function(env)
 	local M = {}
 	M.items = {
+		-- The one key that works while the window is hidden: a game can lock the mouse to
+		-- the middle of the screen, where the launcher cannot be reached.
+		{ key = "U", id = "window", label = "Show or hide UAI", display = "Ctrl+Shift+U", shift = true, always = true },
 		{ key = "K", id = "commands", label = "Find a command", display = "Ctrl+K" },
 		{ key = "P", id = "search", label = "Search conversations", display = "Ctrl+Shift+P", shift = true },
 		{ key = "Comma", id = "settings", label = "Open settings", display = "Ctrl+," },
@@ -15,7 +18,8 @@ return function(env)
 		if not modifiers.control or modifiers.alt or state.gated or state.disposed then return nil end
 		if state.focused or state.processed or state.overlay then return nil end
 		for _, entry in ipairs(M.items) do
-			if entry.key == key and (modifiers.shift == true) == (entry.shift == true) then return entry.id end
+			if entry.key == key and (modifiers.shift == true) == (entry.shift == true)
+				and (entry.always or not state.hidden) then return entry.id end
 		end
 		return nil
 	end

@@ -93,6 +93,58 @@ for _, touch in ipairs({ false, true }) do
 	end)
 end
 
+-- Some games assign a new CurrentCamera all the time, also between press and release.
+for _, touch in ipairs({ false, true }) do
+	scenario((touch and "touch" or "mouse") .. " presses survive a game that keeps replacing the camera", function()
+		local h, app = boot(touch, touch and 844 or 1280, touch and 390 or 720)
+		local E, V = h.sandbox.Enum, h.dt.Vector3
+		local uis, workspace = h.services.UserInputService, h.services.Workspace
+		local original, changes = workspace.CurrentCamera, 0
+		local stop = app.env.require("ui/responsive").changed:connect(function() changes = changes + 1 end)
+		local function swap()
+			local camera = h.Instance.new("Camera")
+			camera.ViewportSize = h.dt.Vector2.new(1, 1)
+			workspace.CurrentCamera = camera
+			workspace:GetPropertyChangedSignal("CurrentCamera"):Fire()
+			workspace.CurrentCamera = original
+			workspace:GetPropertyChangedSignal("CurrentCamera"):Fire()
+		end
+		local function press(target)
+			local origin = target.AbsolutePosition
+			local input = { UserInputType = touch and E.UserInputType.Touch or E.UserInputType.MouseButton1,
+				UserInputState = E.UserInputState.Begin, Position = V.new(origin.X + 10, origin.Y + 10, 0), Changed = newSignal("press") }
+			target.InputBegan:Fire(input)
+			return input
+		end
+		local function move(input, dx, dy)
+			local moved = touch and input or { UserInputType = E.UserInputType.MouseMovement }
+			moved.Position = V.new(input.Position.X + dx, input.Position.Y + dy, 0)
+			uis.InputChanged:Fire(moved)
+		end
+		local function release(target, input)
+			input.UserInputState = E.UserInputState.End
+			input.Changed:Fire(); uis.InputEnded:Fire(input); target.Activated:Fire(input)
+			h.settle(0.6)
+		end
+		app.app.hide(); h.settle(0.6)
+		local launcher = app.app.launcher
+		local input = press(launcher); swap(); release(launcher, input)
+		check("the click still opens the window", app.app.window.visible)
+		app.app.hide(); h.settle(0.6)
+		local before = launcher.Position.X.Offset
+		input = press(launcher); swap(); move(input, -60, -40); swap(); move(input, -60, -40); release(launcher, input)
+		check("the drag still moves the launcher", launcher.Position.X.Offset <= before - 60)
+		check("and does not count as a click", not app.app.window.visible)
+		check("the same geometry is not announced again", changes == 0)
+		-- A release that never arrived must not cost the next click.
+		press(launcher).UserInputState = touch and E.UserInputState.End or E.UserInputState.Begin
+		input = press(launcher); release(launcher, input)
+		check("a lost release does not swallow the next click", app.app.window.visible)
+		stop()
+		healthy(h)
+	end)
+end
+
 scenario("portrait sheet moves upward and keeps the released position through a rebuild", function()
 	local h, app = boot(true, 390, 844, 112)
 	local window = app.app.window

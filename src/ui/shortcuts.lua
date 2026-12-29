@@ -13,7 +13,7 @@ return function(env)
 	end
 	function M.open()
 		local modal = overlay.modal({ title = "Keyboard shortcuts", width = theme.size.modal,
-			description = "These work while the UAI window is open and you are not typing." })
+			description = "These work while the UAI window is open and you are not typing. Ctrl+Shift+U also opens it." })
 		if not modal then return nil end
 		for index, entry in ipairs(env.require("runtime/shortcuts").items) do
 			local row = P.row(modal.content, { name = "Shortcut_" .. entry.id, size = UDim2.new(1, 0, 0, 0), auto = "Y",

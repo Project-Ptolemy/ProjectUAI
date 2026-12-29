@@ -87,8 +87,11 @@ return function(env)
 		-- The camera's viewport is the honest number: a ScreenGui's AbsoluteSize is
 		-- zero until it renders, and IgnoreGuiInset changes it underneath you.
 		local okCamera, camera = pcall(function() return env.services.Workspace.CurrentCamera end)
-		if okCamera and camera and camera.ViewportSize and camera.ViewportSize.Y > 0 then
+		-- A camera the game has just created reports a one pixel viewport until it renders.
+		if okCamera and camera and camera.ViewportSize and camera.ViewportSize.X > 1 and camera.ViewportSize.Y > 1 then
 			width, height = camera.ViewportSize.X, camera.ViewportSize.Y
+		elseif M.ready then
+			width, height = M.viewport.X, M.viewport.Y
 		elseif M.screen and M.screen.AbsoluteSize and M.screen.AbsoluteSize.Y > 0 then
 			width, height = M.screen.AbsoluteSize.X, M.screen.AbsoluteSize.Y
 		end
@@ -168,6 +171,19 @@ return function(env)
 		return previousBreakpoint ~= M.breakpoint or previousMode ~= M.mode or previousRoomy ~= nil and previousRoomy ~= M.roomy
 	end
 
+	-- Everything a surface can lay itself out from. Some games replace the camera all
+	-- the time, and each replacement used to relayout every surface and end the
+	-- gesture in progress, although nothing on screen had changed.
+	local published
+	local function geometrySignature()
+		local origin, size = M.parentGeometry(M.screen)
+		return table.concat({
+			M.viewport.X, M.viewport.Y, origin.X, origin.Y, size.X, size.Y, M.inset.X, M.inset.Y,
+			M.bottomInset, M.topbarLeft, M.keyboardHeight, tostring(M.keyboardTop), M.transparency,
+			M.mode, tostring(M.touch), tostring(M.pointer), tostring(M.keyboard), tostring(M.gamepad), tostring(M.console),
+		}, "|")
+	end
+
 	local generation = 0
 	local revealScheduled = false
 	local function queueReveal()
@@ -187,6 +203,9 @@ return function(env)
 		local wasMobile = M.isMobile()
 		local switched = sample()
 		switched = switched or wasMobile ~= M.isMobile()
+		local signature = geometrySignature()
+		if not switched and signature == published and (reason == "camera" or reason == "viewport") then return end
+		published = signature
 		M.changed:fire({ reason = reason, mode = M.mode, breakpoint = M.breakpoint, viewport = M.viewport })
 		if switched then
 			log.debug("responsive", string.format("%s -> %s at %dx%d (%s)",
@@ -227,6 +246,7 @@ return function(env)
 		frame.Parent = screenGui
 		M.screenFrame = frame
 		sample()
+		published = geometrySignature()
 		M.ready = true
 
 		local mine = generation

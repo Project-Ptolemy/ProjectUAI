@@ -53,6 +53,11 @@ APK and pair again. Later versions update themselves as before.
 
 ### Fixed
 
+- **The UAI button in every game.** In games that keep replacing the camera, the button that
+  brings the window back ignored clicks and could not be moved. A press now only ends when
+  the screen really changes size.
+- **Ctrl+Shift+U** shows or hides the window, also in games that lock the mouse to the middle
+  of the screen. Opening the window there frees the mouse until it closes.
 - **Prompt caching.** Every step now repeats the previous request exactly and adds to its
   end. Todos, memory, goals, the date and the permission mode used to sit in the
   instructions, so changing any of them made the provider charge full price for the whole

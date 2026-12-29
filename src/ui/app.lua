@@ -281,7 +281,9 @@ return function(env)
 		-- One policy owns shortcuts; typing, other dialogs and hidden windows keep
 		-- their input. The connection belongs to this mounted application.
 		local stopShortcuts = dispose.connection(env.uis.InputBegan:Connect(function(input, processed)
-			if not M.window or not M.window.visible or not M.screen.Enabled then return end
+			if not M.window or not M.screen.Enabled then return end
+			-- An embedding host that has not shown the interface keeps it hidden.
+			if not M.window.visible and M.suppressInitialShow then return end
 			local ok, modifiers, focused = pcall(function()
 				local function held(left, right) return env.uis:IsKeyDown(left) or env.uis:IsKeyDown(right) end
 				return {
@@ -293,9 +295,10 @@ return function(env)
 			if not ok then return end
 			local action = env.require("runtime/shortcuts").resolve(input.KeyCode.Name, modifiers, {
 				focused = focused, processed = processed, overlay = #overlay.open > 0,
-				gated = credentialAccessRequired(), disposed = M.disposed or dispose.draining,
+				hidden = not M.window.visible, gated = credentialAccessRequired(), disposed = M.disposed or dispose.draining,
 			})
-			if action == "commands" then M.showCommands()
+			if action == "window" then M.toggle()
+			elseif action == "commands" then M.showCommands()
 			elseif action == "search" then M.showSearch()
 			elseif action == "settings" then M.showSettingsDialog("general")
 			elseif action == "focus" then M.focusComposer()
@@ -453,9 +456,17 @@ return function(env)
 				math.floor(util.clamp(x, bounds.x, math.max(bounds.x, bounds.x + bounds.width - diameter))),
 				math.floor(util.clamp(y, bounds.y, math.max(bounds.y, bounds.y + bounds.height - diameter))))
 		end
+		-- The space a press was measured in. A press survives any change that leaves it alone.
+		local area
+		local function placementArea()
+			local bounds = responsive.usableRect(M.screen, theme.space.xs, false)
+			return table.concat({ bounds.x, bounds.y, bounds.width, bounds.height,
+				math.max(theme.size.launcher, responsive.minTarget()) }, "|")
+		end
 		local function layout()
 			diameter = math.max(theme.size.launcher, responsive.minTarget())
 			button.Size = UDim2.fromOffset(diameter, diameter)
+			area = placementArea()
 			local bounds = responsive.usableRect(M.screen, theme.space.lg)
 			positionAt(preferred and preferred.X or bounds.x + bounds.width - diameter,
 				preferred and preferred.Y or bounds.y + bounds.height - diameter)
@@ -558,6 +569,13 @@ return function(env)
 			local kind = input.UserInputType
 			if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
 			if not alive then return end
+			-- A mouse has one left button, so a new press means the release of the last
+			-- one never arrived. Treating it as a second pointer would ignore the click.
+			if gesture then
+				local held, state = gesture.input, gesture.input.UserInputState
+				if (kind == Enum.UserInputType.MouseButton1 and held.UserInputType == kind)
+					or state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then finish(true) end
+			end
 			if gesture then
 				blockedInputs[input] = true
 				return
@@ -605,7 +623,7 @@ return function(env)
 			feedback()
 		end), "launcher.focus")
 		releases[#releases + 1] = responsive.changed:connect(function()
-			if not alive then return end
+			if not alive or gesture and placementArea() == area then return end
 			finish(true)
 			layout()
 		end)

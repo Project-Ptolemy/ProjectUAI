@@ -7,6 +7,7 @@ Search results do not run model inference.
 
 | Shortcut | Action |
 | --- | --- |
+| Ctrl+Shift+U | Show or hide the UAI window |
 | Ctrl+K | Find a command |
 | Ctrl+Shift+P | Search conversation contents |
 | Ctrl+, | Open Settings |
@@ -22,6 +23,9 @@ Search results do not run model inference.
 | Up / Down, Enter in a menu | Choose an option |
 | Double-click the window header | Maximise or restore the window |
 | Escape | Dismiss the current dialog or menu |
+
+Ctrl+Shift+U also works while the window is hidden, for games that lock the mouse to the
+middle of the screen. Opening the window there frees the mouse until you close it.
 
 Global shortcuts apply while the UAI window is visible, access is unlocked, and no
 text field or other dialog owns input. They ignore extra Alt/Shift modifiers and

@@ -20,7 +20,7 @@ return function(env)
 	local ENTRIES = {
 		{
 			version = "4.3.5",
-			revision = "2026-12-29-tutorial-art",
+			revision = "2026-12-29-launcher-input",
 			date = "December 27, 2026",
 			title = "One version, one design",
 			highlights = "Gives the Roblox client a new look, fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, lets you edit, retry and branch any message, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
@@ -52,6 +52,10 @@ return function(env)
 				{ category = "added", label = "Providers and models", items = {
 					"29 more providers in the library, including MiniMax, Xiaomi MiMo, Meta, Poe, DigitalOcean, Vultr, Synthetic, Morph, Helicone and mainland hosts for Moonshot, Zhipu and DashScope. Three that closed are no longer offered.",
 					"Model limits and prices are from December 28. DeepSeek costs are now estimated by peak and off-peak hours, and Gemini Flash changes to its new price on January 1.",
+				} },
+				{ category = "fixed", label = "Reopening UAI", items = {
+					"The UAI button works in games that keep replacing the camera. There it ignored clicks and could not be moved.",
+					"Press Ctrl+Shift+U to show or hide UAI. It also works in games that lock the mouse to the middle of the screen, and opening UAI there frees the mouse until you close it.",
 				} },
 				{ category = "fixed", label = "Gemini", items = {
 					"Gemini 3 and 4 models work again. They now always get the thinking level they require, and tool calls made by another model or in an older chat no longer end the conversation with an error.",

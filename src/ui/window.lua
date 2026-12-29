@@ -555,11 +555,28 @@ return function(env)
 
 		-- Visibility ----------------------------------------------------------
 
+		-- A first-person game locks the mouse to the middle of the screen. Opening over
+		-- one frees it until the window closes; Roblox does that for a visible Modal
+		-- button. Any other game keeps its own mouse behavior.
+		local release = Instance.new("TextButton", root)
+		release.Name = "MouseRelease"
+		release.Text = ""
+		release.AutoButtonColor = false
+		release.BackgroundTransparency = 1
+		release.Selectable = false
+		release.Size = UDim2.fromOffset(1, 1)
+		release.Modal = false
+		local function mouseLocked()
+			local ok, locked = pcall(function() return env.uis.MouseBehavior == Enum.MouseBehavior.LockCenter end)
+			return ok and locked and not mobile
+		end
+
 		function handle.show()
 			if destroyed or handle.visible then return end
 			-- Reopened while it was still leaving: turn round where it is.
 			local leaving = root.Visible and root.Position.Y.Offset
 			handle.visible = true
+			release.Modal = mouseLocked()
 			handle.layout("show")
 			root.Visible = true
 			P.arrive(root, leaving and leaving - root.Position.Y.Offset or responsive.viewport.Y, 0, "windowEnter")
@@ -569,6 +586,7 @@ return function(env)
 		function handle.hide()
 			if not handle.visible then return end
 			handle.visible = false
+			release.Modal = false
 			stopGestures()
 			-- Hidden editors must stop receiving native typing and gamepad actions.
 			local focused = env.uis:GetFocusedTextBox()

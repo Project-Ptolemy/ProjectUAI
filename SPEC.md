@@ -2166,7 +2166,9 @@ mobile launcher is visible only while the main window is minimized.
 Ctrl+K opens commands, Ctrl+Shift+P searches dialogue, Ctrl+, opens settings and
 Ctrl+L focuses the composer. Ctrl+Shift+O opens the conversation outline and
 Ctrl+Up/Down step between prompts. Only a visible, unlocked window with no focused
-field, handled input or other overlay accepts these shortcuts. `ui/results` owns the
+field, handled input or other overlay accepts these shortcuts. Ctrl+Shift+U shows or
+hides the window and is the only one that also works while it is hidden, under the same
+rules; an embedding host that has not shown the interface keeps it hidden. `ui/results` owns the
 row and the keys of every search dialog (commands, conversations, outline, settings):
 Up/Down move the selection while the field keeps focus, Enter opens it, and touch has
 the same row actions. `ui/overlay` menus follow Up/Down/Enter as well, skip dividers
@@ -2236,7 +2238,12 @@ The minimize/restore launcher uses parent-relative offsets and a fixed anchor,
 preserving the pointer's grab offset after its 6px drag threshold. Only the
 initiating mouse/touch controls a gesture. Dragged, cancelled and ignored inputs
 cannot activate the button; focus loss, destruction and rebuild release gesture,
-service and layout listeners. Placement is saved on drag release, clamped within
+service and layout listeners. A layout notification that leaves the launcher's usable
+rectangle unchanged does not end a press, and `ui/responsive` publishes nothing when a
+replaced camera reports the same geometry; games that swap cameras constantly otherwise
+make the launcher ignore clicks and drags. A new left press replaces one whose release
+never arrived. A window opened while the game holds the mouse at the screen center frees
+it through a `Modal` button until the window is hidden. Placement is saved on drag release, clamped within
 the usable viewport, and restored after temporary keyboard or viewport changes.
 
 The Code workspace is owned by `runtime/code_store` and composed in
