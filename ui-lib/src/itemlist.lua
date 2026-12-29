@@ -40,7 +40,7 @@ return function(env)
 			})
 			C.bind(self, search, { BackgroundColor3 = "Input", TextColor3 = "Text", PlaceholderColor3 = "Muted",
 				TextSize = function() return math.floor(14 * self._window.TextScale + 0.5) end })
-			C.corner(search); C.pad(search, 10, 0); C.fieldBorder(self, search)
+			C.corner(search); C.pad(search, 8, 0); C.fieldBorder(self, search)
 		end
 		local host = C.node(self, "Frame", self._slot, { Name = "ListRows", BackgroundTransparency = 1 })
 		local footer = C.node(self, "Frame", self._slot, { Name = "ListPages", BackgroundTransparency = 1 })
@@ -54,26 +54,28 @@ return function(env)
 		local status = C.text(self, footer, "", "Small", "Muted", { TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
 		self._slotHeight = function(width)
 			local target = self._window.Target
-			local top = search and target + 8 or 0
+			local top = search and target + 4 or 0
 			if search then search.Size = UDim2.fromOffset(width, target) end
 			host.Position = UDim2.fromOffset(0, top)
 			local height = 0
 			for _, row in ipairs(rows) do
-				local titleHeight = C.measure(row.title.Text, row.title.TextSize, math.max(1, width - 24), row.title.Font)
-				local detailHeight = row.detail.Text ~= "" and C.measure(row.detail.Text, row.detail.TextSize, math.max(1, width - 24), row.detail.Font) or 0
-				local rowHeight = math.max(target, titleHeight + detailHeight + (detailHeight > 0 and 4 or 0) + 16)
+				local titleHeight = C.measure(row.title.Text, row.title.TextSize, math.max(1, width - 16), row.title.Font)
+				local detailHeight = row.detail.Text ~= "" and C.measure(row.detail.Text, row.detail.TextSize, math.max(1, width - 16), row.detail.Font) or 0
+				local rowHeight = math.max(target, titleHeight + detailHeight + (detailHeight > 0 and 2 or 0) + 10)
 				row.node.Position, row.node.Size = UDim2.fromOffset(0, height), UDim2.fromOffset(width, rowHeight)
-				row.title.Position, row.title.Size = UDim2.fromOffset(12, 8), UDim2.fromOffset(math.max(1, width - 24), titleHeight)
-				row.detail.Position, row.detail.Size = UDim2.fromOffset(12, 12 + titleHeight), UDim2.fromOffset(math.max(1, width - 24), detailHeight)
-				height = height + rowHeight + 4
+				row.title.Position, row.title.Size = UDim2.fromOffset(8, math.floor((rowHeight - titleHeight - (detailHeight > 0 and detailHeight + 2 or 0)) / 2)), UDim2.fromOffset(math.max(1, width - 16), titleHeight)
+				row.detail.Position, row.detail.Size = UDim2.fromOffset(8, row.title.Position.Y.Offset + titleHeight + 2), UDim2.fromOffset(math.max(1, width - 16), detailHeight)
+				height = height + rowHeight + 1
 			end
-			host.Size = UDim2.fromOffset(width, math.max(0, height - 4))
+			host.Size = UDim2.fromOffset(width, math.max(0, height - 1))
+			-- One page needs no paging row; an empty result still says so.
+			footer.Visible = pages > 1 or #matches == 0
 			footer.Position, footer.Size = UDim2.fromOffset(0, top + height + 4), UDim2.fromOffset(width, target)
 			local actionWidth = math.min(76, width * 0.3)
 			previous.Size, nextPage.Size = UDim2.fromOffset(actionWidth, target), UDim2.fromOffset(actionWidth, target)
 			nextPage.Position = UDim2.new(1, -actionWidth, 0, 0)
 			status.Position, status.Size = UDim2.fromOffset(actionWidth + 4, 0), UDim2.new(1, -actionWidth * 2 - 8, 1, 0)
-			return top + height + 4 + target
+			return footer.Visible and top + height + 4 + target or top + math.max(0, height - 1)
 		end
 		self._render = function()
 			matches = {}
@@ -88,11 +90,11 @@ return function(env)
 				local item = matches[index]
 				local enabled = not self.Disabled and not item.Disabled
 				local row = C.node(owner, "TextButton", host, { Name = "Item_" .. item.Id, Active = enabled, Selectable = enabled },
-					{ BackgroundColor3 = self._value == item.Id and "Selected" or "Raised" })
+					{ BackgroundColor3 = self._value == item.Id and "Selected" or "Canvas" })
 				rowsScope:Add(row); C.corner(row)
 				local label = C.text(owner, row, item.Text, "Body", enabled and "Text" or "Disabled", { TextYAlignment = Enum.TextYAlignment.Top })
 				local detail = C.text(owner, row, item.Description, "Caption", "Muted", { TextYAlignment = Enum.TextYAlignment.Top })
-				C.selection(owner, row, function() return self._value == item.Id end, function() return not self.Disabled and not item.Disabled end)
+				C.selection(owner, row, function() return self._value == item.Id end, function() return not self.Disabled and not item.Disabled end, "Canvas")
 				rows[#rows + 1] = { node = row, title = label, detail = detail }
 				rowsScope:Connect(row.Activated, function() if self:_Interactive() and not item.Disabled then self:Set(item.Id) end end)
 			end

@@ -1,4 +1,4 @@
--- Automatic personalization and validated profiles against the shipped bundle.
+-- Appearance API and validated profiles against the shipped bundle.
 -- Manually audit source and test edits before building and running this file.
 package.path = "test/?.lua;test/mock/?.lua;" .. package.path
 local envMock = require("env")
@@ -14,48 +14,33 @@ local dt = h.dt
 local accent, surface, textColor = dt.Color3.fromRGB(103, 160, 215), dt.Color3.fromRGB(35, 39, 49), dt.Color3.fromRGB(242, 232, 216)
 local window = UI:CreateWindow({ Id = "appearance-contract", Accent = accent, CornerRadius = 6, TextScale = 1.2, ReducedMotion = true, Colors = { Surface = surface } })
 local defaultWindow = UI:CreateWindow({ Id = "appearance-defaults" })
-local appearanceTab = window.Tabs[1]
+check("windows open without built-in tabs or controls", #window.Tabs == 0 and next(window.Controls) == nil)
 local first = window:Tab("Main")
 local second = window:Tab("Tools")
-check("every window supplies Appearance and keeps consumer tabs first", appearanceTab.Id == "__uai_appearance_tab"
-	and appearanceTab.Title == "Appearance" and window.Tabs[1] == first and window.Tabs[2] == second
-	and window.Tabs[#window.Tabs] == appearanceTab and window._activeTab == first and #defaultWindow.Tabs == 1)
+check("the first tab is the script's own", window.Tabs[1] == first and window.Tabs[2] == second and #window.Tabs == 2 and window._activeTab == first)
 check("default window corners are restrained", defaultWindow:GetAppearance().CornerRadius == 8)
-local function builtin(id) return assert(window:Get("__uai_appearance_" .. id), "missing appearance control " .. id) end
 local function node(name, parent) return assert(h.byName(name, parent or window.ScreenGui), "missing " .. name) end
-check("personalization values are reflected at creation", builtin("theme"):Get() == "Dark" and sameColor(builtin("accent"):Get(), accent)
-	and builtin("corner_radius"):Get() == 6 and builtin("text_scale"):Get() == 120 and builtin("reduced_motion"):Get())
-local advanced = 0
-for _, section in ipairs(appearanceTab.Sections) do
-	if section.Collapsed then advanced = advanced + 1 end
-	for _, control in ipairs(section.Controls) do check("built-in " .. control.Id .. " has one appearance persistence source", control.Persist == false) end
-end
-check("advanced palettes begin collapsed", advanced == 5)
+local initial = window:GetAppearance()
+check("creation options are reflected by the API", initial.Theme == "Dark" and sameColor(initial.Accent, accent) and initial.CornerRadius == 6 and initial.TextScale == 1.2 and initial.ReducedMotion)
 local state = first:Section("State")
 local callbacks = 0
 local enabled = state:Toggle({ Id = "enabled", Default = false, Callback = function() callbacks = callbacks + 1 end })
+local tint = state:ColorPicker({ Id = "tint", Default = accent, Persist = false })
 local draft = state:Input({ Id = "draft", Default = "saved", Persist = false })
 local field = node("Input", draft.Frame)
 field.Text = "unfinished"
 first.Frame.CanvasPosition = dt.Vector2.new(0, 27)
 local scroll, frame = first.Frame.CanvasPosition, window.Frame
-local reflected = 0
-local unsubscribe = builtin("theme"):OnChanged(function() reflected = reflected + 1 end)
 window:SetAppearance({ Theme = "Light", Colors = { Surface = surface, Text = textColor }, CornerRadius = 4, TextScale = 1.35, ReducedMotion = false })
 check("appearance changes repaint mounted surfaces and text", window.Theme.Surface == surface and enabled._label.TextColor3 == textColor
 	and sameColor(window:GetAppearance().Accent, accent) and window:GetAppearance().CornerRadius == 4)
-check("existing window, section, and field corners follow personalization", window.Frame:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 4
-	and state._body:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 3 and field:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 2)
-appearanceTab:Select()
-local palette = builtin("accent"):Open()
+check("existing window and field corners follow personalization", window.Frame:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 4
+	and state._body.BackgroundTransparency == 1 and field:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 2)
+local palette = tint:Open()
 check("new picker corners inherit the preference", palette.Frame:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 4)
 palette:Close()
-first:Select()
 check("appearance changes retain application controls and unsaved drafts", window.Frame == frame and draft:Get() == "saved" and field.Text == "unfinished"
 	and first.Frame.CanvasPosition == scroll and callbacks == 0)
-check("programmatic appearance reflection is silent", builtin("theme"):Get() == "Light" and builtin("corner_radius"):Get() == 4
-	and builtin("text_scale"):Get() == 135 and not builtin("reduced_motion"):Get() and reflected == 0)
-unsubscribe()
 local copy = window:GetAppearance()
 copy.Colors.Text = surface
 check("returned appearance maps cannot alter the window", window:GetAppearance().Colors.Text == textColor)
@@ -63,25 +48,17 @@ local supplied = { Text = textColor }
 window:SetAppearance({ Colors = supplied }); supplied.Text = surface
 check("supplied override maps are copied and replace earlier overrides", window:GetAppearance().Colors.Text == textColor and window:GetAppearance().Colors.Surface == nil)
 window:SetTheme("Dark")
-check("legacy SetTheme preserves custom colors and reflects the built-in mode", window.Theme.Text == textColor and window:GetAppearance().Accent == nil and builtin("theme"):Get() == "Dark")
+check("legacy SetTheme preserves custom colors", window.Theme.Text == textColor and window:GetAppearance().Accent == nil and window:GetTheme() == "Dark")
 window:SetTextScale(1.1); window:SetReducedMotion(true)
-check("existing text and motion setters reflect without extra callbacks", builtin("text_scale"):Get() == 110 and builtin("reduced_motion"):Get() and callbacks == 0)
-appearanceTab:Select()
-builtin("corner_radius"):Set(8)
-builtin("text_scale"):Set(125)
-builtin("reduced_motion"):Set(false)
-builtin("theme"):Set("Light")
-builtin("accent"):Set(accent)
-builtin("color_Surface"):Set(surface)
-builtin("color_Text"):Set(textColor)
-check("built-in controls apply appearance without domain callbacks", window:GetAppearance().CornerRadius == 8 and window.TextScale == 1.25
+check("existing text and motion setters reflect without extra callbacks", window:GetAppearance().TextScale == 1.1 and window:GetAppearance().ReducedMotion and callbacks == 0)
+window:SetAppearance({ CornerRadius = 8 }); window:SetAppearance({ TextScale = 1.25 }); window:SetAppearance({ ReducedMotion = false })
+window:SetAppearance({ Theme = "Light" }); window:SetAppearance({ Accent = accent, Colors = { Surface = surface, Text = textColor } })
+check("separate patches combine without domain callbacks", window:GetAppearance().CornerRadius == 8 and window.TextScale == 1.25
 	and not window.ReducedMotion and window:GetTheme() == "Light" and window.Theme.Surface == surface and window.Theme.Text == textColor and callbacks == 0)
-check("color edits preserve independent overrides", sameColor(window:GetAppearance().Accent, accent) and window:GetAppearance().Colors.Surface == surface and window:GetAppearance().Colors.Text == textColor)
-check("palette reset is available as a normal owned action", builtin("reset_colors"):Press())
-h.settle(0.3)
-check("palette reset clears overrides while retaining shape and comfort", next(window:GetAppearance().Colors) == nil and window:GetAppearance().Accent == nil
+window:SetAppearance({ Accent = false, Colors = {} })
+check("clearing colors retains shape and comfort", next(window:GetAppearance().Colors) == nil and window:GetAppearance().Accent == nil
 	and window:GetAppearance().Theme == "Light" and window:GetAppearance().CornerRadius == 8 and window.TextScale == 1.25)
-check("complete appearance reset is available", builtin("reset"):Press())
+window:ResetAppearance()
 h.settle(0.3)
 local restored = window:GetAppearance()
 check("reset restores the window's declared starting appearance", restored.Theme == "Dark" and sameColor(restored.Accent, accent)
@@ -116,8 +93,6 @@ local stop = enabled:OnChanged(function() observed = window:GetAppearance() end)
 local ok, imported = window:ImportConfig(exported, { Silent = false }); stop()
 check("appearance restores before opt-in domain callbacks", ok and imported == 1 and observed and observed.Theme == "Light" and observed.CornerRadius == 3
 	and observed.TextScale == 1.4 and observed.ReducedMotion == false and observed.Accent == nil and sameColor(observed.Colors.Text, textColor))
-check("configuration restoration reflects the automatic panel", builtin("theme"):Get() == "Light" and builtin("corner_radius"):Get() == 3
-	and builtin("text_scale"):Get() == 140 and not builtin("reduced_motion"):Get() and sameColor(builtin("color_Surface"):Get(), surface))
 local saved, path = window:SaveConfig("personal")
 window:ResetAppearance()
 check("file profiles use full appearance without extra settings files", saved and h.files[path] and window:LoadConfig("personal") and window:GetAppearance().CornerRadius == 3 and window.TextScale == 1.4)
@@ -151,21 +126,12 @@ check("legacy theme import preserves platform motion following", defaultWindow:I
 local gui = h.services.GuiService
 gui.ReducedMotionEnabled = true; gui:GetPropertyChangedSignal("ReducedMotionEnabled"):Fire()
 check("platform motion changes still reach a window restored from a legacy profile", defaultWindow.ReducedMotion and window.ReducedMotion == false)
-check("platform motion preference stays reflected in automatic settings", defaultWindow:Get("__uai_appearance_reduced_motion"):Get())
 gui.ReducedMotionEnabled = false; gui:GetPropertyChangedSignal("ReducedMotionEnabled"):Fire()
 check("platform motion can return to normal after a legacy import", not defaultWindow.ReducedMotion)
-defaultWindow.Tabs[1]:Destroy()
-local remaining = defaultWindow:Tab("After settings")
-check("destroyed settings do not reappear when adding tabs", #defaultWindow.Tabs == 1 and defaultWindow.Tabs[1] == remaining and remaining.Alive)
-check("internal Ids remain reserved after settings are destroyed", not pcall(function() defaultWindow:Tab({ Id = "__uai_appearance_tab" }) end)
-	and not pcall(function() remaining:Section("Reserved"):Toggle({ Id = "__uai_appearance_custom" }) end))
 local beforeReset = window:GetAppearance()
 local values = window:GetValues()
-local containsAppearance = false
-for id in pairs(values) do if id:sub(1, 17) == "__uai_appearance_" then containsAppearance = true end end
-check("application snapshots omit automatic appearance controls", not containsAppearance and values.enabled ~= nil)
+check("application snapshots hold only the script's own values", count(values) == 3 and values.enabled ~= nil and values.draft ~= nil and values.tint ~= nil)
 check("resetting application values retains appearance preferences", window:ResetValues() and window:GetAppearance().CornerRadius == beforeReset.CornerRadius and window:GetTheme() == beforeReset.Theme)
 window:Destroy(); defaultWindow:Destroy(); h.settle(0.3)
-check("built-in personalization releases ownership and causes no host errors", window._appearanceTab == nil and window._appearanceSync == nil
-	and next(window._paint) == nil and #h.errors() == 0 and #h.instanceState.typeErrors == 0)
+check("destroyed windows release ownership and cause no host errors", next(window._paint) == nil and #h.errors() == 0 and #h.instanceState.typeErrors == 0)
 print("UI library appearance: " .. passed .. " checks passed")

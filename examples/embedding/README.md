@@ -1,7 +1,5 @@
 # Embedding examples
 
-The custom UI workbench uses the [archived UI LIB](../../archive/ui-library/README.md).
-
 A complete custom UI built with **Project UAI UI LIB**, connected to a live UAI
 conversation and a small host-owned settings model. It demonstrates composition,
 tool registration, state binding, request handling, and cleanup without building
@@ -11,7 +9,7 @@ requests and teardown.
 
 Read [Embedding Project UAI](../../docs/EMBEDDING.md) for the runtime reference and
 [UI_LIBRARY.md](../../docs/UI_LIBRARY.md) for the UI API. The example targets
-Project UAI 4.1.1 with embedding SDK 1.1.0 and UI LIB 1.6.0.
+Project UAI 4.3.5 with embedding SDK 1.1.0 and UI LIB 1.7.0.
 
 ## SDK example
 
@@ -242,8 +240,7 @@ integration.window:Destroy() -- Close this view.
 -- integration.client.unload()
 ```
 
-The fixed `Project UAI | UI LIB.` attribution, text actions, sidebar profile,
-responsive layout, and transitions are all supplied by the library.
+Text actions, responsive layout, and transitions are all supplied by the library.
 
 ## Try the behavior
 

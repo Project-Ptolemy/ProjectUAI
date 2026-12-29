@@ -1,28 +1,19 @@
 # Project UAI UI LIB
 
-UI LIB is archived for new agent work as of Project UAI 4.2.2. Existing
-scripts can keep using version 1.6.0 at the published URL. The
-[archive](../archive/ui-library/README.md) preserves maintenance resources.
-
-A standalone Roblox interface library for script-owned tools. Neutral surfaces,
-simple headings and semantic appearance preferences suit small utilities and
-larger workspaces. Every window includes an Appearance tab for palettes,
-contrast, density, shape, typography, text size, and motion preferences.
+A standalone Roblox interface library for script-owned tools: one quiet window
+with a slim title bar, text navigation, and compact rows that adapt from a
+320-pixel phone to a wide desktop. A window contains only what your script
+declares. There is no branding, player profile, or built-in settings page.
 It does not replace or redesign the agent client's interface.
 
 The source is [ui-lib/](../ui-lib/), the public artifact is
 [dist/uai-ui.lua](../dist/uai-ui.lua), and the repository is
 [Project-Ptolemy/ProjectUAI](https://github.com/Project-Ptolemy/ProjectUAI).
-Every window, minimized launcher, and dialog includes the fixed bottom attribution
-`Project UAI | UI LIB.`. There is no option to remove or replace it.
-The library uses text for the window title, navigation, and every action. It draws
-its own frame-based Project UAI mark and window-control glyphs (minimize, close,
-resize); scripts must not add icons or decorative marks. The desktop sidebar pins
-the local
-player's Roblox headshot beside their display name, username, and current game.
-No uploaded assets or logo downloads are required.
+The library uses text for the window title, navigation, and every action, and
+draws its own window-control glyphs (minimize, close, resize); scripts must not
+add icons or decorative marks. No uploaded assets are required.
 
-This is the canonical API and application guide for **UI LIB 1.6.0**. For UAI
+This is the canonical API and application guide for **UI LIB 1.7.0**. For UAI
 sessions, custom agent tools, providers, hooks, and the full host lifecycle, use
 [Embedding Project UAI](EMBEDDING.md). A complete
 [assistant workbench](../examples/embedding/README.md) connects both bundles.
@@ -30,6 +21,7 @@ sessions, custom agent tools, providers, hooks, and the full host lifecycle, use
 - [Quickstart](#quickstart) and [Embedding](#embedding)
 - [Controls](#controls) and [Layout](#layout)
 - [Lifecycle](#lifecycle) and [Configuration](#configuration)
+- [Moving from 1.6](#moving-from-16)
 - [Application patterns](#application-patterns) and [Runtime integration](#runtime-integration)
 - [Recipes](#recipes), [Performance](#performance), and [Troubleshooting](#troubleshooting)
 - [Extending](#extending) and [Development](#development)
@@ -37,9 +29,8 @@ sessions, custom agent tools, providers, hooks, and the full host lifecycle, use
 ## Quickstart
 
 Load the library once in each standalone script. The returned API is independent
-of the Project UAI client. The library does not download fonts, icons, or third-party scripts. Roblox
-services resolve the local headshot and experience name asynchronously; a readable
-initial and "Current experience" remain until those lookups finish.
+of the Project UAI client. The library does not download fonts, icons, or
+third-party scripts.
 
 ```lua
 local UI = loadstring(game:HttpGet(
@@ -72,17 +63,16 @@ destroys its previous window and calls its registered cleanup functions, even
 when it loads a fresh copy of the library. Different Ids coexist. No unrelated
 ScreenGui is deleted.
 
-Appearance is supplied automatically; scripts do not need to declare settings
-controls. The first tab your script adds opens by default, and Appearance remains
-last in navigation. On mobile, drag the bottom-right grip to resize the window.
+The first tab your script adds opens by default. On mobile, drag the bottom-right
+grip to resize the window.
 Seasonal palettes turn on automatically each year using the player's local date:
 Halloween October 30–November 2, Christmas December 20–26, and New Year
 December 31–January 2, plus the celebrations listed under Appearance below.
 
-For existing integrations, review [Controls](#controls) and
-[Lifecycle](#lifecycle). Use declarative tabs, sections, and controls plus
+Agents: read `ui_library_docs` sections `quickstart`, `controls`, and `lifecycle`
+before writing a script UI. Use declarative tabs, sections, and controls plus
 domain logic. Do not create GUI instances, styles, layout arithmetic, drag
-handlers, third-party UI loaders, or replacement attribution in scripts. Extend
+handlers, third-party UI loaders, or branding in scripts. Extend
 the shared library when a missing reusable component is required. Respect an
 explicit user request to work on an existing custom interface.
 
@@ -283,53 +273,66 @@ See the [form recipe](UI_LIBRARY_FORMS.md) and [working example](../ui-lib/examp
 ## Layout
 
 `UI:CreateWindow(options)` accepts `Id`, `Title`, `Subtitle`, optional
-`Width = 780` / `Height = 580`, `Search = true`, `Theme = "Dark" / "Light"`, `ThemeToggle = true`,
+`Width` / `Height`, `Search = false`, `Theme = "Dark" / "Light"`, `ThemeToggle = false`,
 `Palette = "Neutral"`, `SeasonalTheme = true`, `Contrast = "Standard"`, `Density = "Comfortable"`,
-`Shape = "Rounded"`, `Typography = "Sans"`, `TabHeader = "Simple"`,
+`Shape = "Rounded"`, `Typography = "Sans"`, `TabHeader = "Hidden"`, `Signature = true`,
 `Accent = Color3`, `Colors = { token = Color3 }`, optional `CornerRadius` (0–16),
 `TextScale = 1` (0.85–1.5), `ToggleKey = Enum.KeyCode.RightShift`
-(false disables it), `DisplayOrder = 80`, `Parent`, `OnDestroy`, optional
-`GameName`, and optional `ReducedMotion`.
+(false disables it), `DisplayOrder = 80`, `Parent`, `OnDestroy`, and
+optional `ReducedMotion`. `Search = true` adds a filter field and
+`ThemeToggle = true` adds a Light/Dark button. `GameName` is accepted from older
+scripts and has no effect.
 Supply a PlayerGui/CoreGui-compatible parent only when embedding.
 The default parent is gethui, CoreGui, then PlayerGui, with capability detection.
 When running under gethui or CoreGui, the library captures the loading thread's
 security identity and re-applies it before control updates and scheduled callbacks
 so engine events like Heartbeat can update values without losing Plugin capabilities.
-When Width or Height is omitted, touch windows prefer up to 90% of the screen
-width and 76% of its height, bounded by the default preferred dimensions and
-minimum 280 × 240 pixels. The safe viewport always takes priority. An explicit
-Width or Height retains the requested size within that viewport.
+Omit Width and Height unless a view needs a particular size. The window is then
+660 pixels wide, or 480 while it shows a single tab, and as tall as its fullest
+tab, up to 460 pixels; longer pages scroll. Content added later can grow the
+window, but folding, searching and switching tabs never resize it. Touch windows
+also stay within 90% of the screen width and 76% of its height. The safe viewport
+always takes priority. An explicit Width or Height retains the requested size
+within that viewport, and a size the player drags is kept.
+
+`Subtitle` is a short description beside the title. The thin line between them
+continues the edge of the sidebar, and the description starts on the page's column.
+It is left out when there is no room.
+
+A window with one visible tab has no navigation. Showing a second tab brings it
+back.
 
 The library handles safe insets, viewport/camera replacement, device rotation,
 keyboard obstruction, touch targets of at least 44 pixels, mouse dragging,
 mouse and touch resizing, wrapped descriptions, independently scrolling tabs, and scroll
 reveal for focused fields. It reflows at compact widths rather than shrinking
 the interface with UIScale. Navigation becomes a horizontal scrolling tab strip.
-Comfortable desktop controls use a 40-pixel target; density and text size can increase it.
-Rows stack their value below the label when space is tight.
+Comfortable desktop controls use a 30-pixel target; density and text size can increase it.
+Fields, menus, buttons and readouts share one right-hand column. Rows stack their
+value below the label when space is tight.
 
-The visual refresh keeps the v1 constructors, methods, callbacks and configuration
-format compatible. Existing scripts receive the new appearance without changing
-their declarations. Simple tab headings are the default; Detailed headings add
-live control/section counts, and Hidden omits the introductory block. Headings
+Pages start with their first section, because navigation already names the tab.
+`TabHeader = "Simple"` repeats the tab title above it, and Detailed adds live
+control/section counts. Headings
 scroll with the content so they do not take space from short keyboard layouts.
-Search updates the count and keeps its empty state clear. Sections use gently rounded
-surfaces, fields use inset backgrounds, and selected choices have an accent edge.
+Sections are headings above plain rows, and fields use quiet inset backgrounds.
 Focus and validation states survive theme changes. Text remains native at its
 final size throughout transitions; opening a view never scales its contents.
+
+Each page ends with a small "Made with Project UAI" line between two fading
+hairlines. It scrolls with the page and takes no space from the window's frame.
+`Signature = false` leaves it out.
 
 `window:Tab({ Id?, Title })` creates a text-only tab. Legacy `Icon` options
 are ignored, and consumer scripts must not supply new icons. `tab:Select()`, `tab:SetVisible(bool)`,
 and `tab:Destroy()` manage it.
-The automatic Appearance tab uses the reserved Id `__uai_appearance_tab`.
-Tab and control Ids beginning with `__uai_appearance_` belong to the library;
-consumer scripts must use their own Ids.
 
 `tab:Section({ Title, Description?, Collapsible?, Collapsed? })` creates a
 group. Sections support `SetTitle(text)`, `SetDescription(text)`,
 `SetCollapsed(bool)`, `SetVisible(bool)`, and `Destroy()`. Tabs also support
 `SetTitle(text)` without changing their stable Id.
-Search filters the active tab's labels, descriptions, and section titles,
+With `Search = true`, desktop windows show the field in the title bar and touch or
+narrow windows show it above the page. Search filters the active tab's labels, descriptions, and section titles,
 reveals matching collapsed sections, and displays a clear empty state.
 
 Window methods: `Show()`, `Hide()`, `Minimize()`, `Toggle()`, `Destroy()`,
@@ -342,8 +345,8 @@ Window methods: `Show()`, `Hide()`, `Minimize()`, `Toggle()`, `Destroy()`,
 `Reveal(id)` returns the control after showing its window, tab, section, and row,
 expanding its section, clearing search, and scrolling it into view. It does not
 activate controls or take text focus. `GetActiveTab()` returns the current tab
-handle. Search accepts at most 256 UTF-8 bytes; a window with `Search = false`
-accepts only an empty filter.
+handle. `SetSearch` filters with or without a visible field and accepts at most
+256 UTF-8 bytes.
 
 `GetSize()` returns the visible width and height in pixels. `SetSize` accepts
 finite pixel dimensions, clamped to 280–1600 wide and 240–1200 high, then fits
@@ -351,29 +354,46 @@ them to the safe viewport. Dragging the grip uses the same bounds and keeps the
 top-left corner fixed. A chosen size survives text changes, rotation, and
 keyboard obstruction. `ResetSize()` restores constructor preferences and centers
 the window, including automatic mobile fitting for omitted dimensions.
-Minimize keeps a branded restore pill on screen: it shows the mark, title,
-subtitle and
-attribution, can be dragged anywhere in the safe viewport, and restores on a click
-that was not a drag. Hide removes that pill too, and a notification that arrives
-while minimized updates its status. The top-right close button destroys the window. The
-Minimize and Close glyphs have no resting fill;
-hover brightens them and gamepad selection adds a focus outline. The mode icon
-sits beside them, to the left of Minimize. The
-resize grip stays in the bottom-right corner on mouse and touch devices; its
-touch target is at least 44 pixels. Each window has independent theme and state. The footer
-remains pinned outside scrolling content. The sidebar profile stays below the
-scrolling tabs; compact and short layouts use the horizontal tabs and omit the
-profile to preserve room for controls. The profile places the game name on its
-own full-width line. `GameName` overrides the automatic game
-lookup when the script already knows its display name.
+
+Minimize rolls the window up into its own title bar: the title and a restore
+glyph. The bar can be dragged anywhere in the safe viewport and rolls back out on
+a click that was not a drag; the window then opens where the bar was left. A
+notification that arrives while minimized adds a dot to the bar. Hide removes the
+bar too. The close button destroys the window. The resize grip stays in the
+bottom-right corner on mouse and touch devices; on touch it has a target of at
+least 44 pixels and its own strip, so it never covers controls. Each window has
+independent theme and state.
+
+### Status HUD
+
+`window:Hud(options)` shows a small readout at the top of the screen. It stays
+while the window is minimized and takes no input, so use it for the few values a
+player needs while playing:
+
+```lua
+local hud = window:Hud({
+	Items = {
+		{ Key = "Target", Value = "Nearest" },
+		{ Key = "Status", Value = "Active", Kind = "Success" },
+	},
+	Detail = "Following 3 players", -- Optional second line.
+})
+hud:Set("Status", "Paused", "Warning") -- Updates a value, or adds a new key.
+hud:Remove("Target")
+```
+
+`Items` holds up to six pairs. A `Key` has 1–32 characters; `Value` is a string,
+finite number or boolean; `Kind` is `Success`, `Warning`, `Danger` or `Info`.
+Methods are `Set(key, value, kind?)`, `Remove(key)`, `SetDetail(text)`,
+`SetVisible(boolean)` and `Destroy()`. A window has one HUD: calling `Hud` again
+replaces it, and destroying the window releases it. Setting an unchanged value
+does no work, but update on events or a slow interval rather than every frame.
 
 ### Light and Dark modes
 
-Both modes use the same semantic tokens and live bindings. The built-in mode
-action is a header icon to the left of Minimize that carries the mode it offers:
-a sun in Dark and a moon in Light. It keeps the same mouse, touch, and gamepad
-behavior as the other window controls. Set
-`ThemeToggle = false` to omit it when your application supplies its own control.
+Both modes use the same semantic tokens and live bindings. `ThemeToggle = true`
+adds a header button left of Minimize that shows the mode it offers: a sun in
+Dark and a moon in Light. Without it, switch modes through the API.
 
 `window:GetTheme()` returns the active name and optional custom accent.
 `window:ToggleTheme()` preserves that accent while changing modes.
@@ -388,16 +408,12 @@ scroll positions. New components inherit the active palette. Each window stays
 independent; no shared global theme is applied to other scripts or the UAI client.
 Use the existing configuration methods below to retain a chosen mode.
 
-### Automatic Appearance settings
+### Appearance settings
 
-Every window includes Appearance without any script declaration. Common settings
-cover Dark/Light mode, named palettes, contrast, density, shape, typography,
-tab headings, an accent picker, corner radius, text size, and reduced motion.
-Collapsible groups expose surfaces, text, actions/status, interaction,
-border, and overlay colors. Changes repaint the current window immediately;
-open pickers, dialogs, and the minimized launcher share those preferences.
-Reset colors restores the current mode's palette. Reset all restores the starting
-appearance supplied at creation. The fixed attribution remains visible.
+Appearance belongs to the script: choose it in `CreateWindow` or change it later
+with `SetAppearance`. The library adds no settings page. To let players choose,
+declare ordinary controls that call this API. Changes repaint the window, open
+pickers, dialogs and the minimized bar immediately.
 
 `GetAppearance()` returns a fresh table containing `Theme`, optional `Accent`,
 `Colors` (custom token overrides), `CornerRadius`, `TextScale`, `ReducedMotion`,
@@ -426,7 +442,7 @@ window:SetAppearance({
 | Density | Comfortable, Compact, Spacious; touch targets remain at least 44 pixels |
 | Shape | Rounded (8 px), Soft (14 px), Square (0 px); explicit CornerRadius takes precedence and reports Custom when needed |
 | Typography | Sans (BuilderSans with Gotham fallback), System (SourceSans), Mono (Code); code readouts stay monospace |
-| TabHeader | Simple, Detailed, Hidden |
+| TabHeader | Hidden (default), Simple, Detailed |
 
 `UI:GetAppearanceOptions()` returns copied choice arrays. `UI:GetPalette(name,
 mode?)` returns a copied resolved token map for inspection. Scripts normally
@@ -596,7 +612,6 @@ neither exported nor imported.
 Exports also include the window's saved palette, automatic seasonal preference,
 mode, optional custom accent, color overrides,
 corner radius, text scale, and reduced motion in an optional `appearance` field.
-The automatic settings controls are not duplicated in `values`.
 Imports validate appearance and all known control values
 before changing either, and restore appearance even during silent import.
 Version-1 profiles without `appearance` remain supported and leave the current
@@ -637,8 +652,7 @@ other controls use their usual value shape. Arrays and records are detached
 copies. `InspectValues(options?)` returns records sorted by Id, including `Id`,
 `Kind`, `Value`, `Default`, `Changed`, `Persist`, `Visible`, `Disabled`, `Valid`,
 and optional validation `Message`. Its records preserve a nil-valued control's
-identity. Both accept `{ Ids = { ... }, PersistOnly = true }` filters and exclude
-automatic Appearance controls.
+identity. Both accept `{ Ids = { ... }, PersistOnly = true }` filters.
 
 `SetValues(values, options?)` validates the entire patch before applying it and
 returns `true, count` or `false, error`. Unknown controls and invalid values fail
@@ -699,6 +713,29 @@ Known values are validated before changes are applied. That protects the form
 from partial invalid imports; it does not make subsequent application callbacks
 a transaction or roll back their effects. Prefer silent import followed by one
 validated domain operation for settings that must be applied together.
+
+### Moving from 1.6
+
+Scripts that load the `main` URL get 1.7 the next time they run and need no edits.
+Every 1.6 constructor, option, method, callback, control Id and saved profile
+still works, and running a script with 1.7 replaces its open 1.6 window. What
+players see differs:
+
+- The bottom attribution, logo, player profile and Appearance tab are gone.
+  `GameName` is accepted and ignored. `SetAppearance`, `GetAppearance` and saved
+  appearance work as before.
+- A small "Made with Project UAI" line ends each page. `Signature = false` removes it.
+- Windows without a declared Width or Height are smaller and fit their content, and
+  one-tab windows have no navigation. Declared sizes are unchanged.
+- Pages no longer repeat the tab title. `TabHeader = "Simple"` restores it.
+- The search field and theme button appear only with `Search = true` and
+  `ThemeToggle = true`.
+- `window:Get("__uai_appearance_…")` returns nil, because those controls no longer
+  exist. Use `SetAppearance` instead. Those Ids were always reserved for the library.
+
+To keep the old look, pin the last 1.6 bundle:
+
+`https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/e986d87bc3e477d3dcdf0844688832583eca6eaa/dist/uai-ui.lua`
 
 ## Application patterns
 
@@ -849,15 +886,11 @@ and offer reduced motion where useful. Do not add icon-only buttons, Unicode
 symbols as replacement icons, or decorative marks to navigation. A subject's
 avatar in a player choice is content, not an action icon.
 
-The sidebar profile is automatic. `GameName` supplies an already-known name;
-there is no need to fetch a logo or player avatar yourself. Compact and short
-layouts omit the profile while keeping the controls reachable.
-
 ## Runtime integration
 
 UI LIB can be the presentation layer for a host model and a UAI session. The
-complete [embedding guide](EMBEDDING.md) documents the runtime APIs. This section
-describes how existing views connect to those APIs.
+complete [embedding guide](EMBEDDING.md) documents the runtime APIs; this section
+provides the essential view contract for script authors reading `ui_library_docs`.
 
 ### Attach a companion panel
 
@@ -1117,7 +1150,7 @@ readable statuses alongside color.
 | A keybind conflicts with the window toggle | The window toggle key is reserved; disable/change it through CreateWindow options |
 | Two scripts replace each other's windows | Give different applications different stable window Ids |
 | Two controls collide across tabs | Control Ids are unique across the whole window |
-| The sidebar profile disappears on a compact window | The layout prioritizes control space; horizontal tabs remain available |
+| `GameName`, `Search` or the theme button no longer shows | See [Moving from 1.6](#moving-from-16) |
 | An Icon option does nothing | Navigation and actions are text-only; legacy Icon options are ignored |
 | A Frame Parent does not behave like docking | Parent is for the owned ScreenGui; arbitrary Frame embedding is unsupported |
 | A closed view still handles model events | Register the returned unsubscribe/connection with window:Give |
@@ -1151,13 +1184,12 @@ API; new reusable controls and lifecycle capabilities belong in `ui-lib/src`.
 | `values.lua` | Atomic form snapshots, updates, resets and draft commits |
 | `validation.lua` | Required, pattern and custom input validation |
 | `tasks.lua` | Owned delayed callbacks and latest-argument debouncing |
-| `appearance.lua` | Automatic settings, silent preference reflection, palette editing |
 | `core.lua` | Resource scopes, instance helpers, layout/measurement, callbacks |
 | `theme.lua` | Shared visual tokens and theme values |
 | `seasons.lua` | Local-date seasonal schedule and palette selection |
 | `motion.lua` | Owned reversible transitions and reduced-motion handling |
 | `overlays.lua` | Dialogs, notifications, and overlay ownership |
-| `profile.lua` | Local player profile and experience information |
+| `hud.lua` | Status readout above the game |
 
 `ui-lib/loader.lua` creates the independent factory environment. Each source
 module returns `function(env) ... end` and uses that environment's memoized
@@ -1186,14 +1218,20 @@ loader. These modules do not use the client `src/ui` module environment.
 
 For a capability such as virtualization or docking, first define its lifetime,
 measurement, accessibility, and data ownership contracts. A control that happens
-to fit one script is not yet a stable shared interface. Keep the permanent
-attribution and text navigation in the design.
+to fit one script is not yet a stable shared interface. Keep text
+navigation in the design and add no branding or built-in pages.
 
-### Preserve the offline reference
+### Keep the agent reference discoverable
 
 Every H2 section in this file becomes a lowercase underscore key in the generated
-`archive/ui-library/ui_library_docs.lua` module. Keep edits in this guide.
-The archived reader and schema are preserved in `src/tools/gui.lua`.
+`runtime/ui_library_docs` module. `src/tools/gui.lua` advertises those keys in the
+`ui_library_docs` schema. Add new keys there whenever adding a section here.
+Do not edit `src/runtime/ui_library_docs.lua` directly.
+
+`test/ui_library_agent.lua` checks that the tool's advertised sections match the
+generated guide and that pagination reconstructs every section exactly. The
+tool returns bounded UTF-8 pages; agents must follow `nextOffset` until it is
+absent to read a long section completely.
 
 ## Development
 
@@ -1229,6 +1267,8 @@ luajit test/ui_library_numberinput.lua
 luajit test/ui_library_readouts.lua
 luajit test/ui_library_itemlist.lua
 luajit test/ui_library_actions.lua
+luajit test/ui_library_shell.lua
+luajit test/ui_library_compat.lua
 luajit test/ui_library_agent.lua
 luajit test/embedding_examples.lua
 node tools/build_ui_lib.js --check
@@ -1244,8 +1284,10 @@ out of scope; the verification report lists that omission. The bridge scenario
 runner accepts the same flag and suppresses screenshots and image-specific suites.
 
 The UI build emits `dist/uai-ui.lua`, a SHA-256 manifest, and
-`archive/ui-library/ui_library_docs.lua` generated from this guide. Never
-hand-edit generated artifacts. Rebuild the client after changing client source.
+`src/runtime/ui_library_docs.lua` generated from this guide. The generated guide
+backs the offline `ui_library_docs` tool, so agents can read the exact API without
+network access. Never hand-edit generated artifacts. Rebuild the main client
+after changing the guide or agent instructions.
 
 The behavioral tests execute the actual distributed library with the repository's
 Roblox mock, including mouse/touch ownership, value validation, config round-trips,

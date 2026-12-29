@@ -12,11 +12,11 @@ return function(env)
 		local prepared = C.copy(options)
 		prepared.Description = options.Content or options.Description or ""
 		local self = controls.base(section, "Callout", prepared, options.ActionText and "stack" or "content")
-		self.Persist, self.StatusKind = false, tone
-		local stripe = C.node(self, "Frame", self.Frame, {
-			Name = "CalloutTone", Position = UDim2.fromOffset(0, 8), Size = UDim2.new(0, 3, 1, -16),
-		}, { BackgroundColor3 = function(theme) return theme[tones[tone]] end })
-		C.corner(stripe, 1)
+		self.Persist, self.StatusKind, self._inset = false, tone, 10
+		-- The tint stops short of the row, which leaves room before the next one.
+		local fill = C.node(self, "Frame", self.Frame, { Name = "CalloutFill", ZIndex = 0, Size = UDim2.new(1, 0, 1, -6) },
+			{ BackgroundColor3 = function(theme) return theme.Canvas:Lerp(theme[tones[tone]], 0.09) end })
+		C.corner(fill)
 		C.bind(self, self._label, { TextColor3 = function(theme) return theme[tones[tone]] end })
 		if options.ActionText then
 			self.Loading = false

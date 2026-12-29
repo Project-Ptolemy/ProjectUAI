@@ -33,16 +33,17 @@ return function(env)
 				row.key.Position, row.key.Size = UDim2.fromOffset(0, top), UDim2.fromOffset(keyWidth, keyHeight)
 				row.value.Position = UDim2.fromOffset(stacked and 0 or width * 0.38, top + (stacked and keyHeight + 3 or 0))
 				row.value.Size = UDim2.fromOffset(valueWidth, valueHeight)
-				top = top + (stacked and keyHeight + valueHeight + 3 or math.max(keyHeight, valueHeight)) + 12
+				row.value.TextXAlignment = stacked and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right
+				top = top + (stacked and keyHeight + valueHeight + 3 or math.max(keyHeight, valueHeight)) + 6
 			end
-			return math.max(1, top - 12)
+			return math.max(1, top - 6)
 		end
 		self._render = function()
 			if rowScope then rowScope:Destroy() end
 			rowScope, rows = C.scope(self._scope), {}
 			local owner = { _window = self._window, _scope = rowScope }
 			for _, item in ipairs(self._value) do
-				local key = C.text(owner, self._slot, item.Key, "Caption", "Muted", { TextYAlignment = Enum.TextYAlignment.Top })
+				local key = C.text(owner, self._slot, item.Key, "Body", "Muted", { TextYAlignment = Enum.TextYAlignment.Top })
 				local value = C.text(owner, self._slot, item.Value, "Body", "Text", { TextYAlignment = Enum.TextYAlignment.Top })
 				rowScope:Add(key); rowScope:Add(value)
 				rows[#rows + 1] = { key = key, value = value }

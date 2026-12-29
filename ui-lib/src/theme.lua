@@ -4,12 +4,12 @@ return function(env)
 	local density, shape, typography = env.require("density"), env.require("shape"), env.require("typography")
 	local M = { Dark = palettes.resolve("Dark"), Light = palettes.resolve("Light") }
 	M.Size = {
-		Target = 40, TouchTarget = 44, TouchSlop = 8, Gap = 12, Pad = 20, MobilePad = 12,
-		Header = 72, Footer = 30, Sidebar = 196, Tabs = 52, Avatar = 36,
-		Radius = 10, FieldRadius = 6, Scrollbar = 3, Width = 780, Height = 580, Compact = 640,
+		Target = 30, TouchTarget = 44, TouchSlop = 8, Gap = 8, Pad = 16, MobilePad = 12,
+		Header = 38, Sidebar = 144, Tabs = 38, HeaderSearch = 168,
+		Radius = 10, FieldRadius = 5, Scrollbar = 3, Width = 660, Height = 460, SoloWidth = 480, Compact = 520,
 	}
-	M.Type = { Display = 26, Title = 20, Heading = 15, Body = 14, Caption = 12, Small = 11, Eyebrow = 10 }
-	M.Motion = { Fast = 0.10, Enter = 0.16, Toggle = 0.14, Press = 0.06 }
+	M.Type = { Display = 22, Title = 17, Heading = 14, Bar = 14, Body = 14, Caption = 12, Small = 11, Eyebrow = 10 }
+	M.Motion = { Fast = 0.10, Enter = 0.16, Toggle = 0.14, Press = 0.06, Roll = 0.2 }
 	local function color(value, label)
 		assert(typeof(value) == "Color3", label .. " must be a Color3")
 		for _, channel in ipairs({ value.R, value.G, value.B }) do
@@ -19,7 +19,7 @@ return function(env)
 	end
 	function M.defaults()
 		return { Theme = "Dark", Palette = "Neutral", Contrast = "Standard", Density = "Comfortable",
-			Shape = "Rounded", Typography = "Sans", TabHeader = "Simple", Colors = {},
+			Shape = "Rounded", Typography = "Sans", TabHeader = "Hidden", Colors = {},
 			CornerRadius = shape.radius("Rounded"), TextScale = 1, ReducedMotion = false, SeasonalTheme = true }
 	end
 	function M.normalizeAppearance(options, current)
@@ -62,8 +62,13 @@ return function(env)
 		for key, value in pairs(colors or {}) do result[key] = value end
 		if accent then result.OnAccent = colors and colors.OnAccent or contrast.foreground(result.Accent) end
 		if colors and colors.Primary and not colors.OnPrimary then result.OnPrimary = contrast.foreground(result.Primary) end
+		-- Everyday palettes draw the main action in the accent, custom or not.
+		if not palettes.isSeasonal(palette) and not (colors and colors.Primary) then
+			result.Primary = result.Accent
+			result.OnPrimary = colors and colors.OnPrimary or result.OnAccent
+		end
 		contrast.apply(result, contrastMode)
-		result.Selected = colors and colors.Selected or result.Raised:Lerp(result.Accent, 0.16)
+		result.Selected = colors and colors.Selected or result.Raised
 		result.AccentSoft = colors and colors.AccentSoft or result.Surface:Lerp(result.Accent, 0.12)
 		return result
 	end

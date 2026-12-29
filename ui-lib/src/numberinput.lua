@@ -10,7 +10,7 @@ return function(env)
 		local prepared = C.copy(options)
 		prepared.Numeric, prepared.MultiLine, prepared.Live = true, false, false
 		local controls = env.require("controls")
-		local self = controls.Input(section, prepared)
+		local self = controls.Input(section, prepared, "inline", 168)
 		self.Kind, self.Step = "NumberInput", step
 		local field = self._inputs[1]
 		local function quantize(value)
@@ -40,15 +40,20 @@ return function(env)
 		self._normalizeDefault = normalize
 		self._value = normalize(self._value)
 		self._readDraft = function() return readValue(tonumber(field.Text)) end
+		field.TextXAlignment = Enum.TextXAlignment.Center
+		-- One field with a step at each end, not three separate tiles.
+		local well = C.node(self, "Frame", self._slot, { Name = "Well", ZIndex = 0 }, { BackgroundColor3 = "Input" })
+		C.corner(well)
+		field.BackgroundTransparency = 1
 		local buttons = {}
 		for _, item in ipairs({ { "Decrease", -1 }, { "Increase", 1 } }) do
 			local button = controls.input(self, "TextButton", self._slot, { Name = item[1] })
 			C.corner(button)
 			local enabled = function() return not self.Disabled and (item[2] < 0 and (options.Min == nil or self._value > options.Min)
 				or item[2] > 0 and (options.Max == nil or self._value < options.Max)) end
-			local refresh = C.feedback(self, button, nil, enabled)
+			local refresh = C.feedback(self, button, "Field", enabled)
 			local color = function(theme) return enabled() and theme.Text or theme.Disabled end
-			local label = C.text(self, button, item[2] < 0 and "Less" or "More", "Small", color,
+			local label = C.text(self, button, item[2] < 0 and "−" or "+", "Body", color,
 				{ Size = UDim2.fromScale(1, 1), TextWrapped = false, TextXAlignment = Enum.TextXAlignment.Center })
 			buttons[#buttons + 1] = { node = button, label = label, color = color, refresh = refresh, enabled = enabled }
 			self._scope:Connect(button.Activated, function() self:StepBy(item[2]) end)
@@ -56,8 +61,9 @@ return function(env)
 		local layout, render = self._afterLayout, self._render
 		self._afterLayout = function(width, height)
 			layout(width, height)
-			local side = math.min(56, math.max(40, self._window.Target))
-			field.Position, field.Size = UDim2.fromOffset(side + 4, 0), UDim2.new(1, -(side + 4) * 2, 0, height - (self._errorHeight or 0))
+			local side = self._window.Target
+			field.Position, field.Size = UDim2.fromOffset(side, 0), UDim2.new(1, -side * 2, 0, height - (self._errorHeight or 0))
+			well.Size = UDim2.new(1, 0, 0, height - (self._errorHeight or 0))
 			buttons[1].node.Size, buttons[2].node.Size = UDim2.fromOffset(side, self._window.Target), UDim2.fromOffset(side, self._window.Target)
 			buttons[2].node.Position = UDim2.new(1, -side, 0, 0)
 		end

@@ -12,7 +12,7 @@ for _, name in ipairs({ "starter", "showcase", "forms", "profiles", "debounce", 
 	end
 	local source = read("ui-lib/examples/" .. name .. ".lua")
 	local window = assert(h.sandbox.loadstring(source, "@example-" .. name))()
-	assert(window.Alive and h.byName("Attribution", window.Frame).Text == "Project UAI | UI LIB.")
+	assert(window.Alive and h.byName("Attribution", window.ScreenGui) == nil)
 	if name == "forms" then
 		window:Get("batch-name"):Set("Reviewed batch", true)
 		window:Get("batch-apply"):Press(); h.settle(0.1)

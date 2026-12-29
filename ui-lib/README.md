@@ -1,8 +1,5 @@
 # Project UAI UI LIB
 
-UI LIB is archived for new agent work. Existing scripts can keep using the
-published loader. See the [archive](../archive/ui-library/README.md).
-
 An independent, responsive Roblox UI library with neutral defaults, semantic
 palettes, adjustable density/shape/type, and reusable application controls.
 
@@ -10,7 +7,7 @@ palettes, adjustable density/shape/type, and reusable application controls.
 local UI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua"))()
 ```
 
-- [API guide for existing scripts](../docs/UI_LIBRARY.md)
+- [API and agent guide](../docs/UI_LIBRARY.md)
 - [Embedding, state binding, and application patterns](../docs/UI_LIBRARY.md#embedding)
 - [Full UAI embedding reference](../docs/EMBEDDING.md)
 - [Custom assistant workbench](../examples/embedding/README.md)
@@ -24,33 +21,26 @@ local UI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Project-Pt
 Manually review changes, build with `node tools/build_ui_lib.js`, and inspect the
 outputs before checking with `luajit test/ui_library.lua`. Follow the full
 verification sequence in the guide after client or documentation changes.
-The library owns layout, input, state, cleanup, and the permanent
-`Project UAI | UI LIB.` footer. Navigation and action labels use text; the library
-draws its own brand mark and window-control glyphs. A pinned sidebar profile shows
-the local player and game; Roblox supplies the headshot. Owned transitions support
-reduced motion. Scripts own application logic.
+The library owns layout, input, state and cleanup; scripts own application logic.
+Navigation and action labels use text, and the library draws its own
+window-control glyphs. A window contains only what the script declares: no
+branding, player profile or settings page. Minimizing rolls the window up into its
+title bar, and `window:Hud` shows a small status readout above the game.
 
-Every window automatically includes an Appearance tab for palettes, contrast,
-density, shape, typeface, tab headings, text size, and motion. Detailed color groups collapse
-to keep common settings easy to reach. Existing setters stay reflected, and
-configuration profiles retain the full appearance. `SetAppearance`,
-`GetAppearance`, and `ResetAppearance` expose the same preferences to scripts.
+`SetAppearance`, `GetAppearance` and `ResetAppearance` cover palettes, contrast,
+density, shape, typeface, tab headings, text size and motion. Configuration
+profiles retain the full appearance.
 
 Mobile windows leave space for the game by default and resize with a 44px touch
 grip. `SetSize`, `GetSize`, and `ResetSize` expose sizing preferences while the
 library handles safe insets, rotation, and keyboard obstruction.
 
-The built-in Light/Dark action is a sun/moon header icon to the left of Minimize
-and uses the existing token palettes, including open
-pickers and dialogs. `GetTheme()` and `ToggleTheme()` complement `SetTheme()`;
-`ThemeToggle = false` omits the built-in action. Explicit configuration profiles
-also retain the chosen mode and custom accent, without a separate settings file.
+`GetTheme()` and `ToggleTheme()` complement `SetTheme()`; `ThemeToggle = true` adds
+a header button and `Search = true` a filter field.
 
-The visual refresh preserves the v1 API and saved configuration format. Existing
-scripts receive the updated window, navigation, controls, pickers and dialogs
-without migration. Simple headings are the default; detailed headings and live
-counts are optional and scroll with the content. The
-window keeps its touch targets and keyboard-safe layout.
+UI LIB 1.7.0 is a new design on the same v1 API. Existing scripts and saved
+configuration work without edits; see
+[Moving from 1.6](../docs/UI_LIBRARY.md#moving-from-16) for what looks different.
 
 Use the library independently for a script UI, or pass it into a view factory
 alongside a live UAI client. `Parent` chooses the owned ScreenGui's parent; it
@@ -66,7 +56,7 @@ Tabs, sections, action wording and badge tones update through public methods.
 The v1 configuration format remains compatible; loading preferences is silent
 unless the caller explicitly requests callbacks.
 
-UI LIB 1.6.0 adds Neutral, Graphite, Ocean, Forest and Rose palettes, High contrast,
+Appearance options include Neutral, Graphite, Ocean, Forest and Rose palettes, High contrast,
 Compact/Comfortable/Spacious spacing, named corner shapes and built-in font
 families. `NumberInput`, `TextView`, `ItemList`, `ActionGroup`, `Callout` and
 `KeyValue` cover numeric drafts, selectable output, paged collections and

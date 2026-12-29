@@ -1,7 +1,6 @@
 return function(env)
 	local Window = env.require("window")
 	local C, T = env.require("core"), env.require("theme")
-	local appearance = env.require("appearance")
 	local seasons = env.require("seasons")
 	local methods = env.require("config")
 	for _, id in ipairs({ "values", "tasks", "profiles" }) do
@@ -39,7 +38,6 @@ return function(env)
 		self:_Refresh()
 		self:_Layout()
 		self:_Filter()
-		if self._appearanceSync then self._appearanceSync() end
 		self:_ScheduleSeasonal()
 		return self
 	end
@@ -50,8 +48,7 @@ return function(env)
 		self._motionOverride = self._appearanceMotionOverride
 		if self._motionOverride == nil then
 			pcall(function() self.ReducedMotion = env.services.GuiService.ReducedMotionEnabled == true end)
-			if self._appearanceSync then self._appearanceSync() end
-		end
+			end
 		return self
 	end
 	function methods.SetTheme(self, name, accent)
@@ -59,16 +56,6 @@ return function(env)
 		assert(accent ~= false, "Accent must be a Color3")
 		if accent == nil then accent = false end
 		return self:SetAppearance({ Theme = name, Accent = accent })
-	end
-	-- Keep existing setters reflected in the automatic preferences without firing
-	-- application callbacks, including changes made by a host script.
-	for _, name in ipairs({ "SetTextScale", "SetReducedMotion" }) do
-		local original = Window[name]
-		methods[name] = function(self, ...)
-			local result = original(self, ...)
-			if self._appearanceSync then self._appearanceSync() end
-			return result
-		end
 	end
 	C.elevate(methods)
 	for name, method in pairs(methods) do Window[name] = method end
@@ -78,9 +65,6 @@ return function(env)
 		local window = Window.new(options)
 		window._appearanceDefaults = window:GetAppearance()
 		window._appearanceMotionOverride = window._motionOverride
-		window._mountingAppearance = true
-		appearance.mount(window)
-		window._mountingAppearance = nil
 		window:OnDestroy(function() window._seasonalCancel = nil end)
 		window:_ScheduleSeasonal()
 		return window

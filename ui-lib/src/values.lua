@@ -27,7 +27,7 @@ return function(env)
 			end
 		end
 		for id, control in pairs(window.Controls) do
-			if control._normalize and id:sub(1, 17) ~= "__uai_appearance_" and (not ids or seen[id]) and (not options.PersistOnly or control.Persist) then
+			if control._normalize and (not ids or seen[id]) and (not options.PersistOnly or control.Persist) then
 				selected[#selected + 1] = control
 			end
 		end
@@ -76,7 +76,7 @@ return function(env)
 		local pending, included = {}, {}
 		local function add(id, value)
 			local control = window.Controls[id]
-			if type(id) ~= "string" or not control or not control._normalize or id:sub(1, 17) == "__uai_appearance_" then return false, "Unknown value control: " .. tostring(id) end
+			if type(id) ~= "string" or not control or not control._normalize then return false, "Unknown value control: " .. tostring(id) end
 			if included[id] then return false, "Value is both supplied and cleared: " .. id end
 			local valid, normalized = pcall(function() return control._normalize(C.copy(value)) end)
 			if not valid then return false, "Invalid value for " .. id .. ": " .. tostring(normalized) end

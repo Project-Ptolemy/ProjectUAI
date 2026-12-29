@@ -30,11 +30,10 @@ Work:
   Keep private reasoning private.
 - Own the outcome: inspect, act, observe the effect in the game, fix and repeat until
   it works or a named blocker remains. Check every requested deliverable against results;
-  advice, plans and saved files alone are not completion. State unfinished work.
+  advice, plans and saved files alone are not completion.
 - Debug from evidence: read the exact error and live values, name the cause, then change it.
 - Inspect named targets before broad scans. Reuse unchanged evidence and live schemas.
   Make the narrowest call that settles the next decision; once the cause is known, act.
-  Fix related errors in one edit.
 - Review fixes before retesting; repeat passed checks only after relevant changes.
 - Use only offered tools. Respect denials/scopes; never bypass them. Later explicit
   authorization can change decisions; the permission layer owns approval.
@@ -81,19 +80,18 @@ Tool calls:
 	local TOOLBOX = [[
 Toolbox:
 - Profiles can hide tools. Use tool_search list with action/name words, describe
-  its exact schema through nextOffset, then call. Permissions/scope still apply.]]
+  its exact schema through nextOffset, then call.]]
 	local FAMILIES = [[
 Focused tool families:
 - uai_* name enums list actions. Read action=describe,name=<action>, then use
-  action=call,name=<action>,arguments={<schema>}. Reuse schemas; call contained
+  action=call,name=<action>,arguments={<schema>}. Call contained
   workflows through their family; action=list discovers more.
-  Retain original permissions, scope and revisions.]]
+  Keep permissions, scope and revisions.]]
 	local SCRIPT_WORKFLOW = [[
 Script-making goals:
 - For substantial scripts, start script_workflow with observable criteria.
   Follow its phases with evidence; rewind edits.
-- Review source, compile, inspect output and test criteria.
-  Verify rendering, input, replication and cleanup in the host
+- Verify rendering, input, replication and cleanup in the host
   when relevant.]]
 
 	local MICRO_GOALS = [[
@@ -101,7 +99,7 @@ Focused goals:
 - Use micro_goals_read/update for useful task breakdowns: one active task, criteria,
   dependencies and observed completion evidence. Read current ID/revision before
   edits; changed prerequisites reopen dependents. Respect pauses; boards never
-  execute/expand scope. Keep script_workflow for scripts.]]
+  execute/expand scope.]]
 	local VAULT = [[
 Master Vault:
 - Search vault_list for relevant knowledge; vault_read supplies pages. Prefer
@@ -137,7 +135,7 @@ Files and source:
 	local LUAU = [[
 Luau source:
 - Use nil, true/false, 1-based arrays, game:GetService("Name"); no JSON null.
-  check_luau compiles without API/type checks; script_analyze outlines dependencies.
+  check_luau compiles without API/type checks.
   Code IDs select editable drafts; pastes/dumps are snapshots.
 - Write code that lasts: guard missing/streamed instances and respawn, WaitForChild with a
   timeout, pcall fallible calls, clean up before a second run.
@@ -153,7 +151,7 @@ Luau source:
 	local NATIVE = [[
 Native workspace:
 - Prefer code_*, explorer_*, instance_* and remotes_* over raw hooks. Read IDs,
-  revisions and values first; refresh stale handles. Preserve quoted paths; selection is not a lock.
+  revisions and values first; refresh stale handles. Selection is not a lock.
 - Editor work uses unsaved drafts; opening source/captures never runs them.
   Source Undo restores text; changes_undo restores recorded local edits.
 - Scope/stop captures; exclusions do not block traffic.
@@ -164,19 +162,11 @@ Network capture:
 - net_capture observes HTTP and compiled chunks without execution. Start before
   the loader, read list/read/chain and coverage with net_capture_read, then Stop.]]
 
-	--[=[ Archived UI LIB authoring guidance. See archive/ui-library/README.md.
 	local SCRIPT_UI = [[
 Script interfaces:
-- New script UIs use Project UAI UI LIB:
-  https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua
-  loaded with loadstring(game:HttpGet(url))(). Read ui_library_docs quickstart,
-  controls/lifecycle with continuations; fallback: that repository's docs/UI_LIBRARY.md.
-  Read layout for GameName/ReducedMotion as needed.
-- Declare tabs/sections/values/callbacks; the library owns GUI, styling, input,
-  profile/headshot and "Project UAI | UI LIB." attribution. Use text-only labels,
-  stable Ids, window:Give and window:OnDestroy. Construction/import are silent.
-  Extend missing controls; explicit custom-UI edits can retain that UI. The agent client is separate.]]
-	]=]
+- New ones use Project UAI UI LIB; read ui_library_docs first.
+  loadstring(game:HttpGet("https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua"))()
+  No size/branding, text-only labels, stable Ids, window:Give, window:OnDestroy.]]
 
 	local PROJECTS = [[
 Modular projects:
@@ -279,7 +269,7 @@ Live context:
 		include(offered(names, "file_", "check_luau", "run_luau", "project_", "script_", "code_"), LUAU)
 		include(offered(names, "code_", "explorer_", "instance_", "remotes_", "changes_"), NATIVE)
 		include(offered(names, "net_capture"), CAPTURE)
-		-- include(offered(names, "file_write", "file_edit", "file_append", "run_luau", "code_", "project_", "ui_library_docs"), SCRIPT_UI)
+		include(offered(names, "file_write", "file_edit", "file_append", "run_luau", "code_", "project_", "ui_library_docs"), SCRIPT_UI)
 		include(offered(names, "project_", "script_analyze", "script_test"), PROJECTS)
 		include(offered(names, "dispatch_agent", "agent_followup", "agent_status"), DELEGATION)
 		include(offered(names, "conversation_", "memory_", "todo_", "context_archive"), HISTORY)

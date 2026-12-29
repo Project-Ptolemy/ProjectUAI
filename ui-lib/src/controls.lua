@@ -1,6 +1,6 @@
 return function(env)
 	local C = env.require("core")
-	local motion = env.require("motion")
+	local motion, contrast = env.require("motion"), env.require("contrast")
 	local M, Control = {}, {}
 	Control.__index = Control
 
@@ -101,7 +101,6 @@ return function(env)
 		local window = section._window
 		if options.Id then
 			assert(type(options.Id) == "string" and #options.Id > 0, "Control Id must be a nonempty string")
-			assert(window._mountingAppearance or options.Id:sub(1, 17) ~= "__uai_appearance_", "Control Id prefix __uai_appearance_ is reserved")
 			assert(not window.Controls[options.Id], "Duplicate control Id: " .. options.Id)
 		end
 		assert(options.Callback == nil or type(options.Callback) == "function", "Callback must be a function")
@@ -114,44 +113,60 @@ return function(env)
 		self._mode, self._slotWidth = mode or "inline", slotWidth or 120
 		self.Frame = C.node(self, "Frame", section._body, {
 			Name = options.Id and ("Control_" .. options.Id) or kind, BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 64), LayoutOrder = #section.Controls + 1, Visible = self.Visible,
+			Size = UDim2.new(1, 0, 0, 38), LayoutOrder = #section.Controls + 1, Visible = self.Visible,
 		})
 		self._scope:Connect(self.Frame.Destroying, function() self:Destroy() end)
-		if #section.Controls > 0 then
-			self._rule = C.node(self, "Frame", self.Frame, { Name = "RowRule", BackgroundTransparency = 0.35, Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -32, 0, 1) }, { BackgroundColor3 = "Subtle" })
-		end
-		self._label = C.text(self, self.Frame, self.Text, "Body", "Text", { Name = "Label", TextYAlignment = Enum.TextYAlignment.Top })
+		self._label = C.text(self, self.Frame, self.Text, "Body", "Text", { Name = "Label" })
 		C.bind(self, self._label, { TextColor3 = function(theme) return self.Disabled and theme.Muted or theme.Text end })
 		self._description = C.text(self, self.Frame, self.Description, "Caption", "Muted", { Name = "Description", TextYAlignment = Enum.TextYAlignment.Top })
 		self._slot = C.node(self, "Frame", self.Frame, { Name = "Value", BackgroundTransparency = 1 })
 		self._layout = function()
 			if not self.Alive then return end
 			local metrics = window._metrics or env.require("density").resolve(window.Density, window.Touch, window.TextScale)
-			local rowX, rowY = metrics.RowX, metrics.RowY
+			local rowX, rowY = metrics.RowX + (self._inset or 0), metrics.RowY + (self._inset and 4 or 0)
 			local width = math.max(1, window._contentWidth - window._contentPad * 2 - rowX * 2)
-			if self._rule then self._rule.Position, self._rule.Size = UDim2.fromOffset(rowX, 0), UDim2.new(1, -rowX * 2, 0, 1) end
-			local stacked = self._mode == "stack" or (self._mode == "inline" and self._slotWidth > 64 and width < 280 * window.TextScale)
+			local scale = window.TextScale
+			local stacked = self._mode == "stack" or (self._mode == "inline" and self._slotWidth > 64 and width < (self._stackWidth or self._slotWidth <= 120 and 220 or 280) * scale)
 			self._stacked = stacked
 			local content = self._mode == "content"
-			local slot = math.min(self._slotWidth, width * 0.48)
-			local labelWidth = (stacked or content) and width or math.max(1, width - slot - 16)
-			if self._labelReserve then labelWidth = math.max(1, labelWidth - self._labelReserve) end
-			local titleHeight = self.Text ~= "" and C.measure(self.Text, 14 * window.TextScale, labelWidth, self._label.Font) or 0
-			local descriptionHeight = self.Description ~= "" and C.measure(self.Description, 12 * window.TextScale, labelWidth, self._description.Font) or 0
-			local captionHeight = titleHeight + (descriptionHeight > 0 and descriptionHeight + 5 or 0)
-			local slotHeight = self._slotHeight and self._slotHeight(width) or window.Target
-			local height = rowY * 2 + ((stacked and captionHeight + 10 + slotHeight) or (content and captionHeight) or math.max(captionHeight, slotHeight))
-			self.Frame.Size = UDim2.new(1, 0, 0, math.ceil(height))
-			local textTop = rowY + math.max(0, (slotHeight - captionHeight) / 2)
-			if stacked or content then textTop = rowY end
+			local slot = stacked and width or math.floor(math.min(self._slotWidth * math.max(1, scale), width * 0.48))
+			local labelWidth = (stacked or content) and width or math.max(1, width - slot - 12)
+			local titleWidth = self._labelReserve and math.max(1, labelWidth - self._labelReserve * math.max(1, scale)) or labelWidth
+			local titleHeight = self.Text ~= "" and C.measure(self.Text, 14 * scale, titleWidth, self._label.Font) or 0
+			local descriptionHeight = self.Description ~= "" and C.measure(self.Description, 12 * scale, labelWidth, self._description.Font) or 0
+			local slotHeight = content and 0 or self._slotHeight and self._slotHeight(slot) or window.Target
+			-- Inline rows share one line: the label centers on its control and the
+			-- note hangs below. Stacked rows read label, control, note; long
+			-- content keeps its note above, next to the label.
+			local below = stacked and self._noteBelow and descriptionHeight > 0
+			local textTop, slotTop, noteTop, height = rowY, rowY, 0, 0
+			if stacked then
+				-- A touch target is taller than what it draws; close that gap.
+				local pull = self._slotPull and self._slotPull() or 0
+				noteTop = textTop + titleHeight + 2
+				slotTop = textTop + titleHeight + (descriptionHeight > 0 and not below and descriptionHeight + 2 or 0) + (self._slotGap or 5) - math.floor(pull / 2)
+				if below then noteTop = slotTop + slotHeight + 2 - pull end
+				height = math.max(slotTop + slotHeight - (below and pull or 0), below and noteTop + descriptionHeight or 0)
+			else
+				if not content then
+					local line = math.min(slotHeight, window.Target)
+					-- An odd remainder would leave the label half a pixel off its control.
+					if titleHeight < line and (line - titleHeight) % 2 == 1 then titleHeight = titleHeight + 1 end
+					textTop = rowY + math.max(0, math.floor((line - titleHeight) / 2))
+					slotTop = rowY + math.max(0, math.floor((titleHeight - line) / 2))
+				end
+				noteTop = textTop + titleHeight + 2
+				height = math.max(slotTop + slotHeight, textTop + titleHeight, descriptionHeight > 0 and noteTop + descriptionHeight or 0)
+			end
+			self.Frame.Size = UDim2.new(1, 0, 0, math.ceil(height + rowY + (self._inset and 6 or 0)))
 			self._label.Position = UDim2.fromOffset(rowX, textTop)
-			self._label.Size = UDim2.fromOffset(labelWidth, titleHeight)
-			self._description.Position = UDim2.fromOffset(rowX, textTop + titleHeight + 5)
+			self._label.Size = UDim2.fromOffset(titleWidth, titleHeight)
+			self._description.Position = UDim2.fromOffset(rowX, noteTop)
 			self._description.Size = UDim2.fromOffset(labelWidth, descriptionHeight)
 			self._description.Visible = descriptionHeight > 0
 			self._slot.Visible = not content
-			self._slot.Position = stacked and UDim2.fromOffset(rowX, rowY + captionHeight + 10) or UDim2.new(1, -rowX - slot, 0, rowY + math.max(0, (captionHeight - slotHeight) / 2))
-			self._slot.Size = UDim2.fromOffset(stacked and width or slot, slotHeight)
+			self._slot.Position = stacked and UDim2.fromOffset(rowX, slotTop) or UDim2.new(1, -rowX - slot, 0, slotTop)
+			self._slot.Size = UDim2.fromOffset(slot, slotHeight)
 			if self._afterLayout then self._afterLayout(width, slotHeight) end
 		end
 		C.reflow(self, self._layout)
@@ -169,16 +184,18 @@ return function(env)
 		C.corner(button)
 		local feedback = C.feedback(control, button, style, function() return not control.Disabled and not control.Loading end)
 		local label = C.text(control, button, text, "Body", "Text", { Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
+		if style == "Primary" then
+			C.bind(control, label, { Font = function() return env.require("typography").font(control._window.Typography, "Bar") end })
+		end
 		local function color(theme)
-			if control.Disabled or control.Loading then return theme.Muted end
-			return (style == "Primary" or style == "Danger") and theme.OnPrimary or theme.Text
+			return C.actionColor(style, theme, not control.Disabled and not control.Loading)
 		end
 		C.bind(control, label, { TextColor3 = color })
 		local function refresh() feedback(); motion.to(control, label, { TextColor3 = color(control._window.Theme) }) end
 		return button, label, refresh
 	end
 	function M.Button(section, options)
-		local self = M.base(section, "Button", options, "inline", 116)
+		local self = M.base(section, "Button", options, "inline", 112)
 		self.Loading = false
 		self.ActionText, self.LoadingText = tostring(options.ActionText or "Run"), tostring(options.LoadingText or "Working…")
 		local button, label, refresh = M.action(self, options.ActionText or "Run", options.Style)
@@ -206,43 +223,70 @@ return function(env)
 		self._scope:Connect(button.Activated, function() self:Press() end)
 		return self
 	end
+	-- Centers a right-aligned value on the first line of its label.
+	local function readoutLine(self, value, width)
+		local scale = self._window.TextScale
+		local line = math.min(self._label.Size.Y.Offset, math.ceil(21 * scale))
+		value.Position = UDim2.new(1, -width, 0, self._label.Position.Y.Offset)
+		value.Size = UDim2.fromOffset(width, line)
+	end
 	local function booleanControl(section, options, checkbox)
-		local self = M.base(section, checkbox and "Checkbox" or "Toggle", options, "inline", 48)
+		local self = M.base(section, checkbox and "Checkbox" or "Toggle", options, "inline", 44)
 		self._normalize = function(value) assert(type(value) == "boolean", "Expected a boolean"); return value end
 		local default = options.Default
 		if default == nil then default = false end
 		self._value = self._normalize(default)
+		local window = self._window
 		local hit = M.input(self, "TextButton", self._slot, { Name = "Toggle", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
-		local track = C.node(self, "Frame", hit, {
-			Name = "Track", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(checkbox and 44 or 46, 26),
-		})
-		C.corner(track, checkbox and 8 or 13)
-		local edge = C.stroke(self, track, "Edge")
-		C.bind(self, edge, { Color = function(theme) return self._value and not self.Disabled and theme.Accent or theme.Edge end })
-		C.bind(self, track, { BackgroundColor3 = function(theme) return self._value and not self.Disabled and theme.Accent or theme.Input end })
+		C.corner(hit)
+		-- A near-white accent would swallow a white knob, so it inverts there.
+		local function knobColor(theme)
+			if self.Disabled then return theme.Muted end
+			return self._value and contrast.ratio(theme.Knob, theme.Accent) < 1.8 and theme.OnAccent or theme.Knob
+		end
+		local function filled(theme) return self._value and not self.Disabled and theme.Accent or theme.Track end
+		local track = C.node(self, "Frame", hit, { Name = "Track", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5) }, { BackgroundColor3 = filled })
 		local thumb
 		if checkbox then
-			thumb = C.text(self, track, "Off", "Small", "Secondary", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = false })
-			C.bind(self, thumb, { TextColor3 = function(theme) return self._value and not self.Disabled and theme.OnAccent or theme.Secondary end })
+			C.corner(track, 5)
+			thumb = C.icon(self, track, "check", "OnAccent", 13)
+			thumb.Name, thumb.AnchorPoint, thumb.Position = "Check", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 		else
-			thumb = C.node(self, "Frame", track, { Name = "Thumb", AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(18, 18) }, {
-				BackgroundColor3 = function(theme) return self._value and not self.Disabled and theme.OnAccent or theme.Secondary end,
+			C.corner(track, 12)
+			thumb = C.node(self, "Frame", track, { Name = "Thumb", AnchorPoint = Vector2.new(0, 0.5) }, {
+				BackgroundColor3 = knobColor,
 			})
-			C.corner(thumb, 9)
+			C.corner(thumb, 10)
 		end
+		-- Small switches on desktop, larger ones under a thumb. The whole slot
+		-- stays the target in both.
+		local function thumbPosition()
+			return UDim2.new(0, self._value and track.Size.X.Offset - thumb.Size.X.Offset - 2 or 2, 0.5, 0)
+		end
+		self._slotHeight = function() return window.Touch and window.Target or math.max(22, window.Target - 6) end
+		local touchSize
+		local function resize()
+			if touchSize == window.Touch then return end
+			touchSize = window.Touch
+			if checkbox then
+				local side = touchSize and 22 or 17
+				track.Size = UDim2.fromOffset(side, side)
+			else
+				track.Size = touchSize and UDim2.fromOffset(40, 22) or UDim2.fromOffset(32, 18)
+				thumb.Size = touchSize and UDim2.fromOffset(18, 18) or UDim2.fromOffset(14, 14)
+				motion.to(self, thumb, { Position = thumbPosition() }, 0)
+			end
+		end
+		self._afterLayout = resize
+		resize()
 		local initialized = false
 		self._render = function()
 			local duration = initialized and C.tokens.Motion.Toggle or 0
-			if checkbox then
-				thumb.Text = self._value and "On" or "Off"
-				motion.to(self, thumb, { TextColor3 = self._value and not self.Disabled and self._window.Theme.OnAccent or self._window.Theme.Secondary }, duration)
+			if checkbox then thumb.Visible = self._value
 			else
-				motion.to(self, thumb, { Position = UDim2.new(0, self._value and 24 or 4, 0.5, 0),
-					BackgroundColor3 = self._value and not self.Disabled and self._window.Theme.OnAccent or self._window.Theme.Secondary }, duration)
+				motion.to(self, thumb, { Position = thumbPosition(), BackgroundColor3 = knobColor(window.Theme) }, duration)
 			end
-			motion.to(self, track, { BackgroundColor3 = self._value and not self.Disabled and self._window.Theme.Accent or self._window.Theme.Input }, duration)
-			motion.to(self, edge, { Color = self._value and not self.Disabled and self._window.Theme.Accent or self._window.Theme.Edge }, duration)
+			motion.to(self, track, { BackgroundColor3 = filled(window.Theme) }, duration)
 			initialized = true
 		end
 		local focus = C.stroke(self, hit, "Accent")
@@ -250,7 +294,7 @@ return function(env)
 		self._scope:Connect(hit.SelectionGained, function() focus.Transparency = 0 end)
 		self._scope:Connect(hit.SelectionLost, function() focus.Transparency = 1 end)
 		self._scope:Connect(hit.Activated, function() if self:_Interactive() then self:Set(not self._value) end end)
-		self._render()
+		self._render(); self._layout()
 		return self
 	end
 	function M.Toggle(section, options) return booleanControl(section, options, false) end
@@ -262,6 +306,9 @@ return function(env)
 		assert(C.finite(step) and step > 0, "Slider Step must be positive")
 		local self = M.base(section, "Slider", options, "stack")
 		self._labelReserve, self.Min, self.Max, self.Step = 96, minimum, maximum, step
+		self._noteBelow, self._slotGap = true, 1
+		self._slotHeight = function() return self._window.Touch and self._window.Target or 20 end
+		self._slotPull = function() return self._window.Touch and math.floor((self._window.Target - 24) / 2) or 0 end
 		self._normalize = function(value)
 			assert(C.finite(value), "Slider value must be a finite number")
 			value = C.clamp(value, minimum, maximum)
@@ -270,29 +317,42 @@ return function(env)
 			return tonumber(string.format("%.10g", result))
 		end
 		self._value = self._normalize(options.Default == nil and minimum or options.Default)
-		local value = C.text(self, self.Frame, "", "Caption", "Text", { Name = "Readout", BackgroundTransparency = 0, TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
-		C.bind(self, value, { BackgroundColor3 = "Input" }); C.corner(value, 6); C.pad(value, 6, 0)
-		self._afterLayout = function(width)
-			local metrics = self._window._metrics
-			value.Position = UDim2.new(1, -(metrics.RowX + 96), 0, metrics.RowY)
-			value.Size = UDim2.fromOffset(96, 20 * self._window.TextScale)
+		-- The readout is also a field: click it to type an exact value.
+		local editing = false
+		local value = M.input(self, "TextBox", self.Frame, {
+			Name = "Readout", BackgroundTransparency = 1, Text = "", ClearTextOnFocus = false, TextSize = 14,
+			Font = C.Font, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd,
+		})
+		C.bind(self, value, {
+			TextColor3 = function(theme) return editing and theme.Text or theme.Muted end, BackgroundColor3 = "Input",
+			TextSize = function() return math.floor(14 * self._window.TextScale + 0.5) end,
+		})
+		C.corner(value); C.pad(value, 0, 0)
+		self._afterLayout = function()
+			local width = math.floor(92 * math.max(1, self._window.TextScale))
+			readoutLine(self, value, width)
 		end
 		local hit = M.input(self, "TextButton", self._slot, { Name = "Slider", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
-		local track = C.node(self, "Frame", hit, { Name = "Track", Position = UDim2.new(0, 10, 0.5, -3), Size = UDim2.new(1, -20, 0, 6) }, { BackgroundColor3 = "Track" })
-		C.corner(track, 3)
+		local track = C.node(self, "Frame", hit, { Name = "Track", Position = UDim2.new(0, 0, 0.5, -1), Size = UDim2.new(1, 0, 0, 3) }, { BackgroundColor3 = "Track" })
+		C.corner(track, 2)
 		local fill = C.node(self, "Frame", track, { Name = "Fill", Size = UDim2.fromScale(0, 1) }, { BackgroundColor3 = function(theme) return self.Disabled and theme.Muted or theme.Accent end })
-		C.corner(fill, 3)
-		local knob = C.node(self, "Frame", track, { Name = "Thumb", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(18, 18), Position = UDim2.fromScale(0, 0.5) }, { BackgroundColor3 = "Primary" })
-		C.corner(knob, 9); C.stroke(self, knob, "Edge")
-		local centre = C.node(self, "Frame", knob, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(4, 4) }, { BackgroundColor3 = "OnPrimary" })
-		C.corner(centre, 2)
+		C.corner(fill, 2)
+		local knob = C.node(self, "Frame", track, { Name = "Thumb", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(12, 12), Position = UDim2.fromScale(0, 0.5) },
+			{ BackgroundColor3 = function(theme) return self.Disabled and theme.Muted or theme.Knob end })
+		C.corner(knob, 10)
+		local knobEdge = C.stroke(self, knob, "Border")
+		C.bind(self, knobEdge, { Transparency = function() return self._window._themeName == "Light" and 0 or 1 end })
+		C.reflow(self, function()
+			local side = self._window.Touch and 18 or 12
+			knob.Size = UDim2.fromOffset(side, side)
+		end)
 		local focus = C.stroke(self, hit, "Accent"); focus.Transparency = 1; C.corner(hit)
 		self._scope:Connect(hit.SelectionGained, function() focus.Transparency = 0 end)
 		self._scope:Connect(hit.SelectionLost, function() focus.Transparency = 1 end)
 		self._render = function()
 			local share = (self._value - minimum) / (maximum - minimum)
 			fill.Size, knob.Position = UDim2.fromScale(share, 1), UDim2.fromScale(share, 0.5)
-			value.Text = string.format("%.10g", self._value) .. tostring(options.Suffix or "")
+			if not editing then value.Text = string.format("%.10g", self._value) .. tostring(options.Suffix or "") end
 			fill.BackgroundColor3 = self.Disabled and self._window.Theme.Muted or self._window.Theme.Accent
 		end
 		local function update(input)
@@ -300,6 +360,23 @@ return function(env)
 			local share = C.clamp((input.Position.X - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X), 0, 1)
 			self:Set(minimum + share * (maximum - minimum))
 		end
+		self._scope:Connect(value.Focused, function()
+			if not self:_Interactive() then return end
+			editing = true
+			value.Text, value.BackgroundTransparency = string.format("%.10g", self._value), 0
+			value.TextColor3 = self._window.Theme.Text
+		end)
+		self._scope:Connect(value.FocusLost, function()
+			if not editing then return end
+			editing = false
+			value.BackgroundTransparency, value.TextColor3 = 1, self._window.Theme.Muted
+			local typed = tonumber(value.Text)
+			local accepted = self:_Interactive() and C.finite(typed)
+			if accepted then self:Set(typed) end
+			if not self.Alive then return end
+			self._render()
+			if accepted then C.call(self._window, options.OnCommit, self:Get()) end
+		end)
 		C.pointer(self, hit, function(input)
 			if not self:_Interactive() then return false end
 			update(input)
@@ -319,14 +396,17 @@ return function(env)
 		self._render(); self._layout()
 		return self
 	end
-	function M.Input(section, options)
+	function M.Input(section, options, mode, slotWidth)
 		local validate = env.require("validation").input(options)
 		if options.Numeric then
 			assert(options.Min == nil or C.finite(options.Min), "Input Min must be finite")
 			assert(options.Max == nil or C.finite(options.Max), "Input Max must be finite")
 			assert(options.Min == nil or options.Max == nil or options.Min <= options.Max, "Input Max must not be below Min")
 		end
-		local self = M.base(section, "Input", options, "stack")
+		local self = M.base(section, "Input", options, mode or options.MultiLine and "stack" or "inline", slotWidth or 220)
+		-- Text needs more room than a number, so its field drops below sooner.
+		if not mode then self._stackWidth = 400 end
+		self._noteBelow = true
 		local maxLength = math.floor(C.number(options.MaxLength, 4096, 1, 65536))
 		local normalize = function(value)
 			if options.Numeric then
@@ -351,7 +431,7 @@ return function(env)
 			TextWrapped = options.MultiLine == true, TextYAlignment = options.MultiLine and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center,
 		})
 		C.bind(self, field, { BackgroundColor3 = "Input", TextColor3 = "Text", PlaceholderColor3 = "Muted", TextSize = function() return math.floor(14 * self._window.TextScale + 0.5) end })
-		C.corner(field); C.pad(field, 12, options.MultiLine and 10 or 0)
+		C.corner(field); C.pad(field, 8, options.MultiLine and 7 or 0)
 		local border, refreshBorder = C.fieldBorder(self, field, function() return self._error ~= nil end)
 		local errorLabel = C.text(self, self._slot, "", "Caption", "Danger", { Name = "Validation", Visible = false })
 		local painting = false
@@ -465,14 +545,13 @@ return function(env)
 		self._value = self._normalize(options.Default or options.Value or "Ready")
 		local tone = options.Kind or "Secondary"
 		self.StatusKind = tone
-		local badge = C.node(self, "Frame", self._slot, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5), Size = UDim2.new(1, 0, 0, 28) }, { BackgroundColor3 = function(theme) return theme.Surface:Lerp(theme[tone], 0.12) end })
-		C.corner(badge, 14)
-		self._afterLayout = function(width)
-			badge.AnchorPoint = Vector2.new(self._stacked and 0 or 1, 0.5)
-			badge.Position = UDim2.fromScale(self._stacked and 0 or 1, 0.5)
-			badge.Size = UDim2.fromOffset(math.min(120, width), 28)
+		-- A status is its word in its tone, lined up with the other readouts.
+		local label = C.text(self, self._slot, self._value, "Body", tone, { Name = "Tag", Size = UDim2.fromScale(1, 1), TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
+		C.bind(self, label, { Font = function() return env.require("typography").font(self._window.Typography, "Bar") end })
+		self._slotHeight = function() return math.ceil(24 * self._window.TextScale) end
+		self._afterLayout = function()
+			label.TextXAlignment = self._stacked and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right
 		end
-		local label = C.text(self, badge, self._value, "Caption", tone, { Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
 		C.bind(self, label, { TextColor3 = function(theme) return theme[tone] end })
 		function self:SetKind(kind)
 			assert(self.Alive, "Control is destroyed")
@@ -481,7 +560,7 @@ return function(env)
 			self._window:_Refresh()
 			return self
 		end
-		self._render = function() label.Text = self._value end
+		self._render = function() label.Text = self._value; self._layout() end
 		self._layout()
 		return self
 	end
@@ -491,17 +570,17 @@ return function(env)
 		assert(C.finite(minimum) and C.finite(maximum) and maximum > minimum, "Progress Max must exceed Min")
 		self._normalize = function(value) assert(C.finite(value), "Progress expects a finite number"); return C.clamp(value, minimum, maximum) end
 		self._value = self._normalize(options.Default or options.Value or minimum)
-		self._slotHeight = function() return 12 end
-		local track = C.node(self, "Frame", self._slot, { Size = UDim2.new(1, 0, 0, 8), Position = UDim2.fromOffset(0, 2) }, { BackgroundColor3 = "Track" })
-		C.corner(track, 4)
+		self._noteBelow, self._slotGap = true, 4
+		self._slotHeight = function() return 6 end
+		local track = C.node(self, "Frame", self._slot, { Size = UDim2.new(1, 0, 0, 3), Position = UDim2.fromOffset(0, 1) }, { BackgroundColor3 = "Track" })
+		C.corner(track, 2)
 		local fill = C.node(self, "Frame", track, { Size = UDim2.fromScale(0, 1) }, { BackgroundColor3 = "Accent" })
-		C.corner(fill, 4)
-		local value = C.text(self, self.Frame, "", "Caption", "Secondary", { Position = UDim2.new(1, -96, 0, 14), Size = UDim2.fromOffset(80, 20), TextXAlignment = Enum.TextXAlignment.Right })
+		C.corner(fill, 2)
+		local value = C.text(self, self.Frame, "", "Body", "Muted", { Name = "Readout", TextWrapped = false, TextXAlignment = Enum.TextXAlignment.Right })
 		self._labelReserve = 96
 		self._afterLayout = function()
-			local metrics = self._window._metrics
-			value.Position = UDim2.new(1, -(metrics.RowX + 80), 0, metrics.RowY)
-			value.Size = UDim2.fromOffset(80, 20 * self._window.TextScale)
+			local width = math.floor(80 * math.max(1, self._window.TextScale))
+			readoutLine(self, value, width)
 		end
 		self._render = function()
 			local fraction = (self._value - minimum) / (maximum - minimum)

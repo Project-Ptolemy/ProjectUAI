@@ -1,9 +1,10 @@
 # Embedding Project UAI
 
-Use the embedding SDK to add UAI to a host script and connect it to UAI's
-conversations and tools. This guide documents **embedding SDK 1.1.0**. SDK
-metadata is exposed through `uai.sdk`. Sections using **UI LIB 1.6.0** document
-existing standalone integrations. See the [UI LIB archive](../archive/ui-library/README.md).
+Build a script interface with Project UAI UI LIB, add UAI to a host script, or
+connect your own library window to UAI's conversations and tools. This guide
+documents **embedding SDK 1.1.0** in **Project UAI 4.3.5**, alongside
+**UI LIB 1.7.0**. SDK metadata is exposed through `uai.sdk`; UI LIB remains a
+separate bundle with its own version and lifetime.
 
 The client initially requires password setup or the explicit **Continue
 without encryption** choice. A vault requires unlock on every execution, including
@@ -111,10 +112,9 @@ without it, setup reports the failure and access stays blocked.
 
 The UI library can render without executor file access. Its JSON import/export
 works through Roblox HttpService; `SaveConfig` and `LoadConfig` need file
-functions. Local profile information comes from Roblox. Navigation and action
-labels are text-only, the library draws its own brand mark and window-control
-glyphs, and the `Project UAI | UI LIB.` attribution stays in every window,
-restore launcher, and dialog.
+functions. Navigation and action labels are
+text-only, the library draws its own window-control glyphs, and windows carry no
+branding.
 
 ## Load and reuse the bundles
 
@@ -1132,16 +1132,15 @@ The expanded UI guide includes
 [configuration](UI_LIBRARY.md#configuration), and
 [runtime integration](UI_LIBRARY.md#runtime-integration) examples.
 
-### Parenting and branding
+### Parenting
 
 `UI:CreateWindow({ Parent = playerGui })` chooses the parent for a
 **library-owned ScreenGui**. It does not dock the window inside an arbitrary
 Frame, replace an existing ScreenGui's contents, or create HTML. Do not pass a
 Frame and expect its rectangle to become the window's layout bounds.
 
-Use the library's title, subtitle, tabs, theme, text scale, motion options, and
-`GameName` option. The sidebar supplies the local player's profile when the
-layout has room. Keep text navigation and the fixed attribution. Exposed
+Use the library's title, subtitle, tabs, theme, text scale, and motion options.
+Keep text navigation. Exposed
 `ScreenGui`, `Frame`, and control frame handles are for inspection/testing;
 reparenting or styling them bypasses the library's ownership and layout rules.
 
@@ -1354,7 +1353,7 @@ For a new reusable control, follow
 [Extending UI LIB](UI_LIBRARY.md#extending). Define validation, methods, keyboard
 and touch behavior, state import/export, reduced motion, and ownership alongside
 the visual implementation. Public APIs belong in the canonical guide and
-examples. The build preserves the offline reference in the UI LIB archive.
+examples, so the generated `ui_library_docs` reference stays usable by agents.
 
 ## Distribution and verification
 
@@ -1367,9 +1366,11 @@ luajit tools/bundle.lua --native
 node tools/build_site.js
 ```
 
-Inspect the generated outputs before verification. The UI build derives
-section keys from H2 headings and writes the reference to
-`archive/ui-library/ui_library_docs.lua`.
+Inspect the generated outputs before verification. UI guide changes generate
+`src/runtime/ui_library_docs.lua`, which is included in the client bundle.
+`src/tools/gui.lua` advertises selectable guide sections; new H2 sections in the
+UI guide must be added to that enum. The guide build derives section keys by
+lowercasing H2 names and replacing nonalphanumeric runs with underscores.
 
 Focused verification for the guide and supplied examples:
 

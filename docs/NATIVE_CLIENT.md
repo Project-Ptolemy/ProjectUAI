@@ -139,14 +139,11 @@ still opens the invitation. UI-free SDK clients never schedule the modal.
 
 ## Script UI library
 
-The independent [UI LIB](UI_LIBRARY.md) is now v1.3.0. Agents declare script
-controls and callbacks through its bundled reference. The library owns layout,
-input, configuration, cleanup, and the fixed `Project UAI | UI LIB.` footer.
-Navigation, action labels, and disclosure/selection states use text; the
-frame-drawn brand mark and minimize/close/resize glyphs remain. The sidebar
-profile supplies a Roblox headshot, display name, username, and game. Transitions
-are owned and reversible, respect reduced motion, and settle during cleanup.
-The agent client remains its own application.
+The independent [UI LIB](UI_LIBRARY.md) is at 1.7.0. Agents declare script controls
+and callbacks and read its bundled reference with `ui_library_docs`. The library
+owns layout, input, configuration and cleanup. Windows have a slim title bar, text
+navigation and no branding, and roll up into the title bar when minimized.
+Transitions respect reduced motion. The agent client remains its own application.
 
 ## Chat viewport
 

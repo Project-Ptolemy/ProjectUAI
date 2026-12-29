@@ -7,8 +7,8 @@ off-white text, a coral accent and the same asterisk mark. A release bumps all
 four together and publishes them on one `v<version>` tag. Older `bridge-v` and
 `relay-v` tags remain readable by the updaters.
 Micro-goals, Master Vault, Tools and the UI Mods workspace and manager have
-updated native layouts. The standalone UI LIB integration is archived for
-new agent work.
+updated native layouts. New script interfaces use the standalone UI LIB, and
+agents read its bundled reference.
 The newest failed or stopped turn offers Continue in the transcript; failures also
 offer Change model and help. Continue sends its own message and never touches the
 composer draft. No failed inference request is repeated automatically.
@@ -29,7 +29,7 @@ Agent settings add selectable speaking personas; shared system instructions incl
 the UAI adaptation of Ponytail's smallest-complete-change workflow.
 Persistent Master Vault knowledge, micro-goals, full-access mods, delegation,
 explicit questions, Obsidian and automatic desktop discovery remain supported.
-The embedding SDK is **1.1.0** and standalone **UI LIB is 1.6.0**.
+The embedding SDK is **1.1.0** and standalone **UI LIB is 1.7.0**.
 The Android companion is **4.3.5 (version code 10)**. It can try another provider
 address after a failed connection without replaying a sent inference request.
 Its existing protocol and Kilo quota recovery remain compatible.
@@ -230,16 +230,20 @@ See [docs/EMBEDDING.md](docs/EMBEDDING.md) for the public contract and examples.
 `ui-lib/src` contains independent factory modules for Project UAI UI LIB, shipped
 as `dist/uai-ui.lua`. It shares the application's visual language without changing
 the existing `src/ui` application. Script authors declare tabs/sections/controls and
-logic; the library owns layout, input, state, lifetime, and the fixed bottom
-`Project UAI | UI LIB.` attribution. Navigation and action labels are text-only;
-legacy script Icon options are ignored. The library draws its own frame-based
-brand mark and window-control glyphs, so no uploaded assets are required. The
-sidebar profile uses Roblox headshots with a readable initial, display name,
-username and game. Motion is owned, reversible,
+logic; the library owns layout, input, state and lifetime. Navigation and action
+labels are text-only; legacy script Icon and GameName options are accepted and
+ignored. Windows contain only declared content: no logo, footer, player profile or
+built-in settings page. Each page ends with one scrolling "Made with Project UAI"
+line unless `Signature = false`. Windows without a declared size fit their fullest
+tab, up to the default height, and one-tab windows show no navigation. Search and the theme button are opt-in. The library draws
+its own window-control glyphs, so no uploaded assets are required. Minimize rolls
+the window into its title bar, and restoring rolls it out where the bar was left.
+`window:Hud` shows at most six status values above the game. Motion is owned, reversible,
 and reduced-motion aware; cleanup settles active transitions exactly.
 See `docs/UI_LIBRARY.md` for the public API.
-The library is archived for new agent work as of 4.2.2. Existing scripts
-continue loading its published bundle at the same URL.
+The v1 API and configuration format are stable: scripts written for 1.6 load the
+same URL without edits. `test/ui_library_compat.lua` holds the frozen 1.6 API
+surface, showcase and profile.
 
 The library's `SeasonalTheme` preference defaults to true. Ordinary saved
 palettes temporarily resolve to Halloween October 30–November 2, Christmas
@@ -260,9 +264,10 @@ same window lifecycle as existing controls. Scripts declare domain values and
 callbacks instead of implementing these components locally.
 
 `node tools/build_ui_lib.js` deterministically generates the library, SHA-256
-manifest, and `archive/ui-library/ui_library_docs.lua` from that guide. The
-dedicated reference tool and the main/subagent authoring instructions are
-archived. The project scaffold offers the basic starter.
+manifest, and `runtime/ui_library_docs` from that guide. The read-only
+`ui_library_docs` tool supplies bounded UTF-8 pages, and main/subagent prompts
+require this library for new script UIs. No UI is mounted by reading the guide.
+The project scaffold offers basic and interface starters.
 Imports validate known fields before applying and are silent by default.
 Cleanup must release global input listeners, gestures, key holds, owned tasks,
 overlays and script resources, including replacement by the same window Id.
@@ -2131,7 +2136,7 @@ The appearance contract also includes Palette (`Neutral`, `Graphite`, `Ocean`,
 `Forest`, `Rose`), Contrast (`Standard`, `High`), Density (`Comfortable`, `Compact`,
 `Spacious`), Shape (`Rounded`/8, `Soft`/14, `Square`/0 or custom `CornerRadius`),
 Typography (`Sans`, `System`, `Mono`) and TabHeader (`Simple`, `Detailed`, `Hidden`).
-Neutral and Simple are defaults. `GetAppearance`/`SetAppearance` update semantic
+Neutral and Hidden are defaults. `GetAppearance`/`SetAppearance` update semantic
 settings; `GetAppearanceOptions` and `GetPalette` return copied values.
 Configuration remains version 1, and omitted new fields retain current choices.
 

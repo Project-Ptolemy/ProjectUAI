@@ -7,14 +7,14 @@ scope: global
 tags: ["ui", "ui-lib", "lifecycle"]
 sources: [{"label":"UI LIB Quickstart and Controls","url":"https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/UI_LIBRARY.md"},{"label":"Owned view work","url":"https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/UI_LIBRARY_LIFECYCLE.md"}]
 status: verified
-verification: "API recipe reviewed against UI LIB 1.6.0 documentation for Project UAI 4.0.0; native rendering and input are unverified."
+verification: "API recipe reviewed against UI LIB 1.7.0 documentation for Project UAI 4.3.5; native rendering and input are unverified."
 ---
 # Build a UI LIB tool with owned cleanup
 
 Read the library's Quickstart, Controls and Lifecycle before writing a new
 script-owned interface. Load the published bundle once at the entry point and
 pass the API into other modules. Scripts declare values and domain callbacks;
-the library owns controls, layout, appearance, drag behavior and attribution.
+the library owns controls, layout, appearance, and drag behavior.
 
 ```lua
 local UI = loadstring(game:HttpGet(
@@ -41,8 +41,8 @@ return window
 
 Give different applications different stable window IDs; keep control IDs unique
 within one window. Recreating the same window ID destroys the earlier view and
-calls its cleanup. Keep navigation and action labels as plain text. Every library
-window retains `Project UAI | UI LIB.` and the library-provided player profile.
+calls its cleanup. Keep navigation and action labels as plain text. For
+status that should stay visible while the window is minimized, use `window:Hud`.
 
 For delayed work use owned `window:Delay`; for a trailing update after a burst,
 use `window:Debounce`. Guard native asynchronous results with a request generation

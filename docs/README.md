@@ -34,8 +34,8 @@ Start with [Getting started](GETTING_STARTED.md). The root
 
 - [Script development](SCRIPT_DEVELOPMENT.md), [script projects](SCRIPT_PROJECTS.md),
   and [tool discovery](TOOL_DISCOVERY.md).
-- [Embedding SDK](EMBEDDING.md) and [embedding examples](../examples/embedding/README.md).
-- [Archived UI library](../archive/ui-library/README.md) for existing integrations.
+- [UI library](UI_LIBRARY.md), [embedding SDK](EMBEDDING.md), and
+  [embedding examples](../examples/embedding/README.md).
 - [Development workflow](DEVELOPMENT.md), [contract](../SPEC.md),
   [native host checks](CODE_WORKSPACE_TESTING.md), and [diagnostics](DIAGNOSTICS.md).
 - [4.3.5 release](RELEASE_4_3_5.md), [4.3.0 release](RELEASE_4_3_0.md), [4.2.5 release](RELEASE_4_2_5.md), [4.2.2 release](RELEASE_4_2_2.md), [4.2.1 release](RELEASE_4_2_1.md), and [Changelog](../CHANGELOG.md).

@@ -20,7 +20,7 @@ return function(env)
 	local ENTRIES = {
 		{
 			version = "4.3.5",
-			revision = "2026-12-28-openai",
+			revision = "2026-12-29-ui-lib",
 			date = "December 27, 2026",
 			title = "One version, one design",
 			highlights = "Gives the Roblox client a new look, fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, lets you edit, retry and branch any message, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
@@ -32,6 +32,12 @@ return function(env)
 					"Each step now repeats the one before it exactly, so providers bill far more of a conversation at their cached rate. Todos, memory and the time used to sit at the start and made DeepSeek and others charge full price again whenever one changed.",
 					"UAI sends the caching option each provider documents, including OpenAI, OpenRouter, xAI, Mistral, Moonshot and Claude on other gateways. With several API keys, a conversation stays on one key, because each account has its own cache.",
 					"The line under the chat title shows how much of the conversation's input came from the cache, such as 87% cached. Context details show the token counts.",
+				} },
+				{ category = "improved", label = "Script windows", items = {
+					"UI LIB 1.7 has a new, simpler design. Windows show only what the script added: the bottom label, logo, player profile and Appearance tab are gone. Minimizing rolls a window up into its title bar and back.",
+					"Windows fit their content, so small scripts open in small windows, and controls line up in one column. A small Made with Project UAI line ends each page.",
+					"It fits phones, tablets and small windows better, and the resize grip no longer covers controls. Scripts can show live status at the top of the screen, which stays while the window is minimized.",
+					"The agent uses UI LIB again for new script interfaces, and Code offers an interface starter. Scripts already using the library switch to the new design by themselves and keep their saved settings.",
 				} },
 				{ category = "added", label = "Providers and models", items = {
 					"29 more providers in the library, including MiniMax, Xiaomi MiMo, Meta, Poe, DigitalOcean, Vultr, Synthetic, Morph, Helicone and mainland hosts for Moonshot, Zhipu and DashScope. Three that closed are no longer offered.",

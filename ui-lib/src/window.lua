@@ -24,12 +24,13 @@ return function(env)
 	function Window:OnDestroy(callback) return self:Give(callback) end
 	function Window:Get(id) return self.Controls[id] end
 	function Window:GetActiveTab() return self._activeTab end
-	function Window:GetSearch() return self._search and self._search.Text or "" end
+	function Window:GetSearch() return self._query end
 	function Window:SetSearch(query)
 		assert(self.Alive, "Window is destroyed")
 		assert(type(query) == "string", "Search must be a string")
-		assert(self._search or query == "", "Window search is disabled")
-		if self._search then self._search.Text = C.truncate(query, 256) end
+		-- Filtering works with or without the optional search field.
+		self._query = C.truncate(query, 256)
+		if self._search then self._search.Text = self._query end
 		self:_Filter()
 		return self
 	end
@@ -58,6 +59,7 @@ return function(env)
 	function Window:Tab(options) return env.require("containers").tab(self, options) end
 	function Window:Notify(options) return env.require("overlays").notify(self, options) end
 	function Window:Dialog(options) return env.require("overlays").dialog(self, options) end
+	function Window:Hud(options) return env.require("hud").new(self, options) end
 	function Window:Confirm(options)
 		options = options or {}
 		return self:Dialog({
@@ -123,13 +125,13 @@ return function(env)
 		return self
 	end
 	function Window:GetSize()
-		return self.Frame.Size.X.Offset, self.Frame.Size.Y.Offset
+		return math.floor(self._width), math.floor(self._height)
 	end
 	function Window:ResetSize()
 		assert(self.Alive, "Window is destroyed")
 		self._requestedWidth, self._requestedHeight = self._initialWidth, self._initialHeight
 		self._autoWidth, self._autoHeight = self._initialAutoWidth, self._initialAutoHeight
-		self._position = nil
+		self._position, self._launcherPosition = nil, nil
 		self:_Layout()
 		return self
 	end
@@ -137,10 +139,7 @@ return function(env)
 		assert(self.Alive, "Window is destroyed")
 		self.Title = tostring(title)
 		self._title.Text, self._launcherTitle.Text = self.Title, self.Title
-		if subtitle ~= nil then
-			self._subtitle.Text = tostring(subtitle)
-			self._launcherDetail.Text = self._subtitle.Text ~= "" and self._subtitle.Text or "Minimized"
-		end
+		if subtitle ~= nil then self._subtitle.Text = tostring(subtitle) end
 		self:_Layout()
 		return self
 	end
@@ -153,12 +152,18 @@ return function(env)
 	end
 	function Window:Show()
 		if not self.Alive or self.Visible then return self end
+		local from = self._launcher.Visible and { Position = self._launcher.Position, Size = self._launcher.Size }
 		motion.stopAll(self, true)
 		self.Visible = true
 		self.Frame.Visible, self._launcher.Visible = true, false
-		self._launcherDetail.Text = self._subtitle.Text ~= "" and self._subtitle.Text or "Minimized"
+		-- A title bar dragged while minimized is the window, so it opens there.
+		if self._launcherPosition then
+			self._position = Vector2.new(self._launcherPosition.X + self._launcher.Size.X.Offset - self._width, self._launcherPosition.Y)
+			self._launcherPosition = nil
+		end
+		self._launcherDot.Visible = false
 		self:_Layout()
-		motion.reveal(self, self.Frame)
+		if from then motion.roll(self, self.Frame, from) else motion.reveal(self, self.Frame) end
 		return self
 	end
 	function Window:Hide()
@@ -178,24 +183,22 @@ return function(env)
 		end)
 		return self
 	end
-	function Window:_PopLauncher()
-		motion.reveal(self, self._launcher)
-	end
-	-- A notification that arrives while the window is minimized nudges the
-	-- launcher instead of being silent: the pill is visible, but nothing else
-	-- says new content is waiting there.
+	-- A notification that arrives while the window is minimized leaves a dot on
+	-- its title bar, the only part of it still on screen.
 	function Window:_PulseLauncher()
 		if not self._launcher.Visible then return end
-		self._launcherDetail.Text = "New notification"
-		self._launcherStroke.Color = self.Theme.Accent
-		motion.to(self, self._launcherStroke, { Color = self._launcherHovered and self.Theme.Accent or self.Theme.Border }, T.Motion.Enter)
+		self._launcherDot.Visible = true
 	end
 	function Window:Minimize()
 		if not self.Alive or not self.Visible then return self end
+		-- The window rolls up into its own title bar. Its right edge stays put,
+		-- so the button that opens it again is where the last one was pressed.
+		local from = { Position = self.Frame.Position, Size = self.Frame.Size }
 		self:Hide()
 		if self.Alive then
 			self._launcher.Visible = true
-			self:_PopLauncher()
+			self:_Layout()
+			motion.roll(self, self._launcher, from)
 		end
 		return self
 	end
@@ -247,7 +250,7 @@ return function(env)
 	function Window:_RevealTab()
 		local tab, nav = self._activeTab, self._nav
 		if not self.Alive or not self._compact or not nav or not nav.Visible or not self._navPad or not tab or not tab.Alive or not tab.Visible then return end
-		local width = nav.Size.X.Scale * self.Frame.Size.X.Offset + nav.Size.X.Offset
+		local width = nav.Size.X.Scale * self._width + nav.Size.X.Offset
 		if width < 1 then return end
 		-- All tab widths and their order belong to the library. Resolve their
 		-- canvas extents without depending on a later native list-layout pass.
@@ -270,7 +273,7 @@ return function(env)
 		if x ~= nav.CanvasPosition.X then nav.CanvasPosition = Vector2.new(x, nav.CanvasPosition.Y) end
 	end
 	function Window:_Filter()
-		local query = string.lower(self._search and self._search.Text or "")
+		local query = string.lower(self._query)
 		local count = 0
 		for _, tab in ipairs(self.Tabs) do
 			local tabCount, sectionCount = 0, 0
@@ -290,6 +293,7 @@ return function(env)
 				end
 			end
 			if tab == self._activeTab then count = tabCount end
+			if tab._signature then tab._signature.Visible = query == "" and sectionCount > 0 end
 			if tab._summary then
 				tab._introMatches = query == "" or tabCount > 0
 				tab._intro.Visible = self.TabHeader ~= "Hidden" and tab._introMatches
@@ -298,6 +302,51 @@ return function(env)
 			end
 		end
 		self._empty.Visible = query ~= "" and count == 0
+		self:_QueueFit()
+	end
+	-- Without a chosen Height a window is as tall as its fullest tab, up to the
+	-- default. Folding, searching and switching tabs never move its edges.
+	function Window:_NaturalHeight()
+		local metrics, tallest = self._metrics, 0
+		for _, tab in ipairs(self.Tabs) do
+			if tab.Alive and tab.Visible then
+				local height, blocks = 0, 0
+				if self.TabHeader ~= "Hidden" then height, blocks = tab._intro.Size.Y.Offset, 1 end
+				for _, section in ipairs(tab.Sections) do
+					if section.Visible then
+						local titled = section.Title ~= "" or section.Description ~= ""
+						height, blocks = height + (titled and section._header.Size.Y.Offset + 6 or 0), blocks + 1
+						for _, control in ipairs(section.Controls) do
+							if control.Visible then height = height + control.Frame.Size.Y.Offset end
+						end
+					end
+				end
+				if tab._signature and blocks > 0 then height, blocks = height + tab._signature.Size.Y.Offset, blocks + 1 end
+				tallest = math.max(tallest, height + math.max(0, blocks - 1) * metrics.SectionGap)
+			end
+		end
+		return tallest + math.max(8, self._contentPad - 4) + self._bottomPad + self._chromeHeight
+	end
+	function Window:_Fit()
+		self._fitQueued = false
+		if not self.Alive or not self._autoHeight or #self.Tabs == 0 then return end
+		local key = table.concat({ self._contentWidth, self.TextScale, self.Density, self.TabHeader, tostring(self.Touch), tostring(self._solo) }, "|")
+		local low = self._solo and 160 or self.Touch and 280 or 260
+		local natural = math.max(low, math.ceil(self:_NaturalHeight()))
+		-- Content that comes and goes may grow the window but never shrinks it.
+		if key == self._fitKey then natural = math.max(natural, self._fitHeight) end
+		local previous = self._fitHeight
+		self._fitKey, self._fitHeight = key, natural
+		if previous ~= natural then self:_Layout() end
+	end
+	function Window:_QueueFit()
+		if self._fitQueued or not self.Alive or not self._autoHeight then return end
+		self._fitQueued = true
+		task.defer(function()
+			if not self.Alive then return end
+			C.reclaim()
+			self:_Fit()
+		end)
 	end
 	function Window:_RevealFocused()
 		local focused = env.services.UserInputService:GetFocusedTextBox()
@@ -330,6 +379,8 @@ return function(env)
 	end
 	function Window:_Layout(resizing)
 		if not self.Alive then return end
+		-- Layout always states the settled geometry, so an unfinished roll ends here.
+		motion.stop(self, self.Frame); motion.stop(self, self._launcher)
 		local uis = env.services.UserInputService
 		self.Touch = uis.TouchEnabled == true
 		self._metrics = env.require("density").resolve(self.Density, self.Touch, self.TextScale)
@@ -356,6 +407,12 @@ return function(env)
 		-- space never replaces a chosen size or the automatic sizing preference.
 		if self.Touch and self._autoWidth then preferredWidth = math.min(preferredWidth, math.max(280, math.floor(size.X * 0.9))) end
 		if self.Touch and self._autoHeight then preferredHeight = math.min(preferredHeight, math.max(240, math.floor(size.Y * 0.76))) end
+		-- One tab needs no navigation, so a small tool is a small window.
+		local shown = 0
+		for _, tab in ipairs(self.Tabs) do if tab.Alive and tab.Visible then shown = shown + 1 end end
+		self._solo = shown <= 1
+		if self._solo and self._autoWidth and #self.Tabs > 0 then preferredWidth = math.min(preferredWidth, T.Size.SoloWidth * math.max(1, self.TextScale)) end
+		if self._autoHeight and self._fitHeight then preferredHeight = math.min(preferredHeight, self._fitHeight) end
 		local width = math.max(1, math.min(preferredWidth, size.X - margin * 2))
 		local height = math.max(1, math.min(preferredHeight, availableHeight - margin * 2))
 		local x = self._position and self._position.X or (size.X - width) / 2
@@ -369,120 +426,124 @@ return function(env)
 		if changedSpace or (self.Touch and not resizing and (self._width ~= width or self._height ~= height)) then C.cancelGesture(self) end
 		self._layoutSpace = { width = size.X, height = size.Y, x = origin.X, y = origin.Y, availableHeight = availableHeight, touch = self.Touch }
 		self._width, self._height = width, height
-		local short = height < (self.Touch and 440 or 380)
-		self._compact = width < T.Size.Compact or short
+		local short = not self._solo and height < (self.Touch and 280 or 260)
+		self._compact = width < (self._solo and 400 or T.Size.Compact) or short
 		self._contentPad = self.Touch and self._compact and self._metrics.MobilePad or self._metrics.Pad
-		local titleHeight = math.ceil(26 * self.TextScale)
-		local subtitleHeight = math.ceil(18 * self.TextScale)
-		local header = short and math.max(52, self.Target + 8) or math.max(T.Size.Header, 14 + titleHeight + 3 + subtitleHeight + 12)
-		local nav = self._compact and math.max(T.Size.Tabs, self.Target + 8) or 0
-		local sidebar = self._compact and 0 or math.floor(T.Size.Sidebar * math.min(1.28, self.TextScale))
-		local railHeading = self._compact and 0 or 32
+		-- The touch grip's strip already gives a page room to end.
+		self._bottomPad = self.Touch and 4 or self._contentPad
+		local header = math.max(math.ceil(T.Size.Header * math.min(1.2, self.TextScale)), self.Target + (self.Touch and 4 or 8))
+		local nav = self._compact and not self._solo and math.max(T.Size.Tabs, self.Target + (self.Touch and 4 or 8)) or 0
+		local sidebar = (self._compact or self._solo) and 0 or math.floor(T.Size.Sidebar * math.min(1.28, math.max(1, self.TextScale)))
 		local searchFocused = self._search and uis:GetFocusedTextBox() == self._search
-		local searchVisible = self._search and (searchFocused or (height >= 300 and not (self.Touch and keyboardVisible)))
-		local search = searchVisible and self.Target + 12 or 0
-		local footer = T.Size.Footer
+		local searchVisible = self._search and (searchFocused or ((height >= 300 or self._autoHeight) and not (self.Touch and keyboardVisible)))
 		if self._compact and height < 240 then nav = 0 end
-		if height < header + footer + self.Target then header = 0 end
+		if height < header + self.Target then header = 0 end
 		self.Frame.Size = UDim2.fromOffset(math.floor(width), math.floor(height))
 		self.Frame.Position = UDim2.fromOffset(math.floor(x), math.floor(y))
 		self._header.Size = UDim2.new(1, 0, 0, header)
 		self._header.Visible = header > 0
-		-- The mark sits beside the title when there is room for both to read;
-		-- the title keeps its old inset when it is hidden, so only extremely
-		-- narrow layouts lose the logo before they lose their name.
-		local brand = math.min(22, math.max(14, math.floor(18 * self.TextScale)))
-		self._brand.Size = UDim2.fromOffset(brand, brand)
-		self._brand.Position = UDim2.fromOffset(26, math.floor((header - brand) / 2))
-		local actionSpan = (self.Target + 4) * (self._themeButton and 3 or 2) - 4
-		self._brand.Visible = header > 0 and width - (26 + brand + 20) - actionSpan - 32 >= 80 * self.TextScale
-		self._brandTile.Visible = self._brand.Visible
-		self._brandTile.Position = UDim2.fromOffset(18, math.floor((header - brand) / 2) - 8)
-		self._brandTile.Size = UDim2.fromOffset(brand + 16, brand + 16)
-		local titleInset = self._brand.Visible and (26 + brand + 20) or 20
-		-- Theme, Minimize and Close share one header row; the mode action sits
-		-- to the left of Minimize, and the row keeps full-size targets.
-		self._title.Position = UDim2.fromOffset(titleInset, short and 12 or 14)
-		self._title.Size = UDim2.new(1, -(titleInset + actionSpan + 32), 0, titleHeight)
-		self._subtitle.Visible = not short and self._subtitle.Text ~= ""
-		self._subtitle.Position = UDim2.fromOffset(titleInset, 17 + titleHeight)
-		self._subtitle.Size = UDim2.new(1, -(titleInset + actionSpan + 32), 0, subtitleHeight)
-		self._headerActions.Position = UDim2.new(1, -actionSpan - 16, 0, (header - self.Target) / 2)
+		-- One quiet bar: title, then the subtitle in whatever room is left.
+		local actionSpan = (self.Target + 2) * (self._themeButton and 3 or 2) - 2
+		local actionInset = math.floor((header - self.Target) / 2)
+		-- Title, tab labels and page content share one left edge.
+		local titleInset = self._contentPad
+		local navInset = math.max(4, self._contentPad - 8)
+		local titleRoom = math.max(1, math.floor(width - titleInset - actionSpan - actionInset - 8))
+		local titleWidth = math.min(titleRoom, C.width(self.Title, 14 * self.TextScale, self._title.Font) + 2)
+		-- Desktop search lives in the title bar, so pages start with content.
+		local searchWidth = math.floor(T.Size.HeaderSearch * math.max(1, self.TextScale))
+		local searchInBar = self._search and not self.Touch and header > 0 and titleRoom - titleWidth - 10 >= searchWidth
+		local search = searchVisible and not searchInBar and self.Target + 10 or 0
+		self._title.Position, self._title.Size = UDim2.fromOffset(titleInset, 0), UDim2.fromOffset(titleWidth, header)
+		-- The separator continues the sidebar's edge, so the description starts on
+		-- the page's own column. A longer title, or no sidebar, moves it along.
+		local divide = titleInset + titleWidth + 10
+		local aligned = sidebar > 0 and divide <= sidebar
+		if aligned then divide = sidebar end
+		local subtitleStart = divide + (aligned and self._contentPad or 11)
+		local subtitleRoom = titleInset + titleRoom - subtitleStart - (searchInBar and searchWidth + 10 or 0)
+		self._subtitle.Visible = self._subtitle.Text ~= "" and subtitleRoom >= 80 * self.TextScale
+		self._subtitle.Position = UDim2.fromOffset(subtitleStart, 0)
+		local dividerHeight = math.min(header, 2 * math.floor(7 * self.TextScale + 0.5))
+		self._divider.Visible = self._subtitle.Visible
+		self._divider.Position = UDim2.fromOffset(divide, math.floor((header - dividerHeight) / 2))
+		self._divider.Size = UDim2.fromOffset(1, dividerHeight)
+		self._subtitle.Size = UDim2.fromOffset(math.max(1, subtitleRoom), header)
+		self._headerActions.Position = UDim2.new(1, -actionSpan - actionInset, 0, actionInset)
 		self._headerActions.Size = UDim2.fromOffset(actionSpan, self.Target)
 		self._minimize.Size, self._close.Size = UDim2.fromOffset(self.Target, self.Target), UDim2.fromOffset(self.Target, self.Target)
 		if self._themeButton then self._themeButton.Size = UDim2.fromOffset(self.Target, self.Target) end
-		local profileHeight = 0
-		if self._profile then
-			profileHeight = self._profile.Layout(sidebar)
-			self._profile.Frame.Visible = not self._compact
-			self._profile.Frame.Position = UDim2.new(0, 0, 1, -footer - profileHeight)
-			if self._compact then profileHeight = 0 end
-		end
-		self._rail.Position = UDim2.fromOffset(0, header)
-		self._rail.Size = UDim2.fromOffset(sidebar, math.max(0, height - header - footer))
-		self._rail.Visible = not self._compact
-		self._navCaption.Position = UDim2.fromOffset(20, header + 12)
-		self._navCaption.Size = UDim2.fromOffset(math.max(0, sidebar - 40), 14 * self.TextScale)
-		self._navCaption.Visible = not self._compact
-		self._nav.Position = UDim2.fromOffset(0, header + railHeading)
-		self._nav.Visible = not self._compact or nav > 0
+		local bodyHeight = math.max(0, math.floor(height) - header - nav)
+		local radius = self.CornerRadius or T.Size.Radius
+		self._rail.Position, self._rail.Size = UDim2.fromOffset(0, header), UDim2.fromOffset(sidebar, bodyHeight)
+		self._rail.Visible = sidebar > 0
+		self._railSurface.Position, self._railSurface.Size = UDim2.fromOffset(0, -radius), UDim2.new(1, radius, 1, radius)
+		self._nav.BackgroundTransparency = self._compact and 0 or 1
+		self._nav.Position = UDim2.fromOffset(0, header)
+		self._nav.Visible = sidebar > 0 or nav > 0
 		self._nav.Size = self._compact and UDim2.new(1, 0, 0, nav)
-			or UDim2.new(0, sidebar, 1, -header - railHeading - footer - profileHeight)
+			or UDim2.fromOffset(sidebar, bodyHeight)
 		self._navLayout.FillDirection = self._compact and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
 		self._nav.ScrollingDirection = self._compact and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y
 		self._nav.AutomaticCanvasSize = self._compact and Enum.AutomaticSize.X or Enum.AutomaticSize.Y
 		self._nav.ScrollBarThickness = self._compact and 0 or T.Size.Scrollbar
 		self._nav.CanvasPosition = self._compact and Vector2.new(self._nav.CanvasPosition.X, 0) or Vector2.new(0, self._nav.CanvasPosition.Y)
-		self._navPad.PaddingTop = UDim.new(0, self._compact and 4 or 10)
+		self._navPad.PaddingLeft, self._navPad.PaddingRight = UDim.new(0, navInset), UDim.new(0, navInset)
+		self._navPad.PaddingTop = UDim.new(0, self._compact and math.floor((nav - self.Target) / 2) or 8)
 		for _, tab in ipairs(self.Tabs) do
-			local tabWidth = self._compact and math.max(80, math.min(220, #tab.Title * 8 * self.TextScale + 28)) or sidebar - 24
+			local tabWidth = self._compact and C.clamp(C.width(tab.Title, 14 * self.TextScale, tab._label.Font) + 18, 60, 220) or sidebar - navInset * 2
 			tab._button.Size = UDim2.fromOffset(tabWidth, self.Target)
 		end
 		self:_RevealTab()
 		local top = header + nav
-		local inset = self._compact and 6 or 10
-		self._contentWidth = math.max(1, width - sidebar - inset * 2)
-		self._workspace.Position = UDim2.fromOffset(sidebar + inset, top + 6)
-		self._workspace.Size = UDim2.fromOffset(self._contentWidth, math.max(0, height - top - footer - 12))
-		self._content.Position = UDim2.fromOffset(sidebar + inset, top + 6 + search)
-		self._content.Size = UDim2.fromOffset(self._contentWidth, math.max(0, height - top - search - footer - 12))
+		self._contentWidth = math.max(1, math.floor(width) - sidebar)
+		local shared = sidebar > 0 and radius or 0
+		-- A touch grip gets its own strip, so it never covers a page's controls.
+		local grip = self.Touch and 22 or 2
+		self._chromeHeight = top + search + grip
+		self._workspace.Position, self._workspace.Size = UDim2.fromOffset(sidebar, top), UDim2.fromOffset(self._contentWidth, bodyHeight)
+		self._workspaceSurface.Position, self._workspaceSurface.Size = UDim2.fromOffset(-shared, -radius), UDim2.new(1, shared, 1, radius)
+		self._content.Position = UDim2.fromOffset(sidebar, top + search)
+		self._content.Size = UDim2.fromOffset(self._contentWidth, math.max(0, bodyHeight - search - grip))
 		if self._search then
-			self._search.Visible = searchVisible == true
-			self._search.Position = UDim2.fromOffset(sidebar + inset + self._contentPad, top + 14)
-			self._search.Size = UDim2.fromOffset(math.max(1, self._contentWidth - self._contentPad * 2), self.Target)
+			self._search.Visible = (searchInBar or searchVisible) == true
+			if searchInBar then
+				local fieldHeight = self.Target - 4
+				self._search.Position = UDim2.fromOffset(math.floor(width) - actionSpan - actionInset - 8 - searchWidth, math.floor((header - fieldHeight) / 2))
+				self._search.Size = UDim2.fromOffset(searchWidth, fieldHeight)
+			else
+				self._search.Position = UDim2.fromOffset(sidebar + self._contentPad, top + 10)
+				self._search.Size = UDim2.fromOffset(math.max(1, self._contentWidth - self._contentPad * 2), self.Target)
+			end
 		end
-		self._resize.Visible = height >= 240
+		self._resize.Visible = height >= 160
 		self._resize.Size = UDim2.fromOffset(self.Touch and self.Target or 24, self.Touch and self.Target or 24)
 		self._resizeTile.Visible = self.Touch
-		self._resizeGlyph.Size = UDim2.fromOffset(self.Touch and 16 or 12, self.Touch and 16 or 12)
-		self._resizeGlyph.Position = UDim2.new(1, self.Touch and -9 or -4, 1, self.Touch and -7 or -4)
-		-- The restore pill: title and a status line over the permanent
-		-- attribution. Its height follows the text scale, it remembers where it
-		-- was dragged, and it is clamped back into view on every reflow.
-		local launcherTitle = math.ceil(15 * self.TextScale)
-		local launcherDetail = math.ceil(12 * self.TextScale)
-		local launcherBody = launcherTitle + launcherDetail + 16
-		local launcherHeight = launcherBody + T.Size.Footer
-		local launcherWidth = math.min(264, size.X - margin * 2)
-		local placeX = self._launcherPosition and self._launcherPosition.X or margin
-		local placeY = self._launcherPosition and self._launcherPosition.Y or (availableHeight - launcherHeight - margin)
+		self._resizeGlyph.Size = UDim2.fromOffset(self.Touch and 16 or 11, self.Touch and 16 or 11)
+		if self._resizeLines then self._resizeLines[1].Visible = self.Touch end
+		self._resizeGlyph.Position = UDim2.new(1, self.Touch and -9 or -4, 1, self.Touch and -5 or -4)
+		-- Minimized, the window is only its title bar: name and restore. It
+		-- hangs from the window's top right corner until it is dragged.
+		local bar = header > 0 and header or self.Target + 4
+		local barInset = math.floor((bar - self.Target) / 2)
+		local barTitle = C.width(self.Title, 14 * self.TextScale, self._launcherTitle.Font) + 2
+		local launcherWidth = C.clamp(titleInset + barTitle + 24 + self.Target + barInset, 160 * math.max(1, self.TextScale), 320)
+		launcherWidth = math.min(math.floor(launcherWidth), size.X - margin * 2)
+		local launcherHeight = bar
+		local placeX = self._launcherPosition and self._launcherPosition.X or x + width - launcherWidth
+		local placeY = self._launcherPosition and self._launcherPosition.Y or y
 		placeX = C.clamp(placeX, margin, math.max(margin, size.X - launcherWidth - margin))
 		placeY = C.clamp(placeY, margin, math.max(margin, availableHeight - launcherHeight - margin))
 		self._launcher.Position = UDim2.fromOffset(math.floor(placeX), math.floor(placeY))
 		self._launcher.Size = UDim2.fromOffset(math.floor(launcherWidth), math.floor(launcherHeight))
-		local launcherMark = math.min(24, launcherBody - 8)
-		self._launcherBrand.Size = UDim2.fromOffset(launcherMark, launcherMark)
-		self._launcherBrand.Position = UDim2.fromOffset(14, math.floor((launcherBody - launcherMark) / 2))
-		local launcherText = 14 + launcherMark + 10
-		local launcherTop = math.max(4, math.floor((launcherBody - launcherTitle - launcherDetail) / 2))
-		self._launcherTitle.Position = UDim2.fromOffset(launcherText, launcherTop)
-		self._launcherTitle.Size = UDim2.new(1, -(launcherText + 64), 0, launcherTitle)
-		self._launcherDetail.Position = UDim2.fromOffset(launcherText, launcherTop + launcherTitle + 2)
-		self._launcherDetail.Size = UDim2.new(1, -(launcherText + 64), 0, launcherDetail)
-		self._launcherHint.Position = UDim2.new(1, -12, 0, math.floor(launcherBody / 2))
+		barTitle = math.max(1, math.min(barTitle, launcherWidth - titleInset - 24 - self.Target - barInset))
+		self._launcherTitle.Position, self._launcherTitle.Size = UDim2.fromOffset(titleInset, 0), UDim2.fromOffset(barTitle, bar)
+		self._launcherDot.Position = UDim2.fromOffset(titleInset + barTitle + 8, math.floor((bar - 6) / 2))
+		self._launcherHint.Position = UDim2.new(1, -barInset - math.floor(self.Target / 2), 0, math.floor(bar / 2))
 		self._toastHost.Position = UDim2.new(1, -margin, 1, -margin - (size.Y - availableHeight))
 		self._toastHost.Size = UDim2.fromOffset(math.min(360, size.X - margin * 2), math.max(1, availableHeight - margin * 2))
 		for callback in pairs(self._reflow) do callback() end
+		self:_QueueFit()
 	end
 	function Window:_Move(frame, position)
 		local rect = self._rect
@@ -506,18 +567,19 @@ return function(env)
 		end
 		assert(options.ReducedMotion == nil or type(options.ReducedMotion) == "boolean", "ReducedMotion must be a boolean")
 		assert(options.ThemeToggle == nil or type(options.ThemeToggle) == "boolean", "ThemeToggle must be a boolean")
+		assert(options.Signature == nil or type(options.Signature) == "boolean", "Signature must be a boolean")
 		assert(options.GameName == nil or type(options.GameName) == "string", "GameName must be a string")
 		local toggleKey = options.ToggleKey
 		if toggleKey == nil then toggleKey = Enum.KeyCode.RightShift end
 		if env.windows[id] then env.windows[id]:Destroy() end
 		local self = setmetatable({
-			Id = id, Title = tostring(options.Title or "Project UAI"), Alive = true, Visible = true,
+			Id = id, Title = tostring(options.Title or "Project UAI"), Alive = true, Visible = true, Signature = options.Signature ~= false,
 			Theme = theme, TextScale = appearance.TextScale, CornerRadius = appearance.CornerRadius,
 			Palette = appearance.Palette, Contrast = appearance.Contrast, Density = appearance.Density, Shape = appearance.Shape,
 			Typography = appearance.Typography, TabHeader = appearance.TabHeader,
 			SeasonalTheme = appearance.SeasonalTheme, _activePalette = activePalette,
 			_themeName = appearance.Theme, _accent = appearance.Accent, _colors = appearance.Colors,
-			_scope = C.scope(), _paint = {}, _paintNodes = {}, _reflow = {}, _keys = {}, _motions = {}, _presses = {}, Controls = {}, Tabs = {}, _toasts = {},
+			_scope = C.scope(), _paint = {}, _paintNodes = {}, _reflow = {}, _keys = {}, _motions = {}, _presses = {}, _query = "", Controls = {}, Tabs = {}, _toasts = {},
 			ReducedMotion = options.ReducedMotion == true, _motionOverride = options.ReducedMotion,
 			_requestedWidth = C.number(options.Width, T.Size.Width, 280, 1600),
 			_requestedHeight = C.number(options.Height, T.Size.Height, 240, 1200),
@@ -541,14 +603,11 @@ return function(env)
 		C.corner(self.Frame, T.Size.Radius, self)
 		C.stroke(self, self.Frame, "Edge")
 		self._header = C.node(self, "Frame", self.Frame, { Name = "Header", BackgroundTransparency = 1, Active = true })
-		self._brandTile = C.node(self, "Frame", self._header, { Name = "BrandTile" }, { BackgroundColor3 = "AccentSoft" })
-		C.corner(self._brandTile, 8, self)
-		C.stroke(self, self._brandTile, "Subtle")
-		self._brand = C.mark(self, self._header, 18)
-		self._title = C.text(self, self._header, self.Title, "Title", "Text", { TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
+		self._title = C.text(self, self._header, self.Title, "Bar", "Text", { TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
+		self._divider = C.node(self, "Frame", self._header, { Name = "TitleDivider", Visible = false }, { BackgroundColor3 = "Border" })
 		self._subtitle = C.text(self, self._header, options.Subtitle or "", "Caption", "Muted", { TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
 		self._headerActions = C.node(self, "Frame", self._header, { BackgroundTransparency = 1 })
-		C.list(self._headerActions, true, 4)
+		C.list(self._headerActions, true, 2)
 		-- Window controls sit directly on the header with no resting fill: the
 		-- glyph is the control. Hover and gamepad selection brighten that glyph
 		-- instead of painting a tile behind it, and Close warms to the danger
@@ -565,12 +624,12 @@ return function(env)
 				return theme.Muted
 			end
 			local glyph = C.node(self, "Frame", button, {
-				Name = "Glyph", BackgroundTransparency = 1, Size = UDim2.fromOffset(18, 18),
+				Name = "Glyph", BackgroundTransparency = 1, Size = UDim2.fromOffset(14, 14),
 				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 			})
 			local faces = {}
 			local function face(iconName)
-				local frame = C.icon(self, glyph, iconName, glyphColor)
+				local frame = C.icon(self, glyph, iconName, glyphColor, 14)
 				frame.AnchorPoint, frame.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 				faces[#faces + 1] = frame
 				return frame
@@ -598,53 +657,49 @@ return function(env)
 			self._scope:Connect(button.Activated, callback)
 			return button, showAlternate
 		end
-		if options.ThemeToggle ~= false then
+		if options.ThemeToggle == true then
 			self._themeButton, self._themeIcon = headerButton("Theme", "sun", function() self:ToggleTheme() end, nil, "moon")
 			self._themeIcon(self._themeName == "Light")
 		end
 		self._minimize = headerButton("Minimize", "minus", function() self:Minimize() end)
 		self._close = headerButton("Close", "close", function() self:Destroy() end, "Danger")
 		self._minimize.LayoutOrder, self._close.LayoutOrder = 1, 2
-		self._rail = C.node(self, "Frame", self.Frame, { Name = "NavigationRail" }, { BackgroundColor3 = "Sidebar" })
-		self._navCaption = C.text(self, self.Frame, "NAVIGATION", "Eyebrow", "Muted", { TextWrapped = false })
+		self._rail, self._railSurface = C.pane(self, self.Frame, "NavigationRail", "Sidebar")
 		self._nav = C.scroll(self, self.Frame, "Tabs")
 		C.bind(self, self._nav, { BackgroundColor3 = "Sidebar" })
-		self._nav.BackgroundTransparency = 0
-		self._navLayout = C.list(self._nav, false, 6)
-		self._navPad = C.pad(self._nav, 12, 14)
+		self._navLayout = C.list(self._nav, false, 2)
+		self._navPad = C.pad(self._nav, 8, 8)
 		self._scope:Connect(self._navLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function() self:_RevealTab() end)
 		self._scope:Connect(self._nav:GetPropertyChangedSignal("AbsoluteWindowSize"), function() self:_RevealTab() end)
-		self._profile = env.require("profile").new(self, self.Frame, options.GameName)
-		self._workspace = C.node(self, "Frame", self.Frame, { Name = "Workspace", Active = false }, { BackgroundColor3 = "Canvas" })
-		C.corner(self._workspace, 8, self); C.stroke(self, self._workspace, "Subtle")
+		self._workspace, self._workspaceSurface = C.pane(self, self.Frame, "Workspace", "Canvas")
 		self._content = C.node(self, "Frame", self.Frame, { Name = "Content", BackgroundTransparency = 1, ClipsDescendants = true })
-		self._empty = C.text(self, self._content, "No matching controls", "Body", "Muted", { Name = "EmptySearch", Visible = false, Position = UDim2.fromOffset(20, 28), Size = UDim2.new(1, -40, 0, 40) })
-		if options.Search ~= false then
+		self._empty = C.text(self, self._content, "No matching controls", "Body", "Muted", { Name = "EmptySearch", Visible = false, Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 0, 24) })
+		if options.Search == true then
 			self._search = C.node(self, "TextBox", self.Frame, {
-				Name = "Search", Text = "", PlaceholderText = "Search this tab", ClearTextOnFocus = false,
+				Name = "Search", Text = "", PlaceholderText = "Search", ClearTextOnFocus = false,
 				Font = C.Font, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
 			}, { BackgroundColor3 = "Input", TextColor3 = "Text", PlaceholderColor3 = "Muted", TextSize = function() return math.floor(14 * self.TextScale + 0.5) end })
-			C.corner(self._search); C.pad(self._search, 14, 0)
+			C.corner(self._search); C.pad(self._search, 8, 0)
 			C.fieldBorder(self, self._search)
 			self._scope:Connect(self._search:GetPropertyChangedSignal("Text"), function()
+				self._query = self._search.Text
 				self:_Filter()
 				if self._activeTab then self._activeTab.Frame.CanvasPosition = Vector2.new(0, 0) end
 			end)
 		end
-		C.footer(self, self.Frame)
 		self._resize = C.node(self, "TextButton", self.Frame, {
 			Name = "Resize", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1),
 			Size = UDim2.fromOffset(24, 24), Selectable = false, ZIndex = 5,
 		})
 		local resizeHovered, resizeActive = false, false
-		local function resizeColor(theme) return (resizeHovered or resizeActive) and theme.Accent or theme.Secondary end
-		local function resizeFill(theme) return resizeActive and theme.Pressed or resizeHovered and theme.Hover or theme.Raised end
+		local function resizeColor(theme) return (resizeHovered or resizeActive) and theme.Accent or theme.Muted end
+		local function resizeFill(theme) return resizeActive and theme.Pressed or resizeHovered and theme.Hover or theme.Canvas end
 		self._resizeTile = C.node(self, "Frame", self._resize, {
-			Name = "ResizeTile", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -2), Size = UDim2.fromOffset(26, 26), ZIndex = 5,
+			Name = "ResizeTile", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -4), Size = UDim2.fromOffset(26, 26), ZIndex = 5,
 		}, { BackgroundColor3 = resizeFill })
 		C.corner(self._resizeTile, 6, self)
 		local resizeEdge = C.stroke(self, self._resizeTile, "Edge")
-		C.bind(self, resizeEdge, { Color = function(theme) return (resizeHovered or resizeActive) and theme.Accent or theme.Edge end })
+		C.bind(self, resizeEdge, { Color = function(theme) return (resizeHovered or resizeActive) and theme.Accent or theme.Canvas end })
 		self._resizeGlyph = C.node(self, "Frame", self._resize, {
 			Name = "ResizeGlyph", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(16, 16), ZIndex = 6,
 		})
@@ -658,9 +713,14 @@ return function(env)
 			C.corner(line, 1)
 			resizeLines[#resizeLines + 1] = line
 		end
+		self._resizeLines = resizeLines
+		self._resizeTile.BackgroundTransparency, resizeEdge.Transparency = 1, 1
 		local function repaintResize()
+			-- At rest only the glyph shows.
+			local clear = (resizeHovered or resizeActive) and 0 or 1
+			self._resizeTile.BackgroundTransparency, resizeEdge.Transparency = clear, clear
 			motion.to(self, self._resizeTile, { BackgroundColor3 = resizeFill(self.Theme) })
-			motion.to(self, resizeEdge, { Color = (resizeHovered or resizeActive) and self.Theme.Accent or self.Theme.Edge })
+			motion.to(self, resizeEdge, { Color = (resizeHovered or resizeActive) and self.Theme.Accent or self.Theme.Canvas })
 			for _, line in ipairs(resizeLines) do motion.to(self, line, { BackgroundColor3 = resizeColor(self.Theme) }) end
 		end
 		local function releaseResize()
@@ -668,29 +728,27 @@ return function(env)
 		end
 		self._scope:Connect(self._resize.MouseEnter, function() resizeHovered = true; repaintResize() end)
 		self._scope:Connect(self._resize.MouseLeave, function() resizeHovered = false; repaintResize() end)
-		-- The restore pill. It carries the mark, the window title and a status
-		-- line above the permanent attribution, it can be dragged anywhere in
-		-- the safe viewport, and it restores on a click that was not a drag.
-		self._launcher = C.node(self, "TextButton", self._viewport, { Name = "Restore", Visible = false, ClipsDescendants = true }, { BackgroundColor3 = "Canvas" })
+		-- The minimized title bar. Its name sits as it does in the open
+		-- window, so rolling up and down reads as one surface. It can be dragged anywhere in the safe
+		-- viewport, and it restores on a click that was not a drag.
+		self._launcher = C.node(self, "TextButton", self._viewport, { Name = "Restore", Visible = false, ClipsDescendants = true }, { BackgroundColor3 = "Chrome" })
 		C.corner(self._launcher, T.Size.Radius, self)
 		local launcherDragged = false
-		C.bind(self, self._launcher, {
-			BackgroundColor3 = function(theme) return self._launcherHovered and theme.Hover or theme.Canvas end,
-		})
 		self._launcherStroke = C.stroke(self, self._launcher)
 		C.bind(self, self._launcherStroke, {
-			Color = function(theme) return self._launcherHovered and theme.Accent or theme.Border end,
+			Color = function(theme) return self._launcherHovered and theme.Border or theme.Edge end,
 		})
-		self._launcherBrand = C.mark(self, self._launcher, 20)
-		self._launcherTitle = C.text(self, self._launcher, self.Title, "Heading", "Text", { Name = "RestoreTitle", Position = UDim2.fromOffset(44, 6), Size = UDim2.new(1, -84, 0, 20), TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
-		self._launcherDetail = C.text(self, self._launcher, self._subtitle.Text ~= "" and self._subtitle.Text or "Minimized", "Caption", "Muted", { Name = "RestoreDetail", Position = UDim2.fromOffset(44, 26), Size = UDim2.new(1, -84, 0, 16), TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
-		self._launcherHint = C.text(self, self._launcher, "Open", "Caption", "Secondary", { Size = UDim2.fromOffset(44, 24), TextXAlignment = Enum.TextXAlignment.Right })
-		self._launcherHint.AnchorPoint = Vector2.new(1, 0.5)
-		C.footer(self, self._launcher)
+		self._launcherTitle = C.text(self, self._launcher, self.Title, "Bar", "Text", { Name = "RestoreTitle", TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
+		self._launcherDot = C.node(self, "Frame", self._launcher, { Name = "RestoreDot", Visible = false, Size = UDim2.fromOffset(6, 6) }, { BackgroundColor3 = "Accent" })
+		C.corner(self._launcherDot, 3)
+		self._launcherHint = C.icon(self, self._launcher, "plus", function(theme) return self._launcherHovered and theme.Text or theme.Muted end, 14)
+		self._launcherHint.AnchorPoint = Vector2.new(0.5, 0.5)
 		local function hoverLauncher(value)
 			self._launcherHovered = value
-			motion.to(self, self._launcher, { BackgroundColor3 = value and self.Theme.Hover or self.Theme.Canvas })
-			motion.to(self, self._launcherStroke, { Color = value and self.Theme.Accent or self.Theme.Border })
+			for _, line in ipairs(self._launcherHint:GetChildren()) do
+				if line:IsA("Frame") then motion.to(self, line, { BackgroundColor3 = value and self.Theme.Text or self.Theme.Muted }) end
+			end
+			motion.to(self, self._launcherStroke, { Color = value and self.Theme.Border or self.Theme.Edge })
 		end
 		self._scope:Connect(self._launcher.MouseEnter, function() hoverLauncher(true) end)
 		self._scope:Connect(self._launcher.MouseLeave, function() hoverLauncher(false) end)
@@ -709,12 +767,14 @@ return function(env)
 		local dragStart, frameStart, sizeStart
 		C.pointer(self, self._header, function(input)
 			if C.isInside(self._headerActions, input.Position.X, input.Position.Y) then return false end
+			motion.stop(self, self.Frame, true)
 			dragStart, frameStart = input.Position, self.Frame.Position
 		end, function(input)
 			self._position = Vector2.new(frameStart.X.Offset + input.Position.X - dragStart.X, frameStart.Y.Offset + input.Position.Y - dragStart.Y)
 			self:_Move(self.Frame, self._position)
 		end)
 		C.pointer(self, self._resize, function(input)
+			motion.stop(self, self.Frame, true)
 			dragStart, sizeStart = input.Position, self.Frame.AbsoluteSize
 			self._position = Vector2.new(self.Frame.Position.X.Offset, self.Frame.Position.Y.Offset)
 			resizeActive = true
@@ -735,6 +795,7 @@ return function(env)
 		local launcherOrigin, launcherStart
 		C.pointer(self, self._launcher, function(input)
 			launcherDragged = false
+			motion.stop(self, self._launcher, true)
 			launcherOrigin, launcherStart = input.Position, self._launcher.Position
 			return true
 		end, function(input)
@@ -789,7 +850,6 @@ return function(env)
 				if self._motionOverride == nil then
 					self.ReducedMotion = env.services.GuiService.ReducedMotionEnabled == true
 					motion.stopAll(self, true)
-					if self._appearanceSync then self._appearanceSync() end
 				end
 			end
 			preference()

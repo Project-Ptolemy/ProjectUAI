@@ -4,7 +4,7 @@ local field = section:Input({ Id = "draft", Text = "Your label", Default = "save
 local input = h.byName("Input", field.Frame)
 input.Text = "unsaved draft"
 local initial = window:GetAppearance()
-check("neutral defaults use simple headings and a named shape", initial.Palette == "Neutral" and initial.TabHeader == "Simple" and initial.Shape == "Rounded")
+check("neutral defaults leave the page heading to navigation and a named shape", initial.Palette == "Neutral" and initial.TabHeader == "Hidden" and initial.Shape == "Rounded")
 local options = UI:GetAppearanceOptions()
 options.Palette[1] = "changed"
 check("preference options are isolated copies", UI:GetAppearanceOptions().Palette[1] == "Neutral")
@@ -58,5 +58,5 @@ for _, invalid in ipairs({ { Palette = "missing" }, { Density = false }, { Shape
 	local before = window:GetAppearance()
 	check("invalid preference is atomic", not pcall(function() window:SetAppearance(invalid) end) and window:GetAppearance().Palette == before.Palette)
 end
-check("attribution and local profile remain", h.byName("Attribution", window.Frame).Text == "Project UAI | UI LIB." and h.byName("Profile", window.Frame) ~= nil)
+check("windows carry no attribution or player profile", h.byName("Attribution", window.ScreenGui) == nil and h.byName("Profile", window.ScreenGui) == nil)
 done()

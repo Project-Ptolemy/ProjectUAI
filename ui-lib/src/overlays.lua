@@ -18,8 +18,6 @@ return function(env)
 		local scrim = C.node(panel, "TextButton", panel.Root, { Name = "Backdrop", Size = UDim2.fromScale(1, 1), BackgroundTransparency = options.Anchor and 1 or 0.4, Selectable = false, Modal = true }, { BackgroundColor3 = "Scrim" })
 		panel.Frame = C.node(panel, "Frame", panel.Root, { Name = "Panel", Active = true, ClipsDescendants = true, ZIndex = 2 }, { BackgroundColor3 = "Surface" })
 		C.corner(panel.Frame, C.tokens.Size.Radius, panel); C.stroke(panel, panel.Frame, "Edge")
-		local headerSurface = C.chromeBand(panel, panel.Frame, { Name = "PanelHeader", Size = UDim2.new(1, 0, 0, 54) })
-		C.node(panel, "Frame", headerSurface, { Position = UDim2.fromOffset(20, 0), Size = UDim2.fromOffset(40, 2) }, { BackgroundColor3 = "Accent" })
 		pcall(function()
 			panel.Frame.SelectionGroup = true
 			panel.Frame.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
@@ -27,18 +25,15 @@ return function(env)
 			panel.Frame.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
 			panel.Frame.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
 		end)
-		local title = C.text(panel, panel.Frame, options.Title or "", "Title", "Text", {
-			Position = UDim2.fromOffset(20, 12), Size = UDim2.new(1, -40 - math.max(window.Target, 64 * window.TextScale), 0, 32), TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd,
-		})
-		local close = C.node(panel, "TextButton", panel.Frame, { Name = "Dismiss", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), Size = UDim2.fromOffset(window.Target, window.Target), Visible = panel.Dismissible })
-		close.Size = UDim2.fromOffset(math.max(window.Target, 64 * window.TextScale), window.Target)
-		C.corner(close); C.feedback(panel, close)
-		C.text(panel, close, "Close", "Caption", "Secondary", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = false })
+		local title = C.text(panel, panel.Frame, options.Title or "", "Title", "Text", { TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
+		local close = C.node(panel, "TextButton", panel.Frame, { Name = "Dismiss", AnchorPoint = Vector2.new(1, 0) })
+		C.corner(close); C.selection(panel, close, function() return false end, nil, "Surface")
+		local cross = C.icon(panel, close, "close", "Muted", 12)
+		cross.AnchorPoint, cross.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 		panel.Body = C.scroll(panel, panel.Frame, "Body")
-		C.pad(panel.Body, 20, 8); C.list(panel.Body, false, 12)
+		local padding, rows = C.pad(panel.Body, 16, 4), C.list(panel.Body, false, 10)
 		panel.Actions = C.scroll(panel, panel.Frame, "Actions")
 		panel.Actions.ScrollBarThickness = 0
-		C.footer(panel, panel.Frame)
 		function panel:Close()
 			if self.Closed then return end
 			self.Closed = true
@@ -59,46 +54,60 @@ return function(env)
 		panel._scope:Connect(close.Activated, function() panel:Close() end)
 		panel._scope:Add(function() if window._overlay == panel then window._overlay = nil end end)
 		window._overlay = panel
+		-- A short menu opens beside its field on desktop. Everything else, and
+		-- every menu on a phone, is a titled sheet with its own close action.
 		C.reflow(panel, function()
-			local rect = window._rect
-			scrim.BackgroundTransparency = options.Anchor and not window._compact and 1 or 0.4
-			local width = math.min(C.number(options.Width, 440, 160, 1200), rect.width)
-			local height = math.min(C.number(options.Height, 320, 120, 1200), rect.height)
-			local header = math.max(54, window.Target + 12)
-			headerSurface.Size = UDim2.new(1, 0, 0, header)
-			local actionHeight = options.Actions and window.Target or 0
-			if panel.LayoutActions then actionHeight = panel.LayoutActions(width) end
+			local rect, size = window._rect, C.tokens.Size
+			local anchored = options.Anchor and not window._compact
+			local popover = anchored and options.Popover == true and not window.Touch
+			local pad = popover and 4 or size.Pad
+			local hasActions = options.Actions and not popover
+			panel.Pad, panel.Popover = pad, popover == true
+			scrim.BackgroundTransparency = anchored and 1 or 0.4
+			padding.PaddingLeft, padding.PaddingRight = UDim.new(0, pad), UDim.new(0, pad)
+			padding.PaddingTop, padding.PaddingBottom = UDim.new(0, 4), UDim.new(0, (popover or hasActions) and 4 or size.Pad)
+			rows.Padding = UDim.new(0, options.BodyHeight and 2 or 10)
+			local header = popover and 0 or math.max(40, window.Target + 10)
+			local requested = popover and math.max(options.Anchor.AbsoluteSize.X, 180) or options.SheetWidth or options.Width
+			local width = math.min(C.number(requested, 400, 160, 1200), rect.width)
+			local actionHeight = hasActions and window.Target or 0
+			if hasActions and panel.LayoutActions then actionHeight = panel.LayoutActions(width) end
+			local tail = hasActions and actionHeight + size.Pad + 4 or 0
+			-- Sheets hug their content; a caller-supplied Height still wins.
+			local content = options.BodyHeight or not options.Height and options.Measure and options.Measure(width - pad * 2)
+			local natural = content and header + content + (hasActions and 8 or popover and 8 or 4 + size.Pad) + tail or options.Height
+			local height = math.min(C.number(natural, 320, popover and 1 or 120, options.BodyHeight and (popover and 320 or 440) or 1200), rect.height)
 			if window.Touch and actionHeight > window.Target then
-				height = math.min(rect.height, math.max(height, header + 30 + actionHeight + 20 + window.Target + 16))
+				height = math.min(rect.height, math.max(height, header + tail + window.Target + 16))
 			end
-			local inlineActions = window.Touch and options.Actions and height - header - 30 - actionHeight - 20 < window.Target + 16
+			local inlineActions = window.Touch and hasActions and height - header - tail < window.Target + 16
 			local x, y = rect.x + (rect.width - width) / 2, rect.y + (rect.height - height) / 2
-			if options.Anchor and not window._compact then
+			if anchored then
 				local anchor, origin = options.Anchor, window._viewport.AbsolutePosition
-				x = C.clamp(anchor.AbsolutePosition.X - origin.X, rect.x, rect.x + rect.width - width)
-				y = anchor.AbsolutePosition.Y - origin.Y + anchor.AbsoluteSize.Y + 6
-				if y + height > rect.y + rect.height then y = anchor.AbsolutePosition.Y - origin.Y - height - 6 end
+				x = C.clamp(anchor.AbsolutePosition.X - origin.X + anchor.AbsoluteSize.X - width, rect.x, rect.x + rect.width - width)
+				y = anchor.AbsolutePosition.Y - origin.Y + anchor.AbsoluteSize.Y + 4
+				if y + height > rect.y + rect.height then y = anchor.AbsolutePosition.Y - origin.Y - height - 4 end
 				y = C.clamp(y, rect.y, rect.y + rect.height - height)
 			end
-			panel.Width, panel.Height = width, height
+			panel.Width, panel.Height, panel.HeaderHeight = width, height, header
 			panel.Frame.Position, panel.Frame.Size = UDim2.fromOffset(math.floor(x), math.floor(y)), UDim2.fromOffset(width, height)
-			local actions = options.Actions and not inlineActions and actionHeight + 20 or 0
-			local closeWidth = math.max(window.Target, 64 * window.TextScale)
-			close.Size = UDim2.fromOffset(closeWidth, window.Target)
-			title.Size = UDim2.new(1, -(panel.Dismissible and (40 + closeWidth) or 40), 0, math.max(32, 22 * window.TextScale))
-			panel.HeaderHeight = header
+			title.Visible = not popover
+			title.Position = UDim2.fromOffset(pad, 0)
+			title.Size = UDim2.new(1, -(panel.Dismissible and window.Target + pad + 10 or pad * 2), 0, header)
+			close.Visible = panel.Dismissible and not popover
+			close.Position, close.Size = UDim2.new(1, -6, 0, math.floor((header - window.Target) / 2)), UDim2.fromOffset(window.Target, window.Target)
 			panel.Body.Position = UDim2.fromOffset(0, header)
-			panel.Body.Size = UDim2.fromOffset(width, math.max(0, height - header - 30 - actions))
+			panel.Body.Size = UDim2.fromOffset(width, math.max(0, height - header - (inlineActions and 0 or tail)))
 			panel.InlineActions = inlineActions == true
 			panel.Actions.Parent = inlineActions and panel.Body or panel.Frame
 			panel.Actions.LayoutOrder = 10000
-			panel.Actions.Position = inlineActions and UDim2.fromOffset(0, 0) or UDim2.new(0, 20, 1, -30 - actions + 8)
-			panel.Actions.Size = UDim2.new(1, inlineActions and 0 or -40, 0, actionHeight)
+			panel.Actions.Position = inlineActions and UDim2.fromOffset(0, 0) or UDim2.new(0, pad, 1, -tail + 4)
+			panel.Actions.Size = UDim2.new(1, inlineActions and 0 or -pad * 2, 0, actionHeight)
 			panel.Actions.ScrollingEnabled = not inlineActions
-			panel.Actions.Visible = options.Actions == true
+			panel.Actions.Visible = hasActions == true
 			if panel.OnLayout then panel.OnLayout(width, height) end
 		end)
-		panel:Focus(close)
+		if close.Visible then panel:Focus(close) end
 		motion.reveal(panel, panel.Frame)
 		return panel
 	end
@@ -109,7 +118,10 @@ return function(env)
 		for _, spec in ipairs(buttons) do
 			assert(type(spec) == "table" and (spec.Callback == nil or type(spec.Callback) == "function"), "Dialog buttons must be records with optional callbacks")
 		end
-		local panel = M.panel(window, { Title = options.Title or "Project UAI", Height = options.Height or 300, Width = options.Width, Dismissible = options.Dismissible, Actions = true })
+		local bodyFont = env.require("typography")
+		local function measure(width) return C.measure(options.Content or "", 14 * window.TextScale, width, bodyFont.font(window.Typography, "Body")) end
+		local panel = M.panel(window, { Title = options.Title or "Project UAI", Height = options.Height, Width = options.Width, Dismissible = options.Dismissible, Actions = true,
+			Measure = function(width) return math.min(360, measure(width) + 8) end })
 		local content = C.text(panel, panel.Body, options.Content or "", "Body", "Secondary", {
 			Name = "Message", TextYAlignment = Enum.TextYAlignment.Top, Size = UDim2.new(1, 0, 0, 0), LayoutOrder = 0,
 		})
@@ -117,7 +129,7 @@ return function(env)
 		for index, spec in ipairs(buttons) do
 			local button = C.node(panel, "TextButton", panel.Actions, { Name = "DialogAction_" .. index, LayoutOrder = index })
 			C.corner(button); C.feedback(panel, button, spec.Style)
-			C.text(panel, button, spec.Text or "Done", "Body", (spec.Style == "Primary" or spec.Style == "Danger") and "OnPrimary" or "Text", {
+			C.text(panel, button, spec.Text or "Done", spec.Style == "Primary" and "Bar" or "Body", function(theme) return C.actionColor(spec.Style, theme, true) end, {
 				Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), TextXAlignment = Enum.TextXAlignment.Center,
 			})
 			panel._scope:Connect(button.Activated, function()
@@ -129,11 +141,11 @@ return function(env)
 		panel.LayoutActions = function(width)
 			local columns = #actions
 			if window.Touch then columns = math.max(1, math.min(#actions, math.floor((width - 32) / (112 * window.TextScale + 8)))) end
-			local cellWidth = math.max(1, (width - 40 - (columns - 1) * 8) / columns)
+			local cellWidth = math.max(1, (width - panel.Pad * 2 - (columns - 1) * 8) / columns)
 			local rowHeight = window.Target
 			if window.Touch then
 				for _, spec in ipairs(buttons) do
-					rowHeight = math.max(rowHeight, math.min(window.Target * 2, C.measure(spec.Text or "Done", 14 * window.TextScale, cellWidth - 16, env.require("typography").font(window.Typography, "Body")) + 16))
+					rowHeight = math.max(rowHeight, math.min(window.Target * 2, C.measure(spec.Text or "Done", 14 * window.TextScale, cellWidth - 16, bodyFont.font(window.Typography, "Body")) + 16))
 				end
 			end
 			for index, button in ipairs(actions) do
@@ -143,7 +155,7 @@ return function(env)
 			return math.ceil(#actions / columns) * (rowHeight + 8) - 8
 		end
 		panel.OnLayout = function(width)
-			content.Size = UDim2.new(1, 0, 0, C.measure(content.Text, 14 * window.TextScale, width - 40, content.Font))
+			content.Size = UDim2.new(1, 0, 0, measure(width - panel.Pad * 2))
 		end
 		window:_Layout()
 		panel:Focus(actions[#actions])
@@ -169,12 +181,14 @@ return function(env)
 		toast.Frame = C.node(toast, "Frame", window._toastHost, { Name = "Notification", ClipsDescendants = true, Size = UDim2.new(1, 0, 0, 100), LayoutOrder = #window._toasts + 1 }, { BackgroundColor3 = "Surface" })
 		C.corner(toast.Frame, 8, toast); C.stroke(toast, toast.Frame, "Edge")
 		local kind = ({ Success = "Success", Warning = "Warning", Danger = "Danger", Info = "Accent" })[options.Kind] or "Accent"
-		local status = C.node(toast, "Frame", toast.Frame, { Position = UDim2.fromOffset(16, 19), Size = UDim2.fromOffset(6, 6) }, { BackgroundColor3 = kind })
+		local status = C.node(toast, "Frame", toast.Frame, { Size = UDim2.fromOffset(6, 6) }, { BackgroundColor3 = kind })
 		C.corner(status, 3)
-		local title = C.text(toast, toast.Frame, C.truncate(tostring(options.Title or "Project UAI"), 240), "Heading", "Text", { Position = UDim2.fromOffset(32, 12), TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
-		local body = C.text(toast, toast.Frame, C.truncate(tostring(options.Content or ""), 800), "Caption", "Secondary", { Name = "Message", Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -32, 0, 36), TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd })
-		local close = C.node(toast, "TextButton", toast.Frame, { Name = "Dismiss", BackgroundTransparency = 1, Position = UDim2.new(1, -window.Target, 0, 2), Size = UDim2.fromOffset(window.Target, window.Target) })
-		C.text(toast, close, "Dismiss", "Small", "Muted", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = false })
+		local title = C.text(toast, toast.Frame, C.truncate(tostring(options.Title or "Project UAI"), 240), "Heading", "Text", { Position = UDim2.fromOffset(28, 8), TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
+		local body = C.text(toast, toast.Frame, C.truncate(tostring(options.Content or ""), 800), "Caption", "Secondary", { Name = "Message", TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd })
+		local close = C.node(toast, "TextButton", toast.Frame, { Name = "Dismiss", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4) })
+		C.corner(close); C.selection(toast, close, function() return false end, nil, "Surface")
+		local cross = C.icon(toast, close, "close", "Muted", 10)
+		cross.AnchorPoint, cross.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 		function toast:Close()
 			if self.Closed then return end
 			self.Closed = true
@@ -187,7 +201,7 @@ return function(env)
 		toast._scope:Connect(close.Activated, function() toast:Close() end)
 		local action
 		if options.Action then
-			action = C.node(toast, "TextButton", toast.Frame, { Name = "NotificationAction", Position = UDim2.new(0, 16, 1, -window.Target - 12), Size = UDim2.new(1, -32, 0, window.Target) })
+			action = C.node(toast, "TextButton", toast.Frame, { Name = "NotificationAction" })
 			C.corner(action); C.feedback(toast, action)
 			C.text(toast, action, options.Action.Text or "Open", "Caption", "Text", { Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
 			toast._scope:Connect(action.Activated, function()
@@ -199,23 +213,23 @@ return function(env)
 		if window._PulseLauncher then window:_PulseLauncher() end
 		C.reflow(toast, function()
 			local width, available = window._toastHost.Size.X.Offset, window._toastHost.Size.Y.Offset
-			local titleHeight = math.ceil(20 * window.TextScale)
-			status.Position = UDim2.fromOffset(16, 12 + math.floor((titleHeight - 6) / 2))
-			local headerHeight = math.max(titleHeight + 32, window.Target + 4)
-			local actionHeight = action and window.Target + 12 or 0
+			local line = math.ceil(18 * window.TextScale)
+			local top = 4 + math.max(4, math.floor((window.Target - line) / 2))
+			local headerHeight = math.max(top + line + 2, 4 + window.Target)
+			if not window.Touch then headerHeight = top + line + 2 end
+			local actionHeight = action and window.Target + 10 or 0
 			if headerHeight + actionHeight > available then actionHeight = 0 end
-			local bodyHeight = body.Text == "" and 0 or math.min(120, math.max(0, available - headerHeight - actionHeight), C.measure(body.Text, 12 * window.TextScale, width - 32, body.Font))
-			local dismissWidth = math.max(window.Target, 64 * window.TextScale)
-			title.Size = UDim2.new(1, -dismissWidth - 40, 0, titleHeight)
-			body.Position = UDim2.fromOffset(16, headerHeight - 14)
-			body.Size = UDim2.new(1, -32, 0, bodyHeight)
+			local bodyHeight = body.Text == "" and 0 or math.min(120, math.max(0, available - headerHeight - actionHeight - 10), C.measure(body.Text, 12 * window.TextScale, width - 42, body.Font))
+			status.Position = UDim2.fromOffset(13, top + math.floor((line - 6) / 2))
+			title.Position, title.Size = UDim2.fromOffset(28, top), UDim2.new(1, -window.Target - 36, 0, line)
+			body.Position, body.Size = UDim2.fromOffset(28, headerHeight), UDim2.new(1, -42, 0, bodyHeight)
 			body.Visible = bodyHeight > 0
-			close.Position, close.Size = UDim2.new(1, -dismissWidth, 0, 2), UDim2.fromOffset(dismissWidth, window.Target)
+			close.Size = UDim2.fromOffset(window.Target, window.Target)
 			if action then
 				action.Visible = actionHeight > 0
-				action.Position, action.Size = UDim2.new(0, 16, 1, -window.Target - 12), UDim2.new(1, -32, 0, window.Target)
+				action.Position, action.Size = UDim2.new(0, 28, 1, -window.Target - 10), UDim2.new(1, -38, 0, window.Target)
 			end
-			toast.Frame.Size = UDim2.new(1, 0, 0, math.min(available, headerHeight + bodyHeight + actionHeight))
+			toast.Frame.Size = UDim2.new(1, 0, 0, math.min(available, math.max(window.Target + 8, headerHeight + bodyHeight + actionHeight + 10)))
 			fitToasts(window)
 		end)
 		while #window._toasts > 3 do window._toasts[1]:Close() end

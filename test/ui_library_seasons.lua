@@ -38,11 +38,6 @@ local exported = window:ExportConfig()
 local document = h.json.decode(exported)
 check("automatic selection never replaces the saved base palette", document.appearance.palette == "Ocean"
 	and document.appearance.seasonalTheme == true and window:GetAppearance().Palette == "Ocean")
-check("automatic opt out is a library API preference", window:Get("__uai_appearance_seasonal_theme") == nil)
-local labels = {}
-for _, option in ipairs(window:Get("__uai_appearance_palette"):GetOptions()) do labels[option.Value] = option.Label end
-check("seasonal picker labels retain stable values", labels.NewYear == "New Year" and labels.Valentine == "Valentine's Day"
-	and labels.EarthDay == "Earth Day" and labels.Pride == "Pride" and labels.Peace == "Peace Day")
 local dialog = window:Dialog({ Title = "Seasonal dialog", Content = "Keep the draft" })
 local toast = window:Notify({ Title = "Seasonal notice", Content = "Still here", Duration = 0 })
 date = { Year = 2026, Month = 11, Day = 3, Hour = 0, Minute = 0, Second = 0 }
@@ -56,7 +51,7 @@ window:Minimize()
 date = { Year = 2026, Month = 11, Day = 3, Hour = 0, Minute = 0, Second = 0 }
 h.settle(60)
 check("November 3 restores the saved palette while minimized", window:GetActivePalette() == "Ocean" and not window.Visible
-	and window._launcher.BackgroundColor3 == window.Theme.Canvas and sameColor(window.Theme.Canvas, ordinary))
+	and window._launcher.BackgroundColor3 == window.Theme.Chrome and sameColor(window.Theme.Canvas, ordinary))
 window:Show()
 
 local cases = {
@@ -160,7 +155,7 @@ check("ordinary date checks do not remount or grow color bindings", window.Frame
 local replaced = UI:CreateWindow({ Id = "replace-seasonal", ReducedMotion = true })
 local replacement = UI:CreateWindow({ Id = "replace-seasonal", ReducedMotion = true })
 check("same-Id replacement cancels the previous calendar refresh", not replaced.Alive and replaced._seasonalCancel == nil and replacement._seasonalCancel ~= nil)
-check("attribution remains fixed in themed windows", h.byName("Attribution", window.Frame).Text == "Project UAI | UI LIB.")
+check("themed windows carry no branding", h.byName("Attribution", window.ScreenGui) == nil and h.byName("Brand", window.ScreenGui) == nil)
 UI:DestroyAll(); h.settle(0.3)
 local finalReads = reads
 h.settle(120)

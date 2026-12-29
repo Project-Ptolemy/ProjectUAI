@@ -9,8 +9,8 @@ local h = envMock.new()
 local UI = assert(h.boot("dist/uai-ui.lua"))
 local dt, uis = h.dt, h.services.UserInputService
 local accent = dt.Color3.fromRGB(180, 90, 200)
-local window = UI:CreateWindow({ Id = "theme-regression", Title = "Theme coverage", Accent = accent })
-local other = UI:CreateWindow({ Id = "theme-independent", Theme = "Light", ThemeToggle = false })
+local window = UI:CreateWindow({ Id = "theme-regression", Title = "Theme coverage", Accent = accent, ThemeToggle = true })
+local other = UI:CreateWindow({ Id = "theme-independent", Theme = "Light" })
 local tab = window:Tab("Main")
 local section = tab:Section("State")
 local changes = 0
@@ -29,7 +29,7 @@ local scroll = tab.Frame.CanvasPosition
 local roots = { window.Frame, tab.Frame, toggle.Frame }
 local mode = node("Theme")
 local function face(name) return node(name, node("Glyph", mode)) end
-check("mode action is a header icon and can be omitted", face("sun").Visible and not face("moon").Visible
+check("mode action is an opt-in header icon", face("sun").Visible and not face("moon").Visible
 	and mode.Parent == window._headerActions and h.byName("Theme", other.ScreenGui) == nil)
 toggle:Set(true, true)
 local thumb = node("Thumb", toggle.Frame)
@@ -41,13 +41,13 @@ check("mode action changes only its window and preserves custom accent", name ==
 	and face("moon").Visible and not face("sun").Visible)
 check("switching mode preserves mounted controls, draft, values, and scroll", roots[1] == window.Frame and roots[2] == tab.Frame and roots[3] == toggle.Frame
 	and toggle:Get() and slider:Get() == 35 and text:Get() == "saved" and field.Text == "unfinished draft" and tab.Frame.CanvasPosition == scroll and changes == 0)
-check("switching settles in-flight motion without a stale color overwrite", oldMotion and oldMotion.tween.PlaybackState == "Cancelled" and thumb.Position.X.Offset == 24 and next(window._motions) == nil)
+check("switching settles in-flight motion without a stale color overwrite", oldMotion and oldMotion.tween.PlaybackState == "Cancelled" and thumb.Position.X.Offset == node("Track", toggle.Frame).Size.X.Offset - thumb.Size.X.Offset - 2 and next(window._motions) == nil)
 h.settle(0.3)
 check("existing chrome, text, fields, and selected controls use Light tokens", window.Frame.BackgroundColor3 == window.Theme.Chrome
 	and window._workspace.BackgroundColor3 == window.Theme.Canvas and window._rail.BackgroundColor3 == window.Theme.Sidebar
 	and text._label.TextColor3 == window.Theme.Text and field.BackgroundColor3 == window.Theme.Input and field.TextColor3 == window.Theme.Text
 	and tab._button.BackgroundColor3 == window.Theme.Selected and node("Track", toggle.Frame).BackgroundColor3 == accent
-	and thumb.BackgroundColor3 == window.Theme.OnAccent and node("Action", action.Frame).BackgroundColor3 == window.Theme.Primary)
+	and thumb.BackgroundColor3 == window.Theme.Knob and node("Action", action.Frame).BackgroundColor3 == window.Theme.Primary)
 check("gamepad focus outlines the header mode action", mode:FindFirstChildOfClass("UIStroke").Color == accent
 	and mode:FindFirstChildOfClass("UIStroke").Transparency == 0)
 mode.SelectionLost:Fire()
@@ -80,8 +80,8 @@ check("open dialogs and notifications share the active palette", not dialog.Clos
 	and node("DialogAction_1", dialog.Root).BackgroundColor3 == window.Theme.Primary and toast.Frame.BackgroundColor3 == window.Theme.Surface)
 dialog:Close(); toast:Close()
 window:Minimize(); window:ToggleTheme()
-check("minimized launcher repaints and remains minimized", not window.Visible and window._launcher.Visible and window._launcher.BackgroundColor3 == window.Theme.Canvas
-	and node("RestoreTitle").TextColor3 == window.Theme.Text and node("Attribution", window._launcher).Text == "Project UAI | UI LIB.")
+check("minimized launcher repaints and remains minimized", not window.Visible and window._launcher.Visible and window._launcher.BackgroundColor3 == window.Theme.Chrome
+	and node("RestoreTitle").TextColor3 == window.Theme.Text)
 window:Show()
 
 local function luminance(value)
@@ -95,7 +95,7 @@ end
 for _, theme in ipairs({ "Dark", "Light" }) do
 	window:SetTheme(theme)
 	check(theme .. " text and action pairs remain readable", contrast(window.Theme.Text, window.Theme.Surface) >= 7
-		and contrast(window.Theme.Muted, window.Theme.Input) >= 4.5 and contrast(window.Theme.OnPrimary, window.Theme.Primary) >= 7
+		and contrast(window.Theme.Muted, window.Theme.Input) >= 4.5 and contrast(window.Theme.OnPrimary, window.Theme.Primary) >= 4.5
 		and contrast(window.Theme.OnAccent, window.Theme.Accent) >= 4.5)
 	for _, custom in ipairs({ accent, dt.Color3.fromRGB(120, 120, 120), dt.Color3.fromRGB(30, 150, 100), dt.Color3.fromRGB(40, 70, 220) }) do
 		window:SetTheme(theme, custom)

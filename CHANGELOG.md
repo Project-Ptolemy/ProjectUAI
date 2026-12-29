@@ -3,12 +3,30 @@
 ## 4.3.5 - One version, one design
 
 December 27, 2026. Roblox client, Cowork bridge, Windows desktop app and Android
-companion: **4.3.5** (Android version code 10). UI LIB remains **1.6.0**, embedding
+companion: **4.3.5** (Android version code 10). UI LIB is **1.7.0**, embedding
 SDK **1.1.0**, relay protocol `2`.
 
 **UAI Relay must be reinstalled once.** This version is signed with a new key, so
 Android cannot install it over 3.7.2 or older. Uninstall the old app, install the new
 APK and pair again. Later versions update themselves as before.
+
+### Script windows (UI LIB 1.7.0)
+
+- UI LIB is active again and redesigned. Windows have a slim title bar, text
+  navigation and compact rows, and contain only what the script declares. The bottom
+  attribution, logo, player profile and Appearance tab are gone. The search field and
+  theme button are opt-in. A small "Made with Project UAI" line ends each page.
+- Windows fit their content, and a script with one tab opens as a small window without
+  navigation. Fields, menus, buttons and readouts line up in one right-hand column.
+- Minimizing rolls the window up into its title bar; restoring rolls it back out where
+  the bar was left. `window:Hud` adds a status readout that stays while minimized.
+- Layout is checked from a 240-pixel phone to a wide desktop, at normal and large text.
+  The touch resize grip has its own strip and no longer covers controls.
+- Agents get the `ui_library_docs` tool, UI guidance and the `interface` project starter
+  back.
+- Scripts written for 1.6 load the same URL without edits, keep their saved profiles and
+  replace their open 1.6 windows. See
+  [Moving from 1.6](docs/UI_LIBRARY.md#moving-from-16), including how to pin the old look.
 
 ### Fixed
 

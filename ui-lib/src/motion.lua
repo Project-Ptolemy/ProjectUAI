@@ -27,7 +27,7 @@ return function(env)
 		for node in pairs(window._motions or {}) do nodes[#nodes + 1] = node end
 		for _, node in ipairs(nodes) do M.stop(window, node, settle) end
 	end
-	function M.to(owner, node, properties, seconds)
+	function M.to(owner, node, properties, seconds, style)
 		local window = owner._window
 		if not owner._scope.alive or not window.Alive or not node.Parent then return end
 		local goals = {}
@@ -46,7 +46,7 @@ return function(env)
 		if not changed then return end
 		if immediate then assign(node, goals); return end
 		local ok, tween = pcall(function()
-			return env.services.TweenService:Create(node, TweenInfo.new(seconds or T.Motion.Fast, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goals)
+			return env.services.TweenService:Create(node, TweenInfo.new(seconds or T.Motion.Fast, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goals)
 		end)
 		if not ok or not tween then assign(node, goals); return end
 		local entry = { goals = goals, tween = tween }
@@ -60,6 +60,17 @@ return function(env)
 		end)
 		local played = pcall(function() tween:Play() end)
 		if not played then M.stop(window, node, true) end
+	end
+	-- Roll a window between its open size and its title bar, as one surface.
+	-- `from` is the rectangle on screen now, so a quick reversal continues from
+	-- wherever the last roll had reached. Its contents keep their final layout
+	-- and are only clipped.
+	function M.roll(owner, node, from)
+		local goals = { Position = node.Position, Size = node.Size }
+		local window = owner._window
+		if window.ReducedMotion or not visible(window, node) then return end
+		node.Position, node.Size = from.Position, from.Size
+		M.to(owner, node, goals, T.Motion.Roll, Enum.EasingStyle.Quint)
 	end
 	-- Fade content at its final size. Scaling a scrolling page changes its
 	-- canvas, text rasterization and hit geometry throughout the transition.

@@ -74,8 +74,7 @@ focused. Search settings, actions and conversation titles without leaving a draf
 | Connect a local Obsidian vault | [Obsidian](docs/OBSIDIAN.md) |
 | Browser workspace and bridge | [Bridge setup](bridge/README.md) |
 | Windows launcher | [Desktop app](desktop/README.md) |
-| Write a script | [Script development](docs/SCRIPT_DEVELOPMENT.md) |
-| Maintain an existing UI LIB script | [UI LIB archive](archive/ui-library/README.md) |
+| Write a script or a script-owned UI | [Script development](docs/SCRIPT_DEVELOPMENT.md) / [UI LIB](docs/UI_LIBRARY.md) |
 | Keys, passwords and transferring settings | [Configuration](docs/CONFIGURATION.md) |
 | Diagnose a problem | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | Contribute or build from source | [Development](docs/DEVELOPMENT.md) |

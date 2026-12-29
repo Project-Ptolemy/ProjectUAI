@@ -4,14 +4,16 @@ local window = UI:CreateWindow({
 	Id = "uai-library-showcase",
 	Title = "Fieldwork",
 	Subtitle = "A considered set of tools for your session",
-	Search = true,
-	Palette = "Graphite",
-	TabHeader = "Detailed",
 })
 
 local overview = window:Tab({ Id = "overview", Title = "Overview" })
 local controls = window:Tab({ Id = "controls", Title = "Controls" })
 local preferences = window:Tab({ Id = "preferences", Title = "Preferences" })
+
+-- A small status line that stays on screen while the window is minimized.
+local hud = window:Hud({ Items = {
+	{ Key = "Radius", Value = "40 studs" }, { Key = "Mode", Value = "Nearest first" }, { Key = "Status", Value = "Active", Kind = "Success" },
+} })
 
 local session = overview:Section({ Title = "Session", Description = "Small, purposeful controls. One consistent interface." })
 session:Badge({ Text = "Workspace", Default = "Ready", Kind = "Success" })
@@ -59,14 +61,17 @@ end)
 window:Give(game:GetService("Players").PlayerAdded:Connect(refreshPlayers))
 window:Give(game:GetService("Players").PlayerRemoving:Connect(refreshPlayers))
 window:Give(automatic:OnChanged(refreshPlayers))
+inputs:ColorPicker({ Id = "highlight", Text = "Highlight color", Default = Color3.fromRGB(217, 119, 87) })
 inputs:Checkbox({ Id = "remember", Text = "Remember selection", Description = "Preserve your selection between refreshes.", Default = true })
 inputs:Keybind({
 	Id = "shortcut", Text = "Quick notification", Default = Enum.KeyCode.K,
 	Callback = function() window:Notify({ Title = "Shortcut received", Content = "Your keybind is connected." }) end,
 })
 
--- Appearance preferences are supplied automatically by the library.
-local profiles = preferences:Section({ Title = "Preferences", Description = "Save a profile explicitly whenever you need it." })
+window:Give(radius:OnChanged(function(value) hud:Set("Radius", value .. " studs") end))
+window:Give(automatic:OnChanged(function(on) hud:Set("Status", on and "Active" or "Paused", on and "Success" or "Warning") end))
+
+local profiles = preferences:Section({ Title = "Saved profile", Description = "Keep these values for the next session." })
 profiles:Input({ Id = "notes", Text = "Session notes", MultiLine = true, Placeholder = "A few notes for this session…", Persist = false })
 profiles:Button({ Text = "Save profile", ActionText = "Save", Callback = function()
 	local ok, result = window:SaveConfig("default")

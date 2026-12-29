@@ -18,7 +18,7 @@ end
 local h, UI = boot()
 local E, dt = h.sandbox.Enum, h.dt
 check("loading the library mounts nothing and makes no HTTP requests", #h.coreGui:GetChildren() == 0 and #h.http.log == 0)
-local window = UI:CreateWindow({ Id = "test", Title = "Library contract", Search = true })
+local window = UI:CreateWindow({ Id = "test", Title = "Library contract", Search = true, TabHeader = "Simple" })
 local tab = window:Tab({ Title = "Main" })
 local section = tab:Section({ Title = "Actions", Collapsible = true })
 local uis = h.services.UserInputService
@@ -29,18 +29,13 @@ local function input(kind, x, y, key)
 	return { UserInputType = kind, KeyCode = key or E.KeyCode.Unknown, Position = dt.Vector3.new(x or 0, y or 0, 0) }
 end
 local function key(name) return input(E.UserInputType.Keyboard, 0, 0, E.KeyCode[name]) end
-check("fixed attribution is part of the window and launcher", node("Attribution", window.Frame).Text == "Project UAI | UI LIB." and node("Attribution", node("Restore")).Text == "Project UAI | UI LIB.")
-check("public metadata points to this repository", UI.Version == "1.6.0" and UI.URL:find("Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua", 1, true) ~= nil)
-check("window chrome draws the mark and leaves the window controls unfilled",
-	node("Brand", window._header) ~= nil and h.byName("minus", window._minimize) ~= nil and h.byName("close", window._close) ~= nil
+check("windows carry no branding, profile or built-in settings", h.byName("Attribution", window.ScreenGui) == nil and h.byName("Brand", window.ScreenGui) == nil
+	and h.byName("Profile", window.ScreenGui) == nil and h.byName("Theme", window.ScreenGui) == nil and #window.Tabs == 1)
+check("public metadata points to this repository", UI.Version == "1.7.0" and UI.URL:find("Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua", 1, true) ~= nil)
+check("window chrome leaves the window controls unfilled",
+	h.byName("minus", window._minimize) ~= nil and h.byName("close", window._close) ~= nil
 		and window._minimize.BackgroundTransparency == 1 and window._close.BackgroundTransparency == 1)
-local profile = node("Profile")
-check("the desktop sidebar shows the local player and a game fallback",
-	profile.Visible and node("DisplayName", profile).Text == h.localPlayer.DisplayName
-		and node("Username", profile).Text == "@" .. h.localPlayer.Name and node("GameName", profile).Text == "Current experience")
-check("the profile has a readable fallback while the headshot loads", node("Initial", profile).Visible and node("Headshot", profile).Image:find("rbxthumb", 1, true))
 h.settle(0.3)
-check("the profile resolves the game asynchronously", node("GameName", profile).Text ~= "Current experience")
 local changes, commits = 0, 0
 local toggle = section:Toggle({ Id = "enabled", Text = "Enable", Default = true, Callback = function() changes = changes + 1 end })
 local checkbox = section:Checkbox({ Id = "check", Text = "Remember", Default = false })
@@ -229,11 +224,11 @@ check("typing does not activate a binding", #activation == 0)
 uis.InputBegan:Fire(key("K"), false); uis.InputEnded:Fire(key("K"), true)
 check("hold key releases even when the release is processed", #activation == 2 and activation[1] == true and activation[2] == false)
 uis.InputBegan:Fire(key("K"), false); window:Minimize()
-check("minimizing releases held logic and retains branded launcher", activation[#activation] == false and not window.Visible and node("Restore").Visible)
+check("minimizing releases held logic and shows its title bar", activation[#activation] == false and not window.Visible and node("Restore").Visible)
 local launcher = node("Restore")
-check("the minimized pill carries the mark, title, status and attribution",
-	node("Brand", launcher) ~= nil and h.textOf(launcher):find("Open", 1, true) and node("RestoreTitle", launcher).Text == "Library contract"
-		and node("RestoreDetail", launcher).Text ~= "" and node("Attribution", launcher).Text == "Project UAI | UI LIB.")
+check("the minimized title bar carries only the title and a restore glyph",
+	node("plus", launcher).Visible and node("RestoreTitle", launcher).Text == "Library contract"
+		and not node("RestoreDot", launcher).Visible and launcher.Size.Y.Offset == window._header.Size.Y.Offset)
 local pillStart = launcher.AbsolutePosition
 launcher.InputBegan:Fire(input(E.UserInputType.MouseButton1, pillStart.X + 10, pillStart.Y + 10))
 uis.InputChanged:Fire(input(E.UserInputType.MouseMovement, pillStart.X + 70, pillStart.Y + 10))
@@ -246,10 +241,10 @@ launcher.Activated:Fire()
 check("a click restores the minimized window", window.Visible and not launcher.Visible)
 window:Minimize()
 window:Notify({ Title = "While minimized", Duration = 0 })
-check("a notification while minimized updates the pill status", node("RestoreDetail", launcher).Text == "New notification")
+check("a notification while minimized leaves a dot on the title bar", node("RestoreDot", launcher).Visible)
 h.settle(0.3)
-check("the notification transition settles without leaving a pulse", window._launcherStroke.Color == window.Theme.Border
-	and node("Reveal", launcher).BackgroundTransparency == 1 and launcher:FindFirstChildOfClass("UIScale") == nil)
+check("the notification transition settles without leaving a pulse", window._launcherStroke.Color == window.Theme.Edge
+	and launcher:FindFirstChildOfClass("UIScale") == nil)
 while #window._toasts > 0 do window._toasts[1]:Close() end
 window:Show()
 node("Keybind", binding.Frame).Activated:Fire(); uis.InputBegan:Fire(key("L"), false)
@@ -330,12 +325,11 @@ for _, viewport in ipairs({ { 1280, 720, false }, { 390, 844, true }, { 844, 390
 	local size, position = window.Frame.AbsoluteSize, window.Frame.AbsolutePosition
 	check("window stays in " .. viewport[1] .. "x" .. viewport[2], position.X >= 0 and position.Y >= 0 and position.X + size.X <= viewport[1] and position.Y + size.Y <= viewport[2])
 	check("controls retain readable width at " .. viewport[1], slider._slot.AbsoluteSize.X > 150 and toggle._label.AbsoluteSize.X > 100)
-	check("the header prioritizes a readable title at " .. viewport[1], window._title.AbsoluteSize.X >= 70 and (size.X < 500 or window._brand.Visible))
-	check("the sidebar profile follows compact layout at " .. viewport[1], profile.Visible == not window._compact)
+	check("the header prioritizes a readable title at " .. viewport[1], window._title.AbsoluteSize.X >= 70)
 	if viewport[3] then check("touch targets remain at least 44px", window.Target >= 44) end
 end
 window:SetTextScale(1.5)
-check("large text expands controls without shrinking the UI", window.Target >= 54 and slider.Frame.AbsoluteSize.Y > 90)
+check("large text expands controls without shrinking the UI", window.Target >= 54 and slider._slot.AbsoluteSize.Y >= 54)
 check("large text preserves the title and chrome on a small phone", window._title.AbsoluteSize.X >= 60 and window._close.AbsolutePosition.X + window._close.AbsoluteSize.X <= window.Frame.AbsolutePosition.X + window.Frame.AbsoluteSize.X)
 check("large-text status rows preserve label width on a small phone", badge._label.AbsoluteSize.X > 200 and badge._slot.AbsolutePosition.Y > badge._label.AbsolutePosition.Y)
 uis.OnScreenKeyboardVisible = true; uis.OnScreenKeyboardSize = dt.Vector2.new(320, 260); uis.OnScreenKeyboardPosition = dt.Vector2.new(0, 308)
@@ -417,7 +411,7 @@ local unrelated = h.Instance.new("ScreenGui", h.coreGui)
 unrelated.Name = "Another application"
 local independent = UI:CreateWindow({ Id = "independent", Title = "Other window" })
 local noKey = UI:CreateWindow({ Id = "no-shortcut", ToggleKey = false, Search = false })
-check("search defaults on and can be explicitly disabled", independent._search ~= nil and noKey._search == nil)
+check("search is off unless a script asks for it", independent._search == nil and noKey._search == nil and window._search ~= nil)
 uis.InputBegan:Fire(key("RightShift"), false)
 check("false disables a window's default shortcut", noKey.Visible and noKey.ToggleKey == false)
 noKey:Destroy()
@@ -440,22 +434,11 @@ check("missing filesystem is reported instead of crashing", bareWindow:SaveConfi
 bareWindow.ScreenGui:Destroy()
 check("external ScreenGui removal releases the library window", not bareWindow.Alive and bareUI:GetWindow("bare") == nil)
 
+-- GameName named the removed profile strip. Scripts that still pass it load.
 local delayed, delayedUI = boot()
-local profileLookups = 0
-delayed.services.MarketplaceService.GetProductInfo = function()
-	profileLookups = profileLookups + 1
-	delayed.sandbox.task.wait(0.2)
-	return { Name = "Delayed experience" }
-end
-delayed.services.Players.GetUserThumbnailAsync = function()
-	delayed.sandbox.task.wait(0.2)
-	return "rbxthumb://delayed", true
-end
-local pendingProfile = delayedUI:CreateWindow({ Id = "pending-profile" })
-delayed.settle(0.05); pendingProfile:Destroy(); delayed.settle(0.3)
-check("late profile responses leave destroyed windows released", not pendingProfile.Alive and count(pendingProfile._scope.items) == 0 and #delayed.errors() == 0)
 local override = delayedUI:CreateWindow({ Id = "profile-override", GameName = "Known game", ReducedMotion = true })
-check("scripts can provide a game name and start without motion", delayed.byName("GameName", override.Frame).Text == "Known game" and count(override._motions) == 0 and profileLookups == 1)
+check("the retired GameName option is accepted and draws nothing", override.Alive and delayed.byName("GameName", override.Frame) == nil and count(override._motions) == 0)
+check("a mistyped GameName is still reported", not pcall(function() delayedUI:CreateWindow({ Id = "bad-name", GameName = 5 }) end))
 local legacyTab = override:Tab({ Title = "Legacy", Icon = "grid" })
 check("legacy icon options retain a text-only tab", delayed.textOf(legacyTab._button) == "Legacy" and delayed.byName("grid", legacyTab._button) == nil)
 override:Destroy()

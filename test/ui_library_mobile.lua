@@ -21,11 +21,13 @@ check("automatic phone dimensions leave game space around the window", defaultWi
 local resize = h.byName("Resize", window.Frame)
 check("mobile resizing has a visible full touch target", resize.Visible and resize.Size.X.Offset >= 44 and resize.Size.Y.Offset >= 44)
 local resizeTile, resizeGlyph = h.byName("ResizeTile", resize), h.byName("ResizeGlyph", resize)
-check("the touch resize affordance is visible beside the attribution", resizeTile.Visible and resizeTile.Size.X.Offset == 26 and resizeGlyph.Size.X.Offset == 16
+check("the touch resize affordance is visible in the corner", resizeTile.Visible and resizeTile.Size.X.Offset == 26 and resizeGlyph.Size.X.Offset == 16
 	and resizeTile.AbsolutePosition.X > window.Frame.AbsolutePosition.X + window.Frame.AbsoluteSize.X / 2)
+check("the resize grip never covers page content", window._content.AbsolutePosition.Y + window._content.AbsoluteSize.Y <= resizeGlyph.AbsolutePosition.Y + 1)
 check("mobile headers and navigation retain full touch targets", window._minimize.Size.Y.Offset >= 44 and window._close.Size.Y.Offset >= 44 and tab._button.Size.Y.Offset >= 44)
 local extraTabs = {}
 for index = 1, 4 do extraTabs[index] = window:Tab({ Id = "extra-" .. index, Title = "Extra tab " .. index }) end
+local lastTab = extraTabs[#extraTabs]
 local function tabExtent(target)
 	local offset, count = window._navPad.PaddingLeft.Offset, 0
 	for _, candidate in ipairs(window.Tabs) do
@@ -37,21 +39,21 @@ local function tabExtent(target)
 		end
 	end
 end
-window:SelectTab("__uai_appearance_tab")
-local appearanceLeft, appearanceRight = tabExtent(window._appearanceTab)
-check("selecting automatic Appearance reveals its horizontal tab", window._nav.CanvasPosition.X > 0
-	and appearanceLeft >= window._nav.CanvasPosition.X and appearanceRight <= window._nav.CanvasPosition.X + window._nav.AbsoluteSize.X)
+window:SelectTab(lastTab)
+local lastLeft, lastRight = tabExtent(lastTab)
+check("selecting the last tab reveals its horizontal tab", window._nav.CanvasPosition.X > 0
+	and lastLeft >= window._nav.CanvasPosition.X and lastRight <= window._nav.CanvasPosition.X + window._nav.AbsoluteSize.X)
 local navScroll = window._nav.CanvasPosition.X
-window:SelectTab("__uai_appearance_tab"); window:_Layout()
+window:SelectTab(lastTab); window:_Layout()
 check("visible selected tabs retain the current navigation scroll", window._nav.CanvasPosition.X == navScroll)
 window:SetSize(280, 500)
-appearanceLeft, appearanceRight = tabExtent(window._appearanceTab)
-check("narrow reflow keeps the active tab fully visible", appearanceLeft >= window._nav.CanvasPosition.X
-	and appearanceRight <= window._nav.CanvasPosition.X + window._nav.AbsoluteSize.X)
+lastLeft, lastRight = tabExtent(lastTab)
+check("narrow reflow keeps the active tab fully visible", lastLeft >= window._nav.CanvasPosition.X
+	and lastRight <= window._nav.CanvasPosition.X + window._nav.AbsoluteSize.X)
 window:SetTextScale(1.5)
-appearanceLeft, appearanceRight = tabExtent(window._appearanceTab)
-check("larger text reveals the resized active navigation target", appearanceLeft >= window._nav.CanvasPosition.X
-	and appearanceRight <= window._nav.CanvasPosition.X + window._nav.AbsoluteSize.X and window._appearanceTab._button.Size.Y.Offset >= 54)
+lastLeft, lastRight = tabExtent(lastTab)
+check("larger text reveals the resized active navigation target", lastLeft >= window._nav.CanvasPosition.X
+	and lastRight <= window._nav.CanvasPosition.X + window._nav.AbsoluteSize.X and lastTab._button.Size.Y.Offset >= 54)
 window:SetTextScale(1); window:ResetSize()
 window:SelectTab(tab)
 check("selecting the first tab returns it into view", window._nav.CanvasPosition.X == 0)
@@ -183,7 +185,7 @@ uis.TouchEnabled, uis.MouseEnabled = false, true; h.setViewport(1280, 720)
 local desktop = ui:CreateWindow({ Id = "desktop-resize-regression" })
 local desktopWidth, desktopHeight = desktop:GetSize()
 local desktopResize = h.byName("Resize", desktop.Frame)
-check("desktop keeps its preferred dimensions and compact corner target", desktopWidth == 780 and desktopHeight == 580 and desktopResize.Size.X.Offset == 24)
+check("desktop keeps its preferred dimensions and compact corner target", desktopWidth == 660 and desktopHeight == 460 and desktopResize.Size.X.Offset == 24)
 local mouseOrigin = V.new(desktopResize.AbsolutePosition.X + 12, desktopResize.AbsolutePosition.Y + 12, 0)
 local mouseDown = { UserInputType = E.UserInputType.MouseButton1, UserInputState = E.UserInputState.Begin, Position = mouseOrigin }
 desktopResize.InputBegan:Fire(mouseDown)

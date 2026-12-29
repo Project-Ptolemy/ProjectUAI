@@ -115,19 +115,18 @@ return function(env)
 		end
 	end
 	function M.Dropdown(section, options)
-		local self = Controls.base(section, "Dropdown", options, "stack")
+		local self = Controls.base(section, "Dropdown", options, "inline", 220)
 		configure(self, options)
 		local button, label, refresh = Controls.action(self, "", "Field")
 		button.Name = "Dropdown"
-		label.TextXAlignment, label.Size = Enum.TextXAlignment.Left, UDim2.new(1, -96, 1, 0)
-		label.Position = UDim2.fromOffset(12, 0)
-		local hint = C.text(self, button, "Choose", "Small", "Muted", { Size = UDim2.fromOffset(72, 24), TextXAlignment = Enum.TextXAlignment.Right, TextWrapped = false })
-		hint.Position, hint.AnchorPoint = UDim2.new(1, -12, 0.5, 0), Vector2.new(1, 0.5)
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		local hint = C.icon(self, button, "chevron", "Muted", 12)
+		hint.Position, hint.AnchorPoint = UDim2.new(1, -8, 0.5, 0), Vector2.new(1, 0.5)
 		-- The closed field shows the selected profile image at its start, so a
 		-- player target reads as a face and a name rather than a name alone.
-		local fieldAvatarSize = math.min(24, self._window.Target - 16)
+		local fieldAvatarSize = math.max(16, math.min(24, self._window.Target - 10))
 		local fieldAvatar, setFieldAvatar = avatar(self, button, fieldAvatarSize, 0)
-		fieldAvatar.AnchorPoint, fieldAvatar.Position = Vector2.new(0, 0.5), UDim2.new(0, 12, 0.5, 0)
+		fieldAvatar.AnchorPoint, fieldAvatar.Position = Vector2.new(0, 0.5), UDim2.new(0, 6, 0.5, 0)
 		fieldAvatar.Visible = false
 		local paintMenu
 		self._render = function()
@@ -142,10 +141,10 @@ return function(env)
 			if image then
 				fieldAvatar.Visible = true
 				setFieldAvatar(image, caption)
-				label.Position, label.Size = UDim2.fromOffset(12 + fieldAvatarSize + 10, 0), UDim2.new(1, -(12 + fieldAvatarSize + 10) - 84, 1, 0)
+				label.Position, label.Size = UDim2.fromOffset(6 + fieldAvatarSize + 7, 0), UDim2.new(1, -(6 + fieldAvatarSize + 7) - 26, 1, 0)
 			else
 				fieldAvatar.Visible = false
-				label.Position, label.Size = UDim2.fromOffset(12, 0), UDim2.new(1, -96, 1, 0)
+				label.Position, label.Size = UDim2.fromOffset(8, 0), UDim2.new(1, -34, 1, 0)
 			end
 			refresh()
 			if paintMenu then paintMenu() end
@@ -153,40 +152,42 @@ return function(env)
 		function self:Open()
 			if not self:_Interactive() then return nil end
 			local target = self._window.Target
-			local bodyHeight = #self.Options > 0 and (#self.Options * target + (#self.Options - 1) * 12) or 44
-			if options.Searchable ~= false then bodyHeight = bodyHeight + target + 12 end
+			-- A short list is quicker to read than to search.
+			local searchable = options.Searchable == true or (options.Searchable ~= false and #self.Options > 8)
+			local bodyHeight = #self.Options > 0 and (#self.Options * (target + 2) - 2) or target
+			if searchable then bodyHeight = bodyHeight + target + 2 end
 			local panel = Overlays.panel(self._window, {
-				Title = self.Text, Anchor = button, Control = self, Width = math.max(320, button.AbsoluteSize.X),
-				Height = math.min(440, math.max(54, target + 12) + 30 + 16 + bodyHeight + (self.Multi and target + 20 or 0)),
+				Title = self.Text, Anchor = button, Control = self, Width = button.AbsoluteSize.X, SheetWidth = 340, Popover = true,
+				BodyHeight = bodyHeight,
 				Actions = self.Multi, OnClose = function() paintMenu = nil end,
 			})
 			local search = C.node(panel, "TextBox", panel.Body, {
 				Name = "SearchOptions", Text = "", PlaceholderText = "Search options", Font = C.Font, TextSize = 14,
 				ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, self._window.Target), LayoutOrder = 0,
 			}, { BackgroundColor3 = "Input", TextColor3 = "Text", PlaceholderColor3 = "Muted", TextSize = function() return math.floor(14 * self._window.TextScale + 0.5) end })
-			C.corner(search); C.pad(search, 12, 0); C.fieldBorder(panel, search)
-			search.Visible = options.Searchable ~= false
+			C.corner(search); C.pad(search, 8, 0); C.fieldBorder(panel, search)
+			search.Visible = searchable
 			local rows = {}
 			for index, option in ipairs(self.Options) do
 				local row = C.node(panel, "TextButton", panel.Body, { Name = "Option_" .. index, Size = UDim2.new(1, 0, 0, self._window.Target), LayoutOrder = index, Selectable = not option.Disabled })
 				C.corner(row)
 				local refreshRow = C.selection(panel, row, function()
 					return self.Multi and has(self._value, option.Value) or (not self.Multi and self._value == option.Value)
-				end, function() return not option.Disabled end)
-				local labelLeft = 12
+				end, function() return not option.Disabled end, "Surface")
+				local labelLeft = 8
 				if option.Image then
-					local rowAvatar = math.min(28, self._window.Target - 12)
+					local rowAvatar = math.min(28, self._window.Target - 8)
 					local avatarFrame, setAvatar = avatar(panel, row, rowAvatar, 0)
-					avatarFrame.AnchorPoint, avatarFrame.Position = Vector2.new(0, 0.5), UDim2.new(0, 8, 0.5, 0)
+					avatarFrame.AnchorPoint, avatarFrame.Position = Vector2.new(0, 0.5), UDim2.new(0, 6, 0.5, 0)
 					setAvatar(option.Image, option.Label)
-					labelLeft = 8 + rowAvatar + 10
+					labelLeft = 6 + rowAvatar + 8
 				end
 				local rowLabel = C.text(panel, row, option.Label, "Body", option.Disabled and "Muted" or "Text", {
-					Name = "OptionLabel", Position = UDim2.fromOffset(labelLeft, 0), Size = UDim2.new(1, -(labelLeft + 84), 1, 0),
+					Name = "OptionLabel", Position = UDim2.fromOffset(labelLeft, 0), Size = UDim2.new(1, -(labelLeft + 28), 1, 0),
 					TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd,
 				})
-				local check = C.text(panel, row, "Selected", "Small", "Accent", { Size = UDim2.fromOffset(72, 24), TextXAlignment = Enum.TextXAlignment.Right, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
-				check.Position, check.AnchorPoint = UDim2.new(1, -12, 0.5, 0), Vector2.new(1, 0.5)
+				local check = C.icon(panel, row, "check", "Accent", 12)
+				check.Position, check.AnchorPoint = UDim2.new(1, -8, 0.5, 0), Vector2.new(1, 0.5)
 				rows[#rows + 1] = { row = row, check = check, option = option, label = rowLabel, labelLeft = labelLeft, refresh = refreshRow }
 				panel._scope:Connect(row.Activated, function()
 					if option.Disabled or not self.Alive then return end
@@ -199,16 +200,15 @@ return function(env)
 					else self:Set(option.Value); panel:Close() end
 				end)
 			end
-			local empty = C.text(panel, panel.Body, "No matching options", "Body", "Muted", { Name = "EmptyOptions", Size = UDim2.new(1, 0, 0, 44), LayoutOrder = #rows + 1, Visible = #rows == 0 })
+			local empty = C.text(panel, panel.Body, "No matching options", "Body", "Muted", { Name = "EmptyOptions", Size = UDim2.new(1, 0, 0, target), LayoutOrder = #rows + 1, Visible = #rows == 0 })
 			local function layoutRows()
 				for _, item in ipairs(rows) do
-					local reserve = self._window.Touch and (item.check.Visible and math.max(72, 66 * self._window.TextScale) + 12 or 12) or 84
-					item.check.Size = UDim2.fromOffset(math.max(72, 66 * self._window.TextScale), math.max(24, 16 * self._window.TextScale))
+					local reserve = 28
 					item.label.Size = UDim2.new(1, -(item.labelLeft + reserve), 1, 0)
 					item.label.TextWrapped = self._window.Touch
 					local height = self._window.Target
 					if self._window.Touch then
-						height = math.max(height, math.min(height * 3, C.measure(item.option.Label, 14 * self._window.TextScale, panel.Width - 40 - item.labelLeft - reserve, item.label.Font) + 16))
+						height = math.max(height, math.min(height * 3, C.measure(item.option.Label, 14 * self._window.TextScale, panel.Width - panel.Pad * 2 - item.labelLeft - reserve, item.label.Font) + 16))
 					end
 					item.row.Size = UDim2.new(1, 0, 0, height)
 				end
@@ -234,14 +234,14 @@ return function(env)
 			if self.Multi then
 				done = C.node(panel, "TextButton", panel.Actions, { Name = "Done", Size = UDim2.fromScale(1, 1) })
 				C.corner(done); C.feedback(panel, done, "Primary")
-				C.text(panel, done, "Done", "Body", "OnPrimary", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
+				C.text(panel, done, "Done", "Bar", "OnPrimary", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center })
 				panel._scope:Connect(done.Activated, function() panel:Close() end)
 			end
 			panel.OnLayout = function(width)
 				local pinned = self._window.Touch and search.Visible and panel.Body.Size.Y.Offset >= self._window.Target * 2 + 28
 				search.Parent = pinned and panel.Frame or panel.Body
-				search.Size = UDim2.new(1, pinned and -40 or 0, 0, self._window.Target)
-				search.Position = pinned and UDim2.fromOffset(20, panel.HeaderHeight + 8) or UDim2.fromOffset(0, 0)
+				search.Size = UDim2.new(1, pinned and -panel.Pad * 2 or 0, 0, self._window.Target)
+				search.Position = pinned and UDim2.fromOffset(panel.Pad, panel.HeaderHeight + 8) or UDim2.fromOffset(0, 0)
 				if pinned then
 					local reserved = self._window.Target + 12
 					panel.Body.Position = UDim2.fromOffset(0, panel.HeaderHeight + reserved)
@@ -270,23 +270,25 @@ return function(env)
 		local rows, childScope = {}, nil
 		C.bind(self, self._slot, { BackgroundColor3 = "Input" })
 		self._slot.BackgroundTransparency = 0
-		C.corner(self._slot, 6, self)
+		C.corner(self._slot, nil, self)
 		self._render = function()
 			for _, item in ipairs(rows) do
 				item.refresh()
 			end
 		end
+		local function cellHeight() return self._window.Touch and self._window.Target or self._window.Target - 4 end
+		self._noteBelow = true
 		self._slotHeight = function()
-			local width = math.max(1, self._window._contentWidth - self._window._contentPad * 2 - 32)
+			local width = math.max(1, self._window._contentWidth - self._window._contentPad * 2)
 			local columns = math.max(1, math.min(#rows, math.floor(width / (100 * self._window.TextScale))))
-			return math.ceil(#rows / columns) * (self._window.Target + 6) + 2
+			return math.ceil(#rows / columns) * (cellHeight() + 2) + 2
 		end
 		self._afterLayout = function(width)
 			local columns = math.max(1, math.min(#rows, math.floor(width / (100 * self._window.TextScale))))
-			local cellWidth = (width - 8 - (columns - 1) * 6) / columns
+			local cellWidth, height = (width - 4 - (columns - 1) * 2) / columns, cellHeight()
 			for index, item in ipairs(rows) do
-				item.button.Size = UDim2.fromOffset(cellWidth, self._window.Target)
-				item.button.Position = UDim2.fromOffset(4 + ((index - 1) % columns) * (cellWidth + 6), 4 + math.floor((index - 1) / columns) * (self._window.Target + 6))
+				item.button.Size = UDim2.fromOffset(cellWidth, height)
+				item.button.Position = UDim2.fromOffset(2 + ((index - 1) % columns) * (cellWidth + 2), 2 + math.floor((index - 1) / columns) * (height + 2))
 			end
 		end
 		self._rebuild = function()
@@ -298,9 +300,10 @@ return function(env)
 				local button = Controls.input(self, "TextButton", self._slot, { Name = "Segment_" .. index })
 				C.corner(button)
 				local refreshChoice = C.selection(childScope, button, function() return option.Value == self._value end, function() return not self.Disabled and not option.Disabled end)
-				C.text(childScope, button, option.Label, "Body", function(theme) return (self.Disabled or option.Disabled) and theme.Muted or theme.Text end, { Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), TextXAlignment = Enum.TextXAlignment.Center })
+				local function tone(theme) return (self.Disabled or option.Disabled) and theme.Disabled or option.Value == self._value and theme.Text or theme.Secondary end
+				local caption = C.text(childScope, button, option.Label, "Body", tone, { Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), TextXAlignment = Enum.TextXAlignment.Center })
 				childScope._scope:Connect(button.Activated, function() if self:_Interactive() and not option.Disabled then self:Set(option.Value) end end)
-				rows[#rows + 1] = { button = button, option = option, refresh = refreshChoice }
+				rows[#rows + 1] = { button = button, option = option, refresh = function() refreshChoice(); caption.TextColor3 = tone(self._window.Theme) end }
 			end
 			self._layout(); self._render(); self:SetDisabled(self.Disabled)
 		end
@@ -315,7 +318,7 @@ return function(env)
 	function M.Keybind(section, options)
 		local mode = options.Mode or "Press"
 		assert(mode == "Press" or mode == "Hold" or mode == "Toggle", "Keybind Mode must be Press, Hold, or Toggle")
-		local self = Controls.base(section, "Keybind", options, "inline", 136)
+		local self = Controls.base(section, "Keybind", options, "inline", 112)
 		self._callback = options.OnChanged
 		self.Mode, self.Active = mode, false
 		self._normalize = function(value)

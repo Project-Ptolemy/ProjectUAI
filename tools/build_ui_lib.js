@@ -1,6 +1,7 @@
 'use strict';
 
-// Build the published standalone library and preserve its offline reference.
+// Deterministic, dependency-free distribution. The client embeds only the
+// reference guide; generated scripts fetch the separate library from GitHub.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -11,11 +12,10 @@ for (const option of process.argv.slice(2)) {
 }
 const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 const metadata = JSON.parse(read('ui-lib/library.json'));
-for (const key of ['name', 'version', 'repository', 'url', 'footer']) {
+for (const key of ['name', 'version', 'repository', 'url']) {
   if (typeof metadata[key] !== 'string' || !metadata[key].trim()) throw new Error('UI metadata requires ' + key);
 }
 if (!/^\d+\.\d+\.\d+$/.test(metadata.version)) throw new Error('UI metadata version must be major.minor.patch');
-if (metadata.footer !== 'Project UAI | UI LIB.') throw new Error('UI attribution must remain fixed');
 const sha256 = source => crypto.createHash('sha256').update(source).digest('hex');
 const luaString = value => JSON.stringify(value).replace(/\\u([0-9a-f]{4})/gi, (_, digits) => String.fromCharCode(parseInt(digits, 16)));
 const luaLong = source => {
@@ -81,7 +81,7 @@ const reference = [
 const artifacts = {
   'dist/uai-ui.lua': bundle,
   'dist/uai-ui.manifest.json': JSON.stringify(manifest, null, 2) + '\n',
-  'archive/ui-library/ui_library_docs.lua': reference,
+  'src/runtime/ui_library_docs.lua': reference,
 };
 for (const [file, source] of Object.entries(artifacts)) {
   if (check) {
@@ -91,4 +91,4 @@ for (const [file, source] of Object.entries(artifacts)) {
     fs.writeFileSync(path.join(root, file), source);
   }
 }
-console.log('UI LIB v' + metadata.version + ': ' + modules.length + ' modules, ' + Buffer.byteLength(bundle) + ' bytes; ' + (check ? 'artifacts current' : 'bundle and archived reference built'));
+console.log('UI LIB v' + metadata.version + ': ' + modules.length + ' modules, ' + Buffer.byteLength(bundle) + ' bytes; ' + (check ? 'artifacts current' : 'bundle and agent reference built'));

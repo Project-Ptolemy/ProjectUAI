@@ -69,4 +69,4 @@ both point at the unified `v4.3.5` release:
 download URLs and visible versions together. Before publishing the site, publish
 the matching release assets; local browser checks establish URL and layout
 consistency without confirming remote downloads. UI LIB remains
-independently versioned at 1.6.0.
+independently versioned at 1.7.0.

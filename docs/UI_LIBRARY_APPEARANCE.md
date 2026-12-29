@@ -1,8 +1,8 @@
 # Choose a library appearance
 
-UI LIB 1.6.0 starts with Dark mode, a saved Neutral palette, simple tab titles, comfortable
-spacing, rounded corners and Sans typography. Every window has the same built-in
-Appearance tab, so a script does not need to declare a settings interface.
+UI LIB 1.7.0 starts with Dark mode, a saved Neutral palette, no repeated tab titles, comfortable
+spacing, rounded corners and Sans typography. The script chooses the appearance;
+the library adds no settings page.
 
 ```lua
 local window = UI:CreateWindow({
@@ -68,14 +68,12 @@ live counts, and Hidden leaves the tab body to its sections.
 `SetAppearance` changes any subset atomically. It preserves values, input drafts,
 selection, scroll position and control handles. It also updates open pickers,
 dialogs and the restore launcher. `ResetAppearance` restores constructor choices.
-The fixed attribution and automatic local profile remain library responsibilities.
 
 `UI:GetAppearanceOptions()` returns copied option arrays for discovery.
 `UI:GetPalette("Ocean", "Light")` returns a copied token map for inspection;
-applications usually need only semantic option names. Choosing a palette in the
-built-in UI resets color overrides. A programmatic palette change keeps them;
+applications usually need only semantic option names. A palette change keeps color overrides;
 pass `Accent = false, Colors = {}` to clear them explicitly.
 
 Named [configuration profiles](UI_LIBRARY_PROFILES.md) save the complete
 appearance using the compatible v1 format. Older files retain current choices
-for fields they omit. See the [full API](UI_LIBRARY.md#automatic-appearance-settings).
+for fields they omit. See the [full API](UI_LIBRARY.md#appearance-settings).

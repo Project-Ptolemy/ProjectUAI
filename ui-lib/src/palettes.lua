@@ -3,28 +3,32 @@ return function(env)
 	local rgb = Color3.fromRGB
 	local M = { Names = { "Neutral", "Graphite", "Ocean", "Forest", "Rose", "Halloween", "Christmas", "NewYear",
 		"Valentine", "EarthDay", "Pride", "Peace" } }
+	-- The client's warm charcoal ramp and coral accent. Chrome and Sidebar match,
+	-- so the title bar and rail read as one frame around the page.
 	local modes = {
 		Dark = {
-			Canvas = rgb(24, 24, 27), Sidebar = rgb(19, 19, 22), Chrome = rgb(22, 22, 25),
-			Surface = rgb(31, 31, 35), Raised = rgb(41, 41, 46), Input = rgb(23, 23, 26),
-			Hover = rgb(51, 51, 57), Pressed = rgb(62, 62, 69), Track = rgb(49, 49, 56),
-			Border = rgb(87, 87, 97), Subtle = rgb(48, 48, 55), Edge = rgb(65, 65, 74),
-			Text = rgb(244, 244, 246), Secondary = rgb(200, 200, 209), Muted = rgb(163, 163, 175), Disabled = rgb(111, 111, 124),
-			Accent = rgb(196, 199, 209), OnAccent = rgb(20, 20, 24), Primary = rgb(237, 238, 242), OnPrimary = rgb(20, 20, 24),
-			Success = rgb(125, 211, 167), Warning = rgb(237, 193, 119), Danger = rgb(247, 145, 151), Scrim = rgb(7, 9, 12),
+			Canvas = rgb(33, 31, 30), Sidebar = rgb(26, 24, 23), Chrome = rgb(26, 24, 23),
+			Surface = rgb(41, 38, 37), Raised = rgb(52, 48, 46), Input = rgb(45, 42, 40),
+			Hover = rgb(62, 58, 55), Pressed = rgb(72, 67, 64), Track = rgb(78, 73, 70),
+			Border = rgb(112, 105, 101), Subtle = rgb(48, 45, 43), Edge = rgb(58, 54, 51),
+			Text = rgb(241, 238, 234), Secondary = rgb(203, 197, 191), Muted = rgb(167, 160, 154), Disabled = rgb(119, 112, 107),
+			Accent = rgb(217, 119, 87), OnAccent = rgb(20, 20, 19), Primary = rgb(217, 119, 87), OnPrimary = rgb(20, 20, 19),
+			Knob = rgb(252, 250, 247),
+			Success = rgb(126, 201, 148), Warning = rgb(230, 180, 104), Danger = rgb(240, 136, 126), Scrim = rgb(10, 9, 9),
 		},
 		Light = {
-			Canvas = rgb(247, 247, 249), Sidebar = rgb(239, 239, 242), Chrome = rgb(244, 244, 246),
-			Surface = rgb(255, 255, 255), Raised = rgb(235, 235, 240), Input = rgb(247, 247, 249),
-			Hover = rgb(229, 229, 236), Pressed = rgb(215, 215, 225), Track = rgb(223, 223, 232),
-			Border = rgb(161, 161, 177), Subtle = rgb(224, 224, 232), Edge = rgb(204, 204, 216),
-			Text = rgb(29, 29, 36), Secondary = rgb(70, 70, 85), Muted = rgb(102, 102, 120), Disabled = rgb(141, 141, 157),
-			Accent = rgb(75, 78, 92), OnAccent = rgb(255, 255, 255), Primary = rgb(34, 34, 43), OnPrimary = rgb(255, 255, 255),
-			Success = rgb(26, 117, 76), Warning = rgb(136, 87, 21), Danger = rgb(179, 49, 65), Scrim = rgb(7, 9, 12),
+			Canvas = rgb(252, 250, 247), Sidebar = rgb(244, 240, 235), Chrome = rgb(244, 240, 235),
+			Surface = rgb(255, 254, 252), Raised = rgb(235, 229, 223), Input = rgb(242, 237, 232),
+			Hover = rgb(226, 219, 212), Pressed = rgb(214, 206, 198), Track = rgb(204, 195, 187),
+			Border = rgb(153, 145, 138), Subtle = rgb(232, 226, 220), Edge = rgb(217, 209, 202),
+			Text = rgb(40, 37, 35), Secondary = rgb(74, 69, 66), Muted = rgb(101, 94, 89), Disabled = rgb(150, 142, 135),
+			Accent = rgb(176, 78, 48), OnAccent = rgb(255, 255, 255), Primary = rgb(176, 78, 48), OnPrimary = rgb(255, 255, 255),
+			Knob = rgb(255, 255, 255),
+			Success = rgb(26, 112, 66), Warning = rgb(132, 84, 18), Danger = rgb(176, 46, 46), Scrim = rgb(10, 9, 9),
 		},
 	}
 	local accents = {
-		Graphite = { Dark = rgb(235, 148, 117), Light = rgb(167, 69, 44) },
+		Graphite = { Dark = rgb(196, 199, 209), Light = rgb(75, 78, 92) },
 		Ocean = { Dark = rgb(125, 184, 246), Light = rgb(30, 94, 169) },
 		Forest = { Dark = rgb(136, 203, 158), Light = rgb(38, 111, 70) },
 		Rose = { Dark = rgb(227, 153, 194), Light = rgb(155, 56, 111) },

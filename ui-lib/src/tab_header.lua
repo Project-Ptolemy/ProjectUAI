@@ -15,7 +15,7 @@ return function(env)
 		tab._heading = heading
 		tab._summary = C.text(tab, intro, "", "Caption", "Muted", { TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
 		C.bind(tab, heading, {
-			TextSize = function() return math.floor((window.TabHeader == "Detailed" and 26 or 20) * window.TextScale + 0.5) end,
+			TextSize = function() return math.floor((window.TabHeader == "Detailed" and 22 or 17) * window.TextScale + 0.5) end,
 			Font = function() return typography.font(window.Typography, window.TabHeader == "Detailed" and "Display" or "Title") end,
 		})
 		C.reflow(tab, function()

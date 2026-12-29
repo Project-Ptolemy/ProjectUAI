@@ -208,23 +208,15 @@ return function(env)
 		node.Parent = parent
 		return node
 	end
-	-- UICorner rounds a surface, not its descendants. Crop an extended rounded
-	-- surface to keep only the outer corners and a straight join to the body.
-	-- The extension also prevents short footers from clamping the outer radius.
-	function M.chromeBand(owner, parent, props, bottom)
-		local band = M.node(owner, "Frame", parent, props)
-		band.BackgroundTransparency, band.ClipsDescendants = 1, true
-		local radius = owner._window.CornerRadius or tokens.Size.Radius
-		local surface = M.node(owner, "Frame", band, {
-			Name = "Surface", Position = UDim2.fromOffset(0, bottom and -radius or 0),
-			Size = UDim2.new(1, 0, 1, radius),
-		}, { BackgroundColor3 = "Chrome" })
-		M.bind(owner, surface, {
-			Position = function() return UDim2.fromOffset(0, bottom and -(owner._window.CornerRadius or tokens.Size.Radius) or 0) end,
-			Size = function() return UDim2.new(1, 0, 1, owner._window.CornerRadius or tokens.Size.Radius) end,
-		})
+	-- UICorner rounds a surface, not its descendants, so a square pane would cut
+	-- across the window's own corner. A pane is a clipped, oversized rounded
+	-- surface whose outer edges are pushed out of view: only the corners it
+	-- shares with the window stay round.
+	function M.pane(owner, parent, name, color)
+		local pane = M.node(owner, "Frame", parent, { Name = name, BackgroundTransparency = 1, ClipsDescendants = true, Active = false }, { BackgroundColor3 = color })
+		local surface = M.node(owner, "Frame", pane, { Name = "Surface" }, { BackgroundColor3 = color })
 		M.corner(surface, tokens.Size.Radius, owner)
-		return band
+		return pane, surface
 	end
 	function M.stroke(owner, parent, color)
 		local node = M.node(owner, "UIStroke", parent, { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, { Color = color or "Border" })
@@ -233,15 +225,19 @@ return function(env)
 	function M.fieldBorder(owner, field, invalid)
 		local editing = false
 		local border = M.stroke(owner, field, "Edge")
+		-- A resting field is a plain fill. The outline marks focus, an invalid
+		-- draft, or the High contrast preference.
+		local function opacity()
+			return (editing or (invalid and invalid()) or owner._window.Contrast == "High") and 0 or 1
+		end
 		local function color(theme)
 			if invalid and invalid() then return theme.Danger end
 			return editing and theme.Accent or theme.Edge
 		end
-		M.bind(owner, border, { Color = color })
+		M.bind(owner, border, { Color = color, Transparency = opacity })
 		local function refresh()
 			if not owner._scope.alive then return end
-			border.Thickness = editing and 2 or 1
-			env.require("motion").to(owner, border, { Color = color(owner._window.Theme) })
+			env.require("motion").to(owner, border, { Color = color(owner._window.Theme), Transparency = opacity() })
 		end
 		owner._scope:Connect(field.Focused, function() editing = true; refresh() end)
 		owner._scope:Connect(field.FocusLost, function() editing = false; refresh() end)
@@ -286,7 +282,16 @@ return function(env)
 		local ok, bounds = pcall(function()
 			return env.services.TextService:GetTextSize(tostring(text), size, textFont or font, Vector2.new(width, 100000))
 		end)
-		return ok and math.ceil(bounds.Y) or math.ceil(math.max(1, #tostring(text) * size * 0.55 / width)) * math.ceil(size * 1.3)
+		-- Reported bounds stop at the line box. The extra keeps descenders and a
+		-- little air between wrapped lines and whatever follows.
+		return ok and math.ceil(bounds.Y * 1.2) or math.ceil(math.max(1, #tostring(text) * size * 0.55 / width)) * math.ceil(size * 1.3)
+	end
+	-- Unwrapped width, for chips and rows that hug their text.
+	function M.width(text, size, textFont)
+		local ok, bounds = pcall(function()
+			return env.services.TextService:GetTextSize(tostring(text), size, textFont or font, Vector2.new(100000, 100000))
+		end)
+		return ok and math.ceil(bounds.X) or math.ceil(#tostring(text) * size * 0.55)
 	end
 	function M.reflow(owner, callback)
 		local window = owner._window
@@ -333,8 +338,9 @@ return function(env)
 	local ICONS = {
 		close = { { 4, 4, 16, 16 }, { 16, 4, 4, 16 } },
 		minus = { { 4, 10, 16, 10 } },
-		chevron = { { 5, 8, 10, 13 }, { 10, 13, 15, 8 } },
-		check = { { 4, 10, 8, 14 }, { 8, 14, 16, 5 } },
+		plus = { { 4, 10, 16, 10 }, { 10, 4, 10, 16 } },
+		chevron = { { 3.5, 7, 10, 13.5 }, { 10, 13.5, 16.5, 7 } },
+		check = { { 3.5, 10.5, 8, 15 }, { 8, 15, 16.5, 5.5 } },
 		arrow = { { 4, 10, 16, 10 }, { 11, 5, 16, 10 }, { 16, 10, 11, 15 } },
 		sliders = { { 3, 5, 17, 5 }, { 3, 10, 17, 10 }, { 3, 15, 17, 15 }, { 7, 3, 7, 7 }, { 13, 8, 13, 12 }, { 8, 13, 8, 17 } },
 		grid = { { 4, 4, 8, 4 }, { 12, 4, 16, 4 }, { 4, 10, 8, 10 }, { 12, 10, 16, 10 }, { 4, 16, 8, 16 }, { 12, 16, 16, 16 } },
@@ -350,59 +356,38 @@ return function(env)
 			local line = M.node(owner, "Frame", frame, {
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale((points[1] + points[3]) / 40, (points[2] + points[4]) / 40),
-				Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy) * size / 20, 1.5),
+				-- Half a stroke past each end, so joined strokes meet in a clean corner.
+				Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy) * size / 20 + 1.5, 1.5),
 				Rotation = math.deg(math.atan2(dy, dx)),
 			}, { BackgroundColor3 = color or "Secondary" })
 			M.corner(line, 1)
 		end
 		return frame
 	end
-	-- The Project UAI mark. Same eleven uneven rays, open gaps and softly cut
-	-- ends as the application brand, drawn from frames so the library still
-	-- needs no uploaded image and no logo download. Color binds like any other
-	-- node, so a theme or accent change repaints it with everything else.
-	local RAYS = {
-		{ -8, 0.440, 0.086 }, { 24, 0.365, 0.105 }, { 58, 0.425, 0.080 },
-		{ 91, 0.390, 0.096 }, { 126, 0.445, 0.078 }, { 158, 0.380, 0.106 },
-		{ 192, 0.435, 0.088 }, { 225, 0.370, 0.105 }, { 257, 0.445, 0.079 },
-		{ 291, 0.390, 0.096 }, { 325, 0.430, 0.082 },
-	}
-	function M.mark(owner, parent, size, color)
-		local frame = M.node(owner, "Frame", parent, { Name = "Brand", BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size) })
-		for index, ray in ipairs(RAYS) do
-			local radians = math.rad(ray[1])
-			local overlap = 0.055
-			local centre = (ray[2] - overlap) * 0.5
-			local piece = M.node(owner, "Frame", frame, {
-				Name = "Ray" .. index,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.49 + math.cos(radians) * centre, 0.51 + math.sin(radians) * centre),
-				Size = UDim2.fromScale(ray[2] + overlap, ray[3]),
-				Rotation = ray[1],
-			}, { BackgroundColor3 = color or "Accent" })
-			M.corner(piece, math.max(1, math.floor(size * 0.05)))
-		end
-		return frame
+	-- Destructive actions stay quiet until read: a normal fill, danger-colored text.
+	function M.actionColor(style, theme, active)
+		if not active then return theme.Muted end
+		return style == "Primary" and theme.OnPrimary or style == "Danger" and theme.Danger or theme.Text
 	end
 	function M.feedback(owner, button, style, enabled)
 		local window, hovered, selected, pressed = owner._window, false, false, false
 		local motion = env.require("motion")
 		local stroke = M.node(owner, "UIStroke", button, { Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 		local function edgeColor(theme)
-			return (hovered or selected) and (not enabled or enabled()) and theme.Accent or theme.Edge
+			return selected and (not enabled or enabled()) and theme.Accent or theme.Edge
 		end
+		-- Hover changes the fill; only focus and High contrast draw an outline.
 		local function edgeOpacity()
-			return (style == "Primary" or style == "Danger") and not selected and not hovered and 1 or 0
+			return (selected or window.Contrast == "High") and 0 or 1
 		end
 		local function edgeThickness() return selected and 2 or 1 end
 		local function paint(theme)
 			local active = not enabled or enabled()
-			if style == "Primary" or style == "Danger" then
+			if style == "Primary" then
 				if not active then return theme.Raised end
-				local base = style == "Primary" and theme.Primary or theme.Danger
-				if pressed then return base:Lerp(theme.OnPrimary, 0.16) end
-				if hovered then return base:Lerp(style == "Primary" and theme.Accent or theme.Text, 0.1) end
-				return base
+				if pressed then return theme.Primary:Lerp(theme.OnPrimary, 0.16) end
+				if hovered then return theme.Primary:Lerp(theme.Text, 0.12) end
+				return theme.Primary
 			end
 			return active and pressed and theme.Pressed or active and hovered and theme.Hover or style == "Field" and theme.Input or theme.Raised
 		end
@@ -428,15 +413,16 @@ return function(env)
 		return refresh
 	end
 	-- Choice rows share a stateful focus/hover treatment without changing values.
-	function M.selection(owner, button, chosen, enabled)
+	-- `rest` names the surface an unselected row blends into.
+	function M.selection(owner, button, chosen, enabled, rest)
 		local hovered, focused = false, false
 		local edge = M.stroke(owner, button, "Accent")
 		local function background(theme)
 			if chosen() then return theme.Selected end
-			return hovered and (not enabled or enabled()) and theme.Hover or theme.Input
+			return hovered and (not enabled or enabled()) and theme.Hover or theme[rest or "Input"]
 		end
 		local function opacity()
-			return focused and 0 or chosen() and 0.6 or 1
+			return (focused or (chosen() and owner._window.Contrast == "High")) and 0 or 1
 		end
 		M.bind(owner, button, { BackgroundColor3 = background })
 		M.bind(owner, edge, { Transparency = opacity })
@@ -526,16 +512,6 @@ return function(env)
 	function M.isInside(node, x, y)
 		local origin, size = node.AbsolutePosition, node.AbsoluteSize
 		return x >= origin.X and y >= origin.Y and x <= origin.X + size.X and y <= origin.Y + size.Y
-	end
-	function M.footer(owner, parent)
-		local footer = M.chromeBand(owner, parent, {
-			Name = "ProjectUAI_Footer", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1),
-			Size = UDim2.new(1, 0, 0, tokens.Size.Footer),
-		}, true)
-		M.text(owner, footer, env.metadata.footer, "Small", "Muted", {
-			Name = "Attribution", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center,
-		})
-		return footer
 	end
 	return M
 end

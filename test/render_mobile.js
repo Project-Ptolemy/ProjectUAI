@@ -84,7 +84,7 @@ function render(node, parentLayout = null, parentProps = {}) {
   // A stroke gradient has no CSS shadow equivalent; its first colour stands for it.
   const strokeNode = (node.children || []).find(child => child.class === 'UIStroke');
   const strokeGradient = strokeNode && component(strokeNode, 'UIGradient')?.Color;
-  if (stroke && (stroke.Transparency ?? 0) < 1) style.boxShadow = `inset 0 0 0 ${stroke.Thickness || 1}px ${color(strokeGradient ? interpolate(strokeGradient, 0, stroke.Color) : stroke.Color, stroke.Transparency || 0)}`;
+  if (stroke && (stroke.Transparency ?? 0) < 1) style.boxShadow = `0 0 0 ${stroke.Thickness || 1}px ${color(strokeGradient ? interpolate(strokeGradient, 0, stroke.Color) : stroke.Color, stroke.Transparency || 0)}`;
   if (p.ClipsDescendants) style.overflow = 'hidden';
   if (list) {
     style.display = 'flex'; style.flexDirection = list.FillDirection === 'Horizontal' ? 'row' : 'column';
@@ -109,7 +109,7 @@ function render(node, parentLayout = null, parentProps = {}) {
     style.fontFamily = /Code|Mono|UbuntuMono/.test(p.Font || '') ? "'JetBrains Mono', Consolas, monospace"
       : /Merriweather/.test(p.Font || '') ? "Georgia, 'DejaVu Serif', serif" : "Inter, Arial, sans-serif";
     style.fontWeight = /Bold|Semibold|Medium/.test(p.Font || '') ? '600' : '400';
-    style.fontSize = `${p.TextSize || 14}px`; style.lineHeight = p.LineHeight || 1;
+    style.fontSize = `${p.TextSize || 14}px`; style.lineHeight = 1.2 * (p.LineHeight || 1);
     style.textAlign = (p.TextXAlignment || 'Center').toLowerCase();
     style.display = 'flex'; style.flexDirection = 'column';
     style.justifyContent = alignment(p.TextYAlignment || 'Center');
@@ -117,10 +117,10 @@ function render(node, parentLayout = null, parentProps = {}) {
       const tint = /color="([^"]+)"/.exec(attributes)?.[1], face = /face="([^"]+)"/.exec(attributes)?.[1];
       return `<span style="${tint ? 'color:' + tint + ';' : ''}${/Code|Mono/.test(face || '') ? 'font-family:Consolas,monospace' : ''}">`;
     }).replace(/<\/font>/g, '</span>') : escape(text);
-    contents = `<span style="display:block;width:100%;flex-shrink:0;white-space:${p.TextWrapped ? 'pre-wrap' : 'pre'};overflow:hidden;overflow-wrap:anywhere;text-overflow:${p.TextTruncate === 'AtEnd' ? 'ellipsis' : 'clip'}">${markup}</span>`;
+    contents = `<span style="display:block;width:100%;flex-shrink:0;white-space:${p.TextWrapped ? 'pre-wrap' : 'pre'};overflow-x:clip;overflow-wrap:anywhere;text-overflow:${p.TextTruncate === 'AtEnd' ? 'ellipsis' : 'clip'}">${markup}</span>`;
   } else if (node.class === 'TextBox' && p.PlaceholderText) {
     style.fontFamily = 'Inter, Arial, sans-serif'; style.fontSize = `${p.TextSize || 14}px`;
-    style.color = color(p.PlaceholderColor3); style.display = 'flex'; style.alignItems = 'center';
+    style.color = color(p.PlaceholderColor3); style.display = 'flex'; style.alignItems = alignment(p.TextYAlignment || 'Center');
     contents = `<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escape(p.PlaceholderText)}</span>`;
   }
   if (p.Image) {

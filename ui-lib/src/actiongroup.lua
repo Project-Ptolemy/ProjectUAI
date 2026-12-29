@@ -26,22 +26,22 @@ return function(env)
 			local function enabled() return not self.Disabled and item.Enabled and not item.Loading end
 			item.button, item.refresh = button, C.feedback(self, button, item.Style, enabled)
 			item.color = function(theme)
-				return not enabled() and theme.Muted or item.Style and theme.OnPrimary or theme.Text
+				return C.actionColor(item.Style, theme, enabled())
 			end
-			item.label = C.text(self, button, item.Text, "Body", item.color,
+			item.label = C.text(self, button, item.Text, item.Style == "Primary" and "Bar" or "Body", item.color,
 				{ Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true })
 			self._scope:Connect(button.Activated, function() self:Press(item.Id) end)
 		end
 		self._slotHeight = function(width)
-			local columns = math.max(1, math.min(#order, math.floor((width + 8) / (120 * self._window.TextScale + 8))))
-			local cell = (width - (columns - 1) * 8) / columns
-			local row = math.max(self._window.Target, math.ceil(36 * self._window.TextScale))
+			local columns = math.max(1, math.min(#order, math.floor((width + 6) / (120 * self._window.TextScale + 6))))
+			local cell = (width - (columns - 1) * 6) / columns
+			local row = math.max(self._window.Target, math.ceil(26 * self._window.TextScale))
 			for _, item in ipairs(order) do row = math.max(row, C.measure(item.Text, item.label.TextSize, math.max(1, cell - 16), item.label.Font) + 12) end
 			for index, item in ipairs(order) do
-				item.button.Position = UDim2.fromOffset(((index - 1) % columns) * (cell + 8), math.floor((index - 1) / columns) * (row + 8))
+				item.button.Position = UDim2.fromOffset(((index - 1) % columns) * (cell + 6), math.floor((index - 1) / columns) * (row + 6))
 				item.button.Size = UDim2.fromOffset(cell, row)
 			end
-			return math.ceil(#order / columns) * (row + 8) - 8
+			return math.ceil(#order / columns) * (row + 6) - 6
 		end
 		self._render = function()
 			for _, item in ipairs(order) do
