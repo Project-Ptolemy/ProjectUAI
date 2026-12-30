@@ -43,7 +43,7 @@
   <main id="mainContent" tabindex="-1">
     <section class="hero" aria-labelledby="heroTitle">
       <div class="hero-copy">
-        <a class="release-link" href="https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/RELEASE_4_3_5.md"><span class="release-version"><!-- site:version:start -->4.3.5<!-- site:version:end --></span> See what changed</a>
+        <a class="release-link" href="https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/RELEASE_4_3_6.md"><span class="release-version"><!-- site:version:start -->4.3.6<!-- site:version:end --></span> See what changed</a>
         <h1 id="heroTitle">The AI agent that works inside Roblox</h1>
         <p class="lede">Ask in plain words. UAI looks through the live game, writes and runs Luau, and checks its own result, using the model you choose.</p>
         <div class="loader">
@@ -1167,8 +1167,8 @@ humanoid.<span class="tok-fn">WalkSpeed</span> = CONFIG.walkSpeed</code></pre><p
     <section class="stop" id="downloads" data-side="left" aria-labelledby="downloadsTitle"><div class="slab"><i class="slab-top" aria-hidden="true"></i><i class="slab-studs" aria-hidden="true"></i><i class="slab-base" aria-hidden="true"></i>
       <div class="section-head"><h2 id="downloadsTitle">Add a desktop or phone app</h2><p>Both are optional. The Roblox client works without them.</p></div>
       <div class="downloads">
-        <article class="download-card"><h3>UAI Bridge for Windows</h3><p class="small">v4.3.5, Windows 10 or 11, x64</p><p>Chat from your browser while Roblox runs the tools. It also connects Obsidian vaults and lets Claude Code, Codex, Cursor or OpenCode use the Roblox tools over MCP.</p><p>Roblox finds it by itself. The app can install Node.js for you if it is missing.</p><p class="links"><a class="button button-light" href="https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.5/UAI-Bridge-4.3.5-win-x64.exe">Download for Windows</a><a href="https://github.com/Project-Ptolemy/ProjectUAI/blob/main/desktop/README.md">Setup guide</a></p></article>
-        <article class="download-card"><h3>UAI Relay for Android</h3><p class="small">v4.3.5, Android 8 or newer</p><p>Some mobile executors cut off long requests. Relay runs on the same phone and holds the connection open until the reply is finished.</p><p>Coming from 3.7.2 or older? Uninstall that version first, then pair again.</p><p class="links"><a class="button button-light" href="https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.5/UAI-Relay-4.3.5.apk">Download for Android</a><a href="https://github.com/Project-Ptolemy/ProjectUAI/blob/main/companion/README.md">Setup guide</a></p></article>
+        <article class="download-card"><h3>UAI Bridge for Windows</h3><p class="small">v4.3.6, Windows 10 or 11, x64</p><p>Chat from your browser while Roblox runs the tools. It also connects Obsidian vaults and lets Claude Code, Codex, Cursor or OpenCode use the Roblox tools over MCP.</p><p>Roblox finds it by itself. One button sets up what is missing, starts it and opens the chat.</p><p class="links"><a class="button button-light" href="https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.6/UAI-Bridge-4.3.6-win-x64.exe">Download for Windows</a><a href="https://github.com/Project-Ptolemy/ProjectUAI/blob/main/desktop/README.md">Setup guide</a></p></article>
+        <article class="download-card"><h3>UAI Relay for Android</h3><p class="small">v4.3.6, Android 8 or newer</p><p>Some mobile executors cut off long requests. Relay runs on the same phone, holds the connection open, and shows the reply in Roblox while it is being written.</p><p>Coming from 3.7.2 or older? Uninstall that version first, then pair again.</p><p class="links"><a class="button button-light" href="https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.6/UAI-Relay-4.3.6.apk">Download for Android</a><a href="https://github.com/Project-Ptolemy/ProjectUAI/blob/main/companion/README.md">Setup guide</a></p></article>
       </div>
     </div></section>
 
@@ -1199,12 +1199,12 @@ uai.sdk.<span class="tok-fn">request</span>(session, <span class="tok-str">"Expl
 
     <section class="stop" id="release" data-side="left" aria-labelledby="releaseTitle"><div class="slab"><i class="slab-top" aria-hidden="true"></i><i class="slab-studs" aria-hidden="true"></i><i class="slab-base" aria-hidden="true"></i>
       <div class="split">
-        <div><h2 id="releaseTitle">New in <!-- site:version:start -->4.3.5<!-- site:version:end --></h2><p>Released December 27, 2026.</p><p class="links-list"><a href="https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/RELEASE_4_3_5.md">Release notes</a><a href="https://github.com/Project-Ptolemy/ProjectUAI/blob/main/CHANGELOG.md">All versions</a></p></div>
+        <div><h2 id="releaseTitle">New in <!-- site:version:start -->4.3.6<!-- site:version:end --></h2><p>Released December 30, 2026.</p><p class="links-list"><a href="https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/RELEASE_4_3_6.md">Release notes</a><a href="https://github.com/Project-Ptolemy/ProjectUAI/blob/main/CHANGELOG.md">All versions</a></p></div>
         <ul class="facts">
-          <li><h3>Continue after a failure</h3><p>A failed or stopped reply now has a Continue button, and your unfinished draft stays put.</p></li>
-          <li><h3>Edit, retry and branch</h3><p>Rework an earlier message, or copy the conversation up to that point and try another way.</p></li>
-          <li><h3>Fewer lost replies</h3><p>UAI Relay keeps a finished reply when the provider hangs up badly, and drops a tunnel that stopped working.</p></li>
-          <li><h3>Better on phones</h3><p>Larger text and buttons, and a sidebar that opens on your conversations.</p></li>
+          <li><h3>Both apps, redesigned</h3><p>UAI Bridge for Windows and UAI Relay for Android have new pages that show what is running and what to do next.</p></li>
+          <li><h3>Live replies on phones</h3><p>With UAI Relay, text and thinking appear in Roblox while the model writes them.</p></li>
+          <li><h3>New lines on every keyboard</h3><p>Return starts a new line on phones and tablets, and Shift+Enter does on a computer.</p></li>
+          <li><h3>A tidier browser chat</h3><p>Tools are listed by group, and requests for permission show plainly what would run.</p></li>
         </ul>
       </div>
     </div></section>
@@ -1230,7 +1230,7 @@ uai.sdk.<span class="tok-fn">request</span>(session, <span class="tok-str">"Expl
   <footer class="world-end" id="worldEnd"><div class="site-footer">
     <a class="wordmark" href="#top" aria-label="Project UAI, back to top"><svg class="mark" viewBox="3 3 26 26" aria-hidden="true"><g fill="currentColor"><rect x="14.44" y="15.21" width="11.88" height="2.06" rx="0.48" transform="rotate(-8 15.76 16.24)"/><rect x="14.44" y="14.98" width="10.08" height="2.52" rx="0.48" transform="rotate(24 15.76 16.24)"/><rect x="14.44" y="15.28" width="11.52" height="1.92" rx="0.48" transform="rotate(58 15.76 16.24)"/><rect x="14.44" y="15.09" width="10.68" height="2.30" rx="0.48" transform="rotate(91 15.76 16.24)"/><rect x="14.44" y="15.30" width="12.00" height="1.87" rx="0.48" transform="rotate(126 15.76 16.24)"/><rect x="14.44" y="14.97" width="10.44" height="2.54" rx="0.48" transform="rotate(158 15.76 16.24)"/><rect x="14.44" y="15.18" width="11.76" height="2.11" rx="0.48" transform="rotate(192 15.76 16.24)"/><rect x="14.44" y="14.98" width="10.20" height="2.52" rx="0.48" transform="rotate(225 15.76 16.24)"/><rect x="14.44" y="15.29" width="12.00" height="1.90" rx="0.48" transform="rotate(257 15.76 16.24)"/><rect x="14.44" y="15.09" width="10.68" height="2.30" rx="0.48" transform="rotate(291 15.76 16.24)"/><rect x="14.44" y="15.26" width="11.64" height="1.97" rx="0.48" transform="rotate(325 15.76 16.24)"/></g></svg><span>Project UAI</span></a>
     <nav aria-label="Footer navigation"><a href="https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/README.md">Documentation</a><a href="https://github.com/Project-Ptolemy/ProjectUAI">GitHub</a><a href="https://discord.gg/9xYyyYuKap" target="_blank" rel="noopener">Discord</a><a href="https://scriptblox.com/script/Universal-Script-Project-UAI-2.0-230405">ScriptBlox</a><a href="https://github.com/Project-Ptolemy/ProjectUAI/blob/main/LICENSE">MIT license</a></nav>
-    <p class="small">Made by CarlDV. Version <!-- site:version:start -->4.3.5<!-- site:version:end -->.</p>
+    <p class="small">Made by CarlDV. Version <!-- site:version:start -->4.3.6<!-- site:version:end -->.</p>
   </div></footer>
   <div class="copy-status" id="copyStatus" role="status" aria-live="polite" aria-atomic="true"></div>
 </body>

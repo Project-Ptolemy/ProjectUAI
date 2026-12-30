@@ -7,7 +7,7 @@ namespace ProjectUai.Bridge;
 
 internal sealed class DesktopUpdater
 {
-    public const string CurrentVersion = "4.3.5";
+    public const string CurrentVersion = "4.3.6";
     private const string Repo = "Project-Ptolemy/ProjectUAI";
     private const string ManifestName = "desktop-release.json";
     private const string Executable = "UAI Bridge.exe";

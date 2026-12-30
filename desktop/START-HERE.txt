@@ -1,7 +1,7 @@
-UAI BRIDGE 4.3.5 - WINDOWS 10/11 (64-BIT)
+UAI BRIDGE 4.3.6 - WINDOWS 10/11 (64-BIT)
 
-1. Open UAI-Bridge-4.3.5-win-x64.exe directly. Download it at
-   https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.5/UAI-Bridge-4.3.5-win-x64.exe
+1. Open UAI-Bridge-4.3.6-win-x64.exe directly. Download it at
+   https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.6/UAI-Bridge-4.3.6-win-x64.exe
 2. Choose Start. If Node.js is missing, the same button sets it up first.
    Your chat opens in the browser.
 3. Join a game in Roblox and run the Project UAI script in your executor.

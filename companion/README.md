@@ -1,6 +1,6 @@
 # UAI Relay (Android companion)
 
-Version **4.3.5** (Android version code 10).
+Version **4.3.6** (Android version code 11).
 
 **Settings > Kilo tunnel** enables automatic anonymous Kilo quota recovery.
 Native Tor starts only after an explicit quota refusal, with one circuit retry

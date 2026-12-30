@@ -41,6 +41,7 @@ a header button and `Search = true` a filter field.
 UI LIB 1.7.0 is a new design on the same v1 API. Existing scripts and saved
 configuration work without edits; see
 [Moving from 1.6](../docs/UI_LIBRARY.md#moving-from-16) for what looks different.
+1.7.1 lets the Return key start new lines in `MultiLine` inputs on phones and tablets.
 
 Use the library independently for a script UI, or pass it into a view factory
 alongside a live UAI client. `Parent` chooses the owned ScreenGui's parent; it

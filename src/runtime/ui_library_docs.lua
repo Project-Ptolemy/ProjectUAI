@@ -1,7 +1,7 @@
 -- Generated from docs/UI_LIBRARY.md by tools/build_ui_lib.js; edit the Markdown.
 return function(env)
 	return {
-		version = "1.7.0",
+		version = "1.7.1",
 		url = "https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua",
 		repository = "https://github.com/Project-Ptolemy/ProjectUAI",
 		sections = {
@@ -238,7 +238,9 @@ returns `true` or `false, message` and updates the visible error. `GetError()`
 returns that displayed message or nil. `Commit(silent?)` validates and commits,
 returning `true, value` or `false, message`; a silent commit skips both change and
 commit callbacks. `OnSubmit` runs after a valid Enter commit, never on a disabled
-field or invalid draft. Programmatic `Set` still rejects invalid values.
+field or invalid draft. In a `MultiLine` field Enter starts a line instead of
+submitting; on phones and tablets the library adds that line at the caret and opens
+the keyboard again, because Roblox closes it. Programmatic `Set` still rejects invalid values.
 
 For an Apply action, call `window:CommitInputs({ Ids = { "name", "limit" },
 FocusInvalid = true })`. Every selected input draft validates before any input

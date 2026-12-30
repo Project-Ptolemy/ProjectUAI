@@ -27,10 +27,16 @@ use the [desktop guide](../desktop/README.md) for current connection setup.
 
 ## Current companion transport and diagnostics
 
-Relay 4.3.5 uses a new signing key: uninstall 3.7.2 or older, install the new APK and
-pair again, once.
+Relay has used a new signing key since 4.3.5: uninstall 3.7.2 or older, install the new
+APK and pair again, once. Version 4.3.5 updates to later versions by itself.
 
-Companion **4.3.5 (version code 10)** repairs two causes of status 599. After a
+Companion **4.3.6 (version code 11)** shows replies in Roblox while the provider writes
+them and has a new design with Home, Activity and Settings. The live text is a preview;
+the finished reply is still the provider's original bytes. A reply also finishes when
+the provider sends its last event and leaves the connection open. See
+[the app guide](../companion/README.md).
+
+Companion 4.3.5 (version code 10) repaired two causes of status 599. After a
 Kilo quota refusal, requests moved to the Tor tunnel for an hour; if that tunnel
 later failed, every request failed with it although nothing had been sent. The
 relay now retires a failed tunnel, uses the direct connection and can start a new

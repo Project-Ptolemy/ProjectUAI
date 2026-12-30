@@ -19,6 +19,43 @@ return function(env)
 	local CATEGORY_ORDER = { "added", "improved", "fixed" }
 	local ENTRIES = {
 		{
+			version = "4.3.6",
+			revision = "2026-12-30-both-apps",
+			date = "December 30, 2026",
+			title = "Both apps, redesigned",
+			highlights = "Return starts a new line on phones and tablets, replies appear while they are written when you use UAI Relay, and the Windows and Android apps have a new design that shows what is running and what to do next.",
+			sections = {
+				{ category = "fixed", label = "New lines", items = {
+					"On phones and tablets, Return now starts a new line where you were typing and keeps the keyboard open. Before, it only closed the keyboard. Tap Send to send.",
+					"There is a New line button in the message box, Quick chat, Code and other tall text fields on touch screens.",
+					"On a computer, Shift+Enter starts a new line in the message box and in Quick chat, and Ctrl+Enter sends a message with several lines.",
+					"The message box grows with your text. In Code, a new line keeps the indentation.",
+					"Script windows made with UI LIB have the same fix in their tall text fields.",
+				} },
+				{ category = "improved", label = "UAI Relay for Android", items = {
+					"Text and thinking now appear in Roblox while the model writes them, instead of all at once at the end.",
+					"The app has a new design with three pages: Home shows the reply in progress and its way from Roblox to the provider, Activity lists your last 30 replies, and Settings holds the rest. It follows your phone's light or dark mode.",
+					"Start it from Quick Settings, open Roblox from the app, and see the status and a timer in the notification.",
+					"It says what Android still blocks and how to allow it, offers another port when one is taken, and can share a report without keys or messages.",
+					"Replies finish when a provider leaves the connection open after its last word.",
+					"Relay 4.3.5 updates itself. From 3.7.2 or older, uninstall it first, then install UAI-Relay-4.3.6.apk and pair again.",
+				} },
+				{ category = "improved", label = "UAI Bridge for Windows", items = {
+					"The app has a new design. Home shows whether the browser, the bridge and your game are connected, and which conversation is open. It follows Windows' light or dark mode, or the one you choose.",
+					"One button does the setup: it installs Node.js if it is missing, starts the bridge and opens Cowork.",
+					"Kilo, OpenCode, Cline and MCP can be switched while the bridge runs. One restart applies the changes and waits for a reply in progress.",
+					"Activity shows what happened since the app opened and copies a report without chat, names or keys.",
+					"The app can open with Windows, keep running next to the clock when closed, and blink in the taskbar when UAI needs an answer.",
+				} },
+				{ category = "improved", label = "Cowork in the browser", items = {
+					"Tools are listed by group, with one switch for each group.",
+					"Requests for permission show code and values plainly, and say how many are waiting.",
+					"Tunnels is now called Free models and shows each service, its status and its models on one row.",
+					"On phones and tablets, Return starts a new line. Code blocks use the right colors in light mode.",
+				} },
+			},
+		},
+		{
 			version = "4.3.5",
 			revision = "2026-12-30-work-lines",
 			date = "December 27, 2026",

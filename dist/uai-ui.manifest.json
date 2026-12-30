@@ -1,8 +1,8 @@
 {
   "format": "project-uai-ui",
-  "version": "1.7.0",
-  "sha256": "11d94549b57892d20b213daf4ce6b881767ed504fbf628df9d6e625d9c8242de",
-  "bytes": 245098,
+  "version": "1.7.1",
+  "sha256": "e349ade4fb43588d37fbdfd3bd2aab8d6319922deb99c1e3527c5dc1fdd8d63d",
+  "bytes": 247052,
   "loaderSha256": "9b442518b403da2e3ab09d4f9c841fbb8c8700b1b84bd1d5aaca4456671a1f99",
   "modules": [
     {
@@ -47,8 +47,8 @@
     },
     {
       "id": "controls",
-      "bytes": 31591,
-      "sha256": "b600bd069596dc3e6974a56a544299513b6d50e4efa53b053c4ceaf8fe8ad1f1"
+      "bytes": 33545,
+      "sha256": "6f3fd007ceb323ebe9ffa9427e517394d236e3d8eeade0540cdfbadc571a1091"
     },
     {
       "id": "core",

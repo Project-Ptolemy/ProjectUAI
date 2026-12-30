@@ -5,8 +5,8 @@ workspace. The Roblox client discovers the running desktop bridge automatically.
 The desktop project uses the existing server in `--desktop` mode on
 **127.0.0.1:28791**.
 
-Download [UAI Bridge 4.3.5 for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.5/UAI-Bridge-4.3.5-win-x64.exe).
-Checksums and release notes are on the [4.3.5 release page](https://github.com/Project-Ptolemy/ProjectUAI/releases/tag/v4.3.5).
+Download [UAI Bridge 4.3.6 for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.6/UAI-Bridge-4.3.6-win-x64.exe).
+Checksums and release notes are on the [4.3.6 release page](https://github.com/Project-Ptolemy/ProjectUAI/releases/tag/v4.3.6).
 Open the executable and choose **Start**. If Node.js 18+ is not on your computer,
 the button says **Set up and start** and does both: it installs Node.js for your
 account, starts the bridge and opens Cowork in your browser.
@@ -188,7 +188,7 @@ keeps the same pairing token. The browser reconnects to the updated bridge.
 Refresh an open browser page to load changed web assets. **Copy script** on Home
 copies the short line that loads the current script. **Copy full script** copies
 the client embedded in the executable, for executors that cannot download it.
-Desktop 4.3.5 includes the reviewed client and bridge, including native Master Vault,
+Desktop 4.3.6 includes the reviewed client and bridge, including native Master Vault,
 micro-goals and local Obsidian support. Master Vault notes live in the executor
 workspace; connected Obsidian folders remain on the bridge computer. The Android
 companion ships in the same release with the same version.

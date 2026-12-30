@@ -1,6 +1,6 @@
 # Project UAI — contract
 
-Release: **Project UAI 4.3.5 — December 27, 2026**.
+Release: **Project UAI 4.3.6 — December 30, 2026**.
 The Roblox client, Cowork bridge and web interface, Windows launcher and Android
 companion share one version and one visual identity: warm charcoal surfaces,
 off-white text, a coral accent and the same asterisk mark. A release bumps all
@@ -31,13 +31,13 @@ Agent settings add selectable speaking personas; shared system instructions incl
 the UAI adaptation of Ponytail's smallest-complete-change workflow.
 Persistent Master Vault knowledge, micro-goals, full-access mods, delegation,
 explicit questions, Obsidian and automatic desktop discovery remain supported.
-The embedding SDK is **1.1.0** and standalone **UI LIB is 1.7.0**.
-The Android companion is **4.3.5 (version code 10)**. It can try another provider
+The embedding SDK is **1.1.0** and standalone **UI LIB is 1.7.1**.
+The Android companion is **4.3.6 (version code 11)**. It can try another provider
 address after a failed connection without replaying a sent inference request.
 Its existing protocol and Kilo quota recovery remain compatible.
 
 Bridge/web 3.8.1 added the November 2 OpenCode API-key transport fix, retained in
-4.3.5. The bridge and Windows launcher use verified automatic GitHub updates.
+4.3.6. The bridge and Windows launcher use verified automatic GitHub updates.
 Bridge worker replacement waits for idle work and retains its session token;
 desktop app updates stage for restart with a retained fallback. Desktop detects
 Node.js 18+ or downloads a verified LTS runtime per user instead of bundling Node.
@@ -2588,7 +2588,7 @@ then starts minimized, starts the bridge and opens no browser. An app update sta
 with the bridge on turns it on again in the new version. Both facts travel to the
 new process in environment variables, which it clears on arrival. Disabling
 automatic desktop downloads keeps manual update checks and previously verified
-staged updates available. Desktop 4.3.5 embeds the matching reviewed client and
+staged updates available. Desktop 4.3.6 embeds the matching reviewed client and
 bridge, including all native/browser Obsidian payload modules.
 The launcher owns a bridge supervisor and its attached worker in
 `--desktop` mode on `127.0.0.1:28791`. Start opens Cowork after a structured ready

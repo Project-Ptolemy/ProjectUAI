@@ -57,8 +57,10 @@ function inspectSigner(output, expected) {
       !/^Verified using v2 scheme[^\r\n]*:\s*true\s*$/m.test(output)) {
     throw Error('A single verified APK Signature Scheme v2 signer is required for Android 8 support');
   }
-  const signers = [...output.matchAll(/^Signer #\d+ certificate SHA-256 digest:\s*([a-fA-F0-9]{64})\s*$/gm)];
-  if (signers.length !== 1 || signers[0][1].toLowerCase() !== expected) throw Error('APK signing certificate does not match the pinned release identity');
+  // Build-tools 37 names each line after its scheme ("V2 Signer:") instead of "Signer #1".
+  const signers = [...output.matchAll(/^(Signer|V\d+(?:\.\d+)? Signer)(?: #\d+)?:? certificate SHA-256 digest:\s*([a-fA-F0-9]{64})\s*$/gm)];
+  if (!signers.length || new Set(signers.map(signer => signer[1])).size !== signers.length ||
+      signers.some(signer => signer[2].toLowerCase() !== expected)) throw Error('APK signing certificate does not match the pinned release identity');
   return expected;
 }
 

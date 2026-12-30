@@ -582,9 +582,6 @@ return function(env)
 			})
 		end
 
-		-- The text has the box to itself and the controls sit on a row below it. A short
-		-- window or an open keyboard puts everything back on one line; an expanded draft
-		-- keeps its row for as long as it can.
 		local function lineButtonShown(stacked, width)
 			-- Shift+Enter does the same with a keyboard, so there the model name goes first.
 			return responsive.touch or stacked and width - (chipHeight + theme.space.xs) * 2
@@ -627,6 +624,9 @@ return function(env)
 			local height = P.measureText(text .. " ", { role = "body", width = width }).Y
 			return height >= theme.text.body.height * 1.6 and height + theme.space.sm * 2 or 0
 		end
+		-- The text has the box to itself and the controls sit on a row below it. A short
+		-- window or an open keyboard puts everything back on one line; an expanded draft
+		-- keeps its row for as long as it can.
 		local function stackedInput()
 			local height = parent.AbsoluteSize.Y
 			-- Before the first layout pass, go by the screen so the box opens in its final shape.

@@ -75,6 +75,13 @@ test('release metadata inspection rejects debug and independently mismatched APK
 
 test('signing inspection requires verified v2, one signer and the pinned identity', () => {
   assert.equal(inspectSigner(signature, pin), pin);
+  // Build-tools 37 prints one line per signature scheme.
+  const byScheme = signature.replace(/^Signer #1 certificate DN.*\n/m, '').replace('Signer #1', 'V2 Signer:');
+  assert.equal(inspectSigner(byScheme, pin), pin);
+  assert.equal(inspectSigner(byScheme + `V3 Signer: certificate SHA-256 digest: ${pin}\n`, pin), pin);
+  for (const extra of [`V3 Signer: certificate SHA-256 digest: ${'b'.repeat(64)}\n`, `V2 Signer: certificate SHA-256 digest: ${pin}\n`]) {
+    assert.throws(() => inspectSigner(byScheme + extra, pin));
+  }
   for (const output of [signature.replace('CN=Project UAI Relay', 'CN=Android Debug'),
     signature.replace(pin, 'b'.repeat(64)),
     signature.replace('v2 scheme (APK Signature Scheme v2): true', 'v2 scheme (APK Signature Scheme v2): false'),

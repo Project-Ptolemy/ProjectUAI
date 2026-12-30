@@ -1,9 +1,9 @@
 # Android companion updates
 
-Current companion: **4.3.5 (Android version code 10)**. A Kilo tunnel that stops
-working now falls back to the direct connection, as long as the request has not
-been sent, and a complete reply is kept when the provider closes the connection
-untidily after it. Provider connections can
+Current companion: **4.3.6 (Android version code 11)**. Installed 4.3.5 apps update
+to it in the usual way. A Kilo tunnel that stops working falls back to the direct
+connection, as long as the request has not been sent, and a complete reply is kept
+when the provider closes the connection untidily after it or leaves it open. Provider connections can
 try remaining resolved addresses when an earlier connection attempt fails before
 sending the request. This fixes failures caused by an unreachable first address
 without automatically repeating a sent inference request. All attempts share the

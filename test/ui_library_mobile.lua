@@ -193,5 +193,23 @@ uis.InputChanged:Fire({ UserInputType = E.UserInputType.MouseMovement, Position 
 uis.InputEnded:Fire(mouseDown)
 check("desktop mouse resizing remains continuous and releases cleanly", desktop:GetSize() == desktopWidth - 60 and select(2, desktop:GetSize()) == desktopHeight - 70 and desktop._gesture == nil)
 desktop:Destroy(); h.settle(0.2)
+uis.TouchEnabled, uis.MouseEnabled = true, false
+local notes, submits = ui:CreateWindow({ Id = "mobile-lines", Title = "Notes" }), 0
+local memo = notes:Tab({ Title = "Main" }):Section({ Title = "Memo" }):Input({ Id = "memo", Text = "Memo", MultiLine = true,
+	Default = "first second", OnSubmit = function() submits = submits + 1 end })
+h.settle(0.2)
+local page = h.byName("Input", memo.Frame)
+local captures, pageFocused = 0, false
+uis.GetFocusedTextBox = function() return pageFocused and page or nil end
+-- The way a phone behaves: the caret goes to the end, and is lost with the focus.
+page.CaptureFocus = function() captures, pageFocused = captures + 1, true; page.Focused:Fire(); page.CursorPosition = #page.Text + 1 end
+local function leave(enterPressed) pageFocused = false; page.CursorPosition = -1; page.FocusLost:Fire(enterPressed); h.settle(0.3) end
+page:CaptureFocus(); page.CursorPosition = 7
+leave(true)
+check("Return on a phone starts a line at the caret and keeps typing", memo:Get() == "first \nsecond" and captures == 2 and page.CursorPosition == 8)
+check("a line break is not a submit", submits == 0)
+leave(false)
+check("tapping away leaves the text as it is", memo:Get() == "first \nsecond" and captures == 2)
+notes:Destroy(); h.settle(0.2)
 check("mobile library changes leave no invalid properties or callback errors", #h.errors() == 0 and #h.instanceState.typeErrors == 0)
 print("UI library mobile: " .. passed .. " checks passed")

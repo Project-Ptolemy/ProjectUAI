@@ -25,7 +25,7 @@ internal static class DesktopCapabilityTest
         }
         using var standby = JsonDocument.Parse("""{"schema":1,"enabled":true,"available":false,"state":"standby"}""");
         bridge.ApplyKiloCapability(standby.RootElement);
-        check("Kilo standby does not require an already running helper", bridge.KiloState == "standby" && bridge.KiloDetail.Contains("quota", StringComparison.Ordinal));
+        check("Kilo standby does not require an already running helper", bridge.KiloState == "standby" && bridge.KiloDetail.Contains("allowance", StringComparison.Ordinal));
         string longMessage = new string('m', 399) + char.ConvertFromUtf32(0x1f600) + "tail";
         using var longCapability = JsonDocument.Parse(JsonSerializer.Serialize(new { schema = 1, enabled = true, available = false,
             state = "failed", message = longMessage, version = new string('v', 100) }));

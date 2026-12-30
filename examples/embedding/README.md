@@ -9,7 +9,7 @@ requests and teardown.
 
 Read [Embedding Project UAI](../../docs/EMBEDDING.md) for the runtime reference and
 [UI_LIBRARY.md](../../docs/UI_LIBRARY.md) for the UI API. The example targets
-Project UAI 4.3.5 with embedding SDK 1.1.0 and UI LIB 1.7.0.
+Project UAI 4.3.6 with embedding SDK 1.1.0 and UI LIB 1.7.1.
 
 ## SDK example
 

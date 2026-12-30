@@ -1,5 +1,65 @@
 # Changelog
 
+## 4.3.6 - Both apps, redesigned
+
+December 30, 2026. Roblox client, Cowork bridge, Windows desktop app and Android
+companion: **4.3.6** (Android version code 11). UI LIB is **1.7.1**, embedding
+SDK **1.1.0**, relay protocol `2`.
+
+UAI Relay 4.3.5 updates itself. From 3.7.2 or older, uninstall the old app once,
+install the new APK and pair again.
+
+### New lines on every keyboard
+
+- On phones and tablets, Return starts a new line at the caret and keeps the keyboard
+  open. Roblox closes the keyboard and leaves the text on one line, so the client adds
+  the line itself. Only Send sends.
+- A **New line** button is in the message box, Quick chat, the Code toolbar and other
+  tall text fields on touch screens.
+- With a keyboard, Shift+Enter starts a line in the message box and Quick chat, and
+  Ctrl+Enter sends a message with several lines. The shortcuts dialog lists the keys.
+- The message box grows with its lines, and the code editor keeps the indentation.
+- UI LIB 1.7.1 does the same in `Input` with `MultiLine`, which no longer calls
+  `OnSubmit` for Return on a phone.
+
+### UAI Relay for Android
+
+- Text and thinking appear in Roblox while the provider writes them. The preview is
+  separate; the finished reply is still the provider's original bytes.
+- New design with Home, Activity and Settings, in light and dark. Home shows the reply
+  in progress and the route from Roblox to the provider. Activity keeps the last 30
+  replies, without their text.
+- **Open Roblox**, a Quick Settings tile, and a notification with status and a timer.
+- A check of what Android still blocks, and a report to share without keys or messages.
+- A port that is taken gets an explanation and another one to use. Settings Android can
+  no longer decrypt start fresh instead of closing the app.
+- A reply finishes when the provider sends its last event and leaves the connection
+  open. A newer release is noticed while an older update waits to be installed.
+
+### UAI Bridge for Windows
+
+- New Home, Connections, Activity and Settings pages that follow the Windows light or
+  dark setting, with a layout for narrow windows.
+- **Set up and start** installs Node.js when it is missing, starts the bridge and opens
+  Cowork.
+- Kilo, OpenCode, Cline and MCP can be switched while the bridge runs. **Restart
+  bridge** applies them and waits for a reply in progress.
+- Activity lists what happened since the app opened and copies a report without chat,
+  names or keys.
+- Optionally open with Windows, and keep running next to the clock when closed. The
+  taskbar button blinks when UAI waits for an answer.
+- An update installed while the bridge runs turns it on again afterwards.
+
+### Cowork in the browser
+
+- Tools are listed by group, with one switch per group and plain permission names.
+- Permission requests show code and values as text instead of JSON, and say how many
+  wait when there are several.
+- **Tunnels** is now **Free models**, with name, status and actions on one row.
+- Return starts a new line on phones and tablets. Code blocks use the colours of their
+  own theme, so dark code on a light page is readable.
+- The Workspace pages stay in view beside the conversations.
+
 ## 4.3.5 - One version, one design
 
 December 27, 2026. Roblox client, Cowork bridge, Windows desktop app and Android
