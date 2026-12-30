@@ -402,11 +402,14 @@ return function(env)
 	end
 
 	-- Right wins, and nested tables merge rather than replace, which is what a
-	-- persisted config layered over defaults needs.
+	-- persisted config layered over defaults needs. JSON cannot tell an empty list
+	-- from an empty object, so an empty table replaces a list but leaves an object's
+	-- defaults alone.
 	function M.merge(base, override)
 		local out = M.deepCopy(base)
 		for key, value in pairs(override or {}) do
-			if type(value) == "table" and type(out[key]) == "table" and not M.isArray(value) then
+			if type(value) == "table" and type(out[key]) == "table"
+				and not (M.isArray(value) and (next(value) ~= nil or M.isArray(out[key]))) then
 				out[key] = M.merge(out[key], value)
 			else
 				out[key] = M.deepCopy(value)

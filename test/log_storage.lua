@@ -17,6 +17,25 @@ suite.case("OpenCode credentials are redacted even without a secret field", func
 		log.export():find("...ABCD", 1, true) and log.export():find("...WXYZ", 1, true))
 	f.healthy(); f.close()
 end)
+suite.case("credentials are redacted under every vendor's own name", function()
+	local f = F.new(); local log = f.env.require("runtime/log")
+	for _, line in ipairs({
+		"Authorization: Basic Zml4dHVyZTpzZWNyZXQ=", "Proxy-Authorization: Basic Zml4dHVyZTpzZWNyZXQ=",
+		"x-goog-api-key: fixture-google-secret-QQQQ", '{"x-goog-api-key":"fixture-google-secret-QQQQ"}',
+		"X-Auth-Token: fixture-session-secret-QQQQ", "OPENAI_API_KEY=fixture-openai-secret-QQQQ",
+		"refused AIzaSyFixtureFixtureFixtureFixture0QQQQ", "refused gsk_fixtureFixtureFixtureFixture0QQQQ",
+		"refused xai-fixtureFixtureFixtureFixture0QQQQ", "refused hf_fixtureFixtureFixtureFixture0QQQQ",
+	}) do
+		local shown = log.redact(line)
+		check("only a tail survives in " .. line:sub(1, 24), #shown < #line and not shown:find("ixture", 1, true)
+			and not shown:find("Zml4dHVyZTpz", 1, true))
+	end
+	check("the scheme stays readable", log.redact("Authorization: Basic Zml4dHVyZTpzZWNyZXQ="):find("Basic ...", 1, true) ~= nil)
+	for _, line in ipairs({ "max_tokens: 4096", "model xai-grok-4 answered", "loaded hf_transfer", "keyword: value" }) do
+		check("ordinary words are left alone: " .. line, log.redact(line) == line)
+	end
+	f.healthy(); f.close()
+end)
 suite.case("retained logs bound large values after redaction", function()
 	local f = F.new(); local log = f.env.require("runtime/log")
 	log.clear()

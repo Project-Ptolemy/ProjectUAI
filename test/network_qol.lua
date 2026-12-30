@@ -15,6 +15,36 @@ case("Retry-After accepts GMT dates and rejects impossible dates", function()
 	f.healthy(); f.close()
 end)
 
+case("a retry waits exactly as long as the server asked", function()
+	local f = F.new(); local http = f.env.require("net/http")
+	local replies = {}
+	f.h.http.handler = function() return table.remove(replies, 1) or { StatusCode = 200, Body = '{"ok":true}' } end
+	local function waited(first)
+		replies = { first }
+		local seen
+		local res = f.run(function() return http.send({ url = "https://fixture.test/v1", identity = "none", attempts = 2,
+			onRetry = function(info) seen = info.wait end }) end, 45)
+		return seen, res and res.status
+	end
+	check("milliseconds win over the rounded header", waited({ StatusCode = 429, Headers = { ["retry-after-ms"] = "250", ["Retry-After"] = "1" }, Body = "{}" }) == 0.25)
+	check("seconds still work", waited({ StatusCode = 429, Headers = { ["Retry-After"] = "2" }, Body = "{}" }) == 2)
+	local google = '{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","details":[{"quotaId":"%s"},{"retryDelay": "34.5s"}]}}'
+	check("Google's wait is read from the body", waited({ StatusCode = 429, Body = google:format("GenerateRequestsPerMinutePerProjectPerModel") }) == 34.5)
+	local wait, status = waited({ StatusCode = 429, Body = google:format("GenerateRequestsPerDayPerProjectPerModel-FreeTier") })
+	check("a spent daily quota is reported instead of retried", wait == nil and status == 429)
+	f.healthy(); f.close()
+end)
+
+case("a long successful reply is decoded once, by its adapter", function()
+	local f = F.new(); local http, util = f.env.require("net/http"), f.env.require("runtime/util")
+	local decode, decoded = util.decode, 0
+	util.decode = function(...) decoded = decoded + 1; return decode(...) end
+	check("a plain success is not retried", http.shouldRetry({ ok = true, status = 200, body = '{"choices":[{"message":{"content":"done"}}]}' }) == false and decoded == 0)
+	check("a failure inside a 200 still is", http.shouldRetry({ ok = true, status = 200, body = '{"error":{"message":"overloaded_error"}}' }) == true and decoded == 1)
+	util.decode = decode
+	f.healthy(); f.close()
+end)
+
 case("malformed headers and URLs fail before native dispatch", function()
 	local f = F.new(); local http = f.env.require("net/http"); local headers = f.env.require("net/headers")
 	check("later independent header maps still override case-insensitively", headers.merge({ Authorization = "old" }, { authorization = "new" }).authorization == "new")

@@ -23,7 +23,10 @@ return function(env)
 			entry.alive = false
 			pcall(entry.fn)
 			entry.fn = nil
-			for index, candidate in ipairs(M.entries) do if candidate == entry then table.remove(M.entries, index); break end end
+			-- Most early cancels are of something registered moments ago.
+			for index = #M.entries, 1, -1 do
+				if M.entries[index] == entry then table.remove(M.entries, index); break end
+			end
 		end
 	end
 

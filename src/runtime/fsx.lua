@@ -367,8 +367,11 @@ return function(env)
 		["sessions"] = true,
 		["export"] = true,
 		["icons"] = true,
+		["media"] = true,
 		["bridge"] = true,
 	}
+
+	function M.isClientState(name) return CLIENT_STATE[tostring(name):lower()] == true end
 
 	function M.migrate(onProgress)
 		if not M.enabled then return 0 end
@@ -444,7 +447,7 @@ return function(env)
 			else
 				local name = tostring(entry.name or "")
 				local isScope = SCOPES[name:lower()] == true
-				local isState = CLIENT_STATE[name:lower()] == true
+				local isState = M.isClientState(name)
 				if entry.isDir and not isScope and not isState then
 					-- A folder the agent made for itself (notes/, builds/). Rewritten
 					-- under files/ by full relative path, which keeps nested structure:

@@ -113,7 +113,9 @@ return function(env)
 	-- the protocol adapter: an accepted stream may already contain partial output
 	-- or tool calls and must not replay merely because a later frame names quota.
 	local function errorPayload(body)
-		if type(body) ~= "string" or body == "" then return nil end
+		-- Every shape below spells "error" somewhere. A long reply that never does is
+		-- not decoded here only to be decoded again by its adapter.
+		if type(body) ~= "string" or not body:find("rror", 1, true) then return nil end
 		local decoded = util.decode(body)
 		if type(decoded) ~= "table" then return nil end
 		if decoded.type == "error" or decoded.error ~= nil or support.isOpencodeFreeUsage(decoded) then return decoded end
@@ -505,7 +507,7 @@ return function(env)
 		end
 		if not res.ok then
 			log.warn("http", string.format("%s %s -> %d", method, entry.url, res.status),
-				util.ellipsis(res.body, 240))
+				util.ellipsis(util.truncate(res.body, 1600), 240))
 		else
 			log.debug("http", string.format("%s %s -> %d in %s", method, entry.url, res.status,
 				util.formatDuration(elapsed)))
@@ -536,13 +538,19 @@ return function(env)
 		end
 	end
 
+	-- When the server said to come back, in seconds. OpenAI and Azure add the exact
+	-- wait in milliseconds; Google puts it in the body of a 429 and sends no header.
+	local function toldDelay(res)
+		local ms = retryAfter.seconds(M.header(res, "retry-after-ms"))
+		if ms then return ms / 1000 end
+		local seconds = retryAfter.seconds(M.header(res, "retry-after"))
+		if seconds or res.status ~= 429 then return seconds end
+		return retryAfter.seconds(tostring(res.body or ""):match('"retryDelay"%s*:%s*"([%d%.]+)s"'))
+	end
 	-- Server delays and GMT dates share the same bounded, cancellable wait.
 	local function retryDelay(res, attempt, opts)
-		if res then
-			local header = M.header(res, "retry-after")
-			local seconds = retryAfter.seconds(header)
-			if seconds then return math.min(seconds, 60), "retry-after" end
-		end
+		local seconds = res and toldDelay(res)
+		if seconds then return math.min(seconds, 60), "retry-after" end
 		return clock.backoff(attempt, opts), "backoff"
 	end
 
@@ -556,7 +564,8 @@ return function(env)
 	-- its way through a backoff on a key that rotation can replace at once.
 	function M.shouldRetry(res, err, info)
 		if (res and res.terminal) or terminal(err) then return false end
-		if M.isOpencodeFreeUsageRefusal(res) then return false, "OpenCode refused this direct free-model request" end
+		local payload = res and errorPayload(res.body)
+		if support.isOpencodeFreeUsage(payload) then return false, "OpenCode refused this direct free-model request" end
 		if res and tostring(M.header(res, "x-should-retry")):lower() == "false" then
 			return false, "provider requested no retry"
 		end
@@ -579,7 +588,7 @@ return function(env)
 		-- Retry-After is the exception, and the only one: a server naming a moment to
 		-- come back has told us the request will work later, which is precisely what a
 		-- deadline cannot promise.
-		local told = res and retryAfter.seconds(M.header(res, "retry-after"))
+		local told = res and toldDelay(res)
 		if elapsed >= DEADLINE_FLOOR and util.trim(body) == "" and not told then
 			return false, string.format("nothing returned after %s", util.formatDuration(elapsed))
 		end
@@ -588,6 +597,10 @@ return function(env)
 		if err then return true, "transport error" end
 		if not res then return true, "no response" end
 
+		-- Google names the quota that ran out. A daily one does not return in a minute.
+		if status == 429 and body:find("PerDay", 1, true) and body:find("quotaId", 1, true) then
+			return false, "the daily quota is used up"
+		end
 		if RETRY_STATUS[status] then return true, "status " .. tostring(status) end
 		if status >= 500 and status <= 599 then return true, "status " .. tostring(status) end
 
@@ -603,7 +616,6 @@ return function(env)
 		end
 
 		if res.ok then
-			local payload = errorPayload(body)
 			if payload then
 				local detail = type(payload.error) == "table" and payload.error or payload
 				local text = type(payload.error) == "string" and payload.error or tostring(detail.message or "")

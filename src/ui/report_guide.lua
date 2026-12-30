@@ -22,7 +22,7 @@ return function(env)
 	-- Returns the content id, or nil and a reason a person can read.
 	local function video()
 		if not whole(fsx.read(PATH)) then
-			local res, err = env.require("net/http").send({ url = M.URL, method = "GET", identity = "browser", tag = "report-guide", timeout = 60000, attempts = 2 })
+			local res, err = env.require("net/http").send({ url = M.URL, method = "GET", identity = "browser", tag = "report-guide", timeout = 60, attempts = 2 })
 			if not res or res.status ~= 200 or not whole(res.body) then
 				log.warn("report", "could not download the guide video", err or res and "HTTP " .. tostring(res.status) .. ", " .. #tostring(res.body or "") .. " bytes")
 				return nil, "Could not download the video. The steps are written below."

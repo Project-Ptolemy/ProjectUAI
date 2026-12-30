@@ -30,6 +30,10 @@ return function(env)
 		return M.minLevel
 	end
 
+	local SECRET_ENDINGS = { "apikey", "authorization", "token", "password", "secret", "secretkey", "accesskey", "privatekey" }
+	local SCHEMES = { bearer = true, basic = true, digest = true, token = true, key = true, apikey = true }
+	local KEY_PREFIXES = { "AIza", "gsk_", "xai%-", "hf_", "nvapi%-", "pplx%-", "r8_", "tgp_", "glpat%-" }
+
 	-- An API key must never reach the buffer in full: the panel is screenshot and
 	-- pasted into bug reports. Anything key-shaped keeps a four-character tail so
 	-- a user can still tell two keys apart.
@@ -38,11 +42,14 @@ return function(env)
 		local function masked(value)
 			return #value > 4 and ("..." .. value:sub(-4)) or "..."
 		end
+		-- Vendors prefix the same few names: x-goog-api-key, X-Auth-Token, OPENAI_API_KEY.
 		local function secretField(key)
 			key = key:lower():gsub("[_%-]", "")
-			return key == "key" or key == "apikey" or key == "xapikey" or key == "token"
-				or key == "accesstoken" or key == "refreshtoken" or key == "password"
-				or key == "secret" or key == "clientsecret" or key == "authorization"
+			if key == "key" then return true end
+			for _, ending in ipairs(SECRET_ENDINGS) do
+				if key:sub(-#ending) == ending then return true end
+			end
+			return false
 		end
 		text = text:gsub('("([%w_%-]+)"%s*:%s*")([^"]*)(")', function(open, key, value, close)
 			return open .. (secretField(key) and masked(value) or value) .. close
@@ -57,14 +64,23 @@ return function(env)
 		-- Only from the start of a word: a long hex or encoded run was tried from every
 		-- one of its characters, and 24 KB of it took seconds.
 		text = text:gsub("%f[%w_%-]([%w_%-]+)(%s*[:=]%s*)([^%s,;]+)", function(key, separator, value)
-			if secretField(key) and value:lower() ~= "bearer" then return key .. separator .. masked(value) end
+			-- "Authorization: Basic <credential>" names a scheme first; the secret is after it.
+			if secretField(key) and not SCHEMES[value:lower()] then return key .. separator .. masked(value) end
 			return key .. separator .. value
+		end)
+		text = text:gsub("([Aa]uthorization%s*[:=]%s*)(%a+)(%s+)([^%s,;]+)", function(open, scheme, gap, value)
+			local known = SCHEMES[scheme:lower()] and scheme:lower() ~= "bearer"
+			return open .. scheme .. gap .. (known and masked(value) or value)
 		end)
 		text = text:gsub("(sk%-[%w%-_]*)([%w%-_][%w%-_][%w%-_][%w%-_])", function(_, tail)
 			return "sk-..." .. tail
 		end)
 		for _, prefix in ipairs({ "oc_sk_", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "xox[baprs]%-", "AKIA" }) do
 			text = text:gsub(prefix .. "[%w_%-]+", function(value) return masked(value) end)
+		end
+		-- These prefixes also begin ordinary words, so only a key-length run counts.
+		for _, prefix in ipairs(KEY_PREFIXES) do
+			text = text:gsub("%f[%w]" .. prefix .. "[%w_%-]+", function(value) return #value >= 24 and masked(value) or value end)
 		end
 		text = text:gsub("eyJ[%w_%-]+%.eyJ[%w_%-]+%.[%w_%-]+", masked)
 		text = text:gsub("([Bb]earer%s+)[%w%.%-_]+([%w%.%-_][%w%.%-_][%w%.%-_][%w%.%-_])", "%1...%2")

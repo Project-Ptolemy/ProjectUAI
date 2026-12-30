@@ -53,6 +53,14 @@ APK and pair again. Later versions update themselves as before.
 
 ### Fixed
 
+- **Rate limits.** A retry waits as long as the provider asks. OpenAI's exact wait in
+  milliseconds and Google's wait inside its error are both read now, and a used-up daily
+  Gemini quota is reported at once instead of being retried.
+- The log level chosen in Settings applies from the next start, and debug lines no longer
+  fill the log on a new install.
+- Logs and reports hide more kinds of keys: Google, Groq, xAI, Hugging Face, NVIDIA and
+  Perplexity keys, Basic credentials, and any field whose name ends in key or token.
+- Unlocking the vault does less work, so starting with a password is quicker.
 - **The UAI button in every game.** In games that keep replacing the camera, the button that
   brings the window back ignored clicks and could not be moved. A press now only ends when
   the screen really changes size.

@@ -4,14 +4,14 @@
 return function(env)
 	local M = { error = "Credential cryptography failed.", maxIterations = 2000000, available = false }
 	if type(bit32) ~= "table" or type(bit32.band) ~= "function" or type(bit32.bxor) ~= "function"
-		or type(bit32.bnot) ~= "function" or type(bit32.rshift) ~= "function" or type(bit32.rrotate) ~= "function" then
+		or type(bit32.rshift) ~= "function" or type(bit32.rrotate) ~= "function" then
 		function M.digest() return nil, M.error end
 		function M.hmac() return nil, M.error end
 		function M.derive64() return nil, M.error end
 		return M
 	end
 	M.available = true
-	local band, bxor, bnot = bit32.band, bit32.bxor, bit32.bnot
+	local band, bxor = bit32.band, bit32.bxor
 	local rshift, rotate = bit32.rshift, bit32.rrotate
 	local byte, char, concat = string.byte, string.char, table.concat
 	local MOD = 4294967296
@@ -44,22 +44,44 @@ return function(env)
 		for index = 1, 8 do out[index] = word(state[index]) end
 		return concat(out)
 	end
+	-- Password unlocking runs this 400,000 times, so the eight working variables are
+	-- renamed by unrolling eight rounds instead of being shifted along in every one.
+	-- choice(e, f, g) is g ~ (e & (f ~ g)). majority(a, b, c) is b ~ ((a ~ b) & (b ~ c)),
+	-- and its a ~ b is the next round's b ~ c, carried between rounds in x and y.
+	-- Sums stay unreduced until they are stored: at most seven words, well inside 2^53.
 	local function compress(state, words)
 		for index = 17, 64 do
-			local a, b = words[index - 15], words[index - 2]
-			local s0 = bxor(rotate(a, 7), rotate(a, 18), rshift(a, 3))
-			local s1 = bxor(rotate(b, 17), rotate(b, 19), rshift(b, 10))
-			words[index] = (words[index - 16] + s0 + words[index - 7] + s1) % MOD
+			local p, q = words[index - 15], words[index - 2]
+			words[index] = (words[index - 16] + bxor(rotate(p, 7), rotate(p, 18), rshift(p, 3))
+				+ words[index - 7] + bxor(rotate(q, 17), rotate(q, 19), rshift(q, 10))) % MOD
 		end
 		local a, b, c, d, e, f, g, h = state[1], state[2], state[3], state[4], state[5], state[6], state[7], state[8]
-		for index = 1, 64 do
-			local sum1 = bxor(rotate(e, 6), rotate(e, 11), rotate(e, 25))
-			local choice = bxor(band(e, f), band(bnot(e), g))
-			local t1 = (h + sum1 + choice + K[index] + words[index]) % MOD
-			local sum0 = bxor(rotate(a, 2), rotate(a, 13), rotate(a, 22))
-			local majority = bxor(band(a, b), band(a, c), band(b, c))
-			local t2 = (sum0 + majority) % MOD
-			h, g, f, e, d, c, b, a = g, f, e, (d + t1) % MOD, c, b, a, (t1 + t2) % MOD
+		local t, x, y = 0, 0, bxor(b, c)
+		for index = 1, 57, 8 do
+			t = h + bxor(rotate(e, 6), rotate(e, 11), rotate(e, 25)) + bxor(g, band(e, bxor(f, g))) + K[index] + words[index]
+			x = bxor(a, b)
+			d, h = (d + t) % MOD, (t + bxor(rotate(a, 2), rotate(a, 13), rotate(a, 22)) + bxor(b, band(x, y))) % MOD
+			t = g + bxor(rotate(d, 6), rotate(d, 11), rotate(d, 25)) + bxor(f, band(d, bxor(e, f))) + K[index + 1] + words[index + 1]
+			y = bxor(h, a)
+			c, g = (c + t) % MOD, (t + bxor(rotate(h, 2), rotate(h, 13), rotate(h, 22)) + bxor(a, band(y, x))) % MOD
+			t = f + bxor(rotate(c, 6), rotate(c, 11), rotate(c, 25)) + bxor(e, band(c, bxor(d, e))) + K[index + 2] + words[index + 2]
+			x = bxor(g, h)
+			b, f = (b + t) % MOD, (t + bxor(rotate(g, 2), rotate(g, 13), rotate(g, 22)) + bxor(h, band(x, y))) % MOD
+			t = e + bxor(rotate(b, 6), rotate(b, 11), rotate(b, 25)) + bxor(d, band(b, bxor(c, d))) + K[index + 3] + words[index + 3]
+			y = bxor(f, g)
+			a, e = (a + t) % MOD, (t + bxor(rotate(f, 2), rotate(f, 13), rotate(f, 22)) + bxor(g, band(y, x))) % MOD
+			t = d + bxor(rotate(a, 6), rotate(a, 11), rotate(a, 25)) + bxor(c, band(a, bxor(b, c))) + K[index + 4] + words[index + 4]
+			x = bxor(e, f)
+			h, d = (h + t) % MOD, (t + bxor(rotate(e, 2), rotate(e, 13), rotate(e, 22)) + bxor(f, band(x, y))) % MOD
+			t = c + bxor(rotate(h, 6), rotate(h, 11), rotate(h, 25)) + bxor(b, band(h, bxor(a, b))) + K[index + 5] + words[index + 5]
+			y = bxor(d, e)
+			g, c = (g + t) % MOD, (t + bxor(rotate(d, 2), rotate(d, 13), rotate(d, 22)) + bxor(e, band(y, x))) % MOD
+			t = b + bxor(rotate(g, 6), rotate(g, 11), rotate(g, 25)) + bxor(a, band(g, bxor(h, a))) + K[index + 6] + words[index + 6]
+			x = bxor(c, d)
+			f, b = (f + t) % MOD, (t + bxor(rotate(c, 2), rotate(c, 13), rotate(c, 22)) + bxor(d, band(x, y))) % MOD
+			t = a + bxor(rotate(f, 6), rotate(f, 11), rotate(f, 25)) + bxor(h, band(f, bxor(g, h))) + K[index + 7] + words[index + 7]
+			y = bxor(b, c)
+			e, a = (e + t) % MOD, (t + bxor(rotate(b, 2), rotate(b, 13), rotate(b, 22)) + bxor(c, band(y, x))) % MOD
 		end
 		state[1], state[2], state[3], state[4] = (state[1] + a) % MOD, (state[2] + b) % MOD, (state[3] + c) % MOD, (state[4] + d) % MOD
 		state[5], state[6], state[7], state[8] = (state[5] + e) % MOD, (state[6] + f) % MOD, (state[7] + g) % MOD, (state[8] + h) % MOD

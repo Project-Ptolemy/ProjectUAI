@@ -354,6 +354,7 @@ local function start()
 	config.load(replacementConfig, replacementVault)
 	replacementConfig, replacementVault = nil, nil
 	log.mirror = config.get("logs.mirror", false) == true
+	log.setLevel(config.get("logs.level", "info"))
 	log.info("boot", string.format("UAI %s starting -- %s", VERSION, caps.summary()))
 
 	-- Asked for early and answered in the background: the place name is what the
@@ -385,9 +386,7 @@ local function start()
 		for _, entry in ipairs(swept) do
 			if not tostring(entry.path or ""):find("/", 1, true) then
 				local name = tostring(entry.name or "")
-				local clientOwns = name == "files" or name == "pastes" or name == "skills" or name == "vault" or name == "ui_mods"
-					or name == "sessions" or name == "export" or name == "icons"
-					or name == "config.json" or name == "config.vault.pending.json" or name == "stats.json"
+				local clientOwns = name == "files" or name == "pastes" or name == "skills" or fsx.isClientState(name)
 				if not clientOwns then pending = pending + 1 end
 			end
 		end

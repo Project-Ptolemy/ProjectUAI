@@ -20,7 +20,7 @@ return function(env)
 	local ENTRIES = {
 		{
 			version = "4.3.5",
-			revision = "2026-12-29-launcher-input",
+			revision = "2026-12-30-rate-limits",
 			date = "December 27, 2026",
 			title = "One version, one design",
 			highlights = "Gives the Roblox client a new look, fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, lets you edit, retry and branch any message, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
@@ -56,6 +56,11 @@ return function(env)
 				{ category = "fixed", label = "Reopening UAI", items = {
 					"The UAI button works in games that keep replacing the camera. There it ignored clicks and could not be moved.",
 					"Press Ctrl+Shift+U to show or hide UAI. It also works in games that lock the mouse to the middle of the screen, and opening UAI there frees the mouse until you close it.",
+				} },
+				{ category = "fixed", label = "Rate limits and logs", items = {
+					"When a provider says how long to wait, UAI now waits exactly that long before it tries again. A used-up daily Gemini quota is reported at once instead of being retried.",
+					"The log level you choose in Settings now stays after a restart.",
+					"Logs and reports hide more kinds of API keys, including Google, Groq, xAI and Hugging Face.",
 				} },
 				{ category = "fixed", label = "Gemini", items = {
 					"Gemini 3 and 4 models work again. They now always get the thinking level they require, and tool calls made by another model or in an older chat no longer end the conversation with an error.",
