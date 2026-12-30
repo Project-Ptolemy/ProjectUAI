@@ -178,8 +178,11 @@ async function copyAndDownloads(page) {
     }
     assert.ok(link.name, 'download links have accessible text');
   }
-  for (const asset of downloadAssets.keys()) {
-    assert.ok(links.some(link => new URL(link.href).pathname.endsWith('/' + asset)), 'current download is present: ' + asset);
+  // The cards open the newest published release, so they work before and after a new one ships.
+  for (const app of ['Windows', 'Android']) {
+    const link = links.find(item => item.name === 'Download for ' + app);
+    assert.ok(link, 'current download is present: ' + app);
+    assert.equal(new URL(link.href).pathname, '/Project-Ptolemy/ProjectUAI/releases/latest');
   }
   await geometry(page, 'downloads at 390px');
   await screenshot(page, 'loader-390');
@@ -257,6 +260,12 @@ async function stillCanvas(page, label) {
     await motion.locator('#mapSpin').click();
     await motion.locator('#quickstart').scrollIntoViewIfNeeded();
     await motion.waitForTimeout(5000); // the flight and the first build of the scene
+    // Software rendering needs longer for the same frames. It still has to come to rest.
+    for (let last = -1, tries = 0; tries < 30; tries++) {
+      const draws = await motion.evaluate(() => window.__siteDraws);
+      if (draws === last) break;
+      last = draws; await motion.waitForTimeout(500);
+    }
     await stillCanvas(motion, 'a paused world settles after the camera arrives');
     console.log('PASS canvas animation, pause/resume, scroll flight and reduced motion');
 
