@@ -25,12 +25,19 @@ case("narrow source blocks preserve Copy and use the available keyboard space", 
 	responsive.keyboardHeight = 350
 	responsive.changed:fire("keyboard")
 	check("keyboard reduces nested code height", body.Size.Y.Offset < tall and body.Size.Y.Offset > 40)
-	local thought = message.reasoning(f.host, string.rep("Thinking details. ", 150))
-	local viewport = f.h.byName("ThoughtViewport", thought.root)
-	check("reasoning keeps its scaled desktop indent and remaining width", viewport.Position.X.Offset == theme.space.xl
-		and viewport.Size.X.Scale == 1 and viewport.Size.X.Offset == -theme.space.xl)
-	local header = f.h.byName("ReasoningHeader", thought.root)
-	check("reasoning retains the compact control target", header.Size.Y.Offset >= responsive.minTarget())
+	responsive.keyboardHeight = 0
+	responsive.changed:fire("keyboard")
+	local run = message.toolRun(f.host, 1)
+	run.setThought(run.think(), string.rep("Thinking details. ", 150), false)
+	run.finish(run.call({ name = "file_read", arguments = "{}" }), { ok = true, text = "" }); run.complete()
+	check("a line of work keeps the compact control target", run.root.Size.Y.Offset >= responsive.minTarget())
+	local modal = f.steps(run)
+	for _, row in ipairs(f.stepRows(modal.card)) do
+		check("a step is a full target across the sheet", row.Size.X.Scale == 1
+			and #f.h.byName("StepDetail", row).Text < 200)
+	end
+	f.h.click(f.stepRows(modal.card)[1]); f.h.settle(0.3)
+	check("the way back is a full target", f.h.byName("Back", modal.card).AbsoluteSize.Y >= responsive.minTarget())
 	f.healthy(); f.close()
 end)
 

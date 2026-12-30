@@ -20,7 +20,7 @@ return function(env)
 	local ENTRIES = {
 		{
 			version = "4.3.5",
-			revision = "2026-12-30-rate-limits",
+			revision = "2026-12-30-work-lines",
 			date = "December 27, 2026",
 			title = "One version, one design",
 			highlights = "Gives the Roblox client a new look, fixes the 599 connection errors from UAI Relay, adds Continue to failed replies, lets you edit, retry and branch any message, gives phones a roomier layout, and brings the client, bridge, desktop app and relay to one version and one look.",
@@ -33,6 +33,13 @@ return function(env)
 					"The report has what we need to find a bug: versions, executor, provider, failed requests with the provider's answer, tool errors, likely causes, recent steps and the log. A short version fits in one Discord message.",
 					"The report window shows the steps in a picture, with a short video you can watch if your executor supports custom assets.",
 					"It leaves out API keys, your Roblox name, chat messages and scripts. Nothing is sent until you post it, and you can read it first.",
+				} },
+				{ category = "improved", label = "Calmer chats", items = {
+					"Thinking and tool calls between two messages are now one quiet line, such as Ran 3 scripts, read a file. While something runs, the line says what it is.",
+					"Tap the line to see every step in order. Tap a step to see exactly what went in and what came out.",
+					"What the agent says while it works now stays in the conversation, instead of being folded away with the tools.",
+					"When subagents are working, a line at the end of the chat counts them and opens Subagents.",
+					"Long chats are lighter, because tool calls no longer add rows until you open them. The Expand tool detail setting is gone, since nothing is folded in the chat anymore.",
 				} },
 				{ category = "improved", label = "A tutorial with pictures", items = {
 					"Every page of Getting started now has its own picture. Open Tutorial in the profile menu to see them.",

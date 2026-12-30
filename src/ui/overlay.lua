@@ -540,7 +540,7 @@ return function(env)
 		P.stroke(card, theme.color.border)
 
 		local closeDiameter = math.max(theme.size.control, responsive.minTarget(), props.minTarget or 0)
-		local closeButton
+		local closeButton, backButton
 		local dismissable = props.dismissable ~= false
 		-- A full-screen step such as the first password brings its own heading in the
 		-- body. Only one that cannot be closed may drop the row holding the close button.
@@ -548,7 +548,8 @@ return function(env)
 		-- Centre the first title line on the close control beside it, and seat that
 		-- control in the corner with the same gap above it and to its right.
 		local function titleInset() return math.max(0, math.floor((closeDiameter - theme.text.title.height) / 2)) end
-		local function closeRoom() return dismissable and (closeDiameter + theme.space.lg) or 0 end
+		local function backRoom() return backButton and backButton.instance.Visible and (closeDiameter + theme.space.lg) or 0 end
+		local function closeRoom() return (dismissable and (closeDiameter + theme.space.lg) or 0) + backRoom() end
 		local headerContentHeight = math.max(closeDiameter, titleInset() + theme.text.title.height
 			+ (props.description and (theme.space.hair + theme.text.small.height) or 0))
 		local footerContentHeight = math.max(theme.size.control, responsive.minTarget())
@@ -646,7 +647,8 @@ return function(env)
 			if props.minTarget then
 				closeDiameter = math.max(theme.size.control, responsive.minTarget(), props.minTarget)
 				if closeButton then closeButton.instance.Size = UDim2.fromOffset(closeDiameter, closeDiameter) end
-				titleScroll.Size = UDim2.new(1, -closeRoom(), 1, 0)
+				if backButton then backButton.instance.Size = UDim2.fromOffset(closeDiameter, closeDiameter) end
+				titleScroll.instance.Size = UDim2.new(1, -closeRoom(), 1, 0)
 				local titlePadding = titleColumn:FindFirstChildOfClass("UIPadding")
 				if titlePadding then titlePadding.PaddingTop = UDim.new(0, titleInset()) end
 			end
@@ -675,6 +677,22 @@ return function(env)
 				layoutOrder = 2,
 			})
 			closeButton.instance.LayoutOrder = 2
+		end
+
+		-- A dialog with more than one page names the open one and offers the way back.
+		function handle.setTitle(value) setLayout(titleLabel, "Text", tostring(value or "")) end
+		local backAction
+		function handle.setBack(action)
+			if handle.closed then return end
+			backAction = action
+			if action and not backButton then
+				backButton = P.iconButton(header, { name = "Back", icon = "arrowLeft", diameter = closeDiameter, layoutOrder = 0,
+					onClick = function() if backAction then backAction() end end })
+				backButton.instance.LayoutOrder = 0
+			end
+			if backButton then backButton.instance.Visible = action ~= nil end
+			titleScroll.instance.Size = UDim2.new(1, -closeRoom(), 1, 0)
+			relayout()
 		end
 
 		-- The body. In bounded scroll mode, it takes the region between the fixed-height
@@ -730,7 +748,7 @@ return function(env)
 				fitting = true
 				local roomNow = roomHeight or responsive.usableRect(M.layer,
 					responsive.mode == "sheet" and theme.space.md or theme.space.lg).height
-				local width = math.max(1, card.Size.X.Offset - pad * 2
+				local width = math.max(1, card.Size.X.Offset - pad * 2 - backRoom()
 					- (dismissable and (closeDiameter + theme.space.sm) or 0))
 				local function textHeight(label, role)
 					local textRole = theme.textRole(role)

@@ -3,19 +3,22 @@
 return function(env)
 	local util = env.require("runtime/util")
 	local M = {}
-	-- Past forms for a summary. `%s` is the count with its noun.
+	-- Past forms for a summary, and the glyph that stands for the kind of work. `%s` is
+	-- the count with its noun; a group without a noun counts only when it repeats.
 	local GROUPS = {
-		script = { "ran %s", "script" }, read = { "read %s", "file" }, edit = { "edited %s", "file" },
-		inspect = { "inspected the game %s", "time" }, change = { "made %s", "game change" },
-		web = { "looked up %s", "page" }, gui = { "used the interface %s", "time" }, remote = { "used %s", "remote" },
-		agent = { "delegated %s", "task" }, plan = { "updated the plan %s", "time" }, ask = { "asked %s", "question" },
-		memory = { "used memory %s", "time" }, move = { "moved %s", "time" }, other = { "used %s", "other tool" },
+		script = { "ran %s", "script", icon = "terminal" }, read = { "read %s", "file", icon = "document" },
+		edit = { "edited %s", "file", icon = "pencil" }, change = { "made %s", "game change", icon = "wrench" },
+		web = { "looked up %s", "page", icon = "globe" }, remote = { "used %s", "remote", icon = "plug" },
+		agent = { "delegated %s", "task", icon = "bot" }, ask = { "asked %s", "question", icon = "message" },
+		other = { "used %s", "tool", icon = "wrench" }, inspect = { "inspected the game", icon = "search" },
+		gui = { "used the interface", icon = "monitor" }, plan = { "updated the plan", icon = "list" },
+		memory = { "used memory", icon = "book" }, move = { "moved", icon = "target" },
 	}
 	local TOOLS = {}
 	local function add(group, icon, entries)
 		for name, words in pairs(entries) do TOOLS[name] = { group = group, icon = icon, active = words[1], done = words[2] } end
 	end
-	add("script", "code", {
+	add("script", "terminal", {
 		run_luau = { "Running a script", "Ran a script" }, template_run = { "Running a template", "Ran a template" },
 		check_luau = { "Checking a script", "Checked a script" }, script_workflow = { "Updating the script goal", "Updated the script goal" },
 		iy_cmd = { "Running an Infinite Yield command", "Ran an Infinite Yield command" },
@@ -80,7 +83,7 @@ return function(env)
 		todo_write = { "Updating the plan", "Updated the plan" }, todo_read = { "Checking the plan", "Checked the plan" },
 		micro_goals_update = { "Updating goals", "Updated goals" }, micro_goals_read = { "Checking goals", "Checked goals" },
 	})
-	add("ask", "message", { ask_user = { "Asking you", "Asked you" } })
+	add("ask", "message", { ask_user = { "Waiting for your answer", "Asked you" } })
 	add("memory", "book", {
 		memory_read = { "Recalling a note", "Recalled a note" }, memory_write = { "Saving a note", "Saved a note" },
 		memory_forget = { "Forgetting a note", "Forgot a note" }, context_archive = { "Reading earlier context", "Read earlier context" },
@@ -100,7 +103,8 @@ return function(env)
 		return { group = "other", icon = "wrench", active = "Using " .. words, done = "Used " .. words }
 	end
 
-	-- "Ran 3 scripts, read 2 files". Counts maps a group to its calls.
+	-- "Ran 3 scripts, read a file", and the glyph of whatever there was most of. Counts
+	-- maps a group to its calls.
 	function M.summary(counts, limit)
 		local rows = {}
 		for group, count in pairs(counts) do
@@ -113,11 +117,12 @@ return function(env)
 		local parts = {}
 		for index, row in ipairs(rows) do
 			if index > (limit or 3) then break end
-			local words = GROUPS[row.group]
-			parts[index] = string.format(words[1], util.pluralise(row.count, words[2]))
+			local words, count = GROUPS[row.group], row.count
+			if words[2] then parts[index] = string.format(words[1], count == 1 and "a " .. words[2] or util.pluralise(count, words[2]))
+			else parts[index] = words[1] .. (count > 1 and " " .. util.pluralise(count, "time") or "") end
 		end
 		if #rows > #parts then parts[#parts + 1] = "and more" end
-		return (table.concat(parts, ", "):gsub("^%l", string.upper))
+		return (table.concat(parts, ", "):gsub("^%l", string.upper)), rows[1] and GROUPS[rows[1].group].icon
 	end
 	return M
 end

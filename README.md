@@ -47,8 +47,8 @@ calls before they run. Stop cancels further work, but does not undo applied chan
   version history, portable exports and safe-mode recovery.
 - **Delegate work:** choose **Read only** or **Full access** for subagents.
   Each worker retains the parent conversation's tool scope and explicit denials.
-- **Chat and organize:** activity disclosures for progress, reasoning and
-  tool calls, plus conversation folders, retained-history search, Markdown
+- **Chat and organize:** one quiet line for each stretch of work, with every
+  thought and tool call a tap away, plus conversation folders, retained-history search, Markdown
   exports, command search and background agent progress.
 - **Build scripts:** a shared Code workspace with files, syntax checks, source
   history, saved step-by-step goals, project starters and managed execution.

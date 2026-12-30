@@ -46,6 +46,18 @@ function M.ui(width, height)
 	f.env.require("ui/overlay").mount(screen)
 	f.env.require("runtime/code_store").init()
 	f.host = f.env.require("ui/primitives").frame(screen, { size = h.sandbox.UDim2.fromOffset(width or 900, height or 650) })
+	-- Taps a line of work in a conversation and returns the dialog with its steps.
+	function f.steps(run)
+		h.click(assert(h.byName("RunHeader", run.root))); h.settle(0.3)
+		local open = f.env.require("ui/overlay").open
+		return assert(open[#open], "the line opened nothing")
+	end
+	-- The visible step rows of one page, in order.
+	function f.stepRows(page)
+		local rows = h.allByName("Step", page)
+		table.sort(rows, function(left, right) return left.LayoutOrder < right.LayoutOrder end)
+		return rows
+	end
 	return f
 end
 return M

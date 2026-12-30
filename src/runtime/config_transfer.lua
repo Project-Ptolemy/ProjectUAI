@@ -174,8 +174,8 @@ return function(env)
 			if type(snapshot[section]) ~= "table" then return nil, "config." .. section .. " is required" end
 		end
 		local merged = withDefaults(config.defaults, snapshot)
-		-- Accept older exports without resurrecting the retired motion setting.
-		merged.ui.reduceMotion = nil
+		-- Accept older exports without resurrecting settings that no longer exist.
+		merged.ui.reduceMotion, merged.ui.showToolDetail, merged.ui.expandThinking = nil, nil, nil
 		merged.agent.autoFreeRouting = nil
 		merged.bridge.requestTimeout, merged.bridge.enabled, merged.bridge.port, merged.bridge.token = nil, nil, nil, nil
 		local p = merged.providers

@@ -28,7 +28,7 @@ const interpolate = (sequence, position, fallback) => {
 function render(node, parentLayout = null, parentProps = {}) {
   // Transcript rows start at an estimate and take their measured height once the
   // engine reports it. The mock never does, so the browser measures them instead.
-  if (['TranscriptChunk', 'Agent', 'User'].includes(node.name) && !node.props.AutomaticSize?.includes('Y')
+  if (['TranscriptChunk', 'Agent', 'User', 'WorkUpdate'].includes(node.name) && !node.props.AutomaticSize?.includes('Y')
       && node.children?.some(child => auto(child.props, 'Y'))) node.props = { ...node.props, AutomaticSize: 'Y', Size: [1, 0, 0, 0] };
   const p = node.props, list = component(node, 'UIListLayout');
   const isRoot = node.class === 'ScreenGui';

@@ -7,14 +7,12 @@
 return function(env)
 	local util = env.require("runtime/util")
 	local clock = env.require("runtime/clock")
-	local config = env.require("runtime/config")
 	local theme = env.require("ui/theme")
 	local responsive = env.require("ui/responsive")
 	local markdown = env.require("ui/markdown")
 	local tableBlock = env.require("ui/chat/table")
 	local icons = env.require("ui/icons")
 	local P = env.require("ui/primitives")
-	local C = env.require("ui/controls")
 	local usage = env.require("agent/usage")
 	local responseRate = env.require("runtime/response_rate")
 	local deadlineHelp = env.require("ui/deadline_help")
@@ -23,12 +21,6 @@ return function(env)
 	-- How many lines of a block are shown before it folds. Generous, because the point
 	-- of showing code at all is that it can be read; the fold is for a thousand-line
 	-- file, not for a function.
-	--
-	-- A tool call's listing gets a much tighter one. Sixty lines of Luau between two
-	-- paragraphs is the single largest thing in a transcript, and the model writes one
-	-- of those per call: a turn that ran four scripts pushed the answer it was working
-	-- towards several screens down. Twelve lines is enough to recognise what the call
-	-- is doing, and "Show all N lines" is on the block.
 	local CODE_LINES = 24
 	local ARG_PREVIEW = 90
 	local MOBILE_THOUGHT_BYTES, MOBILE_THOUGHT_RICH_BYTES = 8192, 32768
@@ -41,52 +33,8 @@ return function(env)
 
 	local M = {}
 
-	-- Every row spans the reading column.
-	--
-	-- It used to leave a gutter -- 0.76 of the width for the user, 0.94 for the agent,
-	-- the user's turn anchored to the right edge -- which is the chat-app convention of
-	-- two speakers facing each other. This is not that: a turn here is a document with
-	-- the questions marked in it, so both sides take the full measure and the
-	-- difference between them is a fill, not a side. The column itself is what bounds
-	-- the line length, and the panel caps that.
-	local function wrapper(parent, props)
-		return P.frame(parent, {
-			name = props.name or "Message",
-			size = UDim2.new(1, 0, 0, 0),
-			auto = "Y",
-			layoutOrder = props.layoutOrder or 0,
-		})
-	end
-
-	-- Shared disclosure states keep keyboard, pointer and touch feedback consistent.
-	-- A quiet one is a line of text: its label answers the pointer instead of a fill.
-	local function disclosure(header, stroke, quiet)
-		local hovered, focused, pressed = false, false, false
-		header.BorderSizePixel = 0
-		header.Active = true
-		header.BackgroundTransparency = 1
-		stroke.Transparency = 1
-		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		local tone
-		local function paint()
-			local active = hovered or focused or pressed
-			P.animate(header, pressed and "press" or "hover", {
-				BackgroundColor3 = pressed and theme.color.surfaceActive or theme.color.surfaceHover,
-				BackgroundTransparency = active and not quiet and 0 or 1,
-			})
-			P.animate(stroke, "hover", {
-				Color = focused and theme.color.accent or tone or theme.color.borderSubtle,
-				Transparency = (focused or tone) and 0 or 1,
-			})
-		end
-		header.MouseEnter:Connect(function() hovered = true; paint() end)
-		header.MouseLeave:Connect(function() hovered = false; pressed = false; paint() end)
-		header.MouseButton1Down:Connect(function() pressed = true; paint() end)
-		header.MouseButton1Up:Connect(function() pressed = false; paint() end)
-		header.SelectionGained:Connect(function() focused = true; paint() end)
-		header.SelectionLost:Connect(function() focused = false; pressed = false; paint() end)
-		return function(value) tone = value; paint() end
-	end
+	-- Every row spans the reading column: a turn is a document with the questions marked
+	-- in it, not two speakers facing each other. The panel bounds the line length.
 
 	-- A left rule beside a column of wrapped text.
 	--
@@ -851,12 +799,17 @@ return function(env)
 			local value, model, partial = text or "", attribution, false
 			local options = util.copy(props); options.mounted, options.renderState = true, {}
 			local item = props.viewport.add(parent, { name = "Agent", order = order, fallback = tostring(text or ""), enter = props.enter,
-				estimate = function(width) return env.require("ui/chat/viewport").estimate(value, width, theme.text.label.height + theme.space.lg) end,
+				estimate = function(width)
+					return env.require("ui/chat/viewport").estimate(value, width, options.update and 0 or theme.text.label.height + theme.space.lg)
+				end,
 				build = function(into)
 					local handle = M.agent(into, partial and "" or value, 1, model, options)
 					if partial then handle.stream(value) end
 					return handle
 				end })
+			-- What the agent says on the way to its reply: the same prose, without a footer.
+			function item.setUpdate() options.update = true; item.root.Name = "WorkUpdate"; item.update("setUpdate") end
+			if options.update then item.setUpdate() end
 			function item.setModel(nextModel) model = nextModel or model; item.update("setModel", model) end
 			function item.setText(nextText) value, partial = nextText or "", false; item.fallback = value; item.update("setText", value) end
 			function item.stream(nextText) value, partial = tostring(nextText or ""), true; item.fallback = value; item.update("stream", value) end
@@ -913,7 +866,8 @@ return function(env)
 		local modelLabel = P.text(footer, { name = "ModelAttribution", text = model, role = "caption",
 			color = theme.color.textTertiary, size = UDim2.fromOffset(0, theme.text.caption.height), flex = "Fill",
 			align = "Right", truncate = true, layoutOrder = 8 })
-		local function syncFooter() footer.Visible = not streaming end
+		local update = props and props.update == true
+		local function syncFooter() footer.Visible = not streaming and not update end
 		function handle.setEvent(id)
 			if hasActions or not id or not actions then return end
 			hasActions = true
@@ -1011,235 +965,48 @@ return function(env)
 			handle.setRequestMetrics(outputTokens, requestMs)
 		end
 
+		function handle.setUpdate() update = true; syncFooter() end
+
 		handle.setText(text or "")
 		handle.setRequestMetrics(props and props.outputTokens, props and props.requestMs)
 		handle.setEvent(props and props.eventId)
 		return handle
 	end
 
-	function M.workUpdate(parent, value, order, viewport)
-		return viewport.add(parent, { name = "WorkUpdate", order = order, fallback = value,
-			estimate = function(width) return env.require("ui/chat/viewport").estimate(value, width, 0) end,
-			build = function(into)
-				local body = P.column(into, { name = "WorkUpdateBody", size = UDim2.new(1, 0, 0, 0), auto = "Y",
-					gap = theme.space.xs })
-				M.renderBlocks(body, value, viewport)
-				return { root = body }
-			end })
-	end
-
-	-- Reasoning is a quieter register of the same page, not an object on it: a header
-	-- row and muted body text, no card and no outline. It used to be a bordered panel,
-	-- which gave a paragraph of thinking the same visual weight as a settings group.
-	--
-	-- The body now sits behind a rule and an indent. Flush left in the same measure as
-	-- the reply, at 13px against the reply's 14 and one step down in colour, thinking
-	-- and answer were two paragraphs that looked alike -- so a turn read as the model
-	-- saying the same thing twice, which is exactly what it looks like when a model
-	-- restates its conclusion in prose.
-	function M.reasoning(parent, text, order)
-		text = tostring(text or "")
-		local truncated = false
-		local function mobileThought()
-			return responsive.touch and not responsive.pointer and not responsive.console
-		end
-		local function tokenLabel()
-			-- Older transcripts predate explicit truncation metadata.
-			local excerpt = truncated or (mobileThought() and #text > MOBILE_THOUGHT_BYTES)
-				or text:find("%.%.%. %[%d+ characters omitted") ~= nil
-			if excerpt then return "Excerpt" end
-			local tokens = usage.estimateText(text)
-			return "~" .. util.formatNumber(tokens) .. (tokens == 1 and " token shown" or " tokens shown")
-		end
-		local holder = wrapper(parent, { name = "Reasoning", layoutOrder = order })
-		local card = P.column(holder, {
-			size = UDim2.new(1, 0, 0, 0),
-			auto = "Y",
-			gap = theme.space.xs,
-		})
-
-		local header = Instance.new("TextButton", card)
-		header.Name = "ReasoningHeader"
-		header.Text = ""
-		header.AutoButtonColor = false
-		header.Size = UDim2.new(1, 0, 0, math.max(theme.size.rowSmall,
-			responsive.minTarget()))
-		header.LayoutOrder = 1
-		header.Selectable = true
-		Instance.new("UICorner", header).CornerRadius = UDim.new(0, theme.radius.md)
-		local thinkStroke = Instance.new("UIStroke", header)
-		thinkStroke.Color = theme.color.borderSubtle
-		thinkStroke.Thickness = theme.stroke.hair
-
-		local row = P.row(header, {
-			size = UDim2.fromScale(1, 1),
-			gap = theme.space.sm,
-			padding = { left = theme.space.sm, right = theme.space.sm },
-			alignY = "Center",
-		})
-		local open = config.get("ui.expandThinking", false) == true
-		local caretSlot = P.frame(row, {
-			name = "Caret",
-			size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
-			layoutOrder = 1,
-		})
-		local caret = icons.chevron(caretSlot, theme.size.icon, theme.color.textTertiary, open and "down" or "right")
-
-		local sparkBadge = P.frame(row, {
-			name = "SparkBadge",
-			size = UDim2.fromOffset(theme.size.icon, theme.size.icon),
-			layoutOrder = 2,
-		})
-		icons.spark(sparkBadge, theme.size.icon, theme.color.textSecondary)
-
-		local title = P.text(row, {
-			text = "Thinking",
-			role = "label",
-			color = theme.color.textSecondary,
-			auto = "X",
-			layoutOrder = 3,
-		})
-
-		local tokenPill = P.frame(row, {
-			name = "TokenPill",
-			size = UDim2.fromOffset(0, theme.text.caption.height),
-			padding = { x = theme.space.xxs },
-			auto = "X",
-			layoutOrder = 4,
-		})
-		local tokenText = P.text(tokenPill, {
-			name = "ReasoningExtent", text = tokenLabel(),
-			role = "caption",
-			color = theme.color.textTertiary,
-			auto = "X",
-		})
-		local function fitHeader()
-			local required = P.measureText(title.Text, { role = "label" }).X
-				+ P.measureText(tokenText.Text, { role = "caption" }).X
-				+ theme.size.icon * 2 + theme.space.sm * 5 + theme.space.xxs * 2
-			tokenPill.Visible = header.AbsoluteSize.X >= required
-		end
-		header:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitHeader)
-		fitHeader()
-
-		local bodyRow = P.frame(card, { name = "Aside", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2, visible = false, clip = true })
-		P.frame(bodyRow, { name = "Rule", size = UDim2.new(0, theme.stroke.hair, 1, 0),
-			position = UDim2.fromOffset(theme.space.sm, 0), bg = theme.color.borderSubtle })
-		local indent = theme.space.xl
-		local viewport = P.scroll(bodyRow, { name = "ThoughtViewport", size = UDim2.new(1, -indent, 0, 0),
-			position = UDim2.fromOffset(indent, 0), gap = theme.space.sm,
-			padding = { right = theme.space.sm, y = theme.space.xxs } })
-		-- Retain folded traces in Lua only. Hidden AutoSize labels still hand their
-		-- full text to the engine, so defer that native layout work until opened.
-		local body = P.text(viewport.instance, { name = "ThoughtText", text = "", role = "small",
-			color = theme.color.textSecondary, rich = false, wrap = true,
-			alignY = "Top", size = UDim2.new(1, 0, 0, 0) })
-		P.text(viewport.instance, { name = "ReasoningNote",
+	-- Reasoning on a page of its own. Its source reaches a native label only here, and a
+	-- phone lays out a bounded part of it: a long trace in one label can exhaust one.
+	function M.thought(parent, text, truncated, order)
+		local holder = P.column(parent, { name = "Thought", size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.sm, layoutOrder = order })
+		local extent = P.text(holder, { name = "ThoughtExtent", text = "", role = "caption", color = theme.color.textTertiary,
+			size = UDim2.new(1, 0, 0, 0), auto = "Y", layoutOrder = 1 })
+		local body = P.text(holder, { name = "ThoughtText", text = "", role = "small", color = theme.color.textSecondary,
+			wrap = true, size = UDim2.new(1, 0, 0, 0), auto = "Y", alignY = "Top", layoutOrder = 2 })
+		P.text(holder, { name = "ThoughtNote",
 			text = "Visible reasoning may be summarized or shortened. Its estimated size is not the model's thinking budget or billed token usage.",
-			role = "caption", color = theme.color.textTertiary, wrap = true, auto = "Y",
-			size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
-		local formatted, formattedMobile, formattedText, formattedRich, plainText
-		local function drawBody()
-			local mobile = mobileThought()
-			if formatted ~= text or formattedMobile ~= mobile then
-				-- A short viewport still lays out the whole native label. Bound the
-				-- phone's drawing source before formatting and measurement, retaining
-				-- the original trace for context and persistence outside presentation.
-				local shown = mobile and util.truncate(text, MOBILE_THOUGHT_BYTES) or text
-				local ok, rich = pcall(markdown.inline, shown)
-				ok = ok and type(rich) == "string" and (not mobile or #rich <= MOBILE_THOUGHT_RICH_BYTES)
-				local plainOk, plain = pcall(markdown.plain, shown)
-				plainText = ok and plainOk and type(plain) == "string" and plain or shown
-				formatted, formattedMobile = text, mobile
-				-- RichText tags can expand a small source. Fall back to its bounded
-				-- plain form rather than cutting through generated markup.
-				formattedRich, formattedText = ok, ok and rich or shown
-			end
-			body.RichText = formattedRich
-			body.Text = formattedText
+			role = "caption", color = theme.color.textTertiary, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 3 })
+		local drawn, drawnBounded
+		local function draw()
+			local bounded = responsive.touch and not responsive.pointer and not responsive.console
+			-- Older transcripts predate explicit truncation metadata.
+			local excerpt = truncated or bounded and #text > MOBILE_THOUGHT_BYTES or text:find("%.%.%. %[%d+ characters omitted") ~= nil
+			local tokens = usage.estimateText(text)
+			extent.Text = excerpt and "Excerpt" or "~" .. util.formatNumber(tokens) .. (tokens == 1 and " token shown" or " tokens shown")
+			if drawn == text and drawnBounded == bounded then return end
+			drawn, drawnBounded = text, bounded
+			local shown = bounded and util.truncate(text, MOBILE_THOUGHT_BYTES) or text
+			local ok, rich = pcall(markdown.inline, shown)
+			-- RichText tags can expand a small source. Fall back to its plain form rather
+			-- than cutting through generated markup.
+			ok = ok and type(rich) == "string" and (not bounded or #rich <= MOBILE_THOUGHT_RICH_BYTES)
+			body.RichText, body.Text = ok, ok and rich or shown
 		end
-		local fitting, moving = false, false
-		-- The text keeps its final size; only the window over it opens and closes.
-		local function slide(height, done)
-			moving = true
-			P.animate(bodyRow, open and "enter" or "exit", { Size = UDim2.new(1, 0, 0, height) }, function()
-				moving = false
-				if done then done() end
-			end)
-		end
-		local function fit()
-			if not open or not bodyRow.Parent or fitting then return end
-			fitting = true
-			local width = math.max(1, viewport.instance.AbsoluteSize.X - theme.space.sm)
-			local measured = math.max(body.TextBounds.Y, body.AbsoluteSize.Y,
-				P.measureText(plainText or "", { role = "small", width = width }).Y)
-			local room = responsive.isMobile() and responsive.usableRect(env.root, 0).height or responsive.viewport.Y
-			local height = math.min(math.max(theme.text.small.height, measured) + theme.space.xxs * 2,
-				math.max(theme.text.small.height * 2, math.min(theme.size.thinkingViewport, room * 0.3)))
-			if moving then slide(height) else bodyRow.Size = UDim2.new(1, 0, 0, height) end
-			viewport.instance.Size = UDim2.new(1, -indent, 0, height)
-			fitting = false
-		end
-		body:GetPropertyChangedSignal("TextBounds"):Connect(fit)
-		body:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-		local lastWidth = 0
-		viewport.instance:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-			local width = viewport.instance.AbsoluteSize.X
-			if width ~= lastWidth then lastWidth = width; fit() end
-		end)
-		local unsubscribe = responsive.changed:connect(function()
-			if open then drawBody() end
-			tokenText.Text = tokenLabel()
-			fitHeader()
-			fit()
-		end)
-		holder.Destroying:Connect(unsubscribe)
-		local function release()
-			body.AutomaticSize = Enum.AutomaticSize.None
-			body.Text, body.RichText = "", false
-			bodyRow.Visible = false
-		end
-		local function setOpen(value, animated)
-			open, moving = value, false
-			P.rest(bodyRow)
-			if open then
-				if animated then
-					if not bodyRow.Visible then bodyRow.Size = UDim2.new(1, 0, 0, 0) end
-					moving = true
-				end
-				bodyRow.Visible = true
-				drawBody()
-				body.AutomaticSize = Enum.AutomaticSize.Y
-				fit()
-			elseif animated then slide(0, release)
-			else release() end
-		end
-		header.Activated:Connect(function()
-			setOpen(not open, true)
-			P.animate(caret, "slide", { Rotation = open and 0 or -90 })
-		end)
-		setOpen(open)
-		disclosure(header, thinkStroke)
-		-- The wrapper, not the card: hiding the card alone left its frame in the list
-		-- layout, so a hidden reasoning row still pushed the reply down by its padding.
-		if config.get("ui.showReasoning", true) == false then holder.Visible = false end
-
+		holder.Destroying:Connect(responsive.changed:connect(draw))
 		local handle = { root = holder, body = body }
 		function handle.setText(value, isTruncated)
-			local nextText = tostring(value or "")
-			if text == nextText and truncated == (isTruncated == true) then return end
-			if text ~= nextText then formatted, formattedMobile, formattedText, formattedRich, plainText = nil, nil, nil, nil, nil end
-			text = nextText
-			truncated = isTruncated == true
-			if open then drawBody() end
-			tokenText.Text = tokenLabel()
-			fitHeader()
-			if open then fit() end
+			text, truncated = tostring(value or ""), isTruncated == true
+			draw()
 		end
-		function handle.append(value)
-			value = tostring(value or "")
-			if value ~= "" and value ~= text then handle.setText(text .. "\n\n" .. value, truncated) end
-		end
+		handle.setText(text, truncated)
 		return handle
 	end
 
@@ -1354,13 +1121,9 @@ return function(env)
 		return util.ellipsis(table.concat(parts, "  \194\183  "), ARG_PREVIEW)
 	end
 
-	-- Activity owns compact disclosures and lazy details; message rendering supplies
-	-- the same code and argument presentation used by ordinary replies.
-	local activity = env.require("ui/chat/activity").new({
-		wrapper = wrapper, disclosure = disclosure, codeBlock = M.codeBlock,
-		splitArguments = splitArguments, summarise = summarise,
-	})
-	M.toolRun, M.toolCall, M.subagent = activity.toolRun, activity.toolCall, activity.subagent
+	-- The quiet lines for work, and the records behind them.
+	local activity = env.require("ui/chat/activity").new({ summarise = summarise })
+	M.toolRun, M.tasks, M.working = activity.toolRun, activity.tasks, activity.working
 	M.splitArguments = splitArguments
 
 	-- An inline note: a retry, a provider switch, a compaction, an error.
@@ -1447,57 +1210,6 @@ return function(env)
 			end
 		end
 		return { root = holder, label = label, help = help, actions = actions }
-	end
-
-	-- The working indicator: one row that reports the current status text, replaced
-	-- by the answer when the turn ends. It carries the two signals that separate
-	-- "thinking" from "hung" -- a label that moves and a clock that counts up --
-	-- because the HTTP call it covers can take a minute and says nothing while it
-	-- does.
-	function M.working(parent, order, startedAt)
-		local holder = wrapper(parent, { name = "Working", layoutOrder = order })
-		local rowHeight = math.max(theme.size.row, theme.text.small.height + theme.space.md)
-		local row = P.row(holder, {
-			name = "WorkingStatus",
-			size = UDim2.new(1, 0, 0, rowHeight),
-			gap = theme.space.sm, padding = { x = theme.space.md },
-		})
-		C.spinner(row, { diameter = theme.size.iconLarge, layoutOrder = 1 })
-		local label = P.text(row, {
-			text = "Thinking",
-			truncate = true,
-			role = "small",
-			color = theme.color.textSecondary,
-			-- Fills, rather than subtracting the spinner and the clock by hand. That
-			-- remainder was three numbers deep and one of them was a literal 52 that
-			-- also appeared, separately, as the clock's own width.
-			size = UDim2.new(0, 0, 1, 0),
-			flex = "Fill",
-			layoutOrder = 2,
-		})
-		local elapsed = P.text(row, {
-			text = "",
-			role = "caption",
-			color = theme.color.textTertiary,
-			align = "Right",
-			layoutOrder = 3,
-		})
-		elapsed.Size = UDim2.fromOffset(theme.size.metaColumn, rowHeight)
-
-		local handle = { root = holder, label = label }
-		local started = tonumber(startedAt) or clock.ms()
-		-- Elapsed time remains readable even with reduced motion enabled.
-		local stop = clock.interval(1, function()
-			local waited = clock.since(started)
-			if waited >= 1000 then elapsed.Text = util.formatDuration(waited) end
-		end)
-		holder.Destroying:Connect(function() pcall(stop) end)
-
-		-- Progress updates do not restart the spinner or elapsed timer.
-		function handle.set(text)
-			label.Text = tostring(text)
-		end
-		return handle
 	end
 
 	return M

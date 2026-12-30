@@ -7,6 +7,7 @@ return function(env)
 	local theme = env.require("ui/theme")
 	local responsive = env.require("ui/responsive")
 	local dispose = env.require("runtime/dispose")
+	local clock = env.require("runtime/clock")
 	local P = env.require("ui/primitives")
 
 	local C = {}
@@ -77,6 +78,42 @@ return function(env)
 			if stopSpin then stopSpin(); stopSpin = nil end
 		end)
 		syncMotion()
+		return holder
+	end
+
+	-- Work in progress at the size of an icon: two pairs of dots walking around a small
+	-- square. Every mark moves on one shared timer, which stops with the last of them.
+	local RING = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 }, { -1, 0 } }
+	local MARK_BEAT = 0.12
+	local marks, stopMarks, beat = {}, nil, 0
+	local function paintMark(dots)
+		for index, dot in ipairs(dots) do
+			-- Each pair is a leading dot, the one behind it, and a fading third.
+			local behind = (beat - index) % 4
+			dot.BackgroundTransparency = behind <= 1 and 0 or behind == 2 and theme.opacity.dim or 1
+		end
+	end
+	function C.workingMark(parent, props)
+		props = props or {}
+		local size = props.diameter or theme.size.icon
+		local holder = P.frame(parent, { name = "WorkingMark", size = UDim2.fromOffset(size, size), layoutOrder = props.layoutOrder })
+		local diameter, dots = math.max(2, math.floor(size / 5 + 0.5)), {}
+		for index, place in ipairs(RING) do
+			dots[index] = P.frame(holder, { name = "Dot" .. index, size = UDim2.fromOffset(diameter, diameter),
+				bg = props.color or theme.color.accent, radius = theme.radius.pill, anchor = Vector2.new(0.5, 0.5),
+				position = UDim2.fromScale(0.5 + place[1] * 0.32, 0.5 + place[2] * 0.32) })
+		end
+		marks[holder] = dots
+		paintMark(dots)
+		stopMarks = stopMarks or clock.interval(MARK_BEAT, function()
+			if responsive.reduceMotion then return end
+			beat = (beat + 1) % 4
+			for _, each in pairs(marks) do paintMark(each) end
+		end)
+		holder.Destroying:Connect(function()
+			marks[holder] = nil
+			if stopMarks and not next(marks) then stopMarks(); stopMarks = nil end
+		end)
 		return holder
 	end
 

@@ -13,7 +13,6 @@ return function(env)
 			{ "ui.fontScale", "Text scale", "size accessibility zoom" },
 			{ "ui.showReasoning", "Show reasoning", "thinking" },
 			{ "ui.showToolCode", "Show the code a tool was given", "scripts" },
-			{ "ui.showToolDetail", "Expand tool detail", "results show" },
 			{ "ui.showUsage", "Show token counts", "usage cost" },
 			{ "ui.showActivity", "Show the activity card", "progress" },
 			{ "ui.suggestReplies", "Suggest replies", "answers options quick chips" },

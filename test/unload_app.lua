@@ -14,7 +14,7 @@ for _, eager in ipairs({ false, true }) do
 		local window = app.window
 		-- Both debounce producers have a pending callback when unload begins.
 		uai.config.set("ui.accent", "amber")
-		uai.config.set("ui.showToolDetail", not uai.config.get("ui.showToolDetail"))
+		uai.config.set("ui.showToolCode", not uai.config.get("ui.showToolCode"))
 		if eager then
 			-- Roblox fires Destroying before removing children/Parent. The default
 			-- mock does the reverse; exercise this ordering locally as well.

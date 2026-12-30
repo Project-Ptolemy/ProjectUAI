@@ -164,14 +164,20 @@ case("live history releases old GUI rows and keeps nested agent reports", functi
 	check("offscreen dialogue remains in the retained transcript", dialogue(session) == "The conversation must remain\nEarlier answer remains too")
 	view.scroll.instance.CanvasPosition = f.h.dt.Vector2.new(0, 0); f.h.settle(0.3)
 	check("conversation text stays visible during sustained activity", has(f.h.textOf(view.scroll.instance), "The conversation must remain") and has(f.h.textOf(view.scroll.instance), "Earlier answer remains too"))
-	check("expired dispatch parents cannot destroy protected reports", agent.root.Parent and agent.root:IsDescendantOf(view.scroll.instance) and has(f.h.textOf(agent.root), "Protected worker report"))
+	check("expired dispatch parents cannot destroy protected reports", agent.parent.list == view.run.steps and view.run.steps[1] == agent.parent
+		and agent.text == "Protected worker report")
 	check("GUI retention plateaus instead of growing with every event", #view.scroll.instance:GetDescendants() <= initial + 30 and size(view.rows) <= #session.log)
-	check("one counter summarizes the full run", view.run and view.run.calls == 601
-		and has(f.h.byName("RunState", view.run.root).Text, "601 tool calls"))
+	check("one line summarizes the full run", view.run and view.run.calls == 601
+		and has(f.h.byName("RunSummary", view.run.root).Text, "Used 601 tools"))
+	check("steps leave with their history", #view.run.steps <= #session.log and view.run.trimmed)
 	check("limited activity is disclosed", view.historyNotice and has(view.historyNotice.Text, "Older activity details"))
 	local shown = f.h.textOf(view.scroll.instance)
 	view.refresh(); f.h.settle(2)
-	check("refresh retains dialogue and worker reports", has(f.h.textOf(view.scroll.instance), "The conversation must remain") and has(f.h.textOf(view.scroll.instance), "Protected worker report"))
+	local modal = f.steps(view.run)
+	while f.h.byName("EarlierSteps", modal.card).Visible do f.h.click(f.h.byName("EarlierSteps", modal.card)); f.h.settle(0.2) end
+	f.h.click(f.stepRows(modal.card)[1]); f.h.settle(0.3)
+	check("refresh retains dialogue and worker reports", has(f.h.textOf(view.scroll.instance), "The conversation must remain")
+		and has(f.h.textOf(f.h.byName("Report", modal.card)), "Protected worker report"))
 	check("refresh leaves no renderer error banner", not view.issue and has(shown, "Earlier answer remains too"))
 	f.healthy(); view.destroy(); f.close()
 end)
@@ -180,44 +186,51 @@ case("child-tool retention releases its code rows and preserves live agent ident
 	local f, session, view = chat(); session.busy = true
 	session.emit("user", { text = "Keep this question" })
 	session.emit("subagent:start", { id = "worker", label = "Worker", startedAt = f.env.require("runtime/clock").ms() - 5000 })
-	local root = view.agents.worker.root
+	local worker = view.agents.worker
+	local size = #view.scroll.instance:GetDescendants()
 	for i = 1, 240 do
 		session.emit("subagent:tool", { id = "worker", callId = "step-" .. i, index = i, name = "luau_execute", arguments = '{"source":"print(1)"}' })
 		session.emit("subagent:tool:done", { id = "worker", callId = "step-" .. i, finishedCalls = i, text = "1", summary = "1", ok = true })
 	end
-	check("live worker is not replaced while its feed rolls over", view.agents.worker.root == root and root.Parent)
-	check("child rows follow the activity budget", #named(root, "SubagentTool") <= 128 and #named(root, "Code") <= 128)
-	check("worker counts retain omitted work", has(f.h.textOf(root), "240/240"))
+	local activity = f.env.require("ui/chat/activity")
+	check("live worker is not replaced while its steps roll over", view.agents.worker == worker and view.run.steps[1] == worker)
+	check("child steps follow the activity budget and draw nothing", #worker.steps <= 128 and worker.trimmed
+		and #view.scroll.instance:GetDescendants() <= size + 10)
+	check("worker counts retain omitted work", has(activity.progress(worker), "240 of 240 tools"))
 	session.emit("subagent:done", { id = "worker", ok = true, text = "Finished the task", calls = 240, finishedCalls = 240, ms = 5000 })
 	view.refresh(); f.h.settle(2)
-	check("replayed report keeps total calls and final result", has(f.h.textOf(view.scroll.instance), "240/240") and has(f.h.textOf(view.scroll.instance), "Finished the task"))
+	local modal = f.steps(view.run)
+	check("replayed report keeps total calls and final result", has(f.h.textOf(modal.card), "240 of 240 tools")
+		and has(f.h.textOf(f.h.byName("Report", modal.card)), "Finished the task"))
 	f.healthy(); view.destroy(); f.close()
 end)
 
-case("merged reasoning releases expired fragments while preserving its disclosure", function()
+case("merged reasoning releases expired fragments while keeping its step", function()
 	local f, session, view = chat(); session.busy = true
 	session.emit("request:start", { provider = "Fixture", model = "fixture" })
 	session.emit("assistant:preview", { streamId = "thought", reasoning = "Temporary reasoning preview" })
-	local root = view.preview.thoughtHandle.root
+	local run, thought = view.run, view.preview.thought
 	session.emit("assistant:reasoning", { streamId = "thought", text = "An early completed trace" })
 	session.emit("assistant:complete", { streamId = "thought" })
-	f.h.click(root:FindFirstChild("ReasoningHeader", true))
-	local listeners = root.Destroying:Count()
+	local modal = f.steps(run)
+	local listeners = run.root.Destroying:Count()
 	for i = 1, 600 do session.emit("assistant:reasoning", { text = "Retained thought [" .. i .. "]" }) end
-	local thought = view.run.thought
-	check("consecutive traces keep the promoted preview and one disclosure", thought.root == root and #named(view.scroll.instance, "Reasoning") == 1)
-	check("retention preserves the disclosure's expanded state", root:FindFirstChild("Aside", true).Visible)
-	check("expired trace text is released from the shared body", not has(thought.body.Text, "An early completed trace") and not has(thought.body.Text, "[1]") and has(thought.body.Text, "[600]"))
-	check("shared row bookkeeping follows retained history", #thought.thoughtChunks == #session.log and size(thought.transcriptIds) == #session.log and size(view.rows) == #session.log)
-	check("expired fragments cannot accumulate destruction listeners", root.Destroying:Count() == listeners)
-	local expected = thought.body.Text
+	f.h.settle(0.3)
+	check("consecutive traces keep the promoted preview and one step", run.thought == thought and #run.steps == 1
+		and #named(view.scroll.instance, "ToolRun") == 1)
+	check("expired trace text is released from the shared step", not has(thought.text, "An early completed trace")
+		and not has(thought.text, "[1]") and has(thought.text, "[600]"))
+	check("the open page follows", not modal.closed and f.h.byName("ThoughtText", modal.card).Text == thought.text)
+	check("shared bookkeeping follows retained history", #thought.thoughtChunks == #session.log and size(thought.transcriptIds) == #session.log and size(view.rows) == #session.log)
+	check("expired fragments cannot accumulate destruction listeners", run.root.Destroying:Count() == listeners)
+	local expected = thought.text
 	view.refresh(); f.h.settle(2)
-	local rebuilt = named(view.scroll.instance, "Reasoning")
-	check("refreshed folded traces defer native body layout", #rebuilt == 1 and rebuilt[1]:FindFirstChild("ThoughtText", true).Text == "")
-	f.h.click(rebuilt[1]:FindFirstChild("ReasoningHeader", true))
-	check("refresh reconstructs exactly the retained combined trace", #rebuilt == 1 and rebuilt[1]:FindFirstChild("ThoughtText", true).Text == expected)
+	check("refresh closes the old page and draws no trace", modal.closed and #named(view.scroll.instance, "ThoughtText") == 0)
+	check("refresh reconstructs exactly the retained combined trace", #view.run.steps == 1 and view.run.steps[1].text == expected)
 	for i = 1, 140 do tool(session, "expire-thought-" .. i) end
-	check("a fully expired disclosure is released", #named(view.scroll.instance, "Reasoning") == 0)
+	local thoughts = 0
+	for _, step in ipairs(view.run.steps) do if step.kind == "thought" then thoughts = thoughts + 1 end end
+	check("a fully expired thought is released", thoughts == 0)
 	f.healthy(); view.destroy(); f.close()
 end)
 
@@ -234,10 +247,10 @@ case("discarded reasoning previews release their activity handles immediately", 
 	check("cleanup does not depend on evicting durable history", #session.log == 1 and has(f.h.textOf(view.scroll.instance), "Keep this conversation during retries"))
 	session.emit("assistant:reasoning", { text = "A retained completed trace" })
 	local run = view.run
-	f.h.click(run.thought.root:FindFirstChild("ReasoningHeader", true))
 	session.emit("assistant:preview", { streamId = "temporary", reasoning = "A discarded continuation" })
 	session.emit("assistant:complete", { streamId = "temporary" })
-	check("discarding a preview preserves an existing populated activity block", view.run == run and size(view.runs) == 1 and has(f.h.textOf(run.root), "A retained completed trace") and not has(f.h.textOf(run.root), "A discarded continuation"))
+	check("discarding a preview preserves an existing populated activity block", view.run == run and size(view.runs) == 1
+		and #run.steps == 1 and run.steps[1].text == "A retained completed trace")
 	f.healthy(); view.destroy(); f.close()
 end)
 
@@ -253,7 +266,7 @@ case("long replay yields and accepts live events exactly once", function()
 	session.emit("assistant:preview", { streamId = "preview", model = "live-model", text = "Reply still streaming" })
 	Layout.settle(f.h, view, 2)
 	check("queued durable text renders once", not view.replaying and #named(view.scroll.instance, "User") == 90 and #named(view.scroll.instance, "Agent") == 92)
-	check("the queued tool receives current progress", view.tools["live-call"] and has(f.h.textOf(view.tools["live-call"].root), "Latest tool progress"))
+	check("the queued tool receives current progress", view.tools["live-call"] and view.tools["live-call"].progress == "Latest tool progress")
 	check("live preview is reconstructed after history", view.preview and has(f.h.textOf(view.preview.textHandle.root), "Reply still streaming"))
 	local liveRoot = view.preview.textHandle.root
 	session.emit("assistant:text", { streamId = "preview", text = "The final streamed reply", model = "live-model" })
@@ -369,15 +382,15 @@ end)
 case("replayed timers use original event times and history search outlives context", function()
 	local f = F.ui(800, 600); local message, clock = f.env.require("ui/chat/message"), f.env.require("runtime/clock")
 	local now = clock.ms(); local run = message.toolRun(f.host, 1, now - 9000)
-	run.opened(); run.closed(true); run.complete(now - 1000)
-	check("completed activity uses the original start and finish times", has(f.h.textOf(run.root), "Worked for 8.0s"))
-	local child = message.subagent(f.host, { id = "worker", label = "Worker", startedAt = now - 10000 }, 2)
-	check("active worker age does not restart after replay", has(f.h.textOf(child.root), "10.0s"))
+	run.setThought(run.think(), "A thought", false); run.complete(now - 1000)
+	check("completed activity uses the original start and finish times", has(f.h.textOf(run.root), "Thought for 8.0s"))
+	local child = run.delegate({ id = "worker", label = "Worker", startedAt = now - 10000 })
+	check("active worker age does not restart after replay", has(f.env.require("ui/chat/activity").progress(child), "10s"))
 	local sessions = f.env.require("agent/session"); local session = sessions.newThread()
 	session.emit("user", { text = "Remember the amber lighthouse" }); session.ctx.messages = {}
 	local found = sessions.search("amber lighthouse")
 	check("search finds dialogue after model context compaction", #found == 1 and found[1].session == session and found[1].where == "message")
-	f.healthy(); child.root:Destroy(); run.root:Destroy(); f.close()
+	f.healthy(); run.root:Destroy(); f.close()
 end)
 
 case("maximize, resize and recovery controls preserve a busy full application", function()

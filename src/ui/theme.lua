@@ -456,7 +456,6 @@ return function(env)
 		promptColumns = 380,
 		modelPicker = 540,
 		modelPickerHeight = 560,
-		thinkingViewport = 180,
 		tableColumnMin = 104,
 		tableColumnMax = 320,
 		tableViewport = 380,

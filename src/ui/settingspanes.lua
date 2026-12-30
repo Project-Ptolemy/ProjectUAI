@@ -171,13 +171,8 @@ return function(env)
 		})
 		R.toggle(conversation, {
 			label = "Show the code a tool was given",
-			hint = "Keep the script, file or properties visible under each tool call.",
+			hint = "Show the script, file or properties when you open a tool call.",
 			path = "ui.showToolCode",
-		})
-		R.toggle(conversation, {
-			label = "Expand tool detail",
-			hint = "Open arguments and results without a click.",
-			path = "ui.showToolDetail",
 		})
 		R.toggle(conversation, {
 			label = "Show token counts",

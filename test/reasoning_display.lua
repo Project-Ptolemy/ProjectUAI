@@ -22,54 +22,49 @@ case("transcript excerpts do not limit model reasoning or lose their disclosure 
 	f.healthy(); f.close()
 end)
 
-case("folded reasoning does no Markdown work and opening formats only changed text", function()
+case("closed reasoning does no Markdown work and an open page formats only changed text", function()
 	local f = F.ui()
 	local markdown = f.env.require("ui/markdown")
 	local original, calls = markdown.inline, 0
-	local originalPlain, plainCalls = markdown.plain, 0
 	markdown.inline = function(...) calls = calls + 1; return original(...) end
-	markdown.plain = function(...) plainCalls = plainCalls + 1; return originalPlain(...) end
-	local thought = f.env.require("ui/chat/message").reasoning(f.host, "**Initial** evidence", 1)
-	for index = 1, 20 do thought.setText("**Updated** evidence " .. index) end
-	check("closed previews never format hidden text", calls == 0 and plainCalls == 0 and not thought.body.RichText)
-	local header = f.h.byName("ReasoningHeader", thought.root)
-	f.h.click(header)
-	check("opening formats latest text once", calls == 1 and thought.body.RichText and thought.body.Text:find("<b>Updated</b>", 1, true))
-	thought.setText("**Updated** evidence 20")
-	check("unchanged update does no work", calls == 1)
-	f.h.click(header); f.h.click(header)
-	check("reopening unchanged content reuses formatting and plain-text parsing", calls == 1 and plainCalls == 1)
-	f.h.click(header); thought.setText("Fresh evidence", true)
-	check("a new closed excerpt does not format", calls == 1)
-	check("clipped text shows Excerpt instead of a false token ceiling", f.h.byName("ReasoningExtent", thought.root).Text == "Excerpt")
-	f.h.click(header)
-	check("the next opening formats the new source", calls == 2 and thought.body.Text == "Fresh evidence")
-	check("explanation distinguishes display from billing and budget", f.h.byName("ReasoningNote", thought.root).Text:find("thinking budget", 1, true))
-	thought.root:Destroy(); f.healthy(); f.close()
+	local message = f.env.require("ui/chat/message")
+	local run = message.toolRun(f.host, 1)
+	local step = run.think()
+	for index = 1, 20 do run.setThought(step, "**Updated** evidence " .. index, false) end
+	check("closed work never formats hidden text", calls == 0 and f.h.byName("ThoughtText", f.env.root) == nil)
+	run.complete()
+	local modal = f.steps(run)
+	local body = f.h.byName("ThoughtText", modal.card)
+	check("opening formats latest text once", calls == 1 and body.RichText and body.Text:find("<b>Updated</b> evidence 20", 1, true))
+	f.h.settle(2.5)
+	check("an unchanged page does no work", calls == 1)
+	run.setThought(step, "Fresh evidence", true); f.h.settle(0.3)
+	check("an open page formats the new source", calls == 2 and body.Text == "Fresh evidence")
+	check("clipped text shows Excerpt instead of a false token ceiling", f.h.byName("ThoughtExtent", modal.card).Text == "Excerpt")
+	check("explanation distinguishes display from billing and budget", f.h.byName("ThoughtNote", modal.card).Text:find("thinking budget", 1, true))
+	modal.close(); f.h.settle(0.5)
+	run.setThought(step, "Closed again", false); f.h.settle(0.3)
+	check("a closed page formats nothing more", calls == 2)
+	run.root:Destroy(); f.healthy(); f.close()
 end)
 
 case("formatting failures preserve readable reasoning and later updates recover", function()
 	local f = F.ui()
 	local markdown = f.env.require("ui/markdown")
-	local original, originalPlain = markdown.inline, markdown.plain
-	local thought = f.env.require("ui/chat/message").reasoning(f.host, "**Evidence** <literal>", 1)
+	local original = markdown.inline
 	markdown.inline = function() error("fixture formatter failure") end
-	markdown.plain = function() error("fixture plain-text failure") end
-	f.h.click(f.h.byName("ReasoningHeader", thought.root)); f.h.settle(0.1)
-	check("failed formatting keeps literal source visible", not thought.body.RichText and thought.body.Text == "**Evidence** <literal>"
-		and f.h.byName("ThoughtViewport", thought.root).AbsoluteSize.Y > 0)
-	markdown.inline, markdown.plain = original, originalPlain
+	local thought = f.env.require("ui/chat/message").thought(f.host, "**Evidence** <literal>", false, 1)
+	check("failed formatting keeps literal source visible", not thought.body.RichText and thought.body.Text == "**Evidence** <literal>")
+	markdown.inline = original
 	thought.setText("**Recovered** evidence", true)
-	check("later content can format in the same row", thought.body.RichText and thought.body.Text:find("<b>Recovered</b>", 1, true))
-	thought.append("Next step")
-	check("appending cannot erase an existing excerpt disclosure", f.h.byName("ReasoningExtent", thought.root).Text == "Excerpt")
+	check("later content can format in the same page", thought.body.RichText and thought.body.Text:find("<b>Recovered</b>", 1, true))
 	thought.root:Destroy(); f.healthy(); f.close()
 end)
 
 case("normal estimates identify visible text and legacy excerpts remain labelled", function()
 	local f = F.ui()
-	local thought = f.env.require("ui/chat/message").reasoning(f.host, "Read", 1)
-	local label = f.h.byName("ReasoningExtent", thought.root)
+	local thought = f.env.require("ui/chat/message").thought(f.host, "Read", false, 1)
+	local label = f.h.byName("ThoughtExtent", thought.root)
 	check("estimate explicitly describes shown text", label.Text == "~1 token shown")
 	thought.setText("Head\n... [5000 characters omitted] ...\nTail")
 	check("older saved clipping markers are recognized", label.Text == "Excerpt")
@@ -84,9 +79,14 @@ case("live and replayed combined traces preserve excerpt metadata", function()
 	session.busy = true
 	session.emit("assistant:reasoning", { text = ("Observed evidence. "):rep(3000) })
 	session.emit("assistant:reasoning", { text = "Next step" })
-	check("combined live trace remains an excerpt", f.h.byName("ReasoningExtent", view.run.thought.root).Text == "Excerpt")
+	local function extent()
+		local modal = f.steps(view.run)
+		if f.h.byName("Step", modal.card) then f.h.click(f.h.byName("Step", modal.card)); f.h.settle(0.3) end
+		return f.h.byName("ThoughtExtent", modal.card).Text
+	end
+	check("combined live trace remains an excerpt", view.run.thought.truncated and extent() == "Excerpt")
 	view.refresh(); f.h.settle(1)
-	check("replay keeps the same disclosure", f.h.byName("ReasoningExtent", view.scroll.instance).Text == "Excerpt")
+	check("replay keeps the same disclosure", #view.run.steps == 1 and extent() == "Excerpt")
 	view.destroy(); f.healthy(); f.close()
 end)
 
@@ -118,8 +118,9 @@ case("live reasoning disclosures stay independent of answer preview limits", fun
 		if limited ~= "legacy" then event.textLimited, event.reasoningLimited = limited == "text", limited == "reasoning" end
 		session.emit("assistant:preview", event); f.h.settle(0.2)
 		local function checkDisclosure()
-			local thought = view.preview.thoughtHandle
-			local excerpt = f.h.byName("ReasoningExtent", thought.root).Text == "Excerpt"
+			local modal = f.steps(view.preview.thought.run)
+			local excerpt = f.h.byName("ThoughtExtent", modal.card).Text == "Excerpt"
+			modal.close(); f.h.settle(0.3)
 			check(limited .. " flags only the affected reasoning channel", excerpt == (limited ~= "text"))
 			local shortened = f.h.textOf(view.preview.textHandle.root):find("Reply preview shortened", 1, true) ~= nil
 			check(limited .. " flags only the affected answer channel", shortened == (limited ~= "reasoning"))

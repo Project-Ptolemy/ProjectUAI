@@ -13,8 +13,10 @@ The newest failed or stopped turn offers Continue in the transcript; failures al
 offer Change model and help. Continue sends its own message and never touches the
 composer draft. No failed inference request is repeated automatically.
 A sent prompt is a right-aligned bubble measured to its text. Its time and actions
-appear beside it under a pointer; touch keeps only the menu. Each turn's activity is one
-unboxed line, and a reply's footer names its actions, model and speed. Messages can be edited, retried, quoted and branched. The composer offers `/`
+appear beside it under a pointer; touch keeps only the menu. What the agent says stays in
+the transcript, and the work between two messages is one unboxed line that opens a sheet
+with its steps. A reply's footer names its actions, model and speed. Messages can be
+edited, retried, quoted and branched. The composer offers `/`
 commands and `@` mentions, and a reply that asks for a choice offers its answers.
 Project UAI Free is retired along with community credentials and automatic free
 routing. HCNSEC is available as a personal-key preset in the Free gallery.
@@ -1005,23 +1007,27 @@ is preserved, and listing it never sorts the persisted array in place.
 
 The transcript's 24,000-byte field retention is a display/storage bound, not a
 model reasoning budget. Reasoning events retain truncation metadata; the UI labels
-excerpts and estimates only visible text. Folded reasoning defers Markdown
-formatting and measurement until opened. Its native text label stays empty with
-automatic sizing disabled while folded; opening assigns text and folding clears
-it again. Reopening and resizing reuse parsed text;
-formatting failures leave the original text readable.
+excerpts and estimates only visible text. Reasoning is a step of the work it belongs
+to; Markdown formatting and measurement wait until its page is open. A phone draws a
+bounded excerpt, and formatting failures leave the original text readable.
 Live previews report independent `textLimited` and `reasoningLimited` flags,
 alongside the aggregate `limited` flag. Clipping one channel cannot label the
 other as an excerpt; legacy producers supplying only `limited` remain supported.
 
-Native chat and Cowork put a collapsed work disclosure before the final answer.
-It contains reasoning, tool activity and intermediate assistant updates in
-arrival order. Assistant text sent with `ask_user` stays visible in the transcript
-through the question, its answer and later replay. A reply that does not end the
-turn closes the disclosure above it: later work opens a new one below the reply, so
-rows stay in the order they happened. Completed disclosures use
-retained turn timestamps for elapsed time. Each tool opens separately to show its
-inputs and result. Live updates and settlement respect the reader's disclosure choice.
+Native chat keeps everything the assistant says in the transcript, in the order it
+was said, including intermediate updates and text sent with `ask_user`. The work
+between two messages is one line: the call that runs now with its target, or a summary
+such as "Ran 3 scripts, read a file" once it is done. Failed calls are counted on it.
+A message closes the line above it, and later work opens a new one below, so the live
+line is always last. Lines use retained timestamps for elapsed time. A line opens a
+sheet that lists its reasoning, tool calls, delegated tasks and notices in arrival
+order, and each step opens its own page with the exact input and result. While
+delegated tasks run, a separate line at the end counts them and opens Subagents.
+
+Cowork puts a collapsed work disclosure before the final answer. It contains
+reasoning, tool activity and intermediate assistant updates in arrival order. A reply
+that does not end the turn closes the disclosure above it. Live updates and
+settlement respect the reader's disclosure choice.
 
 ## 5. Tool contract
 
@@ -1795,19 +1801,21 @@ paragraph is one label, and open code is a 16-line, 4 KiB window.
 An upward scroll releases follow immediately, and reflow preserves the visible
 Markdown chunk inside a long reply when that chunk remains mounted. New replies
 below the reader appear in the Latest control without taking their position.
-Tool activity starts as a compact summary with running, completed and failed
-counts, the current step in words (`runtime/tool_labels`) and a summary of the
-turn; raw tool names are in the details. `ui/chat/actions` owns message actions,
-`runtime/reply_options` reads offered answers, `runtime/prompt_text` separates a
-question from its attachments. Opening details is a reading action: the header stays anchored and results
-never change the reader's chosen disclosure state. Tool inputs and outputs render
-on demand. Delegated tasks keep their goal, status and report separate from their
-folded activity, with stable row identities for retention and incremental replay.
+`ui/chat/activity` keeps each step of the work as a plain record and draws one line
+for a whole stretch of them; `ui/chat/steps` builds rows only while its sheet is open.
+A long turn therefore costs one transcript row however many calls it made. Words come
+from `runtime/tool_labels`; raw tool names are on a step's page. `ui/chat/actions`
+owns message actions, `runtime/reply_options` reads offered answers,
+`runtime/prompt_text` separates a question from its attachments. Opening the sheet
+never moves the transcript or stops it from following new output. A step leaves with
+the last history event it stands for. Delegated tasks keep their goal, status and
+report separate from their steps.
 Hidden/minimized views suspend drawing and retain their bounded renderer cache,
-live preview, expanded sections and reading anchor. Returning from native tabs or
+live preview and reading anchor. Returning from native tabs or
 minimize queues only unseen events; unchanged history takes no replay slices and
 does not rebuild its text. Session switches, clear and destruction release the
-appropriate content. Retained nested agents survive removal of a dispatch row.
+appropriate content and close an open sheet. A delegated task keeps the call that
+started it until its own events have left the history.
 History notices disclose retention/recovery. Reading position and follow preference
 are session-local, with a measured message anchor when available. **Refresh
 conversation** redraws the view without changing the session or composer draft.

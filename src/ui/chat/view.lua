@@ -30,7 +30,8 @@ return function(env)
 			tools = {},
 			agents = {},
 			working = nil,
-			-- Activity is owned by the current user message and sealed at settlement.
+			tasks = nil,
+			-- The line that collects work now. Words close it: later work starts below them.
 			run = nil,
 			agentHandle = nil,
 			session = nil,
@@ -38,7 +39,6 @@ return function(env)
 			pinned = true,
 			rows = {},
 			runs = {},
-			runRows = {},
 			-- Retained prompts in reading order, for the navigator.
 			prompts = {},
 			generation = 0,
@@ -46,7 +46,7 @@ return function(env)
 		}
 		local destroyed, adjusting, layoutQueued = false, false, false
 		local visible = props.visible ~= false
-		local reading, chunkReading, disclosureReading
+		local reading, chunkReading
 		local previousY = 0
 		local unread, unreadFailures = 0, 0
 		local viewport = env.require("ui/chat/viewport").new(scroll, { defer = function() return view.replaying end })
@@ -61,12 +61,20 @@ return function(env)
 		local function branchRows()
 			if indexedRevision == rowsRevision then return indexed end
 			indexed, indexedRevision = {}, rowsRevision
+			-- A line of work stands for many events; the newest of them names its place.
+			local known = {}
 			for id, handle in pairs(view.rows) do
-				local branch = handle.root
-				while branch and branch.Parent ~= scroll.instance do branch = branch.Parent end
-				if branch then
-					indexed[branch] = indexed[branch] or {}
-					table.insert(indexed[branch], { id = id, root = handle.root })
+				local root = handle.root
+				local entry = known[root]
+				if entry then entry.id = math.max(entry.id, id)
+				else
+					local branch = root
+					while branch and branch.Parent ~= scroll.instance do branch = branch.Parent end
+					if branch then
+						known[root] = { id = id, root = root }
+						indexed[branch] = indexed[branch] or {}
+						table.insert(indexed[branch], known[root])
+					end
 				end
 			end
 			return indexed
@@ -78,16 +86,18 @@ return function(env)
 			local previous = view.rows[id]
 			if previous == handle then return handle end
 			if previous and previous.transcriptIds then previous.transcriptIds[id] = nil end
-			-- Several retained events can share a disclosure. One destruction listener
-			-- per row avoids keeping a listener for every expired reasoning fragment.
-			if not handle.transcriptIds then
-				handle.transcriptIds = {}
+			-- Several retained events can share a row. One destruction listener per row
+			-- avoids keeping one for every expired fragment; a step uses its line's own.
+			handle.transcriptIds = handle.transcriptIds or {}
+			if handle.run then handle.run.ids[id] = handle
+			elseif not handle.tracked then
+				handle.tracked = true
 				handle.root.Destroying:Connect(function()
 					for tracked in pairs(handle.transcriptIds) do
 						if view.rows[tracked] == handle then view.rows[tracked] = nil end
 					end
 					rowsChanged()
-					handle.transcriptIds, handle.thoughtChunks = {}, nil
+					handle.transcriptIds = {}
 				end)
 			end
 			handle.transcriptIds[id] = true
@@ -102,7 +112,7 @@ return function(env)
 				text[#text + 1] = chunk.text
 				truncated = truncated or chunk.truncated == true
 			end
-			handle.setText(table.concat(text, "\n\n"), truncated)
+			handle.run.setThought(handle, table.concat(text, "\n\n"), truncated)
 		end
 		local function dropWelcome()
 			local card = view.welcomeCard
@@ -119,19 +129,19 @@ return function(env)
 			message[name] = function(...)
 				local handle = renderer(...)
 				if rendererName == "toolRun" then
-					view.runs[handle.root], view.runRows[handle.rows] = handle, handle
+					view.runs[handle.root] = handle
 					handle.root.Destroying:Connect(function()
-						view.runs[handle.root], view.runRows[handle.rows] = nil, nil
+						view.runs[handle.root] = nil
+						for id, step in pairs(handle.ids) do if view.rows[id] == step then view.rows[id] = nil; rowsChanged() end end
 						if view.run == handle then view.run = nil end
 					end)
-				elseif rendererName ~= "working" then track(handle, view.renderingEvent) end
+				elseif rendererName == "agent" or rendererName == "user" or rendererName == "notice" then track(handle, view.renderingEvent) end
 				return handle
 			end
 		end
 
 		local function remember()
 			local state = { pinned = view.pinned, y = scroll.instance.CanvasPosition.Y }
-			disclosureReading = nil
 			chunkReading = not view.pinned and viewport.anchor() or nil
 			if not view.pinned then
 				local best, bestRoot, distance
@@ -188,16 +198,6 @@ return function(env)
 			adjusting = previous
 		end
 
-		-- Opening details is an explicit decision to read here. Keep the clicked
-		-- header in place even when the conversation had been following live output.
-		local activityOptions = { beforeToggle = function(header)
-			view.pinned = false
-			remember()
-			chunkReading = nil
-			disclosureReading = { root = header, offset = header.AbsolutePosition.Y - scroll.instance.AbsolutePosition.Y }
-			view.repin()
-		end }
-
 		local latest = P.button(parent, {
 			name = "Latest",
 			text = theme.handheld and "Latest" or "Jump to latest",
@@ -214,7 +214,7 @@ return function(env)
 		})
 		function view.toLatest()
 			view.pinned, view.promptFocus = true, nil
-			reading, chunkReading, disclosureReading = nil, nil, nil
+			reading, chunkReading = nil, nil
 			unread, unreadFailures = 0, 0
 			move(math.max(scroll.instance.AbsoluteCanvasSize.Y - scroll.instance.AbsoluteWindowSize.Y, 0))
 			view.repin()
@@ -294,14 +294,10 @@ return function(env)
 				local y = reading.y or 0
 				local handle = reading.anchor and view.rows[reading.anchor]
 				local chunkY = chunkReading and viewport.restoreAnchor(chunkReading)
-				if disclosureReading and disclosureReading.root:IsDescendantOf(scroll.instance) then
-					y = scroll.instance.CanvasPosition.Y + disclosureReading.root.AbsolutePosition.Y
-						- scroll.instance.AbsolutePosition.Y - disclosureReading.offset
-				elseif chunkY then y = chunkY
+				if chunkY then y = chunkY
 				elseif handle and handle.root.Parent then
 					if reading.reveal then
 						reading.reveal = nil
-						if handle.run then handle.run.setOpen(true); viewport.wake() end
 						local offset = viewport.offset(handle.root)
 						if offset then y = math.max(0, offset - (reading.offset or 0)); reading.y = y end
 					else
@@ -319,7 +315,7 @@ return function(env)
 
 		local function follow(force)
 			if destroyed or not visible then return end
-			if force then view.pinned = true; reading, chunkReading, disclosureReading = nil, nil, nil; unread, unreadFailures = 0, 0 end
+			if force then view.pinned = true; reading, chunkReading = nil, nil; unread, unreadFailures = 0, 0 end
 			if layoutQueued then return end
 			layoutQueued = true
 			clock.delay(0, function()
@@ -391,64 +387,70 @@ return function(env)
 			return options
 		end
 
-		local closeRun
-		-- A reply in the middle of a turn, such as the text before a question, ends the
-		-- block above it. Later work starts a new block below, so the conversation reads
-		-- in the order it happened and two replies never end up next to each other.
 		local function openRun()
-			local answeredAt = view.run and view.run.answeredAt
-			if answeredAt then
-				closeRun(answeredAt)
-				if view.turnAt then view.turnAt = answeredAt end
-			end
 			if not view.run then
-				view.run = message.toolRun(scroll.instance, nextOrder(), view.turnAt or (view.renderingEvent and view.renderingEvent.at), activityOptions)
+				view.run = message.toolRun(scroll.instance, nextOrder(), view.turnAt or (view.renderingEvent and view.renderingEvent.at))
+				if view.replaying then view.run.pause() end
 			end
 			return view.run
 		end
 
-		local function hasActivity(run)
-			if run.root.Parent then
-				for _, child in ipairs(run.rows:GetChildren()) do if child:IsA("GuiObject") then return true end end
-			end
-			return false
-		end
-
-		function closeRun(at, stopped)
+		-- A line that collected nothing was only a status, and leaves with it.
+		local function closeRun(at, stopped)
 			local run = view.run
 			view.run = nil
 			if not run then return end
-			if hasActivity(run) then run.complete(at, stopped) else run.root:Destroy() end
+			if #run.steps > 0 then run.complete(at, stopped) else run.root:Destroy() end
 		end
 
-		local function appendThought(run, event, previewHandle)
-			local handle = previewHandle or run.thought
-			if not handle or not handle.root.Parent then handle = message.reasoning(run.rows, "", run.slot()) end
-			local chunks = handle.thoughtChunks or {}
-			local store = view.session and view.session.transcript
-			local retained = event.transcriptId and store and store.get(event.transcriptId)
-			local source = retained or event
-			chunks[#chunks + 1] = { id = event.transcriptId, text = source.text, truncated = source.textTruncated }
-			setThoughtChunks(handle, chunks)
-			run.thought = track(handle, event)
+		-- Anything the agent says ends the work above it, so a conversation reads in the
+		-- order it happened: words, the work they led to, and the next words.
+		local function speak(at, said)
+			at = at or clock.ms()
+			local worked = view.run and #view.run.steps > 0
+			closeRun(at)
+			-- Until something was done or said, the clock counts from the question.
+			if view.turnAt and (said or worked) then view.turnAt = at end
 		end
 
-		-- Where a row belongs: inside the open block, or in the transcript itself.
-		local function target()
-			if view.run or view.turnAt then
-				local run = openRun()
-				return run.rows, run.slot()
+		local function showsThoughts() return config.get("ui.showReasoning", true) ~= false end
+
+		-- Thinking belongs above the words it led to, also when it arrives after them.
+		local function thinkingRun()
+			local preview = view.preview
+			if not preview or not preview.textHandle then return openRun() end
+			if not preview.above or not preview.above.root.Parent then
+				preview.above = message.toolRun(scroll.instance, preview.textHandle.root.LayoutOrder - 1, preview.startedAt)
+				preview.above.complete()
 			end
-			return scroll.instance, nextOrder()
+			return preview.above
+		end
+
+		local function appendThought(event)
+			local preview = view.preview
+			local step = preview and preview.id == event.streamId and preview.thought or nil
+			if step then preview.thought = nil end
+			local run = step and step.run or thinkingRun()
+			step = step or run.thought or run.think()
+			run.thought = step
+			local chunks = step.thoughtChunks or {}
+			local store = view.session and view.session.transcript
+			local source = event.transcriptId and store and store.get(event.transcriptId) or event
+			chunks[#chunks + 1] = { id = event.transcriptId, text = source.text, truncated = source.textTruncated }
+			setThoughtChunks(step, chunks)
+			track(step, event)
 		end
 
 		local function agentFor(event)
 			if not event.id then return nil end
-			if not view.agents[event.id] then
-				local into, order = target()
-				view.agents[event.id] = message.subagent(into, event, order, activityOptions)
-			end
+			view.agents[event.id] = view.agents[event.id] or openRun().delegate(event)
 			return view.agents[event.id]
+		end
+
+		-- A retry, a switch or a compaction: a step of the turn it happened in.
+		local function note(event, tone, text)
+			if view.run or view.turnAt then track(openRun().note(tone, text), event)
+			else message.notice(scroll.instance, { tone = tone, text = text }, nextOrder()) end
 		end
 
 		local function clearWorking()
@@ -458,30 +460,51 @@ return function(env)
 			end
 		end
 
-		-- The working row is transient and always belongs at the end of the
-		-- transcript, so it takes an order no real row will reach rather than the next
-		-- sequential one. Otherwise a tool row created while it is up sorts below it
-		-- and the indicator ends up stranded in the middle of the conversation.
-		local WORKING_ORDER = 2147483647
+		-- Transient rows always belong at the end of the transcript, so they take orders
+		-- no real row will reach. Otherwise work that starts while one is up sorts below it.
+		local TASKS_ORDER = 2147483647
+		local WORKING_ORDER = TASKS_ORDER - 1
 
-		local function ensureWorking()
-			if view.turnAt then return openRun() end
+		local function showStatus(text)
+			-- The answer is there; saving it is not worth a line under it.
+			if view.answered then return end
+			if view.turnAt then openRun().set(text); return end
 			if not view.working then
 				local request = view.session and view.session.liveRequest
 				view.working = message.working(scroll.instance, WORKING_ORDER, request and request.at)
 			end
-			return view.working
+			view.working.set(text)
+		end
+
+		-- Delegated tasks can outlive the call and the turn that started them.
+		local function syncTasks()
+			local count = view.replaying and 0 or util.count(view.agents)
+			if count == 0 then
+				if view.tasks then view.tasks.root:Destroy(); view.tasks = nil end
+				return
+			end
+			view.tasks = view.tasks or message.tasks(scroll.instance, TASKS_ORDER, props.onTasks)
+			view.tasks.set(count)
 		end
 
 		local function clearPreview()
 			local preview = view.preview; view.preview = nil
 			if not preview then return end
-			if preview.textHandle then preview.textHandle.root:Destroy() end
-			if preview.thoughtHandle then
-				preview.thoughtHandle.root:Destroy()
-				if preview.ownsRun and not hasActivity(preview.run) then
-					if view.run == preview.run then view.run = nil end
-					preview.run.root:Destroy()
+			if preview.textHandle then
+				preview.textHandle.root:Destroy()
+				-- Nothing was said after all, so the work above is still the current work.
+				local above, below = preview.above, view.run
+				if above and above.root.Parent and not (below and #below.steps > 0) then
+					if below then below.root:Destroy() end
+					view.run = above
+				end
+			end
+			if preview.thought then
+				local run = preview.thought.run
+				run.drop(preview.thought)
+				if #run.steps == 0 and not (view.run == run and view.turnAt) then
+					if view.run == run then view.run = nil end
+					run.root:Destroy()
 				end
 			end
 		end
@@ -495,24 +518,24 @@ return function(env)
 			-- Older preview producers only supplied an aggregate limit flag.
 			local reasoningLimited = event.reasoningLimited == true or (event.reasoningLimited == nil and event.limited == true)
 			local textLimited = event.textLimited == true or (event.textLimited == nil and event.limited == true)
-			if util.trim(event.reasoning or "") ~= "" then
-				if not preview.thoughtHandle then
-					preview.ownsRun = view.run == nil and view.turnAt == nil
-					preview.run = openRun()
-					preview.thoughtHandle = message.reasoning(preview.run.rows, "", preview.run.slot())
-				end
+			if util.trim(event.reasoning or "") ~= "" and showsThoughts() then
+				preview.thought = preview.thought or thinkingRun().think()
 				local suffix = reasoningLimited and "\n\n[Reasoning preview shortened.]" or ""
-				preview.thoughtHandle.setText(event.reasoning .. suffix, reasoningLimited)
+				preview.thought.run.setThought(preview.thought, event.reasoning .. suffix, reasoningLimited)
 			end
-			if util.trim(event.text or "") ~= "" then
+			local writing = util.trim(event.text or "") ~= ""
+			if writing then
 				if not preview.textHandle then
+					preview.startedAt = view.turnAt
+					preview.above = view.run and #view.run.steps > 0 and view.run or nil
+					speak()
 					preview.textHandle = message.agent(scroll.instance, "", nextOrder(), view.model, arriving())
 				end
 				preview.textHandle.setModel(view.model)
 				local suffix = textLimited and "\n\n[Reply preview shortened; waiting for the completed response.]" or ""
 				preview.textHandle.stream(event.text .. suffix)
 			end
-			ensureWorking().set(util.trim(event.text or "") ~= "" and "Receiving reply" or "Receiving reasoning")
+			showStatus(writing and "Writing" or "Thinking")
 			follow()
 		end
 
@@ -534,16 +557,16 @@ return function(env)
 			view.lastRenderedId = 0
 			view.tools = {}
 			view.agents = {}
-			view.working = nil
-			view.run, view.turnAt = nil, nil
+			view.working, view.tasks = nil, nil
+			view.run, view.turnAt, view.answered = nil, nil, nil
 			view.agentHandle = nil
 			view.recovery, view.suggestions = nil, nil
 			view.model = nil
 			view.pinned = true
-			view.rows, view.runs, view.runRows, view.prompts = {}, {}, {}, {}
+			view.rows, view.runs, view.prompts = {}, {}, {}
 			view.promptFocus = nil; rowsChanged(); unreadMark = nil
 			view.historyNotice, view.issue, view.retentionRevision = nil, nil, nil
-			reading, chunkReading, disclosureReading = nil, nil, nil
+			reading, chunkReading = nil, nil
 			unread, unreadFailures = 0, 0
 			adjusting = true
 			scroll.instance.CanvasSize = UDim2.fromOffset(0, 0)
@@ -562,8 +585,8 @@ return function(env)
 			move(0)
 		end
 
-		-- Bound the live instance tree as well as the saved log. A retained child
-		-- agent moves out of an expired dispatch row before that row is destroyed.
+		-- Bound the live rows as well as the saved log. A delegated task keeps the call
+		-- that started it until its own report has left the history.
 		local function prune()
 			local store = view.session and view.session.transcript
 			if not store or view.retentionRevision == store.revision then return end
@@ -576,50 +599,28 @@ return function(env)
 				gone = {}
 				for id in pairs(view.rows) do if not store.get(id) then gone[#gone + 1] = id end end
 			end
-			local retainedRoots, thoughts, touched = nil, {}, {}
-			local function retained(handle)
-				for id in pairs(handle.transcriptIds or {}) do if store.get(id) then return true end end
-				return false
-			end
+			local touched = {}
 			for _, id in ipairs(gone) do
 				local handle = view.rows[id]
 				if handle then
-					local root = handle.root
-					local run = root.Parent and view.runRows[root.Parent]
-					if run then touched[run.root] = run end
-					if root.Parent and not retained(handle) then
-						-- Only a call or a delegated task can hold another event's row.
-						if handle.nest or handle.say then
-							if not retainedRoots then
-								retainedRoots = {}
-								for other, row in pairs(view.rows) do if store.get(other) then retainedRoots[row.root] = true end end
-							end
-							for _, child in pairs(view.rows) do
-								if retainedRoots[child.root] and child.root:IsDescendantOf(root) then
-									local ancestor, nested = child.root.Parent, false
-									while ancestor and ancestor ~= root do
-										if retainedRoots[ancestor] then nested = true; break end
-										ancestor = ancestor.Parent
-									end
-									if not nested then child.root.LayoutOrder = root.LayoutOrder; child.root.Parent = root.Parent end
-								end
-							end
-						end
-						root:Destroy()
-					elseif handle.thoughtChunks then thoughts[handle] = true end
-					if handle.transcriptIds then handle.transcriptIds[id] = nil end
 					view.rows[id] = nil; rowsChanged()
+					handle.transcriptIds[id] = nil
+					if handle.run then
+						handle.run.ids[id] = nil
+						touched[handle.run.root] = handle.run
+						if handle.thoughtChunks and next(handle.transcriptIds) then
+							local kept = {}
+							for _, chunk in ipairs(handle.thoughtChunks) do
+								if not chunk.id or store.get(chunk.id) then kept[#kept + 1] = chunk end
+							end
+							setThoughtChunks(handle, kept)
+						end
+						handle.run.release(handle)
+					elseif handle.root.Parent and not next(handle.transcriptIds) then handle.root:Destroy() end
 				end
-			end
-			for handle in pairs(thoughts) do
-				local kept = {}
-				for _, chunk in ipairs(handle.thoughtChunks) do
-					if not chunk.id or store.get(chunk.id) then kept[#kept + 1] = chunk end
-				end
-				if #kept ~= #handle.thoughtChunks then setThoughtChunks(handle, kept) end
 			end
 			for root, run in pairs(complete and view.runs or touched) do
-				if not (view.run == run and view.turnAt) and not hasActivity(run) then
+				if not (view.run == run and view.turnAt) and #run.steps == 0 then
 					if view.run == run then view.run = nil end
 					root:Destroy(); view.runs[root] = nil
 				end
@@ -629,7 +630,7 @@ return function(env)
 			if first > 1 then view.prompts = util.slice(view.prompts, first) end
 			for id, handle in pairs(view.tools) do if not handle.root.Parent then view.tools[id] = nil end end
 			for id, handle in pairs(view.agents) do if not handle.root.Parent then view.agents[id] = nil end end
-			if view.run and view.run.thought and not view.run.thought.root.Parent then view.run.thought = nil end
+			if view.run and view.run.thought and not view.run.thought.list then view.run.thought = nil end
 			if view.agentHandle and not view.agentHandle.root.Parent then view.agentHandle = nil end
 			local notes = {}
 			if store.omitted.conversation > 0 then notes[#notes + 1] = "Older messages reached the saved-history limit. Recent messages remain available." end
@@ -701,6 +702,7 @@ return function(env)
 			if view.welcomeCard and (event.kind == "assistant:text" or event.kind == "assistant:preview")
 				and util.trim(event.text or event.reasoning or "") ~= "" then dropWelcome() end
 			if (event.kind == "user" or event.kind == "turn:start") and newest(event) then clearRecovery(); clearSuggestions() end
+			if event.kind == "user" or event.kind == "turn:start" or event.kind == "request:start" or event.kind == "tool:call" then view.answered = nil end
 			if event.kind == "user" then
 				clearPreview()
 				clearWorking()
@@ -723,7 +725,7 @@ return function(env)
 				follow(not view.replaying)
 			elseif event.kind == "turn:start" then
 				view.turnAt = event.at or clock.ms()
-				if not view.replaying then ensureWorking().set("Working"); follow() end
+				if not view.replaying then showStatus("Working"); follow() end
 			elseif event.kind == "turn:end" then
 				clearPreview()
 				clearWorking()
@@ -733,7 +735,7 @@ return function(env)
 				follow()
 			elseif event.kind == "status" then
 				if event.text and event.text ~= "Ready" then
-					ensureWorking().set(event.text)
+					showStatus(event.text)
 					follow()
 				elseif event.text == "Ready" then
 					clearPreview()
@@ -743,7 +745,7 @@ return function(env)
 				clearPreview()
 				view.model = event.model or event.provider
 				-- Buffered HTTP provides no frames while the request is pending.
-				ensureWorking().set("Waiting for " .. tostring(event.provider))
+				showStatus("Waiting for " .. tostring(event.provider))
 				follow()
 			elseif event.kind == "assistant:preview" then
 				showPreview(event)
@@ -752,150 +754,114 @@ return function(env)
 			elseif event.kind == "request:done" and event.error then
 				clearPreview()
 			elseif event.kind == "assistant:reasoning" then
-				if util.trim(event.text or "") == "" then return end
-				local preview = view.preview
-				if preview and preview.id == event.streamId and preview.thoughtHandle then
-					appendThought(preview.run, event, preview.thoughtHandle); preview.thoughtHandle = nil
-				else
-					appendThought(openRun(), event)
-				end
+				if util.trim(event.text or "") == "" or not showsThoughts() then return end
+				appendThought(event)
 				follow()
 			elseif event.kind == "assistant:text" then
 				local trimmed = util.trim(event.text or "")
 				if trimmed ~= "" and trimmed ~= "..." and trimmed ~= "…" then
 					clearWorking()
 					view.model = event.model or view.model
+					local update = event.intermediate == true
 					local preview = view.preview
-					if event.intermediate == true then
-						if preview and preview.id == event.streamId and preview.textHandle then
-							preview.textHandle.root:Destroy(); preview.textHandle = nil
-						end
-						local run = openRun()
-						run.thought = nil
-						local update = message.workUpdate(run.rows, event.text, run.slot(), viewport)
-						update.run = run
-					elseif preview and preview.id == event.streamId and preview.textHandle then
-						if not view.turnAt then closeRun(event.at) end
-						preview.textHandle.finish(event.text, view.model, event.outputTokens, event.requestMs)
-						view.agentHandle = track(preview.textHandle, event); preview.textHandle = nil
+					local handle = preview and preview.id == event.streamId and preview.textHandle or nil
+					speak(event.at, true)
+					if handle then
+						preview.textHandle = nil
+						if update then handle.setUpdate() end
+						handle.finish(event.text, view.model, event.outputTokens, event.requestMs)
+						track(handle, event)
 					else
-						if not view.turnAt then closeRun(event.at) end
-						view.agentHandle = message.agent(scroll.instance, event.text, nextOrder(), view.model, arriving())
-						view.agentHandle.setRequestMetrics(event.outputTokens, event.requestMs)
+						local options = arriving()
+						options.update = update
+						handle = message.agent(scroll.instance, event.text, nextOrder(), view.model, options)
+						handle.setRequestMetrics(event.outputTokens, event.requestMs)
 					end
-					if event.intermediate ~= true and event.final ~= true and view.run then
-						view.run.answeredAt = event.at or clock.ms()
-					end
-					if event.intermediate ~= true and view.agentHandle.setEvent then view.agentHandle.setEvent(event.transcriptId) end
-					if event.intermediate ~= true and not view.replaying and not view.pinned then
-						if unread == 0 and view.agentHandle then markUnread(view.agentHandle) end
-						unread = unread + 1
+					if not update then
+						view.agentHandle = handle
+						view.answered = event.final == true or nil
+						handle.setEvent(event.transcriptId)
+						if not view.replaying and not view.pinned then
+							if unread == 0 then markUnread(handle) end
+							unread = unread + 1
+						end
 					end
 					follow()
 				end
 			elseif event.kind == "tool:call" then
 				local run = openRun()
 				run.thought = nil
-				local handle = message.toolCall(run.rows, event, run.slot(), activityOptions)
-				handle.run = run
-				run.opened(event)
-				view.tools[event.id or util.uid("tool")] = handle
+				local step = run.call(event)
+				track(step, event)
+				view.tools[event.id or util.uid("tool")] = step
 				follow()
 			elseif event.kind == "tool:progress" then
-				local handle = event.id and view.tools[event.id]
+				local step = event.id and view.tools[event.id]
 				-- Older hosts may emit unaddressed progress. It is only unambiguous
 				-- when a single call is open; never copy it onto unrelated parallel work.
 				if not event.id and util.count(view.tools) == 1 then
 					local _, only = next(view.tools)
-					handle = only
+					step = only
 				end
-				if handle and handle.progress then handle.progress(event.text) end
-				follow()
+				if step then step.run.progress(step, event.text) end
 			elseif event.kind == "tool:result" or event.kind == "tool:error" then
 				local failed = event.kind == "tool:error" or event.ok == false
-				local handle = view.tools[event.id]
-				if handle then
-					handle.finish(event)
-					track(handle, event)
-					if handle.run then handle.run.closed(not failed) end
-					view.tools[event.id] = nil
-				else
-					local run = openRun()
-					handle = message.toolCall(run.rows, { name = event.name, arguments = "" }, run.slot(), activityOptions)
-					handle.run = run
-					run.opened(event); handle.finish(event); track(handle, event); run.closed(not failed)
-				end
+				local step = view.tools[event.id] or openRun().call({ name = event.name })
+				step.run.finish(step, event)
+				track(step, event)
+				if event.id then view.tools[event.id] = nil end
 				if failed and not view.replaying and not view.pinned then unreadFailures = unreadFailures + 1 end
 				follow()
 			elseif event.kind == "subagent:start" then
-				-- Nested under the call that started it while that row is still tracked,
-				-- so a delegated task reads as one block rather than as a card floating
-				-- next to its own tool row. Standalone if the row is gone, which happens
-				-- when the log has been trimmed past it.
+				-- Part of the call that started it while that call is still open. A follow-up
+				-- in the background has none and becomes a step of its own.
 				local host = event.call and view.tools[event.call] or nil
-				if host and host.nest then
-					view.agents[event.id] = message.subagent(host.nest(), event, 1, { nested = true, beforeToggle = activityOptions.beforeToggle })
-				else
-					local into, order = target()
-					view.agents[event.id] = message.subagent(into, event, order, activityOptions)
-				end
+				view.agents[event.id] = host and not host.agent and host.run.delegate(event, host) or openRun().delegate(event)
+				track(view.agents[event.id], event)
 				follow()
 			elseif event.kind == "subagent:status" then
-				local handle = view.agents[event.id]
-				if handle then handle.status(event) end
+				local agent = view.agents[event.id]
+				if agent then agent.update(event.text) end
 			elseif event.kind == "subagent:text" then
-				local handle = agentFor(event)
-				if handle then
-					track(handle.say(event), event)
-					follow()
-				end
+				local agent = agentFor(event)
+				if agent then track(agent.say(event.text), event) end
 			elseif event.kind == "subagent:tool" then
-				local handle = agentFor(event)
-				if handle then
-					track(handle.tool(event), event)
-					follow()
-				end
+				local agent = agentFor(event)
+				if agent then track(agent.call(event), event) end
 			elseif event.kind == "subagent:tool:done" then
-				local handle = agentFor(event)
-				if handle then track(handle.toolDone(event), event) end
+				local agent = agentFor(event)
+				if agent then track(agent.finish(event), event) end
 				if event.ok == false and not view.replaying and not view.pinned then unreadFailures = unreadFailures + 1; follow() end
 			elseif event.kind == "subagent:done" then
-				local handle = agentFor(event)
-				if handle then
-					handle.finish(event)
-					track(handle, event)
+				local agent = agentFor(event)
+				if agent then
+					agent.report(event)
+					track(agent, event)
 					view.agents[event.id] = nil
 					follow()
 				end
 			elseif event.kind == "request:retry" then
-				local into, order = target()
-				message.notice(into, {
-					tone = "warn",
-					text = string.format("%s: %s, retrying in %.1fs (attempt %d of %d)",
-						tostring(event.provider), tostring(event.reason), event.wait or 0,
-						event.attempt or 1, event.attempts or 1),
-				}, order)
+				note(event, "warn", string.format("%s: %s, retrying in %.1fs (attempt %d of %d)",
+					tostring(event.provider), tostring(event.reason), event.wait or 0, event.attempt or 1, event.attempts or 1))
+				-- A provider can ask for a minute. Say so, or the wait reads as a hang.
+				if not view.replaying and (tonumber(event.wait) or 0) >= 2 then
+					showStatus(string.format("Waiting %ds to retry %s", math.ceil(event.wait), tostring(event.provider)))
+				end
 				follow()
 			elseif event.kind == "provider:switch" then
-				local into, order = target()
-				message.notice(into, {
-					tone = "warn",
-					text = string.format("%s failed, trying %s", tostring(event.from), tostring(event.to)),
-				}, order)
+				note(event, "warn", string.format("%s failed, trying %s", tostring(event.from), tostring(event.to)))
 				follow()
 			elseif event.kind == "model:route" then
-				local into, order = target()
-				message.notice(into, { tone = "info", text = event.text or ("Selected model: " .. tostring(event.model) .. ".") }, order)
+				note(event, "info", event.text or ("Selected model: " .. tostring(event.model) .. "."))
 				follow()
 			elseif event.kind == "compact" then
-				local into, order = target()
 				local before, after = tonumber(event.before), tonumber(event.after)
 				local text = "Older turns were summarised to stay inside the context budget."
 				if before and after and before > after then
 					text = string.format("Compacted context: about %s to %s tokens.",
 						util.formatNumber(before), util.formatNumber(after))
 				end
-				message.notice(into, { tone = "info", text = text }, order)
+				note(event, "info", text)
 				follow()
 			elseif event.kind == "error" then
 				clearPreview()
@@ -923,6 +889,7 @@ return function(env)
 
 		local function render(event)
 			local ok, err = pcall(view.render, event)
+			if ok and not view.replaying then ok, err = pcall(syncTasks) end
 			if event.transcriptId then view.lastRenderedId = math.max(view.lastRenderedId, event.transcriptId) end
 			view.renderingEvent = nil
 			if not ok then
@@ -946,16 +913,16 @@ return function(env)
 
 		local function saveReading()
 			if not view.session then return end
-			if disclosureReading then remember() end
 			if reading then
 				view.session.viewState = util.copy(reading); view.session.viewState.pinned = view.pinned
 			else remember() end
 		end
 
 		local function settleLive(session)
+			if view.run then view.run.resume() end
 			if session.busy then
 				clearSuggestions()
-				ensureWorking().set(session.status or "Working")
+				showStatus(session.status or "Working")
 				if session.livePreview then render(session.livePreview)
 				else
 					clearPreview()
@@ -964,21 +931,18 @@ return function(env)
 				if session.transcript then for _, event in ipairs(session.transcript.live()) do render(event) end end
 				-- The retained request starts before rate admission. Its replay must
 				-- not overwrite the current waiting status with provider activity.
-				if session.status == "Waiting for request rate limit" then ensureWorking().set(session.status) end
+				if session.status == "Waiting for request rate limit" then showStatus(session.status) end
 			else
 				clearPreview(); clearWorking()
 				closeRun(session.updatedAt); view.turnAt = nil
 				suggest()
-				for id, handle in pairs(view.tools) do
-					if handle.stale then pcall(handle.stale) end
-					if handle.run then pcall(handle.run.closed) end
-					view.tools[id] = nil
-				end
-				for id, handle in pairs(view.agents) do
-					if handle.stale then pcall(handle.stale) end
-					view.agents[id] = nil
+				for id, step in pairs(view.tools) do step.run.stale(step); view.tools[id] = nil end
+				-- A background task keeps working after the turn that started it.
+				for id, agent in pairs(view.agents) do
+					if not (props.isTaskRunning and props.isTaskRunning(id)) then agent.run.stale(agent); view.agents[id] = nil end
 				end
 			end
+			syncTasks()
 		end
 
 		-- Subscribe before the snapshot so no event can fall between the two. A full
@@ -1000,11 +964,11 @@ return function(env)
 				-- The end of this conversation was replaced. Draw what is left and
 				-- follow the message that takes its place.
 				if event.kind == "rewound" then
-					view.pinned = true; reading, chunkReading, disclosureReading = nil, nil, nil
+					view.pinned = true; reading, chunkReading = nil, nil
 					view.refresh(); return
 				end
 				if view.replaying then
-					if event.kind == "user" then view.pinned = true; reading, chunkReading, disclosureReading = nil, nil, nil; unread, unreadFailures = 0, 0 end
+					if event.kind == "user" then view.pinned = true; reading, chunkReading = nil, nil; unread, unreadFailures = 0, 0 end
 					if event.transcriptId then
 						local saved = session.transcript and session.transcript.get(event.transcriptId) or event
 						if saved then replay.pending[#replay.pending + 1] = saved end
@@ -1066,7 +1030,7 @@ return function(env)
 					return
 				end
 				if not view.replaying then
-					if session.busy then ensureWorking().set(session.status or "Working") else clearWorking() end
+					if session.busy then showStatus(session.status or "Working") else clearWorking() end
 				end
 				view.repin(); return
 			end
@@ -1086,7 +1050,7 @@ return function(env)
 		function view.jumpTo(id)
 			if destroyed or not view.session or not view.session.transcript.get(id) then return false end
 			view.pinned, view.promptFocus = false, nil
-			chunkReading, disclosureReading = nil, nil
+			chunkReading = nil
 			reading = { pinned = false, anchor = id, reveal = true, offset = theme.space.sm, y = scroll.instance.CanvasPosition.Y }
 			view.session.viewState = util.copy(reading)
 			syncLayout()
@@ -1159,19 +1123,12 @@ return function(env)
 			saveReading()
 			visible = value
 			if view.session and view.session.setViewed then view.session.setViewed(view, value) end
-			local visited = {}
-			for _, handle in pairs(view.rows) do
-				if handle.setVisible and not visited[handle] then
-					visited[handle] = true
-					handle.setVisible(value)
-				end
-			end
 			viewport.setVisible(value)
+			if view.run then if value then view.run.resume() else view.run.pause() end end
 			-- Keep the bounded rendered reading window, expanded sections and live
 			-- preview intact. Pause subscriptions and drawing until this view returns.
 			if not value then
 				if view.unsubscribe then view.unsubscribe(); view.unsubscribe = nil end
-				if view.run then view.run.pause() end
 				clearWorking()
 				view.generation = view.generation + 1
 				view.replaying, view.replay = false, nil
@@ -1187,8 +1144,8 @@ return function(env)
 			if view.unsubscribe then view.unsubscribe(); view.unsubscribe = nil end
 			viewport.destroy()
 			view.rows, view.runs, view.tools, view.agents = {}, {}, {}, {}
-			view.preview, view.working, view.agentHandle, view.run = nil, nil, nil, nil
-			view.runRows, view.prompts, indexed = {}, {}, {}
+			view.preview, view.working, view.tasks, view.agentHandle, view.run = nil, nil, nil, nil, nil
+			view.prompts, indexed = {}, {}
 			pcall(function() latest.instance:Destroy(); navigator.root:Destroy() end)
 		end
 		scroll.instance.Destroying:Connect(cleanup)

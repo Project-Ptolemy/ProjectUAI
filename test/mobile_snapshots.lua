@@ -1,7 +1,7 @@
 -- Export UI instances from the shipped bundle under LuaJIT or Lune for offline image QA.
 -- This is a layout preview, not a substitute for Roblox's native text renderer.
--- luajit test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|failure|tutorial|major-release]
--- lune run test/lune_runner.luau test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|failure|tutorial|major-release]
+-- luajit test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|failure|tutorial|work|major-release]
+-- lune run test/lune_runner.luau test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|failure|tutorial|work|major-release]
 package.path = "test/?.lua;test/mock/?.lua;" .. package.path
 local envMock = require("env")
 -- The embedded icon files, as a host with getcustomasset shows them. Without it every
@@ -148,6 +148,80 @@ if arg[3] == "failure" then
 		h.settle(1)
 		write(h, app, "report-" .. width .. "x" .. height, width, height)
 		app.destroy()
+	end
+	return
+end
+
+if arg[3] == "work" then
+	for _, size in ipairs({ { 390, 844 }, { 1280, 720 } }) do
+		local width, height = size[1], size[2]
+		local h = newHost(); h.setViewport(width, height)
+		local input, touch = h.services.UserInputService, width < 900
+		input.TouchEnabled, input.MouseEnabled, input.KeyboardEnabled = touch, not touch, not touch
+		h.services.GuiService.GetGuiInset = function() return h.dt.Vector2.new(0, 48), h.dt.Vector2.new(0, 0) end
+		local app = assert(h.boot(bundle))
+		app.config.set("ui.tutorial.seen", true, { quiet = true })
+		app.config.set("ui.changelogAutoShownVersion", app.env.require("runtime/changelog").latest().version, { quiet = true })
+		require("password_fixture")(h, app)
+		h.settle(1); app.app.show("chat"); h.settle(1)
+		local session, view = app.sessions.current(), app.app.chatPanel.view
+		local tag, overlay = "-" .. width .. "x" .. height, app.env.require("ui/overlay")
+		local function capture(name) write(h, app, "work-" .. name .. tag, width, height) end
+		-- The mock publishes no list geometry, so a dialog that fits its content is told
+		-- roughly how tall that is.
+		local function fit(modal, content)
+			modal.content:FindFirstChildOfClass("UIListLayout").AbsoluteContentSize = h.dt.Vector2.new(0, content)
+			h.settle(0.2)
+		end
+		local function lastRun()
+			local found
+			for _, run in pairs(view.runs) do if not found or run.root.LayoutOrder > found.root.LayoutOrder then found = run end end
+			return found
+		end
+		local function open(run)
+			h.click(assert(h.byName("RunHeader", run.root))); h.settle(0.5)
+			local modal = overlay.open[#overlay.open]
+			return assert(modal and not modal.closed and modal, "the steps did not open")
+		end
+		session.busy = true
+		session.emit("user", { text = "The shop door will not open. Can you find out why?" })
+		session.emit("turn:start")
+		session.emit("request:start", { provider = "Kilo Code", model = "prime-intellect/intellect-4:free" })
+		capture("waiting")
+		session.emit("assistant:reasoning", { text = "The door may be driven by a script. I should find it first, then read what sets **CanCollide**." })
+		session.emit("assistant:text", { text = "I'll look at the door and the script that moves it.", intermediate = true })
+		session.emit("status", { text = "Running 3 tools" })
+		session.emit("tool:call", { id = "a", name = "instance_find", arguments = '{"query":"ShopDoor","path":"Workspace"}' })
+		session.emit("tool:call", { id = "b", name = "file_read", arguments = '{"path":"scripts/door.lua"}' })
+		session.emit("tool:call", { id = "c", name = "run_luau",
+			arguments = '{"code":"local door = workspace.Shop.ShopDoor\\nprint(door.Anchored, door.CanCollide)\\nreturn door:GetAttributes()"}' })
+		h.settle(4); capture("running")
+		session.emit("tool:result", { id = "a", name = "instance_find", ok = true, text = "Workspace.Shop.ShopDoor (Part)", ms = 21 })
+		session.emit("tool:error", { id = "b", name = "file_read", ok = false, text = "No file at scripts/door.lua", ms = 3 })
+		session.emit("tool:result", { id = "c", name = "run_luau", ok = true, text = "true  true\n{\n  Locked = true,\n  Owner = \"Shop\"\n}", ms = 48 })
+		session.emit("assistant:text", { text = "The door has a `Locked` attribute. I'll check what clears it.", intermediate = true })
+		session.emit("tool:call", { id = "d", name = "dispatch_agent", arguments = '{"task":"Find every script that writes the Locked attribute"}' })
+		session.emit("subagent:start", { id = "w", call = "d", label = "Find what unlocks the door", task = "Find every script that writes the Locked attribute of Workspace.Shop.ShopDoor." })
+		session.emit("subagent:tool", { id = "w", callId = "w1", name = "script_list", arguments = '{"path":"ReplicatedStorage"}', index = 1 })
+		session.emit("subagent:tool:done", { id = "w", callId = "w1", name = "script_list", ok = true, summary = "14 scripts", ms = 30, finishedCalls = 1 })
+		session.emit("subagent:tool", { id = "w", callId = "w2", name = "script_source", arguments = '{"path":"ReplicatedStorage.DoorService"}', index = 2 })
+		h.settle(2); capture("task")
+		local modal = open(lastRun()); fit(modal, 70); capture("task-list")
+		h.click(h.byName("Step", modal.card)); fit(modal, 260); capture("task-page"); modal.close(); h.settle(0.3)
+		session.emit("subagent:tool:done", { id = "w", callId = "w2", name = "script_source", ok = true, summary = "88 lines", ms = 12, finishedCalls = 2 })
+		session.emit("subagent:done", { id = "w", ok = true, ms = 5200, calls = 2, finishedCalls = 2, text = "Only **DoorService** writes it, when a player owns the *Shop Key* pass." })
+		session.emit("tool:result", { id = "d", name = "dispatch_agent", ok = true, text = "Only DoorService writes it.", ms = 5200 })
+		session.emit("assistant:text", { text = "The door is locked on purpose. **DoorService** unlocks it for players who own the *Shop Key* pass, so it opens once you have it.", final = true })
+		session.emit("turn:end"); session.busy = false
+		h.settle(0.5); capture("settled")
+		local runs = {}
+		for _, run in pairs(view.runs) do runs[#runs + 1] = run end
+		table.sort(runs, function(left, right) return left.root.LayoutOrder < right.root.LayoutOrder end)
+		modal = open(runs[2]); fit(modal, 200); capture("steps")
+		local rows = h.find(modal.card, function(node) return node.Name == "Step" end)
+		table.sort(rows, function(left, right) return left.LayoutOrder < right.LayoutOrder end)
+		h.click(rows[3]); fit(modal, 330); capture("detail")
+		modal.close(); app.destroy()
 	end
 	return
 end

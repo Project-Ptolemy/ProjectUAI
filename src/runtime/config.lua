@@ -33,11 +33,9 @@ return function(env)
 			panel = "chat",
 			fontScale = 1,
 			showReasoning = true,
-			showToolDetail = false,
-			-- Whether the code a tool was handed is drawn under its row, outside the
-			-- fold. On by default: the listing is the single most useful thing in a
-			-- transcript of an agent that writes and executes code, and it used to be
-			-- reachable only by opening a pane that defaulted shut.
+			-- Whether a tool call's page shows the code it was handed. On by default:
+			-- the listing is the most useful thing an agent that writes and executes
+			-- code leaves behind.
 			showToolCode = true,
 			-- The key that opens quick chat, stored as an Enum.KeyCode name because
 			-- that is what the capture in Settings produces and what survives a

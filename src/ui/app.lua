@@ -264,7 +264,6 @@ return function(env)
 		-- rather than as a setting that applies from the next turn.
 		local VIEW_KEYS = {
 			["ui.showReasoning"] = true,
-			["ui.showToolDetail"] = true,
 			["ui.showToolCode"] = true,
 			["ui.showActivity"] = true,
 			["ui.suggestReplies"] = true,
@@ -1114,6 +1113,11 @@ return function(env)
 				if not ok then overlay.toast(tostring(reason), "warn", 2) end
 			end,
 			onModel = function() env.require("ui/chat/composer").providerMenu(nil, panel.composer) end,
+			onTasks = function() M.show("agents") end,
+			isTaskRunning = function(id)
+				for _, record in ipairs(env.require("agent/subagent").running()) do if record.id == id then return true end end
+				return false
+			end,
 		})
 		function panel.setVisible(value) panel.view.setVisible(value and M.window and M.window.visible) end
 

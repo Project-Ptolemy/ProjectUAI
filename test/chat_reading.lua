@@ -84,28 +84,89 @@ case("a conversation cleared while hidden cannot resurrect its previous content"
 	f.healthy(); view.destroy(); f.close()
 end)
 
-case("opening an activity keeps its header anchored as results finish", function()
+case("opening the steps leaves the conversation where it was", function()
 	local f, session, view = setup()
 	session.busy = true
 	session.emit("tool:call", { id = "reading-call", name = "file_read", arguments = '{"path":"notes.txt"}' })
 	Layout.settle(f.h, view, 0.3)
 	local run = view.run
-	local header = run.root:FindFirstChild("RunHeader", true)
-	local caret = header:FindFirstChild("IconChevron", true)
-	check("activity starts as one closed summary", header.Visible and not run.rows.Visible)
-	check("closed activity points right", caret and caret.Rotation == -90)
-	f.h.click(header); f.h.settle(0.1)
-	check("opening activity suspends follow", not view.pinned and run.rows.Visible)
-	check("opening rotates the glyph down inside its layout slot", caret and caret.Rotation == 0 and caret.Parent.Rotation == 0)
+	local height, caret = run.root.Size.Y.Offset, run.root:FindFirstChild("IconChevron", true)
+	check("work is one line that points to its steps", #run.steps == 1 and caret and caret.Rotation == -90)
+	local modal = f.steps(run)
+	check("a running step opens on the list", #f.stepRows(modal.card) == 1 and f.h.byName("WorkingMark", modal.card) ~= nil)
+	check("opening keeps following the newest message", view.pinned and run.root.Size.Y.Offset == height)
 	session.emit("tool:result", { id = "reading-call", name = "file_read", ok = true, text = "Saved notes", ms = 40 })
-	f.h.settle(0.1)
-	check("completion leaves inspected activity open", run.rows.Visible and not view.pinned)
 	session.emit("tool:call", { id = "reading-error", name = "file_read", arguments = "{}" })
-	f.h.click(header)
 	session.emit("tool:error", { id = "reading-error", name = "file_read", ok = false, text = "Missing file" })
-	check("failure leaves chosen collapse intact and flags the summary", not run.rows.Visible and f.h.byName("RunFailures", run.root).Visible
-		and f.h.byName("RunFailures", run.root).Text == "1 failed call")
-	check("closing rotates the glyph back to the right", caret and caret.Rotation == -90)
+	f.h.settle(0.3)
+	local rows = f.stepRows(modal.card)
+	check("an open list follows the work", #rows == 2 and f.h.byName("StepTitle", rows[1]).Text == "Read a file"
+		and f.h.byName("StepState", rows[2]).Text == "Failed" and f.h.byName("WorkingMark", modal.card) == nil)
+	check("the rail joins the first icon to the last", not f.h.byName("RailAbove", rows[1]).Visible and f.h.byName("RailBelow", rows[1]).Visible
+		and f.h.byName("RailAbove", rows[2]).Visible and not f.h.byName("RailBelow", rows[2]).Visible)
+	f.h.click(rows[1]); f.h.settle(0.3)
+	check("a step opens its input and result", f.h.textOf(modal.card):find("notes.txt", 1, true) and f.h.textOf(modal.card):find("Saved notes", 1, true))
+	f.h.click(f.h.byName("Back", modal.card)); f.h.settle(0.3)
+	check("back returns to the list and leaves no way back", f.h.byName("Page1", modal.card).Visible and f.h.byName("Page2", modal.card) == nil
+		and not f.h.byName("Back", modal.card).Visible)
+	check("the line flags the failure and keeps its height", f.h.byName("RunFailures", run.root).Text == "1 failed"
+		and run.root.Size.Y.Offset == height)
+	f.healthy(); view.destroy()
+	check("closing the conversation closes the steps", modal.closed)
+	f.close()
+end)
+
+case("a long line of work opens on its newest steps", function()
+	local f = F.ui(900, 650)
+	local steps = f.env.require("ui/chat/steps")
+	local run = f.env.require("ui/chat/message").toolRun(f.host, 1)
+	for index = 1, 100 do
+		run.finish(run.call({ name = "file_read", arguments = '{"path":"file-' .. index .. '.lua"}' }), { ok = true, text = "" })
+	end
+	run.complete()
+	local modal = f.steps(run)
+	local rows = f.stepRows(modal.card)
+	check("only the newest page is drawn", #rows == steps.pageSize and f.h.textOf(rows[#rows]):find("file-100.lua", 1, true)
+		and f.h.byName("RailAbove", rows[1]).Visible)
+	f.h.click(f.h.byName("EarlierSteps", modal.card)); f.h.settle(0.2)
+	f.h.click(f.h.byName("EarlierSteps", modal.card)); f.h.settle(0.2)
+	rows = f.stepRows(modal.card)
+	check("earlier steps join above, down to the first", #rows == 100 and f.h.textOf(rows[1]):find("file-1.lua", 1, true)
+		and not f.h.byName("EarlierSteps", modal.card).Visible)
+	f.healthy(); run.root:Destroy(); f.close()
+end)
+
+case("notices and running tasks have their place in the conversation", function()
+	local f = F.ui(900, 650)
+	local opened, running = 0, {}
+	local session = f.env.require("agent/session").newThread()
+	local view = f.env.require("ui/chat/view").new(f.host, { onTasks = function() opened = opened + 1 end,
+		isTaskRunning = function(id) return running[id] == true end })
+	view.attach(session); Layout.settle(f.h, view, 0.3)
+	session.busy = true
+	session.emit("user", { text = "Work with a helper" }); session.emit("turn:start")
+	session.emit("request:retry", { provider = "Fixture", reason = "429", wait = 37, attempt = 1, attempts = 4 })
+	check("a long wait says how long", f.h.textOf(view.run.root):find("Waiting 37s to retry Fixture", 1, true))
+	session.emit("tool:call", { id = "dispatch", name = "dispatch_agent", arguments = "{}" })
+	running.worker = true
+	session.emit("subagent:start", { id = "worker", call = "dispatch", label = "Inspect" })
+	session.emit("tool:result", { id = "dispatch", name = "dispatch_agent", ok = true, text = "Working in the background", ms = 4 })
+	local modal = f.steps(view.run)
+	local rows = f.stepRows(modal.card)
+	check("a retry is a step that opens nothing", #rows == 2 and f.h.byName("Caret", rows[1]) == nil and not rows[1].Active)
+	modal.close(); f.h.settle(0.3)
+	session.emit("assistant:text", { text = "The helper is still looking.", final = true })
+	session.emit("turn:end"); session.busy = false; session.emit("status", { text = "Ready" }); f.h.settle(0.3)
+	local tasks = f.h.byName("RunningTasks", view.scroll.instance)
+	check("a task that outlives the turn stays announced at the end", tasks and f.h.textOf(tasks):find("1 running task", 1, true)
+		and tasks.LayoutOrder > view.agentHandle.root.LayoutOrder)
+	f.h.click(f.h.byName("OpenTasks", tasks))
+	check("the line leads to the tasks", opened == 1)
+	view.refresh(); Layout.settle(f.h, view, 1)
+	check("a reopened conversation still knows the task runs", view.agents.worker and view.agents.worker.live
+		and f.h.byName("RunningTasks", view.scroll.instance) ~= nil)
+	session.emit("subagent:done", { id = "worker", ok = true, text = "Found it", calls = 0, finishedCalls = 0, ms = 900 }); f.h.settle(0.3)
+	check("the line leaves with the last task", f.h.byName("RunningTasks", view.scroll.instance) == nil and next(view.agents) == nil)
 	f.healthy(); view.destroy(); f.close()
 end)
 
@@ -126,7 +187,8 @@ case("search can reveal progress inside work that is still being restored", func
 	check("the retained progress match can be selected", view.jumpTo(id))
 	Layout.settle(f.h, view, 0.7)
 	local update = view.rows[id]
-	check("the matching work opens on replay without resuming follow", update and update.run.isOpen() and not view.pinned)
+	check("progress is part of the conversation and does not resume follow", update and update.root.Name == "WorkUpdate"
+		and update.root.Parent == view.scroll.instance and not view.pinned)
 	check("a complete answer before a queued follow-up stays in the transcript", view.rows[replyId].root.Parent == view.scroll.instance)
 	f.healthy(); view.destroy(); f.close()
 end)
@@ -155,7 +217,8 @@ case("work after a question opens below the message that asked it", function()
 	local order, list = rows()
 	check("the open question sits below its context", order:sub(-21) == "ToolRun Agent ToolRun")
 	check("the waiting state is on the newest block", f.h.textOf(list[#list]):find("Waiting for your answer", 1, true) ~= nil)
-	check("the finished block no longer looks active", f.h.textOf(list[#list - 2]):find("Worked for", 1, true) ~= nil)
+	check("the finished block no longer looks active", f.h.byName("RunSummary", list[#list - 2]).Text == "Read a file"
+		and f.h.byName("WorkingMark", list[#list - 2]) == nil)
 	session.emit("tool:result", { id = "ask", name = "ask_user", ok = true, text = "The user answered: The left one", ms = 400000 })
 	session.emit("assistant:reasoning", { text = "The left base is the target." })
 	session.emit("tool:call", { id = "build", name = "file_read", arguments = "{}" })
@@ -174,16 +237,21 @@ end)
 
 case("a question nobody answered is not shown as done", function()
 	local f, session, view = setup()
-	local function state(id, result)
+	local function answer(id, result)
 		session.emit("tool:call", { id = id, name = "ask_user", arguments = '{"question":"Which one?"}' })
 		session.emit("tool:result", { id = id, name = "ask_user", ok = true, text = result, ms = 5 })
-		return view.rows[session.log[#session.log].transcriptId].root
 	end
-	local late = f.h.textOf(state("late", "Nobody answered within ten minutes. No answer or consent was given. Continue independent work."))
-	check("a timed-out question says so", late:find("No answer", 1, true) and not late:find("Done", 1, true) and not late:find("consent", 1, true))
-	local closed = f.h.textOf(state("closed", "The user dismissed the question without answering. No answer or consent was given."))
-	check("a closed question says so", closed:find("Dismissed", 1, true) and not closed:find("Done", 1, true))
-	check("an answer stays done", f.h.textOf(state("answered", "The user answered: Left")):find("Done", 1, true) ~= nil)
+	answer("late", "Nobody answered within ten minutes. No answer or consent was given. Continue independent work.")
+	answer("closed", "The user dismissed the question without answering. No answer or consent was given.")
+	answer("answered", "The user answered: Left")
+	local modal = f.steps(view.run)
+	local rows = f.stepRows(modal.card)
+	local late, closed, answered = f.h.textOf(rows[1]), f.h.textOf(rows[2]), f.h.textOf(rows[3])
+	check("a timed-out question says so", late:find("No answer", 1, true) and not late:find("consent", 1, true))
+	check("a closed question says so", closed:find("Dismissed", 1, true) and not closed:find("consent", 1, true))
+	check("an answer is quoted", answered:find("You answered: Left", 1, true) and f.h.byName("StepState", rows[3]).Text == "")
+	f.h.click(rows[1]); f.h.settle(0.3)
+	check("its page keeps guidance for the model out", not f.h.textOf(f.h.byName("Page2", modal.card)):find("consent", 1, true))
 	f.healthy(); view.destroy(); f.close()
 end)
 
@@ -200,12 +268,11 @@ case("completed call and child activity replay retains their original rows", fun
 	local result = session.log[#session.log]
 	session.busy = false
 	local child, dispatch = view.rows[childResult.transcriptId], view.rows[result.transcriptId]
-	check("both outcomes track their original activity rows", child and dispatch and child.root:IsDescendantOf(dispatch.root))
+	check("both outcomes track their original steps", child and dispatch and dispatch.agent and child.parent == dispatch.agent
+		and dispatch.agent.parent == dispatch)
 	view.setVisible(false); view.setVisible(true); Layout.settle(f.h, view, 1)
 	check("returning does not replay completed outcomes as new notices or agents", view.rows[childResult.transcriptId] == child and view.rows[result.transcriptId] == dispatch)
-	local agents = 0
-	for _, node in ipairs(view.scroll.instance:GetDescendants()) do if node.Name == "Subagent" then agents = agents + 1 end end
-	check("one delegated task keeps one task card", agents == 1)
+	check("one delegated task stays one step", #dispatch.run.steps == 1 and #dispatch.agent.steps == 1)
 	f.healthy(); view.destroy(); f.close()
 end)
 

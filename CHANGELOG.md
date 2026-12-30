@@ -341,8 +341,13 @@ APK and pair again. Later versions update themselves as before.
   button no longer covers the buttons under a reply.
 - Micro-goals keep Start and Complete on each task and move the rest into **More**.
   Tasks to finish first are picked by name instead of by ID.
-- Tool activity reads in plain words with a live current step and a summary of the
-  turn. Attached files show as names.
+- **Work in the chat is one quiet line.** What the agent says stays in the conversation,
+  and the thinking and tool calls between two messages fold into a line such as "Ran 3
+  scripts, read a file". While something runs, the line names it. Tap it for a timeline
+  of every step, and tap a step for its exact input and result. Long chats are lighter,
+  because a line replaces the rows that each call used to add.
+- A "running task" line under the chat opens your subagents while they work.
+- Attached files show as names.
 - Motion across the whole client: the window, sidebar, panels, settings pages, Code
   tabs, menus, dialogs, folders, tool details and new messages move into place with
   shared timings.

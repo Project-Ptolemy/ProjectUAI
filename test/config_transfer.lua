@@ -57,7 +57,7 @@ full.security.rememberCredentials = true
 full.ui.density = "compact"
 full.ui.layout = "window"
 full.ui.window = { width = 1050, height = 700, x = 30, y = 40, maximised = false, placed = true }
-full.ui.showToolDetail = true
+full.ui.showToolCode = false
 full.agent.forceReasoning = { ["model-a"] = true, ["model-b"] = false }
 full.agent.forceContext = { ["model-a"] = 64000 }
 full.agent.disabledGroups = { remotes = true }
@@ -139,6 +139,7 @@ check("empty known sections receive defaults", same(normalized, config.defaults)
 check("unknown JSON extension fields survive normalization", normalized.extension == nil and full.extension.token == preview.config.extension.token)
 local legacy = util.deepCopy(full)
 legacy.ui.reduceMotion = "on"
+legacy.ui.showToolDetail, legacy.ui.expandThinking = true, true
 legacy.bridge.requestTimeout = 35
 local migrated = assert(transfer.preview(util.encode(envelope(legacy))))
 check("older exports retire motion and manual connection fields", same(migrated.config, retainedFull)

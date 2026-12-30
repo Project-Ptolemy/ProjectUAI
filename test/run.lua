@@ -68,6 +68,14 @@ local function renderedText(text)
 		:gsub("&amp;", "&"))
 end
 
+-- Taps a line of work in the transcript and returns the dialog with its steps.
+local function openSteps(harness, handle, run)
+	harness.click(assert(harness.byName("RunHeader", run)))
+	harness.settle(0.5)
+	local open = handle.env.require("ui/overlay").open
+	return assert(open[#open], "the line opened nothing")
+end
+
 local function scenario(name, fn)
 	if nativeOnly and (name:lower():find("bridge", 1, true) or name:lower():find("cowork", 1, true)) then return end
 	if #filters > 0 then
@@ -447,7 +455,7 @@ scenario("the loop runs tools and answers", function()
 	check("the tool result is addressed to its call", toolMessage.tool_call_id, "call_1")
 
 	local screen = harness.textOf()
-	contains("the transcript names the tool in plain words", screen, "Read game details")
+	contains("the transcript says what was done in plain words", screen, "Inspected the game")
 	contains("the transcript shows the answer", screen, "Mock Place")
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
@@ -1124,7 +1132,7 @@ scenario("a subagent takes a follow-up instead of being replaced", function()
 	check("the first is not a follow-up", starts[1] and starts[1].followUp, false)
 	check("the second is", starts[2] and starts[2].followUp, true)
 	check("and is addressed to the call that asked for it", starts[2] and starts[2].call, "f1")
-	contains("the card says which it is", harness.textOf(), "follow-up")
+	contains("the step says which it is", harness.textOf(openSteps(harness, handle).card), "Followed up on a task")
 	check("the parent answered with both halves",
 		session.ctx.messages[#session.ctx.messages].content, "One player, on Neutral.")
 
@@ -1706,16 +1714,12 @@ scenario("a subagent reports back without filling the parent context", function(
 	contains("the card is labelled with the task", start and start.label or "", "count the players")
 	check("and addressed to the call that started it", start and start.call, "s1")
 
-	local child = harness.byName("Subagent")
-	truthy("a card was rendered for it", child ~= nil)
-	truthy("nested inside the dispatch row rather than floating beside it",
-		harness.byName("Subagent", harness.byName("Tool")) ~= nil)
-	harness.click(harness.byName("RunHeader"))
-	check("child execution stays folded beside its report", harness.byName("Feed", child).Visible, false)
-	contains("the report is readable before opening child execution", harness.byName("ReportText", child).Text, "one player")
-	harness.click(harness.byName("SubagentHeader", child))
-	local shown = harness.textOf(child)
+	local steps = openSteps(harness, handle)
+	contains("the report is readable without the child's steps", harness.textOf(harness.byName("Report", steps.card)), "one player")
+	check("a task belongs to the call that started it", #harness.allByName("AgentTask", steps.card), 1)
+	local shown = harness.textOf(steps.card)
 	contains("showing which tool the child ran", shown, "Listed players")
+	contains("what it said", shown, "one player: TestPlayer.")
 	contains("and the task it was given", shown, "count the players")
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
@@ -1885,8 +1889,9 @@ scenario("two subagents dispatched in one step run at the same time", function()
 	truthy("and the turn took about one wait, not two",
 		dones[2].at - (dones[2].at - dones[2].ms) < (dones[1].ms + dones[2].ms))
 
-	local shown = harness.textOf()
-	contains("both tasks are on screen", shown, "alpha sweep")
+	contains("the line counts them", harness.byName("RunSummary").Text, "Delegated 2 tasks")
+	local shown = harness.textOf(openSteps(harness, handle).card)
+	contains("both tasks are in its steps", shown, "alpha sweep")
 	contains("both of them", shown, "bravo sweep")
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
@@ -3333,25 +3338,21 @@ scenario("reasoning arrives folded, sized, and answers its switch", function()
 	handle.sessions.current().send("what is the answer")
 	harness.settle(10)
 
-	contains("under a header naming it", harness.textOf(), "Thinking")
-	-- Reasoning is billed as output and never appears in the reply, so its size is a
-	-- number the reader cannot get from anywhere else on the row.
-	contains("with its size in tokens", harness.textOf(), "tokens")
+	contains("under a line naming it", harness.byName("RunSummary").Text, "Thought for")
 	contains("and the answer as well", harness.textOf(), "Forty-two.")
-
-	local card = harness.byName("Reasoning")
-	truthy("the row exists", card ~= nil)
-	truthy("and its body starts folded", card and harness.byName("Aside", card).Visible == false)
-	check("folded source does not occupy a native label", harness.byName("ThoughtText", card).Text, "")
-	harness.click(harness.byName("ReasoningHeader", card))
-	contains("opening shows the thinking", harness.textOf(), "weighing the options")
+	check("closed reasoning does not occupy a native label", harness.byName("ThoughtText"), nil)
+	local steps = openSteps(harness, handle)
+	contains("opening shows the thinking", harness.textOf(steps.card), "weighing the options")
+	-- Reasoning is billed as output and never appears in the reply, so its size is a
+	-- number the reader cannot get from anywhere else.
+	contains("with its size in tokens", harness.textOf(steps.card), "tokens")
 
 	-- The switch used to be read only while a row was being built, so turning it off
 	-- left the conversation exactly as it was and read as a dead toggle.
 	handle.config.set("ui.showReasoning", false)
 	harness.settle(3)
-	local after = harness.byName("Reasoning")
-	truthy("switching it off takes the row off screen", after == nil or after.Visible == false)
+	check("switching it off takes the line off screen", #harness.allByName("ToolRun"), 0)
+	truthy("and closes its open page", steps.closed)
 	contains("and leaves the answer alone", harness.textOf(), "Forty-two.")
 
 	check("no thread errors", #harness.errors(), 0,
@@ -4493,30 +4494,30 @@ scenario("a tool call builds its exact code only when inspected", function()
 	handle.sessions.current().send("make me a part")
 	harness.settle(12)
 
-	local row = harness.byName("Tool")
-	truthy("the tool row is there", row ~= nil)
-	check("the unopened row has no source renderer", harness.byName("Source", row), nil)
-	harness.click(harness.byName("RunHeader"))
-	harness.click(harness.byName("ToolHeader", row))
-	local shown = harness.textOf(row)
-	local code = harness.byName("Source", row)
+	local run = harness.byName("ToolRun")
+	truthy("the line is there", run ~= nil)
+	check("the unopened line has no source renderer", harness.byName("Source", run), nil)
+	local steps = openSteps(harness, handle, run)
+	local shown = harness.textOf(steps.card)
+	local code = harness.byName("Source", steps.card)
 	local rendered = renderedText(code and code.Text)
-	contains("opening details renders exact code", rendered, "part.Anchored = true")
+	contains("opening the step renders exact code", rendered, "part.Anchored = true")
 	contains("and the last line too", rendered, "return part.Name")
 	check("highlighting keeps every source character", rendered, source)
 	contains("under its language", shown, "lua")
 	contains("with a line count", shown, "3 lines")
 
-	-- The header says what the call is doing rather than showing the envelope.
-	truthy("no JSON envelope in the row", shown:find('{"code"', 1, true) == nil, shown)
+	-- The page says what the call did rather than showing the envelope.
+	truthy("no JSON envelope on the page", shown:find('{"code"', 1, true) == nil, shown)
+	steps.close(); harness.settle(0.5)
 
-	-- Turning it off leaves the code behind the row's own caret rather than removing it.
+	-- Turning it off leaves the step without its listing rather than removing it.
 	handle.config.set("ui.showToolCode", false)
 	harness.settle(3)
-	local without = harness.byName("Tool")
-	truthy("the row survives the setting", without ~= nil)
-	truthy("and the listing is gone from view",
-		harness.textOf(without):find("part.Anchored", 1, true) == nil)
+	truthy("the line survives the setting", harness.byName("ToolRun") ~= nil)
+	steps = openSteps(harness, handle)
+	truthy("and the listing is gone from its page",
+		harness.textOf(steps.card):find("part.Anchored", 1, true) == nil and harness.byName("StepFacts", steps.card) ~= nil)
 
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
@@ -4911,7 +4912,7 @@ end)
 -- answer. A turn that called eight tools therefore arrived as eight paragraph-spaced
 -- lines with eight listings hanging off them: the machinery was louder than anything
 -- the agent said, which is what "too bloated with a lot of tool calls" looks like.
-scenario("a turn's tool calls arrive as one foldable block", function()
+scenario("a turn's tool calls arrive as one line", function()
 	local step = 0
 	-- Five different lookups rather than the same one five times: identical calls are
 	-- what the repeat breaker exists to stop, and it would end the run at three.
@@ -4940,44 +4941,29 @@ scenario("a turn's tool calls arrive as one foldable block", function()
 		if event.kind == "tool:error" then failedTools = failedTools + 1 end
 	end
 	check("the successful-run fixture has no failed tools", failedTools, 0)
+	-- What the agent says is part of the conversation; the work around it is one line
+	-- before those words and one after them.
 	local runs = harness.allByName("ToolRun")
-	check("the whole run is one block", #runs, 1)
-	local rows = harness.allByName("Tool", runs[1])
-	check("holding every call", #rows, 5)
-	check("and nothing is left at the top level", #harness.allByName("Tool", harness.byName("Transcript"))
-		- #rows, 0)
-
-	-- The thinking between calls goes in with them, in order: a row that sorted after
-	-- the block would read as though it happened after the work it came before.
-	truthy("the thinking between calls is inside it too",
-		#harness.allByName("Reasoning", runs[1]) > 0)
-
-	local header = harness.byName("RunHeader", runs[1])
-	truthy("the block has a header", header ~= nil)
-	contains("counting the run", harness.textOf(header), "5 tool calls")
-	contains("completed turn reports elapsed time", harness.textOf(header), "Worked for")
-	check("intermediate prose is inside the disclosure", #harness.allByName("WorkUpdate", runs[1]), 1)
+	table.sort(runs, function(left, right) return left.LayoutOrder < right.LayoutOrder end)
+	check("the work before and after the words is one line each", #runs, 2)
+	contains("the thinking before them", harness.textOf(runs[1]), "Thought for")
+	contains("and every call after them", harness.byName("RunSummary", runs[2]).Text, "Inspected the game 5 times")
+	truthy("a line stays one row however much it holds", runs[2].Size.Y.Offset > 0 and runs[2].Size.Y.Offset <= 44
+		and #harness.allByName("Step") == 0)
 	local transcript = harness.byName("Transcript")
-	local final = harness.byName("Agent", transcript)
-	truthy("answer remains outside the work disclosure and follows it", final and final.Parent == transcript and final.LayoutOrder > runs[1].LayoutOrder)
+	local update, final = harness.byName("WorkUpdate", transcript), harness.byName("Agent", transcript)
+	truthy("words on the way stay in the transcript, in order", update and update.Parent == transcript
+		and runs[1].LayoutOrder < update.LayoutOrder and update.LayoutOrder < runs[2].LayoutOrder)
+	truthy("the answer follows the work", final and final.Parent == transcript and final.LayoutOrder > runs[2].LayoutOrder)
 
-	local calls = harness.byName("Calls", runs[1])
-	check("activity stays compact until explicitly opened", calls.Visible, false)
-	harness.click(header)
-	check("and the header opens it again", calls.Visible, true)
-
-	local failed = handle.env.require("ui/chat/message").toolRun(harness.screen(), 99)
-	failed.opened()
-	failed.opened()
-	failed.closed(true)
-	failed.closed(false)
-	check("failure does not move an unopened transcript", failed.rows.Visible, false)
-	contains("the collapsed header exposes failure", harness.textOf(failed.root), "1 failed")
-	harness.click(harness.byName("RunHeader", failed.root))
-	check("failed details can be opened deliberately", failed.rows.Visible, true)
-	failed.opened()
-	failed.closed(true)
-	check("completion never folds details being inspected", failed.rows.Visible, true)
+	-- The thinking between calls is in the list with them, in order.
+	local steps = openSteps(harness, handle, runs[2])
+	local titles = {}
+	local rows = harness.allByName("Step", steps.card)
+	table.sort(rows, function(left, right) return left.LayoutOrder < right.LayoutOrder end)
+	for index, row in ipairs(rows) do titles[index] = harness.byName("StepTitle", row).Text end
+	check("the list has every call with the thinking between them", table.concat(titles, ","),
+		"Inspected an object,Thought,Inspected an object,Thought,Inspected an object,Thought,Inspected an object,Thought,Inspected an object")
 
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
@@ -6994,8 +6980,7 @@ scenario("stopping a turn closes its question", function()
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
 end)
 
--- An ask's answer is the user's own words. Opening activity shows that attribution
--- in its compact row without needing to expand the raw tool details.
+-- An ask's answer is the user's own words, and its step says so.
 scenario("an answered question reads as answered", function()
 	local step = 0
 	local harness, handle = bootWith({
@@ -7020,12 +7005,10 @@ scenario("an answered question reads as answered", function()
 	harness.click(harness.byName("AskOption1"))
 	harness.settle(8)
 
-	local row = harness.byName("Tool")
-	harness.click(harness.byName("RunHeader"))
-	check("the answer needs no raw tool details", harness.byName("Detail", row).Visible, false)
-	local shown = harness.byName("ToolSummary", row).Text
-	contains("the row says who answered", shown, "You answered")
+	local shown = harness.textOf(openSteps(harness, handle).card)
+	contains("the step says who answered", shown, "You answered")
 	contains("with the answer itself", shown, "The skybase")
+	contains("beside the question", shown, "Which base?")
 
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
