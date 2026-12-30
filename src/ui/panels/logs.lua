@@ -53,7 +53,7 @@ return function(env)
 		local text = tostring(value or "")
 		text = text:gsub("(https?://)[^/@]+@", "%1[redacted]@")
 		text = text:gsub("([?&])([^=&#]+)=([^&#]*)", function(prefix, key, content)
-			local decoded = key:lower():gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end)
+			local decoded = key:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end):lower()
 			if decoded:find("key", 1, true) or decoded:find("token", 1, true) or decoded:find("secret", 1, true)
 				or decoded:find("password", 1, true) or decoded:find("credential", 1, true)
 				or decoded:find("signature", 1, true) or decoded == "auth" or decoded == "authorization" or decoded == "sig" then

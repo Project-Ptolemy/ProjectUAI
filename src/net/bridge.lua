@@ -596,13 +596,17 @@ return function(env)
 	end
 
 	local lastStateJson, lastStateAt = nil, 0
-	local STATE_EVERY = 1000
+	-- Reading the whole client costs more with a long model list. The wait follows
+	-- what the last reading took, so mirroring stays a small share of a frame.
+	local STATE_EVERY, STATE_EVERY_MAX, STATE_SHARE = 1000, 5000, 50
+	local stateEvery = STATE_EVERY
+	local ackAfter = 0
 	local inflight, commandResults = nil, {}
 	local unackedCommands = {}
 	local function commandScope() return base() .. "\0" .. connection.get().token .. "\0" end
 
 	local function drain(mine)
-		if next(commandResults) then
+		if next(commandResults) and clock.ms() >= ackAfter then
 			local results = {}
 			for _, result in pairs(commandResults) do results[#results + 1] = result end
 			local res = call({ url = base() .. "/api/agent/ack", method = "POST", body = util.encode({ results = results }), timeout = 10 })
@@ -613,6 +617,10 @@ return function(env)
 					local key = commandScope() .. result.id
 					if unackedCommands[key] == result then unackedCommands[key] = nil end
 				end
+			else
+				-- Receipts are kept until they are accepted; a refused one is not worth
+				-- another request on every pass.
+				ackAfter = clock.ms() + 1000
 			end
 		end
 		if inflight then
@@ -623,16 +631,14 @@ return function(env)
 		end
 		attach()
 		local stateDue = nil
-		if clock.since(lastStateAt) >= STATE_EVERY then
+		if clock.since(lastStateAt) >= stateEvery then
 			lastStateAt = clock.ms()
-			local ok, built = pcall(stateOf)
-			if ok then
-				local encoded = util.encode(built)
-				if encoded ~= lastStateJson then
-					lastStateJson = encoded
-					stateDue = built
-				end
+			local ok, encoded = pcall(function() return util.encode(stateOf()) end)
+			if ok and encoded ~= lastStateJson then
+				lastStateJson = encoded
+				stateDue = util.rawJson(encoded)
 			end
+			stateEvery = util.clamp(clock.since(lastStateAt) * STATE_SHARE, STATE_EVERY, STATE_EVERY_MAX)
 		end
 		if #queue == 0 and snapshotPending == nil and stateDue == nil then return true end
 		local batch = queue
@@ -812,7 +818,7 @@ return function(env)
 		M.running = true
 		alive = true
 		generation = generation + 1
-		lastStateJson, lastStateAt = nil, 0
+		lastStateJson, lastStateAt, ackAfter = nil, 0, 0
 		M.lastError = nil
 		uploadFailed, pollFailed = false, false
 		local scope = commandScope()

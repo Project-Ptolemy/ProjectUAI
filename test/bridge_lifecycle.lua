@@ -146,6 +146,32 @@ end
 
 do
 	local h = envMock.new()
+	local app = assert(h.boot()); require("password_fixture")(h, app); h.settle(0.2)
+	local acks, states, accept, delivered = 0, {}, false, false
+	h.http.handler = function(req)
+		if req.url:find("/api/agent/inbox", 1, true) then
+			local commands = delivered and {} or { { type = "thread:new", commandId = "refused-receipt" } }
+			delivered = true
+			return { StatusCode = 200, Body = json.encode({ commands = commands }), delay = 1 }
+		end
+		if req.url:find("/api/agent/ack", 1, true) then acks = acks + 1; return { StatusCode = accept and 204 or 413, Body = "" } end
+		if req.url:find("/api/agent/events", 1, true) then
+			local body = json.decode(req.body)
+			if body.state then states[#states + 1] = body.state end
+		end
+		return { StatusCode = 204, Body = "" }
+	end
+	desktop.connect(h, app); h.settle(5)
+	check("a refused receipt is offered about once a second", delivered and acks >= 3 and acks <= 8)
+	accept = true; h.settle(2); local settled = acks; h.settle(3)
+	check("an accepted receipt is not sent again", settled <= 10 and acks == settled)
+	check("the mirrored state arrives as an object with its lists", #states > 0 and states[1].protocol == 2
+		and type(states[1].providers) == "table" and #states[1].tools > 20 and states[1].tools[1].parameters.type == "object")
+	finish(h, app)
+end
+
+do
+	local h = envMock.new()
 	local pairing = false
 	h.http.relay = function(req)
 		-- Authentication settles one second of mock time before this lifecycle case.

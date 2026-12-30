@@ -182,7 +182,9 @@ return function(env)
 					local url = util.trim(args.url)
 					if url == "" then return H.fail("Give a URL") end
 					if not url:find("^https?://") then
-						if url:find("^[%a][%w+%.%-]*:") then return H.fail("Only HTTP(S) URLs are supported") end
+						-- A port is not a scheme: "example.com:8080/docs" only lacks one.
+						local host = url:match("^([%w%.%-]+):%d%d?%d?%d?%d?%f[/?#%z]")
+						if not (host and (host == "localhost" or host:find(".", 1, true))) and url:find("^%a[%w+%.%-]*:") then return H.fail("Only HTTP(S) URLs are supported") end
 						url = "https://" .. url
 					end
 					local res, err = http.send({

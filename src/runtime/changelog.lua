@@ -69,6 +69,10 @@ return function(env)
 					"The log level you choose in Settings now stays after a restart.",
 					"Logs and reports hide more kinds of API keys, including Google, Groq, xAI and Hugging Face.",
 				} },
+				{ category = "fixed", label = "Web pages and Cowork", items = {
+					"The agent can open web addresses with a port, such as example.com:8080, and reads accented letters on older pages correctly.",
+					"Roblox runs smoother while Cowork is connected, most of all with a long model list.",
+				} },
 				{ category = "fixed", label = "Gemini", items = {
 					"Gemini 3 and 4 models work again. They now always get the thinking level they require, and tool calls made by another model or in an older chat no longer end the conversation with an error.",
 					"The Gemini model list shows only models that can chat.",

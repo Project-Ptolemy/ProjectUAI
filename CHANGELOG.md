@@ -53,6 +53,12 @@ APK and pair again. Later versions update themselves as before.
 
 ### Fixed
 
+- **Reading web pages.** The agent can open an address with a port and no `https://`,
+  such as `example.com:8080`, and accented letters, currency signs and fractions written
+  as HTML names come through.
+- **Cowork.** Mirroring the client to the browser encodes its state once instead of twice
+  and slows down when that takes long, so a long model list costs fewer frames. A receipt
+  the bridge refuses is offered once a second instead of six times.
 - **Rate limits.** A retry waits as long as the provider asks. OpenAI's exact wait in
   milliseconds and Google's wait inside its error are both read now, and a used-up daily
   Gemini quota is reported at once instead of being retried.

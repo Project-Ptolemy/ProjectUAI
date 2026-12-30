@@ -4453,6 +4453,11 @@ scenario("invalid UTF-8 never reaches the encoder", function()
 	-- The three producers that were making such bytes.
 	check("an entity above 127 becomes real UTF-8", util.htmlEntities("a&#233;b"), "a\195\169b")
 	check("and one above 255 is no longer dropped", util.htmlEntities("it&#8217;s"), "it\226\128\153s")
+	check("a capital X is hexadecimal too", util.htmlEntities("it&#X27;s"), "it's")
+	check("accented names are decoded", util.htmlEntities("caf&eacute; &Uuml;ber &yuml; &frac12; &times;"),
+		"caf\195\169 \195\156ber \195\191 \194\189 \195\151")
+	check("spaces and soft hyphens become plain text", util.htmlEntities("a&nbsp;b soft&shy;ware&thinsp;x"), "a b software x")
+	check("an unknown name is left as it was", util.htmlEntities("&notreal; R&D; &amp;eacute;"), "&notreal; R&D; &eacute;")
 	truthy("a percent-escaped Latin-1 byte is repaired",
 		util.validUtf8(util.urlDecode("caf%E9")))
 

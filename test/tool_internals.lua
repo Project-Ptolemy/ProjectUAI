@@ -287,7 +287,8 @@ case("web results and pages keep their own text", function()
 	local body, kind = nil, nil
 	f.h.http.handler = nil
 	local http = f.env.require("net/http")
-	http.send = function() return { ok = true, status = 200, body = body, headers = { ["Content-Type"] = kind } } end
+	local asked
+	http.send = function(spec) asked = spec.url; return { ok = true, status = 200, body = body, headers = { ["Content-Type"] = kind } } end
 	body = '<a class="result__a" href="https://duckduckgo.com/y.js?ad=1">Advert</a><a class="result__snippet">Buy now</a>'
 		.. '<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fone.invalid%2F%3Fa%3D1%26lt%3B2&amp;rut=x">One</a><a class="result__snippet" href="x">About one</a>'
 		.. '<a class="result__a" href="https://two.invalid/">Two</a>'
@@ -303,6 +304,14 @@ case("web results and pages keep their own text", function()
 	local page = f.dispatch("web_read", { url = "https://x.invalid/b" }).text
 	check("an escaped entity survives", has(page, "Use &lt; here\226\128\166"))
 	check("a code sample keeps its shape", has(page, "if x then\n    y()\nend"))
+	for _, address in ipairs({ "docs.invalid:8080/a", "localhost:3000", "docs.invalid:8080?q=1" }) do
+		asked = nil; f.dispatch("web_read", { url = address })
+		check("an address may name a port without a scheme: " .. address, asked == "https://" .. address)
+	end
+	for _, address in ipairs({ "mailto:one@two.invalid", "tel:5551234", "javascript:alert(1)", "file:///etc/hosts", "docs.invalid:notaport" }) do
+		asked = nil
+		check("another scheme is still refused: " .. address, not f.dispatch("web_read", { url = address }).ok and asked == nil)
+	end
 	f.close()
 end)
 

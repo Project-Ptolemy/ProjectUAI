@@ -364,13 +364,28 @@ return function(env)
 			0x80 + (code % 0x40))
 	end
 
-	local ENTITIES = { nbsp = " ", lt = "<", gt = ">", quot = '"', apos = "'", ndash = 0x2013, mdash = 0x2014,
-		lsquo = 0x2018, rsquo = 0x2019, ldquo = 0x201C, rdquo = 0x201D, bull = 0x2022, hellip = 0x2026,
-		middot = 0xB7, copy = 0xA9, reg = 0xAE, trade = 0x2122, times = 0xD7, deg = 0xB0, laquo = 0xAB, raquo = 0xBB,
-		rarr = 0x2192, larr = 0x2190 }
+	local ENTITIES = { lt = "<", gt = ">", quot = '"', apos = "'", ndash = 0x2013, mdash = 0x2014,
+		lsquo = 0x2018, rsquo = 0x2019, sbquo = 0x201A, ldquo = 0x201C, rdquo = 0x201D, bdquo = 0x201E,
+		bull = 0x2022, hellip = 0x2026, prime = 0x2032, Prime = 0x2033, lsaquo = 0x2039, rsaquo = 0x203A,
+		euro = 0x20AC, trade = 0x2122, larr = 0x2190, uarr = 0x2191, rarr = 0x2192, darr = 0x2193, harr = 0x2194,
+		minus = 0x2212, infin = 0x221E, asymp = 0x2248, ne = 0x2260, le = 0x2264, ge = 0x2265, check = 0x2713,
+		OElig = 0x152, oelig = 0x153, Scaron = 0x160, scaron = 0x161, ensp = " ", emsp = " ", thinsp = " ",
+		zwnj = "", zwj = "" }
+	-- The Latin-1 names in code order from U+00A0, which is how the standard lists them.
+	local latin = 0xA0
+	for name in ([[nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr
+		deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest
+		Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml
+		ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig
+		agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml
+		eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml]]):gmatch("%w+") do
+		ENTITIES[name], latin = latin, latin + 1
+	end
+	-- A plain space wraps, and a soft hyphen only marks where a word may break.
+	ENTITIES.nbsp, ENTITIES.shy = " ", ""
 	function M.htmlEntities(text)
 		return (tostring(text)
-			:gsub("&(%a+);", function(name)
+			:gsub("&(%a%w*);", function(name)
 				local value = ENTITIES[name]
 				return type(value) == "number" and M.utf8Char(value) or value
 			end)
@@ -379,7 +394,7 @@ return function(env)
 			-- raw byte -- never valid UTF-8 on its own, and `&#160;` alone was enough to
 			-- take down every subsequent request in the conversation -- while anything
 			-- above 255, such as a curly apostrophe, was silently deleted.
-			:gsub("&#x(%x+);", function(hex) return M.utf8Char(tonumber(hex, 16)) end)
+			:gsub("&#[xX](%x+);", function(hex) return M.utf8Char(tonumber(hex, 16)) end)
 			:gsub("&#(%d+);", function(digits) return M.utf8Char(tonumber(digits)) end)
 			-- Last, or a page explaining "&amp;lt;" would lose what it is explaining.
 			:gsub("&amp;", "&"))
