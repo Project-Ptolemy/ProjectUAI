@@ -3,7 +3,7 @@
 Use UAI in your browser while Roblox runs your tools and keeps the conversation.
 Run both on the same computer. The [Windows desktop app](../desktop/README.md)
 detects installed Node.js and offers a verified download if needed. Open the
-Windows executable, complete Node setup, click **Start Cowork**, and load the
+Windows executable, complete Node setup, choose **Start**, and load the
 updated UAI script. The browser opens and Roblox connects automatically on
 dedicated port **28791**. No terminal or token copying is needed.
 [Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.5/UAI-Bridge-4.3.5-win-x64.exe)
@@ -26,7 +26,7 @@ See [Obsidian setup](../docs/OBSIDIAN.md) for limits and conflict recovery.
 
 ## Free model tunnels
 
-Open **Tunnels** in the Windows app or Cowork to inspect OpenCode, Kilo and
+Open **Connections** in the Windows app or **Tunnels** in Cowork to inspect OpenCode, Kilo and
 Cline. The Windows switches apply on the next bridge start. Cline requires a
 separately installed CLI and a signed-in Cline profile;
 choose **Cline (Bridge)** in Providers and fetch its current free models.
@@ -125,7 +125,7 @@ and reasoning counts remain available separately for UAI's usage accounting.
 ## Start in three steps
 
 1. **Start the desktop app.** Open the Windows executable. In **Workspace**,
-   finish Node.js setup if requested, then click **Start Cowork**.
+   finish Node.js setup if requested, then choose **Start**.
    [Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.5/UAI-Bridge-4.3.5-win-x64.exe)
 2. **Connect Roblox.** Load the updated UAI script on this computer. In
    **UAI → Cowork**, keep **Find desktop app automatically** enabled. Use
@@ -280,9 +280,9 @@ guarantee; executor scheduling and the provider's response time also matter.
 
 | What you see | What to do |
 | --- | --- |
-| Node.js is missing | Use **Get Node.js** or **Manual setup** on the app's Workspace page, then **Check again**. |
+| Node.js is missing | Choose **Set up and start** on the app's Home page, or **Check again** in its Settings after you install Node.js yourself. |
 | The desktop app cannot start Cowork | Check its startup details and verify that port 28791 is available. |
-| Roblox is waiting to connect | Keep Roblox and UAI Bridge open on this computer. Click **Start Cowork** in the app, enable automatic discovery in Roblox, then choose **Reconnect**. |
+| Roblox is waiting to connect | Keep Roblox and UAI Bridge open on this computer. Choose **Start** in the app, enable automatic discovery in Roblox, then choose **Reconnect**. |
 | The browser asks for a token | Choose **Open Cowork** in the desktop app to open its current authenticated link. |
 | Live responses are unavailable | Check that Cowork says connected and Web runtime, then check provider SSE support. Non-streaming providers still return a complete reply. |
 | A picture is expired or unavailable | Attach it again. Pictures expire after 15 minutes of inactivity and disappear when the bridge stops. |

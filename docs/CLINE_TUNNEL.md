@@ -34,14 +34,14 @@ into provider settings or proxy an undocumented account API.
    `%USERPROFILE%\.cline\data\settings\providers.json`. In both cases, UAI
    creates private configuration, MCP settings and workspaces for its requests.
 
-3. Open **UAI Bridge > Tunnels**, enable Cline while the bridge is stopped, and
-   start the bridge. Keep the CLI installed; it is not bundled in the executable.
+3. Open **UAI Bridge > Connections**, turn on Cline, and start or
+   restart the bridge. Keep the CLI installed; it is not bundled in the executable.
 4. In Roblox or Cowork, add **Cline (Bridge)** from the provider gallery, fetch
    models, and choose a returned free model. Keep authentication set to **None**.
    The local CLI owns the account sign-in.
 
-The Windows Tunnels page checks installation before Cowork starts. Use
-**Refresh installed apps** after installing OpenCode or Cline. This check only
+The app's Connections page checks installation before the bridge starts. Use
+**Check again** after installing OpenCode or Cline. This check only
 locates native executables; it does not start either CLI or open sign-in.
 If Node.js is missing, the page shows **Not checked** with setup guidance.
 **Installed** means the executable was found; account and model access are

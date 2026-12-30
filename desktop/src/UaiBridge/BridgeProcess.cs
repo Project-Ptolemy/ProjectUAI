@@ -48,6 +48,10 @@ internal sealed class BridgeProcess : IAsyncDisposable
     public string? AvailableVersion { get; private set; }
     public string? UpdateError { get; private set; }
     public string? BrowserUrl => token is { } secret ? Origin + "/#t=" + secret : null;
+    // What this run was started with, so a changed switch can ask for a restart.
+    internal BridgeLaunchOptions? ActiveOptions { get; private set; }
+    internal DateTime? StartedAt { get; private set; }
+    internal SessionSummary Session { get; private set; } = SessionSummary.Empty;
     public event Action? Changed;
 
     private void SetState(string state, string detail)
@@ -55,6 +59,22 @@ internal sealed class BridgeProcess : IAsyncDisposable
         State = state;
         Detail = detail;
         Changed?.Invoke();
+    }
+
+    // Most readings find nothing new. They must not redraw the window.
+    private string Fingerprint() => string.Join('\n', State, Detail, OpenCodeState, OpenCodeMessage, OpenCodeVersion, KiloState, KiloDetail,
+        ClineState, ClineDetail, ClineVersion, McpEnabled, UpdateState, BridgeVersion, AvailableVersion, UpdateError, Session.Browsers,
+        Session.Running, Session.Completed, Session.Failed, Session.Game, string.Join('\t', Session.Agents));
+
+    // Fixed states for the offline page previews. No process starts.
+    internal void ShowPreview(string state, string detail, SessionSummary session, TimeSpan running = default)
+    {
+        token = state is "Stopped" or "Could not start" ? null : "preview";
+        StartedAt = token is null ? null : DateTime.UtcNow - running;
+        ActiveOptions = token is null ? null : new BridgeLaunchOptions();
+        Session = session;
+        if (token is not null) { OpenCodeState = "ready"; OpenCodeVersion = "1.4.2"; KiloState = "standby"; ClineState = "auth-required"; ClineDetail = "Sign in to Cline, then restart the bridge."; }
+        SetState(state, detail);
     }
 
     public async Task StartAsync(BridgeLaunchOptions? options = null, CancellationToken cancellationToken = default)
@@ -66,10 +86,11 @@ internal sealed class BridgeProcess : IAsyncDisposable
             child?.Dispose(); child = null;
             job?.Dispose(); job = null;
             token = null;
-            SetState("Starting", "Starting your local Cowork bridge...");
+            Session = SessionSummary.Empty; StartedAt = null; ActiveOptions = null;
+            SetState("Starting", "This takes a few seconds.");
             string root = await Task.Run(EmbeddedPayload.Prepare, cancellationToken);
             var runtime = await NodeRuntime.FindAsync(cancellationToken);
-            if (runtime is null) throw new IOException("Node.js is needed to run the bridge. Choose Get Node.js on Workspace, or install it from nodejs.org and check again.");
+            if (runtime is null) throw new IOException("Node.js is needed to run the bridge. Choose Get Node.js on Home, or install it from nodejs.org and check again.");
             string node = runtime.Path;
             string server = Path.Combine(root, "bridge", "server.js");
             if (!File.Exists(server))
@@ -87,6 +108,7 @@ internal sealed class BridgeProcess : IAsyncDisposable
             process.StartInfo.Environment["UAI_BRIDGE_INSTALLATION_ID"] = Path.Combine(DesktopUpdater.InstallationRoot, "bridge", "server.js");
             process.StartInfo.Environment["UAI_DESKTOP_EXECUTABLE"] = Environment.ProcessPath;
             options?.Apply(process.StartInfo);
+            ActiveOptions = options;
             McpEnabled = options?.McpEnabled ?? Environment.GetEnvironmentVariable("UAI_MCP_DISABLED") != "1";
             OpenCodeState = (options?.OpenCodeEnabled ?? Environment.GetEnvironmentVariable("UAI_OPENCODE_DISABLED") != "1") ? "starting" : "disabled";
             OpenCodeMessage = null; OpenCodeVersion = null;
@@ -103,7 +125,8 @@ internal sealed class BridgeProcess : IAsyncDisposable
                     OpenCodeState = "stopped"; OpenCodeMessage = null; OpenCodeVersion = null;
                     KiloState = "disabled";
                     ClineState = "stopped"; ClineVersion = null;
-                    SetState("Could not connect", "The bridge stopped unexpectedly. Click Start Cowork to restart it.");
+                    Session = SessionSummary.Empty; StartedAt = null; ActiveOptions = null;
+                    SetState("Could not connect", "The bridge stopped by itself. Start it again to continue.");
                 }
             };
             try { process.Start(); }
@@ -118,8 +141,8 @@ internal sealed class BridgeProcess : IAsyncDisposable
             // inference itself has no overall bridge request deadline.
             string secret = await ready.Task.WaitAsync(TimeSpan.FromSeconds(40), cancellationToken);
             if (process.HasExited) throw new IOException("The bridge exited during startup. Try again.");
-            token = secret;
-            SetState("Waiting for Roblox", "Load the updated UAI script in Roblox. It will connect automatically.");
+            token = secret; StartedAt = DateTime.UtcNow;
+            SetState("Waiting for Roblox", "Run Project UAI in your game. It connects by itself.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -182,13 +205,15 @@ internal sealed class BridgeProcess : IAsyncDisposable
         if (secret is null || stopping) return;
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, Origin + "/api/hello");
+            using var request = new HttpRequestMessage(HttpMethod.Get, Origin + "/api/hello?session=1");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
             using var response = await http.SendAsync(request);
             response.EnsureSuccessStatusCode();
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             bool connected = doc.RootElement.GetProperty("connected").GetBoolean();
             if (secret != token || stopping) return;
+            string before = Fingerprint();
+            Session = doc.RootElement.TryGetProperty("session", out var session) ? SessionSummary.Read(session) : SessionSummary.Empty;
             doc.RootElement.TryGetProperty("capabilities", out var capabilities);
             ApplyOpenCodeCapability(capabilities.ValueKind == JsonValueKind.Object && capabilities.TryGetProperty("opencode", out var openCode) ? openCode : default);
             ApplyKiloCapability(capabilities.ValueKind == JsonValueKind.Object && capabilities.TryGetProperty("kilo", out var kilo) ? kilo : default);
@@ -196,9 +221,9 @@ internal sealed class BridgeProcess : IAsyncDisposable
             if (capabilities.ValueKind == JsonValueKind.Object && capabilities.TryGetProperty("mcp", out var mcp))
                 McpEnabled = !mcp.TryGetProperty("enabled", out var enabled) || enabled.GetBoolean();
             if (doc.RootElement.TryGetProperty("update", out var update)) ApplyUpdate(update);
-            SetState(connected ? "Connected to Roblox" : "Waiting for Roblox", connected
-                ? "Your conversation is ready in Cowork. Keep Roblox and this app running."
-                : "Load the updated UAI script in Roblox. It will connect automatically.");
+            State = connected ? "Connected to Roblox" : "Waiting for Roblox";
+            Detail = connected ? "Chat in your browser or in the game. Keep this app running." : "Run Project UAI in your game. It connects by itself.";
+            if (Fingerprint() != before) Changed?.Invoke();
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)
         {
@@ -209,7 +234,7 @@ internal sealed class BridgeProcess : IAsyncDisposable
                 KiloDetail = "Waiting for the bridge to reconnect before checking Kilo.";
                 ClineState = "unavailable"; ClineVersion = null;
                 ClineDetail = "Waiting for the bridge to reconnect before checking Cline.";
-                SetState("Reconnecting", "The bridge is not responding. If this continues, stop it and start it again.");
+                if (State != "Reconnecting") SetState("Reconnecting", "The bridge is not answering. If this continues, stop it and start it again.");
             }
         }
     }
@@ -297,7 +322,7 @@ internal sealed class BridgeProcess : IAsyncDisposable
         await gate.WaitAsync();
         try
         {
-            SetState("Stopping", "Closing the local bridge...");
+            SetState("Stopping", "Closing the bridge and everything it started.");
             await StopCoreAsync();
             SetState("Stopped", "Ready when you are.");
         }
@@ -308,6 +333,7 @@ internal sealed class BridgeProcess : IAsyncDisposable
     {
         stopping = true;
         token = null;
+        Session = SessionSummary.Empty; StartedAt = null; ActiveOptions = null;
         OpenCodeState = "stopped";
         OpenCodeMessage = null; OpenCodeVersion = null;
         KiloState = "disabled";

@@ -1,0 +1,123 @@
+<UserControl x:Class="ProjectUai.Bridge.ConnectionsView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ProjectUai.Bridge"
+             AutomationProperties.Name="Connections">
+    <StackPanel>
+        <TextBlock Text="Connections" Style="{StaticResource PageTitle}" />
+        <TextBlock Text="Choose what the bridge may connect to. Everything here is optional." Style="{StaticResource PageDescription}" />
+
+        <Border Style="{StaticResource NoticeCard}" Visibility="{Binding NeedsRestart, Converter={StaticResource Show}}">
+            <DockPanel>
+                <Button x:Name="RestartButton" DockPanel.Dock="Right" Content="Restart bridge" Command="{Binding RestartCommand}" Style="{StaticResource PrimaryButton}"
+                        Margin="16,0,0,0" VerticalAlignment="Center" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Restart the bridge to apply your changes" Style="{StaticResource RowTitle}" />
+                    <TextBlock Text="{Binding RestartText}" Style="{StaticResource BodyText}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <TextBlock Text="Coding agents" Style="{StaticResource SectionTitle}" />
+        <Border Style="{StaticResource RowsCard}">
+            <Border Style="{StaticResource FirstRow}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,20,0">
+                        <WrapPanel>
+                            <TextBlock Text="Agents on this computer" Style="{StaticResource RowTitle}" Margin="0,0,10,0" />
+                            <Label x:Name="McpStatusPill" Style="{StaticResource Pill}" Content="{Binding McpStatus}" Tag="{Binding McpTone}" />
+                        </WrapPanel>
+                        <TextBlock Text="Codex, Claude Code and other MCP programs can use UAI tools in your game." Style="{StaticResource BodyText}" Margin="0,3,0,0" />
+                        <TextBlock Text="{Binding McpDetail}" Style="{StaticResource BodyText}" Foreground="{DynamicResource InkBrush}" Margin="0,4,0,0">
+                            <TextBlock.Visibility><Binding Path="HasAgents" Converter="{StaticResource Show}" /></TextBlock.Visibility>
+                        </TextBlock>
+                        <Button x:Name="McpSetupButton" Content="Set up in Cowork" Command="{Binding McpSetupCommand}" Style="{StaticResource ActionButton}"
+                                HorizontalAlignment="Left" Margin="0,11,0,0" />
+                    </StackPanel>
+                    <CheckBox x:Name="McpToggle" Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding McpEnabled}" IsEnabled="{Binding CanConfigure}"
+                              VerticalAlignment="Top" AutomationProperties.Name="Allow coding agents" />
+                </Grid>
+            </Border>
+        </Border>
+
+        <DockPanel>
+            <Button x:Name="RefreshInstallationsButton" DockPanel.Dock="Right" Content="{Binding RefreshInstallationsLabel}" Command="{Binding RefreshInstallationsCommand}"
+                    Style="{StaticResource TextButton}" Margin="0,0,0,4" AutomationProperties.Name="Look for installed apps again" />
+            <TextBlock Text="Free models" Style="{StaticResource SectionTitle}" />
+        </DockPanel>
+        <Border Style="{StaticResource RowsCard}">
+            <StackPanel>
+                <Border Style="{StaticResource FirstRow}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,20,0">
+                            <WrapPanel>
+                                <TextBlock Text="Kilo" Style="{StaticResource RowTitle}" Margin="0,0,10,0" />
+                                <Label x:Name="KiloStatusPill" Style="{StaticResource Pill}" Content="{Binding KiloStatus}" Tag="{Binding KiloTone}" />
+                            </WrapPanel>
+                            <TextBlock Text="Included with the bridge. Nothing to install and no account." Style="{StaticResource BodyText}" Margin="0,3,0,0" />
+                            <TextBlock Text="{Binding KiloDetail}" Style="{StaticResource BodyText}" Visibility="{Binding HasKiloDetail, Converter={StaticResource Show}}" />
+                        </StackPanel>
+                        <CheckBox x:Name="KiloToggle" Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding KiloEnabled}" IsEnabled="{Binding CanConfigure}"
+                                  VerticalAlignment="Top" AutomationProperties.Name="Use Kilo models" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource Row}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,20,0">
+                            <WrapPanel>
+                                <TextBlock Text="OpenCode" Style="{StaticResource RowTitle}" Margin="0,0,10,0" />
+                                <Label x:Name="OpenCodeStatusPill" Style="{StaticResource Pill}" Content="{Binding OpenCodeStatus}" Tag="{Binding OpenCodeTone}" />
+                            </WrapPanel>
+                            <TextBlock x:Name="OpenCodeDetailText" Text="{Binding OpenCodeDetail}" Style="{StaticResource BodyText}" Margin="0,3,0,0" />
+                            <Button x:Name="OpenCodeSetupButton" Content="Get OpenCode" Command="{Binding OpenCodeWebsiteCommand}" Style="{StaticResource ActionButton}"
+                                    HorizontalAlignment="Left" Margin="0,11,0,0" Visibility="{Binding OfferOpenCode, Converter={StaticResource Show}}" />
+                        </StackPanel>
+                        <CheckBox x:Name="OpenCodeToggle" Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding OpenCodeEnabled}" IsEnabled="{Binding CanConfigure}"
+                                  VerticalAlignment="Top" AutomationProperties.Name="Use OpenCode models" />
+                    </Grid>
+                </Border>
+                <Border Style="{StaticResource Row}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,20,0">
+                            <WrapPanel>
+                                <TextBlock Text="Cline" Style="{StaticResource RowTitle}" Margin="0,0,10,0" />
+                                <Label x:Name="ClineStatusPill" Style="{StaticResource Pill}" Content="{Binding ClineStatus}" Tag="{Binding ClineTone}" />
+                            </WrapPanel>
+                            <TextBlock x:Name="ClineDetailText" Text="{Binding ClineDetail}" Style="{StaticResource BodyText}" Margin="0,3,0,0" />
+                            <StackPanel Visibility="{Binding OfferClineSignIn, Converter={StaticResource Show}}" Margin="0,8,0,0">
+                                <TextBlock Text="Not signed in yet? Run this once in PowerShell:" Style="{StaticResource BodyText}" />
+                                <WrapPanel Margin="0,7,0,0">
+                                    <Border Background="{DynamicResource CanvasBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="9" Padding="12,8" Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding ClineSignInText}" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" />
+                                    </Border>
+                                    <Button x:Name="ClineSignInButton" Content="Copy command" Command="{Binding CopyClineSignInCommand}" Style="{StaticResource ActionButton}" />
+                                </WrapPanel>
+                            </StackPanel>
+                            <Button x:Name="ClineSetupButton" Content="Get Cline" Command="{Binding ClineWebsiteCommand}" Style="{StaticResource ActionButton}"
+                                    HorizontalAlignment="Left" Margin="0,11,0,0" Visibility="{Binding OfferCline, Converter={StaticResource Show}}" />
+                        </StackPanel>
+                        <CheckBox x:Name="ClineToggle" Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding ClineEnabled}" IsEnabled="{Binding CanConfigure}"
+                                  VerticalAlignment="Top" AutomationProperties.Name="Use Cline models" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="UAI adds these to its list of providers when they are ready. The services set their own limits." Style="{StaticResource BodyText}" Margin="4,-8,0,20" />
+    </StackPanel>
+</UserControl>

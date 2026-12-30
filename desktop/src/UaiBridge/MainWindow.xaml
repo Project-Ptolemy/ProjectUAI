@@ -1,582 +1,101 @@
-<Window x:Class="ProjectUai.Bridge.MainWindow"
+<Window x:Class="ProjectUai.Bridge.MainWindow" x:ClassModifier="internal"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="UAI Bridge" Width="1120" Height="820" MinWidth="620" MinHeight="500"
+        xmlns:local="clr-namespace:ProjectUai.Bridge"
+        Title="UAI Bridge" Width="1080" Height="780" MinWidth="620" MinHeight="500"
         WindowStartupLocation="CenterScreen" Background="{DynamicResource CanvasBrush}"
-        FontFamily="Segoe UI Variable Text, Segoe UI" Foreground="{DynamicResource InkBrush}"
-        UseLayoutRounding="True" SnapsToDevicePixels="True"
-        WindowStyle="None"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" Foreground="{DynamicResource InkBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" WindowStyle="None"
         AutomationProperties.Name="UAI Bridge">
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="46" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0"
-                      UseAeroCaptionButtons="False" />
+        <WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
-    <Window.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="Theme.xaml" />
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </Window.Resources>
+    <Window.TaskbarItemInfo>
+        <TaskbarItemInfo x:Name="TaskbarState" />
+    </Window.TaskbarItemInfo>
     <Window.InputBindings>
         <KeyBinding Key="D1" Modifiers="Control" Command="{Binding NavigateCommand}" CommandParameter="0" />
         <KeyBinding Key="D2" Modifiers="Control" Command="{Binding NavigateCommand}" CommandParameter="1" />
         <KeyBinding Key="D3" Modifiers="Control" Command="{Binding NavigateCommand}" CommandParameter="2" />
         <KeyBinding Key="D4" Modifiers="Control" Command="{Binding NavigateCommand}" CommandParameter="3" />
-        <KeyBinding Key="D5" Modifiers="Control" Command="{Binding NavigateCommand}" CommandParameter="4" />
     </Window.InputBindings>
-    <Grid Background="{DynamicResource CanvasBrush}">
+    <Grid x:Name="Shell" Background="{DynamicResource CanvasBrush}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
+            <RowDefinition Height="44" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Grid.ColumnSpan="2" Background="{StaticResource CanvasBrush}"
-                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Setter Property="Padding" Value="20,3,8,3" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsCompact}" Value="True">
-                            <Setter Property="Padding" Value="20,3,8,3" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Image Source="{StaticResource BrandMark}" Width="18" Height="18" Margin="0,0,10,0" />
-                    <TextBlock Text="UAI Bridge" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
-                               AutomationProperties.Name="Workspace label" />
-                </StackPanel>
-                <Border Grid.Column="1" Background="{StaticResource RaisedBrush}" CornerRadius="12" Padding="10,5"
-                         Margin="0,0,18,0" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse Width="6" Height="6" Margin="0,0,7,0" VerticalAlignment="Center">
-                            <Ellipse.Style>
-                                <Style TargetType="Ellipse">
-                                    <Setter Property="Fill" Value="{StaticResource StrongLineBrush}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                            <Setter Property="Fill" Value="{StaticResource SuccessBrush}" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
-                                            <Setter Property="Fill" Value="{StaticResource WarningBrush}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Ellipse.Style>
-                        </Ellipse>
-                        <TextBlock Text="{Binding ActivityLabel}" FontSize="12" Foreground="{StaticResource InkBrush}"
-                                   AutomationProperties.Name="Bridge activity" />
+        <Border x:Name="Sidebar" Grid.RowSpan="4" Width="226" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="14,0,14,14">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="9,16,0,22">
+                    <local:Emblem Width="28" Height="28" HasDisc="False" Mood="{Binding Mood}" />
+                    <StackPanel Margin="11,0,0,0">
+                        <TextBlock Text="UAI Bridge" FontSize="15" FontWeight="SemiBold" TextWrapping="NoWrap" />
+                        <TextBlock Text="{Binding ActivityLabel}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="NoWrap" />
                     </StackPanel>
-                </Border>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Stretch"
-                            WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button x:Name="MinimizeButton" Content="&#xE921;" Style="{StaticResource WindowButton}"
-                            AutomationProperties.Name="Minimize window" />
-                    <Button x:Name="MaximizeButton" Content="&#xE922;" Style="{StaticResource WindowButton}"
-                            AutomationProperties.Name="Maximize or restore window" />
-                    <Button x:Name="CloseButton" Content="&#xE8BB;" Style="{StaticResource WindowCloseButton}"
-                            AutomationProperties.Name="Close window" />
                 </StackPanel>
-            </Grid>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Button x:Name="SidebarUpdate" Content="{Binding UpdateBadge}" Command="{Binding NavigateCommand}" CommandParameter="3"
+                            Style="{StaticResource NavLink}" Tag="{StaticResource UpdateIcon}" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,0,8"
+                            Visibility="{Binding IsUpdateReady, Converter={StaticResource Show}}" />
+                    <Button Content="Get help" Command="{Binding HelpCommand}" Style="{StaticResource NavLink}" Tag="{StaticResource HelpIcon}" />
+                    <Button Content="Project UAI" Command="{Binding ProjectCommand}" Style="{StaticResource NavLink}" Tag="{StaticResource SiteIcon}" />
+                    <TextBlock Text="{Binding Version, StringFormat=Version {0}}" FontSize="12" Foreground="{DynamicResource QuietBrush}" Margin="11,10,0,0" />
+                </StackPanel>
+                <StackPanel x:Name="SidebarPages" AutomationProperties.Name="Pages">
+                    <RadioButton GroupName="Sidebar" Content="Home" Style="{StaticResource NavItem}" Tag="{StaticResource HomeIcon}" Command="{Binding NavigateCommand}" CommandParameter="0" ToolTip="Ctrl+1" />
+                    <RadioButton GroupName="Sidebar" Content="Connections" Style="{StaticResource NavItem}" Tag="{StaticResource ConnectionsIcon}" Command="{Binding NavigateCommand}" CommandParameter="1" ToolTip="Ctrl+2" />
+                    <RadioButton GroupName="Sidebar" Content="Activity" Style="{StaticResource NavItem}" Tag="{StaticResource ActivityIcon}" Command="{Binding NavigateCommand}" CommandParameter="2" ToolTip="Ctrl+3" />
+                    <RadioButton GroupName="Sidebar" Content="Settings" Style="{StaticResource NavItem}" Tag="{StaticResource SettingsIcon}" Command="{Binding NavigateCommand}" CommandParameter="3" ToolTip="Ctrl+4" />
+                </StackPanel>
+            </DockPanel>
         </Border>
 
-        <Border x:Name="Sidebar" Grid.Row="1" Width="216" Background="{StaticResource SidebarBrush}" Padding="12,18,12,16"
-                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsCompact}" Value="True">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <Grid MinHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <StackPanel Grid.Row="1" KeyboardNavigation.TabNavigation="Continue">
-                    <Button x:Name="WorkspaceNavigation" Content="Workspace" Tag="&#xE80F;" Style="{StaticResource WorkspaceNav}"
-                            Command="{Binding NavigateCommand}" CommandParameter="0" AutomationProperties.Name="Workspace" />
-                    <Button x:Name="ConnectionsNavigation" Content="Connections" Tag="&#xE71B;" Style="{StaticResource ConnectionsNav}"
-                            Command="{Binding NavigateCommand}" CommandParameter="1" AutomationProperties.Name="Connections" />
-                    <Button x:Name="UpdatesNavigation" Content="Updates" Tag="&#xE895;" Style="{StaticResource UpdatesNav}"
-                            Command="{Binding NavigateCommand}" CommandParameter="2" AutomationProperties.Name="Updates" />
-                    <Button x:Name="SettingsNavigation" Content="Settings" Tag="&#xE713;" Style="{StaticResource SettingsNav}"
-                            Command="{Binding NavigateCommand}" CommandParameter="3" AutomationProperties.Name="Settings" />
-                    <Button x:Name="TunnelsNavigation" Content="Tunnels" Tag="&#xE705;" Style="{StaticResource TunnelsNav}"
-                            Command="{Binding NavigateCommand}" CommandParameter="4" AutomationProperties.Name="Tunnels" />
+        <StackPanel x:Name="CompactTitle" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Height="36" Margin="18,0,150,0" Visibility="Collapsed">
+            <local:Emblem Width="22" Height="22" HasDisc="False" Mood="{Binding Mood}" />
+            <TextBlock Text="UAI Bridge" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,12,0" TextWrapping="NoWrap" />
+            <Label Style="{StaticResource Pill}" Content="{Binding ActivityLabel}" Tag="{Binding ActivityTone}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Height="34" WindowChrome.IsHitTestVisibleInChrome="True">
+            <Button x:Name="MinimizeButton" Style="{StaticResource WindowButton}" Tag="{StaticResource MinimizeIcon}" AutomationProperties.Name="Minimize" />
+            <Button x:Name="MaximizeButton" Style="{StaticResource WindowButton}" Tag="{StaticResource MaximizeIcon}" AutomationProperties.Name="Maximize" />
+            <Button x:Name="CloseButton" Style="{StaticResource WindowCloseButton}" Tag="{StaticResource CloseIcon}" AutomationProperties.Name="Close" />
+        </StackPanel>
+
+        <Border x:Name="CompactNavigation" Grid.Row="1" Grid.Column="1" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="14,0,14,6" Visibility="Collapsed">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="{Binding UpdateBadge}" Command="{Binding NavigateCommand}" CommandParameter="3" Style="{StaticResource TextButton}"
+                        Visibility="{Binding IsUpdateReady, Converter={StaticResource Show}}" />
+                <StackPanel x:Name="CompactPages" Orientation="Horizontal" AutomationProperties.Name="Pages">
+                    <RadioButton GroupName="Compact" Content="Home" Style="{StaticResource NavItem}" Margin="0,0,4,0" Command="{Binding NavigateCommand}" CommandParameter="0" />
+                    <RadioButton GroupName="Compact" Content="Connections" Style="{StaticResource NavItem}" Margin="0,0,4,0" Command="{Binding NavigateCommand}" CommandParameter="1" />
+                    <RadioButton GroupName="Compact" Content="Activity" Style="{StaticResource NavItem}" Margin="0,0,4,0" Command="{Binding NavigateCommand}" CommandParameter="2" />
+                    <RadioButton GroupName="Compact" Content="Settings" Style="{StaticResource NavItem}" Margin="0" Command="{Binding NavigateCommand}" CommandParameter="3" />
                 </StackPanel>
-                <StackPanel Grid.Row="3">
-                    <Border Height="1" Background="{StaticResource LineBrush}" Margin="4,0,4,12" />
-                    <Button Content="Get help" Tag="&#xE897;" Style="{StaticResource NavButton}" Command="{Binding HelpCommand}"
-                            AutomationProperties.Name="Get help" />
-                    <Button Content="Project UAI" Tag="&#xE774;" Style="{StaticResource NavButton}" Command="{Binding ProjectCommand}"
-                            AutomationProperties.Name="Open Project UAI website" />
-                    <TextBlock Text="{Binding Version}" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="12,14,0,0" />
-                </StackPanel>
-            </Grid>
-            </ScrollViewer>
+            </DockPanel>
         </Border>
 
-        <Grid Grid.Column="1" Grid.Row="1">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+        <Border x:Name="NoticeBar" Grid.Row="2" Grid.Column="1" Style="{StaticResource NoticeCard}" Margin="28,10,28,0" MaxWidth="784" Padding="18,10"
+                Visibility="{Binding HasNotice, Converter={StaticResource Show}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Dismiss" Command="{Binding DismissNoticeCommand}" Style="{StaticResource TextButton}" Margin="12,0,-6,0" />
+                <TextBlock x:Name="NoticeText" Text="{Binding Notice}" Style="{StaticResource PlainText}" FontSize="13.5" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
 
-            <Border x:Name="CompactNavigation" Grid.Row="0" Background="{StaticResource SidebarBrush}" Padding="18,7"
-                    BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsCompact}" Value="True">
-                                <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <UniformGrid Rows="1">
-                    <Button Content="Workspace" Style="{StaticResource WorkspaceNav}" FontSize="12" Padding="8,10" Margin="2,0"
-                            HorizontalContentAlignment="Center" Command="{Binding NavigateCommand}" CommandParameter="0"
-                            AutomationProperties.Name="Workspace" />
-                    <Button Content="Connections" Style="{StaticResource ConnectionsNav}" FontSize="12" Padding="8,10" Margin="2,0"
-                            HorizontalContentAlignment="Center" Command="{Binding NavigateCommand}" CommandParameter="1"
-                            AutomationProperties.Name="Connections" />
-                    <Button Content="Updates" Style="{StaticResource UpdatesNav}" FontSize="12" Padding="8,10" Margin="2,0"
-                            HorizontalContentAlignment="Center" Command="{Binding NavigateCommand}" CommandParameter="2"
-                            AutomationProperties.Name="Updates" />
-                    <Button Content="Settings" Style="{StaticResource SettingsNav}" FontSize="12" Padding="8,10" Margin="2,0"
-                            HorizontalContentAlignment="Center" Command="{Binding NavigateCommand}" CommandParameter="3"
-                            AutomationProperties.Name="Settings" />
-                    <Button Content="Tunnels" Style="{StaticResource TunnelsNav}" FontSize="12" Padding="8,10" Margin="2,0"
-                            HorizontalContentAlignment="Center" Command="{Binding NavigateCommand}" CommandParameter="4"
-                            AutomationProperties.Name="Tunnels" />
-                </UniformGrid>
-            </Border>
-
-            <Border x:Name="NoticeBanner" Grid.Row="1" Background="{StaticResource AccentSoftBrush}" BorderBrush="{StaticResource AccentLineBrush}" BorderThickness="0,0,0,1">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Visibility" Value="Collapsed" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasNotice}" Value="True">
-                                <Setter Property="Visibility" Value="Visible" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <Grid Margin="28,10,22,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Notice}" FontSize="12" LineHeight="19" VerticalAlignment="Center"
-                               AutomationProperties.Name="Bridge notification" AutomationProperties.LiveSetting="Polite" />
-                    <Button Grid.Column="1" Content="Dismiss" Style="{StaticResource TextButton}" Margin="16,0,0,0"
-                            Command="{Binding DismissNoticeCommand}" AutomationProperties.Name="Dismiss notification" />
-                </Grid>
-            </Border>
-
-            <ScrollViewer x:Name="PageScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                          PanningMode="VerticalOnly" Focusable="False" CanContentScroll="False"
-                          AutomationProperties.Name="Bridge page content">
-                <Grid>
-                    <Grid.Style>
-                        <Style TargetType="Grid">
-                            <Setter Property="Margin" Value="36,30,36,18" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsCompact}" Value="True">
-                                    <Setter Property="Margin" Value="28,25,28,15" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Grid.Style>
-
-                    <StackPanel x:Name="WorkspacePage">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedPage}" Value="0">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <TextBlock Text="Workspace" Style="{StaticResource PageTitle}" />
-                        <TextBlock Text="Bring your browser, coding agent, and Roblox into one workspace."
-                                   Style="{StaticResource PageDescription}" />
-
-                        <Border x:Name="WorkspaceStatusCard" BorderBrush="{StaticResource AccentLineBrush}" BorderThickness="1"
-                                CornerRadius="16" Padding="26,24" Margin="0,0,0,18">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.6">
-                                    <GradientStop Color="#33251F" Offset="0" />
-                                    <GradientStop Color="#232321" Offset="0.75" />
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <StackPanel>
-                                <Grid Margin="0,0,0,18">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Bridge status" Style="{StaticResource Eyebrow}" Foreground="{StaticResource MutedBrush}" Margin="0" />
-                                    <Border Grid.Column="1" Background="{StaticResource AccentSoftBrush}" CornerRadius="10" Padding="10,4" Margin="12,-4,0,0">
-                                        <TextBlock FontSize="12" Foreground="{StaticResource AccentTextBrush}">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Text" Value="Local" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsConnected}" Value="True">
-                                                            <Setter Property="Text" Value="Connected" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                    </Border>
-                                </Grid>
-                                <TextBlock x:Name="BridgeState" Text="{Binding State}" Foreground="{StaticResource InkBrush}"
-                                           FontSize="25" FontWeight="SemiBold" Margin="0,0,0,10"
-                                           AutomationProperties.Name="Bridge connection status" AutomationProperties.LiveSetting="Polite" />
-                                <TextBlock x:Name="BridgeDetail" Text="{Binding Detail}" Foreground="{StaticResource MutedBrush}"
-                                           FontSize="13" LineHeight="21" Margin="0,0,0,24" AutomationProperties.Name="Connection instructions" />
-                                <WrapPanel>
-                                    <Button x:Name="StartButton" Content="{Binding StartLabel}" Style="{StaticResource HeroButton}"
-                                            Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}" MinWidth="146" Margin="0,0,10,0"
-                                            AutomationProperties.Name="Start bridge or open workspace" />
-                                    <Button x:Name="StopButton" Content="Stop bridge" Style="{StaticResource HeroSecondaryButton}"
-                                            Command="{Binding StopCommand}" IsEnabled="{Binding CanStop}" MinWidth="113"
-                                            AutomationProperties.Name="Stop bridge" />
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Border Style="{StaticResource LeftCard}">
-                                <StackPanel>
-                                    <TextBlock Text="Connect Roblox" Style="{StaticResource CardTitle}" />
-                                    <TextBlock Text="Run the client script in Roblox to bring your game into the workspace." Style="{StaticResource BodyText}" Margin="0,0,0,19" />
-                                    <Button x:Name="CopyClientButton" Content="Copy client script" Style="{StaticResource ActionButton}"
-                                            Command="{Binding CopyClientCommand}" HorizontalAlignment="Left"
-                                            AutomationProperties.Name="Copy Roblox client script" />
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource RightCard}">
-                                <StackPanel>
-                                    <TextBlock Text="Runtime" Style="{StaticResource CardTitle}" />
-                                    <TextBlock x:Name="NodeState" Text="{Binding NodeState}" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,7"
-                                               AutomationProperties.Name="Node runtime status" />
-                                    <TextBlock Text="{Binding NodeDetail}" Style="{StaticResource BodyText}" Margin="0,0,0,19" />
-                                    <WrapPanel>
-                                        <Button x:Name="InstallNodeButton" Content="{Binding InstallLabel}" Style="{StaticResource PrimaryButton}"
-                                                Command="{Binding InstallNodeCommand}" IsEnabled="{Binding CanInstall}" Margin="0,0,8,8"
-                                                AutomationProperties.Name="Install Node runtime" />
-                                        <Button x:Name="RecheckNodeButton" Content="Check again" Style="{StaticResource ActionButton}"
-                                                Command="{Binding RecheckNodeCommand}" IsEnabled="{Binding CanRecheck}" Margin="0,0,0,8"
-                                                AutomationProperties.Name="Check Node runtime again" />
-                                    </WrapPanel>
-                                    <Button Content="Manual setup" Style="{StaticResource TextButton}" Command="{Binding NodeWebsiteCommand}"
-                                            HorizontalAlignment="Left" Padding="0,5" AutomationProperties.Name="Open manual Node setup" />
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                        <Border BorderThickness="0,1,0,0" BorderBrush="{StaticResource LineBrush}" Padding="0,15,0,0" Margin="0,3,0,0">
-                            <WrapPanel>
-                                <TextBlock Text="Make the workspace yours." Style="{StaticResource BodyText}" VerticalAlignment="Center" Margin="0,0,13,0" />
-                                <Button Content="Manage connections" Style="{StaticResource TextButton}" Command="{Binding NavigateCommand}" CommandParameter="1"
-                                        AutomationProperties.Name="Manage connections" />
-                            </WrapPanel>
-                        </Border>
-                    </StackPanel>
-
-                    <StackPanel x:Name="ConnectionsPage">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedPage}" Value="1">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <TextBlock Text="Connections" Style="{StaticResource PageTitle}" />
-                        <TextBlock Text="Choose how your coding tools reach the workspace." Style="{StaticResource PageDescription}" />
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,13">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,22,0">
-                                        <TextBlock Text="MCP access" Style="{StaticResource CardTitle}" />
-                                        <TextBlock Text="Connect a compatible coding agent through MCP." Style="{StaticResource BodyText}" />
-                                    </StackPanel>
-                                    <CheckBox x:Name="McpToggle" Grid.Column="1" Style="{StaticResource Switch}"
-                                              IsChecked="{Binding McpEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                              IsEnabled="{Binding CanConfigureConnections}" AutomationProperties.Name="Enable MCP access" />
-                                </Grid>
-                                <Border Style="{StaticResource Inset}">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding McpStatus}" Foreground="{StaticResource AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
-                                        <TextBlock Text="{Binding McpDetail}" Style="{StaticResource BodyText}" />
-                                    </StackPanel>
-                                </Border>
-                                <Button x:Name="McpSetupButton" Content="MCP setup" Style="{StaticResource ActionButton}" Command="{Binding McpSetupCommand}"
-                                        HorizontalAlignment="Left" AutomationProperties.Name="Open MCP setup" />
-                            </StackPanel>
-                        </Border>
-                        <TextBlock Text="{Binding SettingsNote}" Style="{StaticResource BodyText}" Margin="2,2,2,0" AutomationProperties.Name="Connection settings note" />
-                    </StackPanel>
-
-                    <StackPanel x:Name="TunnelsPage">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedPage}" Value="4">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <TextBlock Text="Tunnels" Style="{StaticResource PageTitle}" />
-                        <TextBlock Text="Choose how free models reach UAI. Availability follows each provider's allowance." Style="{StaticResource PageDescription}" />
-                        <TextBlock Text="{Binding InstallationDetail}" Style="{StaticResource BodyText}" Margin="2,0,2,12" />
-                        <Button x:Name="RefreshInstallationsButton" Content="{Binding RefreshInstallationsLabel}"
-                                Command="{Binding RefreshInstallationsCommand}" Style="{StaticResource ActionButton}"
-                                HorizontalAlignment="Left" Margin="0,0,0,20" AutomationProperties.Name="Refresh installed apps" />
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,13">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,22,0">
-                                        <TextBlock Text="Cline tunnel" Style="{StaticResource CardTitle}" />
-                                        <TextBlock Text="Use Cline's free models through its installed CLI." Style="{StaticResource BodyText}" />
-                                    </StackPanel>
-                                    <CheckBox x:Name="ClineToggle" Grid.Column="1" Style="{StaticResource Switch}"
-                                              IsChecked="{Binding ClineEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                              IsEnabled="{Binding CanConfigureConnections}" AutomationProperties.Name="Enable Cline tunnel" />
-                                </Grid>
-                                <Border Style="{StaticResource Inset}">
-                                    <StackPanel>
-                                        <TextBlock x:Name="ClineInstallationStatus" Text="{Binding ClineInstallation}" Foreground="{StaticResource AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,5" />
-                                        <TextBlock Text="{Binding ClineStatus, StringFormat='Connection: {0}'}" Foreground="{StaticResource AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
-                                        <TextBlock Text="{Binding ClineDetail}" Style="{StaticResource BodyText}" />
-                                    </StackPanel>
-                                </Border>
-                                <TextBlock Text="Install Cline CLI, then run this command in PowerShell to sign in. Restart the bridge after signing in." Style="{StaticResource BodyText}" />
-                                <TextBlock Text="{Binding ClineSignInText}" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,16" />
-                                <WrapPanel>
-                                    <Button x:Name="ClineSetupButton" Content="Cline setup" Style="{StaticResource ActionButton}" Command="{Binding ClineWebsiteCommand}"
-                                            Margin="0,0,12,6" AutomationProperties.Name="Open Cline setup guide" />
-                                    <Button x:Name="ClineSignInButton" Content="Copy sign-in command" Style="{StaticResource ActionButton}" Command="{Binding CopyClineSignInCommand}"
-                                            Margin="0,0,0,6" AutomationProperties.Name="Copy Cline sign-in command" />
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,13">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,22,0">
-                                        <TextBlock Text="OpenCode tunnel" Style="{StaticResource CardTitle}" />
-                                        <TextBlock Text="Give OpenCode a direct connection to this workspace." Style="{StaticResource BodyText}" />
-                                    </StackPanel>
-                                    <CheckBox x:Name="OpenCodeToggle" Grid.Column="1" Style="{StaticResource Switch}"
-                                              IsChecked="{Binding OpenCodeEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                              IsEnabled="{Binding CanConfigureConnections}" AutomationProperties.Name="Enable OpenCode tunnel" />
-                                </Grid>
-                                <Border Style="{StaticResource Inset}">
-                                    <StackPanel>
-                                        <TextBlock x:Name="OpenCodeInstallationStatus" Text="{Binding OpenCodeInstallation}" Foreground="{StaticResource AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,5" />
-                                        <TextBlock Text="{Binding OpenCodeStatus, StringFormat='Connection: {0}'}" Foreground="{StaticResource AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
-                                        <TextBlock Text="{Binding OpenCodeDetail}" Style="{StaticResource BodyText}" />
-                                    </StackPanel>
-                                </Border>
-                                <Button Content="Install OpenCode" Style="{StaticResource ActionButton}" Command="{Binding OpenCodeWebsiteCommand}"
-                                        HorizontalAlignment="Left" AutomationProperties.Name="Open OpenCode installation website" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,13">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,22,0">
-                                        <TextBlock Text="Kilo tunnel" Style="{StaticResource CardTitle}" />
-                                        <TextBlock Text="Keep Kilo free requests moving after an address limit." Style="{StaticResource BodyText}" />
-                                    </StackPanel>
-                                    <CheckBox x:Name="KiloToggle" Grid.Column="1" Style="{StaticResource Switch}"
-                                              IsChecked="{Binding KiloEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                              IsEnabled="{Binding CanConfigureConnections}" AutomationProperties.Name="Enable Kilo tunnel" />
-                                </Grid>
-                                <TextBlock Text="{Binding KiloStatus}" Foreground="{StaticResource AccentTextBrush}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,6" />
-                                <TextBlock Text="{Binding KiloDetail}" Style="{StaticResource BodyText}" />
-                                <TextBlock Text="The first quota recovery downloads a verified 22 MB helper. Provider keys and Windows proxy settings stay unchanged." Style="{StaticResource BodyText}" Margin="0,8,0,0" />
-                            </StackPanel>
-                        </Border>
-                        <TextBlock Text="{Binding SettingsNote}" Style="{StaticResource BodyText}" Margin="2,2,2,0" AutomationProperties.Name="Tunnel settings note" />
-                    </StackPanel>
-
-                    <StackPanel x:Name="UpdatesPage">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedPage}" Value="2">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <TextBlock Text="Updates" Style="{StaticResource PageTitle}" />
-                        <TextBlock Text="Keep the desktop app and bridge ready for your next session." Style="{StaticResource PageDescription}" />
-                        <Border x:Name="AppUpdateCard" Style="{StaticResource Card}">
-                            <StackPanel>
-                                <TextBlock x:Name="UpdateStatus" Text="{Binding UpdateStatus}" Style="{StaticResource CardTitle}"
-                                           AutomationProperties.Name="Desktop update status" AutomationProperties.LiveSetting="Polite" />
-                                <TextBlock Text="{Binding AppUpdateDetail}" Style="{StaticResource BodyText}" Margin="0,0,0,18" />
-                                <Border x:Name="ReadyUpdateBanner" Background="{StaticResource RaisedBrush}" CornerRadius="8" Padding="14,12" Margin="0,0,0,18">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsUpdateReady}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <StackPanel>
-                                        <TextBlock Text="Ready for a fresh start" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentTextBrush}" Margin="0,0,0,4" />
-                                        <TextBlock Text="Restart to finish installing the downloaded update." Style="{StaticResource BodyText}" />
-                                    </StackPanel>
-                                </Border>
-                                <WrapPanel Margin="0,0,0,2">
-                                    <Button x:Name="UpdateButton" Content="{Binding UpdateActionLabel}" Style="{StaticResource PrimaryButton}"
-                                            Command="{Binding UpdateCommand}" IsEnabled="{Binding CanUpdate}" Margin="0,0,15,8"
-                                            AutomationProperties.Name="Check, download, or install desktop update" />
-                                    <StackPanel VerticalAlignment="Center" Margin="0,0,0,8">
-                                        <TextBlock Text="{Binding Version, StringFormat=Installed: {0}}" FontSize="12" Foreground="{StaticResource MutedBrush}" />
-                                        <TextBlock Text="{Binding AvailableVersion}" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0" />
-                                    </StackPanel>
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <TextBlock Text="Bridge updates" Style="{StaticResource CardTitle}" />
-                                <TextBlock Text="{Binding BridgeUpdateDetail}" Style="{StaticResource BodyText}" Margin="0,0,0,16" />
-                                <TextBlock Text="{Binding BridgeVersionLine}" Style="{StaticResource BodyText}" Margin="0,0,0,16"
-                                           AutomationProperties.Name="Bridge and web UI version" />
-                                <Button x:Name="BridgeUpdateButton" Content="{Binding CheckBridgeLabel}" Style="{StaticResource ActionButton}"
-                                        Command="{Binding CheckBridgeCommand}" HorizontalAlignment="Left"
-                                        AutomationProperties.Name="Check for bridge updates" />
-                            </StackPanel>
-                        </Border>
-                        <TextBlock Text="Manage automatic downloads in Settings." Style="{StaticResource BodyText}" Margin="2,2,0,6" />
-                        <Button Content="Update settings" Style="{StaticResource TextButton}" Command="{Binding NavigateCommand}" CommandParameter="3"
-                                HorizontalAlignment="Left" Padding="0,8" AutomationProperties.Name="Open automatic update settings" />
-                    </StackPanel>
-
-                    <StackPanel x:Name="SettingsPage">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedPage}" Value="3">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                        <TextBlock Text="Settings" Style="{StaticResource PageTitle}" />
-                        <TextBlock Text="Choose what happens when you open the app." Style="{StaticResource PageDescription}" />
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <TextBlock Text="Workspace behavior" Style="{StaticResource CardTitle}" Margin="0,0,0,22" />
-                                <Grid Margin="0,0,0,19">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,24,0">
-                                        <TextBlock Text="Open browser on start" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,5" />
-                                        <TextBlock Text="Go straight to the workspace when the bridge starts." Style="{StaticResource BodyText}" />
-                                    </StackPanel>
-                                    <CheckBox x:Name="OpenBrowserToggle" Grid.Column="1" Style="{StaticResource Switch}"
-                                              IsChecked="{Binding OpenBrowserOnStart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                              IsEnabled="{Binding CanConfigureSettings}" AutomationProperties.Name="Open browser when bridge starts" />
-                                </Grid>
-                                <Border Height="1" Background="{StaticResource LineBrush}" Margin="0,0,0,19" />
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,24,0">
-                                        <TextBlock Text="Start bridge on launch" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,5" />
-                                        <TextBlock Text="Start your bridge whenever you open this app." Style="{StaticResource BodyText}" />
-                                    </StackPanel>
-                                    <CheckBox x:Name="StartOnLaunchToggle" Grid.Column="1" Style="{StaticResource Switch}"
-                                              IsChecked="{Binding StartOnLaunch, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                              IsEnabled="{Binding CanConfigureSettings}" AutomationProperties.Name="Start bridge when app opens" />
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,24,0">
-                                    <TextBlock Text="Automatic app updates" Style="{StaticResource CardTitle}" />
-                                    <TextBlock Text="Download new desktop versions in the background. You choose when to restart." Style="{StaticResource BodyText}" />
-                                </StackPanel>
-                                <CheckBox x:Name="AutomaticUpdatesToggle" Grid.Column="1" Style="{StaticResource Switch}"
-                                          IsChecked="{Binding AutomaticAppUpdates, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                          IsEnabled="{Binding CanConfigureSettings}" AutomationProperties.Name="Automatically download desktop updates" />
-                            </Grid>
-                        </Border>
-                        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,18,0,0" Margin="0,4,0,0">
-                            <StackPanel>
-                                <TextBlock Text="UAI Bridge" FontWeight="SemiBold" FontSize="14" />
-                                <TextBlock Text="{Binding Version}" Style="{StaticResource BodyText}" Margin="0,4,0,9" />
-                                <WrapPanel>
-                                    <Button Content="Project UAI" Style="{StaticResource TextButton}" Command="{Binding ProjectCommand}"
-                                            Padding="0,8" Margin="0,0,22,0" AutomationProperties.Name="Open Project UAI website" />
-                                    <Button Content="Get help" Style="{StaticResource TextButton}" Command="{Binding HelpCommand}"
-                                            Padding="0,8" AutomationProperties.Name="Get help" />
-                                </WrapPanel>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Grid>
-            </ScrollViewer>
-
-            <Border Grid.Row="3" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="28,11">
-                <TextBlock Text="Runs on your computer. Close the app to disconnect." Foreground="{StaticResource MutedBrush}" FontSize="12" />
-            </Border>
-        </Grid>
+        <ScrollViewer x:Name="PageScroll" Grid.Row="3" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Grid x:Name="PageHost" MaxWidth="840" Margin="28,16,28,8">
+                <local:HomeView x:Name="HomePage" />
+                <local:ConnectionsView x:Name="ConnectionsPage" Visibility="Collapsed" />
+                <local:ActivityView x:Name="ActivityPage" Visibility="Collapsed" />
+                <local:SettingsView x:Name="SettingsPage" Visibility="Collapsed" />
+            </Grid>
+        </ScrollViewer>
     </Grid>
 </Window>

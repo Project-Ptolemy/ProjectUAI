@@ -1,0 +1,33 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- The light ramp shared with Cowork and UAI Relay. Both files define the same keys. -->
+    <SolidColorBrush x:Key="CanvasBrush" Color="#FAF9F5" />
+    <SolidColorBrush x:Key="SidebarBrush" Color="#F3F1EA" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="RaisedBrush" Color="#F0EEE6" />
+    <SolidColorBrush x:Key="ActiveBrush" Color="#E7E3D8" />
+    <SolidColorBrush x:Key="LineBrush" Color="#E4E0D5" />
+    <SolidColorBrush x:Key="StrongLineBrush" Color="#A9A598" />
+    <SolidColorBrush x:Key="InkBrush" Color="#1F1E1B" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#5F5C54" />
+    <SolidColorBrush x:Key="QuietBrush" Color="#6B675E" />
+    <SolidColorBrush x:Key="BrandBrush" Color="#C9623F" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#B4532F" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#A04523" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#8C3B1C" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#A04523" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#F8EBE4" />
+    <SolidColorBrush x:Key="AccentLineBrush" Color="#EDCFC1" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#3A7350" />
+    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#E6F0E9" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#7D5710" />
+    <SolidColorBrush x:Key="WarningSoftBrush" Color="#F7EED8" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#B33743" />
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#FBEEEE" />
+    <SolidColorBrush x:Key="KnobBrush" Color="#FFFFFF" />
+    <LinearGradientBrush x:Key="HeroBrush" StartPoint="0,0" EndPoint="1,0.6">
+        <GradientStop Color="#F8EBE4" Offset="0" />
+        <GradientStop Color="#FFFFFF" Offset="0.75" />
+    </LinearGradientBrush>
+</ResourceDictionary>

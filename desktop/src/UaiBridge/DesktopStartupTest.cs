@@ -18,7 +18,7 @@ internal static class DesktopStartupTest
         async Task Launch(string image)
         {
             var info = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden };
-            info.ArgumentList.Add("--render-preview"); info.ArgumentList.Add(image);
+            info.ArgumentList.Add("--render-preview-narrow"); info.ArgumentList.Add(image);
             info.Environment["UAI_DESKTOP_TEST_INSTANCE"] = id;
             using var child = Process.Start(info) ?? throw new IOException("Startup fixture did not launch.");
             try

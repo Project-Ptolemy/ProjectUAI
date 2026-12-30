@@ -22,7 +22,7 @@ internal sealed record TunnelInstallations(bool? OpenCode, bool? Cline, string D
     internal static async Task<TunnelInstallations> FindAsync(NodeInstallation? node, CancellationToken cancellationToken,
         IReadOnlyDictionary<string, string>? environment = null)
     {
-        if (node is null) return Unknown("Set up Node.js on Workspace to check installed apps.");
+        if (node is null) return Unknown("Set up Node.js first. Then the app can look for it.");
         string root = await Task.Run(EmbeddedPayload.Prepare, cancellationToken);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(8));

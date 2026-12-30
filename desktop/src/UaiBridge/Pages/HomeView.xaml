@@ -1,0 +1,164 @@
+<UserControl x:Class="ProjectUai.Bridge.HomeView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ProjectUai.Bridge"
+             AutomationProperties.Name="Home">
+    <UserControl.Resources>
+        <!-- A narrow window gives the room to the names, and keeps the lines visible. -->
+        <Style x:Key="RouteLink" TargetType="Border" BasedOn="{StaticResource Link}">
+            <Setter Property="Margin" Value="14,0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCompact}" Value="True"><Setter Property="Margin" Value="8,0" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="GameName" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="MaxWidth" Value="160" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCompact}" Value="True"><Setter Property="MaxWidth" Value="104" /></DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <Border Style="{StaticResource Card}" Background="{DynamicResource HeroBrush}" Padding="28,26,28,22">
+            <StackPanel>
+                <DockPanel>
+                    <local:Emblem DockPanel.Dock="Left" Width="92" Height="92" Margin="0,2,26,0" VerticalAlignment="Top" Mood="{Binding Mood}" />
+                    <StackPanel>
+                        <TextBlock x:Name="StatusTitle" Text="{Binding Headline}" Style="{StaticResource PageTitle}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock x:Name="StatusDetail" Text="{Binding Summary}" Style="{StaticResource PageDescription}" Margin="0,0,0,16" />
+                        <ProgressBar Style="{StaticResource Meter}" Value="{Binding SetupProgress, Mode=OneWay}" Margin="0,0,0,16"
+                                     Visibility="{Binding HasSetupProgress, Converter={StaticResource Show}}" AutomationProperties.Name="Node.js download" />
+                        <WrapPanel>
+                            <Button x:Name="StartButton" Content="{Binding StartLabel}" Command="{Binding StartCommand}" Style="{StaticResource LargePrimaryButton}"
+                                    Margin="0,0,10,8" AutomationProperties.Name="{Binding StartLabel}" />
+                            <Button Content="Open Roblox" Command="{Binding OpenRobloxCommand}" Style="{StaticResource LargeButton}" Margin="0,0,10,8"
+                                    Visibility="{Binding ShowRoblox, Converter={StaticResource Show}}" />
+                            <Button x:Name="StopButton" Content="Stop" Command="{Binding StopCommand}" Style="{StaticResource LargeButton}" Margin="0,0,10,8"
+                                    AutomationProperties.Name="Stop the bridge" />
+                        </WrapPanel>
+                    </StackPanel>
+                </DockPanel>
+                <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,20,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" MinWidth="16" MaxWidth="130" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" MinWidth="16" MaxWidth="130" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal">
+                            <Label Style="{StaticResource Stop}" Content="{StaticResource BrowserIcon}" Tag="{Binding BrowserTone}" AutomationProperties.Name="Cowork" />
+                            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="Cowork" Style="{StaticResource RowTitle}" TextWrapping="NoWrap" />
+                                <TextBlock Text="{Binding BrowserText}" Style="{StaticResource BodyText}" TextWrapping="NoWrap" />
+                            </StackPanel>
+                        </StackPanel>
+                        <Border Grid.Column="1" Style="{StaticResource RouteLink}" Tag="{Binding BrowserLink}" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal">
+                            <Label Style="{StaticResource Stop}" Content="{StaticResource ConnectionsIcon}" Tag="{Binding BridgeTone}" AutomationProperties.Name="Bridge" />
+                            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="Bridge" Style="{StaticResource RowTitle}" TextWrapping="NoWrap" />
+                                <TextBlock Text="{Binding BridgeText}" Style="{StaticResource BodyText}" TextWrapping="NoWrap" />
+                            </StackPanel>
+                        </StackPanel>
+                        <Border Grid.Column="3" Style="{StaticResource RouteLink}" Tag="{Binding GameLink}" />
+                        <StackPanel Grid.Column="4" Orientation="Horizontal">
+                            <Label Style="{StaticResource Stop}" Content="{StaticResource GameIcon}" Tag="{Binding GameTone}" AutomationProperties.Name="Roblox" />
+                            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="Roblox" Style="{StaticResource RowTitle}" TextWrapping="NoWrap" />
+                                <TextBlock Text="{Binding GameText}" Style="{StaticResource GameName}" ToolTip="{Binding GameText}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Visibility="{Binding HasGame, Converter={StaticResource Show}}">
+            <TextBlock Text="In Roblox now" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel>
+                        <Label DockPanel.Dock="Right" Style="{StaticResource Pill}" Content="{Binding ActivityLabel}" Tag="{Binding ActivityTone}" Margin="14,0,0,0" VerticalAlignment="Top" />
+                        <TextBlock Text="{Binding Conversation}" Style="{StaticResource RowTitle}" FontSize="16.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding ModelLine}" Style="{StaticResource BodyText}" Margin="0,3,0,0" />
+                    <TextBlock Text="{Binding GameLine}" Style="{StaticResource BodyText}" />
+                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,14,0,0">
+                        <UniformGrid Columns="3">
+                            <StackPanel>
+                                <TextBlock Text="{Binding ConversationsText}" FontSize="19" FontWeight="SemiBold" />
+                                <TextBlock Text="Conversations" Style="{StaticResource BodyText}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{Binding HelpersText}" FontSize="19" FontWeight="SemiBold" />
+                                <TextBlock Text="Helpers working" Style="{StaticResource BodyText}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="{Binding TokensText}" FontSize="19" FontWeight="SemiBold" />
+                                <TextBlock Text="Tokens used" Style="{StaticResource BodyText}" />
+                            </StackPanel>
+                        </UniformGrid>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <StackPanel Visibility="{Binding ShowSteps, Converter={StaticResource Show}}">
+            <TextBlock Text="Get connected" Style="{StaticResource SectionTitle}" />
+            <Border Style="{StaticResource RowsCard}">
+                <StackPanel>
+                    <Border Style="{StaticResource FirstRow}">
+                        <DockPanel>
+                            <Label Style="{StaticResource StepMark}" Content="1" Tag="{Binding StepNodeDone}" Margin="0,1,16,0" AutomationProperties.Name="Step 1" />
+                            <StackPanel>
+                                <TextBlock Text="Set up Node.js" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="{Binding StepNodeText}" Style="{StaticResource BodyText}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <Label Style="{StaticResource StepMark}" Content="2" Tag="{Binding StepStartDone}" Margin="0,1,16,0" AutomationProperties.Name="Step 2" />
+                            <StackPanel>
+                                <TextBlock Text="Start the bridge" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="{Binding StepStartText}" Style="{StaticResource BodyText}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <DockPanel>
+                            <Label Style="{StaticResource StepMark}" Content="3" Margin="0,1,16,0" AutomationProperties.Name="Step 3" />
+                            <StackPanel>
+                                <TextBlock Text="Run Project UAI in Roblox" Style="{StaticResource RowTitle}" />
+                                <TextBlock Text="Join a game, paste this line into your executor on this computer and run it." Style="{StaticResource BodyText}" />
+                                <Border Background="{DynamicResource CanvasBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="10" Padding="13,10" Margin="0,11,0,11">
+                                    <TextBlock Text="{Binding LoaderText}" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" />
+                                </Border>
+                                <WrapPanel>
+                                    <Button x:Name="CopyScriptButton" Content="Copy script" Command="{Binding CopyClientCommand}" Style="{StaticResource ActionButton}" Margin="0,0,8,0" />
+                                    <Button x:Name="CopyFullScriptButton" Content="Copy full script" Command="{Binding CopyFullClientCommand}" Style="{StaticResource TextButton}"
+                                            ToolTip="Only needed when your executor cannot download the script" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <StackPanel Visibility="{Binding HasActivity, Converter={StaticResource Show}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="See all" Command="{Binding NavigateCommand}" CommandParameter="2" Style="{StaticResource TextButton}"
+                        Margin="0,0,0,4" AutomationProperties.Name="See all activity" />
+                <TextBlock Text="Recent activity" Style="{StaticResource SectionTitle}" />
+            </DockPanel>
+            <Border Style="{StaticResource RowsCard}">
+                <ItemsControl ItemsSource="{Binding RecentActivity}" ItemTemplate="{StaticResource ActivityRow}" Focusable="False" />
+            </Border>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

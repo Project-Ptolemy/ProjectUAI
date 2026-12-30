@@ -8,8 +8,11 @@ namespace ProjectUai.Bridge;
 
 // The window declares presentation. This model owns application operations and
 // preferences; BridgeProcess and DesktopUpdater retain their process/cache logic.
-internal sealed class BridgeViewModel : INotifyPropertyChanged, IDisposable
+// BridgeViewModel.Display.cs holds the words and tones the pages show.
+internal sealed partial class BridgeViewModel : INotifyPropertyChanged, IDisposable
 {
+    internal const int PageCount = 4, HomePage = 0, ConnectionsPage = 1, ActivityPage = 2, SettingsPage = 3;
+    private static readonly TimeSpan ActiveInterval = TimeSpan.FromMilliseconds(1500), HiddenInterval = TimeSpan.FromSeconds(5);
     private readonly BridgeProcess bridge;
     private readonly DesktopUpdater updater;
     private readonly Dispatcher dispatcher;
@@ -23,128 +26,131 @@ internal sealed class BridgeViewModel : INotifyPropertyChanged, IDisposable
     private TunnelInstallations tunnelInstallations = TunnelInstallations.Unknown("Checking installed apps.");
     private Task? initialization;
     private DateTime nextUpdateCheck = DateTime.MinValue;
-    private bool busy, installing, detecting, checkingInstallations, checkingUpdates, refreshing, checkingBridge, exiting, disposed, compact;
-    private int selectedPage;
-    private string nodeState = "Checking Node.js", nodeDetail = "Looking for a compatible runtime on your computer.", notice = "";
+    private DateTime? lastUpdateCheck;
+    internal const string ResumeEnvironment = "UAI_DESKTOP_RESUME";
+    private bool busy, installing, detecting, setupFailed, checkingInstallations, checkingUpdates, refreshing, checkingBridge, exiting, disposed, compact;
+    private int selectedPage, setupProgress = -1;
+    private string nodeState = "Checking Node.js", nodeDetail = "Looking for Node.js on your computer.", notice = "";
+    // The last reading the activity log has seen.
+    private SessionSummary seenSession = SessionSummary.Empty;
+    private string seenState = "Stopped", seenBridgeVersion = "";
+    private bool seenConnected, seenReady;
+    private int delivered, failures;
 
     internal BridgeViewModel(BridgeProcess bridge, DesktopUpdater updater, bool offline, Dispatcher dispatcher,
         Func<bool, Task> requestClose)
     {
         this.bridge = bridge; this.updater = updater; this.offline = offline; this.dispatcher = dispatcher;
         preferences = offline ? new() : DesktopPreferences.Load();
-        StartCommand = Async(() => IsRunning ? OpenCoworkAsync() : StartAsync(), () => CanStart);
+        seenReady = updater.ReadyToRestart;
+        StartCommand = Async(PrimaryAsync, () => CanStart || CanInstall);
         StopCommand = Async(StopAsync, () => CanStop);
+        RestartCommand = Async(RestartAsync, () => CanRestart);
         InstallNodeCommand = Async(InstallNodeAsync, () => CanInstall);
         RecheckNodeCommand = Async(FindNodeAsync, () => CanRecheck);
         RefreshInstallationsCommand = Async(RefreshTunnelInstallationsAsync, () => CanRefreshInstallations);
         UpdateCommand = Async(() => IsUpdateReady ? requestClose(true) : CheckUpdatesAsync(true), () => CanUpdate);
         CheckBridgeCommand = Async(CheckBridgeUpdatesAsync, () => CanCheckBridge);
-        CopyClientCommand = Async(CopyClientAsync, () => !IsExiting);
+        CopyClientCommand = Async(() => Copy(Loader, "Script copied. Paste it into your executor in Roblox and run it."), () => !IsExiting);
+        CopyFullClientCommand = Async(CopyFullClientAsync, () => !IsExiting);
+        CopyReportCommand = Async(() => Copy(BuildReport(), "Report copied. It holds states and versions only, no chat, names or keys."), () => !IsExiting);
+        ClearActivityCommand = Command(_ => { Activity.Clear(); Refresh(); }, () => HasActivity);
         McpSetupCommand = Command(_ => OpenExternal(bridge.BrowserUrl + "&panel=mcp"), () => IsRunning && bridge.McpEnabled && !IsExiting);
         OpenCodeWebsiteCommand = Command(_ => OpenExternal("https://opencode.ai"));
         ClineWebsiteCommand = Command(_ => OpenExternal("https://docs.cline.bot/cline-cli/overview"));
-        CopyClineSignInCommand = Async(() => { Clipboard.SetText(ClineSignInText); SetNotice("Cline sign-in command copied. Run it in PowerShell, then restart the bridge."); return Task.CompletedTask; }, () => !IsExiting);
+        CopyClineSignInCommand = Async(() => Copy(ClineSignInText, "Command copied. Run it in PowerShell, then restart the bridge."), () => !IsExiting);
         NodeWebsiteCommand = Command(_ => OpenExternal(NodeRuntime.DownloadPage));
+        OpenRobloxCommand = Command(_ => OpenExternal("roblox://", "Windows could not open Roblox. Install it, or open your game from the Roblox website."));
         HelpCommand = Command(_ => OpenExternal(BridgeProcess.Discord));
         ProjectCommand = Command(_ => OpenExternal("https://github.com/Project-Ptolemy/ProjectUAI"));
+        ReleaseNotesCommand = Command(_ => OpenExternal("https://github.com/Project-Ptolemy/ProjectUAI/releases/tag/v" + (updater.AvailableVersion ?? Version)));
         DismissNoticeCommand = Command(_ => SetNotice(""));
-        NavigateCommand = Command(value => { if (int.TryParse(value?.ToString(), out int page) && page is >= 0 and <= 4) SelectedPage = page; });
-        timer = new DispatcherTimer(TimeSpan.FromMilliseconds(1500), DispatcherPriority.Background, OnTick, dispatcher);
+        NavigateCommand = Command(value => { if (int.TryParse(value?.ToString(), out int page)) SelectedPage = page; });
+        timer = new DispatcherTimer(ActiveInterval, DispatcherPriority.Background, OnTick, dispatcher);
         timer.Stop();
         bridge.Changed += OnChanged; updater.Changed += OnChanged;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    // Raised once when a new approval or question starts waiting.
+    internal event Action? AttentionNeeded;
     public string Version => DesktopUpdater.CurrentVersion;
-    public int SelectedPage { get => selectedPage; set { if (value is < 0 or > 4 || selectedPage == value) return; selectedPage = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedPage))); Refresh(); } }
+    public int SelectedPage
+    {
+        get => selectedPage;
+        set
+        {
+            if (value is < 0 or >= PageCount || selectedPage == value) return;
+            selectedPage = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedPage)));
+            Refresh();
+        }
+    }
     public bool IsCompact { get => compact; set { if (compact == value) return; compact = value; Refresh(); } }
     public bool IsRunning => bridge.BrowserUrl is not null;
     public bool IsConnected => bridge.State == "Connected to Roblox";
     public bool IsBusy => busy || exiting;
     public bool IsInstalling => installing;
-    public bool IsDetecting => detecting;
-    public bool IsCheckingUpdates => checkingUpdates;
     public bool IsExiting => exiting;
     public bool IsUpdateReady => updater.ReadyToRestart;
     public bool HasNotice => notice.Length > 0;
     public string Notice => notice;
-    public string State => exiting ? "Closing your workspace" : bridge.State == "Stopped" ? "Ready when you are." : bridge.State;
-    public string Detail => exiting ? "Stopping the bridge and its owned processes." : bridge.State == "Stopped"
-        ? "Start your bridge, then load UAI in Roblox. Your Cowork workspace opens in your browser." : bridge.Detail;
-    public string ActivityLabel => IsConnected ? "Roblox connected" : IsRunning ? "Bridge running" : IsBusy ? "Working" : "Bridge stopped";
-    public string NodeState => nodeState;
-    public string NodeDetail => nodeDetail;
-    public string StartLabel => busy ? "Please wait..." : IsRunning ? "Open Cowork" : "Start Cowork";
-    public string InstallLabel => installing ? "Downloading Node.js..." : runtime is not null ? "Node.js ready" : "Get Node.js";
-    public string UpdateActionLabel => checkingUpdates ? "Checking for updates..." : IsUpdateReady
-        ? IsRunning ? "Stop bridge to update" : "Restart to update app" : "Check for updates";
-    public string AvailableVersion => updater.AvailableVersion ?? "No update staged";
-    public string UpdateStatus => IsUpdateReady ? "Ready to restart" : checkingUpdates ? "Checking" : updater.State == "Unavailable"
-        ? "Check failed" : AutomaticAppUpdates ? "Automatic updates on" : "Manual updates";
-    public string AppUpdateDetail => !AutomaticAppUpdates && !IsUpdateReady && !checkingUpdates && updater.State != "Unavailable"
-        ? "Automatic app downloads are paused. You can check for updates at any time." : updater.Detail;
-    public string BridgeUpdateDetail => !IsRunning ? "The bridge checks for updates while it is running." : bridge.UpdateState switch
-    {
-        "staged" => $"Bridge {bridge.AvailableVersion} is verified and will apply when active work finishes.",
-        "checking" => "The bridge is checking for updates.",
-        "restarting" => "The bridge is applying its update. Your browser will reconnect.",
-        "error" => $"Bridge {bridge.BridgeVersion} is running. Its update check will retry.",
-        _ => $"Bridge {bridge.BridgeVersion} is running with automatic updates."
-    };
-    public string BridgeVersionLine => IsRunning ? $"Bridge {bridge.BridgeVersion} · Web UI {bridge.BridgeVersion}" : "";
-    public bool CanCheckBridge => IsRunning && !IsBusy && !checkingBridge;
-    public string CheckBridgeLabel => checkingBridge ? "Checking bridge..." : "Check for bridge updates";
-    public string OpenCodeDetail => !OpenCodeEnabled && !IsRunning ? "Enable to use your installed OpenCode CLI." : bridge.OpenCodeDetail;
-    public string OpenCodeStatus => !OpenCodeEnabled ? "Off" : !IsRunning ? "On next start" : bridge.OpenCodeState switch
-        { "ready" => "Ready", "starting" => "Starting", "missing" => "Setup needed", "failed" => "Needs attention", "disabled" => "Off", _ => "Waiting" };
-    public string ClineStatus => !ClineEnabled ? "Off" : !IsRunning ? "On next start" : bridge.ClineState switch
-        { "ready" => "Ready", "auth-required" => "Sign in needed", "starting" => "Starting", "missing" => "Install Cline", "failed" => "Needs attention", "disabled" => "Off", _ => "Waiting" };
-    public string ClineDetail => !IsRunning ? "Uses your UAI Cline profile when present, otherwise your existing Cline sign-in." : bridge.ClineDetail;
-    public string ClineSignInText => "cline auth cline";
-    public string OpenCodeInstallation => InstallationLabel(tunnelInstallations.OpenCode);
-    public string ClineInstallation => InstallationLabel(tunnelInstallations.Cline);
-    public string InstallationDetail => checkingInstallations ? "Looking for installed OpenCode and Cline apps." : tunnelInstallations.Detail;
-    public string RefreshInstallationsLabel => checkingInstallations ? "Checking installed apps..." : "Refresh installed apps";
-    public bool CanRefreshInstallations => !checkingInstallations && !detecting && !installing && !exiting;
-    private string InstallationLabel(bool? installed) => checkingInstallations ? "Checking installation" : installed switch
-        { true => "Installed", false => "Not found", _ => "Not checked" };
-    public string McpStatus => (IsRunning ? bridge.McpEnabled : McpEnabled) ? IsRunning ? "Enabled" : "On next start" : "Off";
-    public string KiloStatus => !KiloEnabled ? "Off" : !IsRunning ? "On next start" : bridge.KiloState switch
-        { "standby" => "Ready when needed", "ready" => "Ready", "limited" => "Quota reached", "rotating" => "Changing connection", "starting" => "Connecting", "downloading" => "Downloading helper", "failed" => "Needs attention", _ => "Waiting" };
-    public string KiloDetail => !IsRunning ? "Uses a private Tor connection for anonymous Kilo free requests after a quota response. Each outbound address still has an hourly allowance." : bridge.KiloDetail;
-    public string McpDetail => (IsRunning ? bridge.McpEnabled : McpEnabled)
-        ? "Connect a coding agent to UAI tools in Roblox. Game permissions stay in your control."
-        : "External agents cannot connect through MCP.";
-    public string SettingsNote => IsRunning ? "Stop the bridge to change connections or tunnels." : "Connections and tunnels apply when you next start the bridge.";
     public bool CanStart => !IsBusy && !installing && !detecting && (runtime is not null || IsRunning);
     public bool CanStop => IsRunning && !IsBusy;
+    public bool CanRestart => NeedsRestart && !IsBusy && !Session.Working;
     public bool CanInstall => !installing && !detecting && !IsBusy && runtime is null;
     public bool CanRecheck => !installing && !detecting && !IsBusy;
-    public bool CanUpdate => !IsBusy && !installing && !detecting && !checkingUpdates && (!IsUpdateReady || !IsRunning);
-    public bool CanConfigureConnections => !IsRunning && !IsBusy;
-    public bool CanConfigureSettings => !IsExiting;
-    public bool OpenCodeEnabled { get => preferences.OpenCodeEnabled; set { if (CanConfigureConnections) Save(preferences with { OpenCodeEnabled = value }); } }
-    public bool McpEnabled { get => preferences.McpEnabled; set { if (CanConfigureConnections) Save(preferences with { McpEnabled = value }); } }
-    public bool KiloEnabled { get => preferences.KiloEnabled; set { if (CanConfigureConnections) Save(preferences with { KiloEnabled = value }); } }
-    public bool ClineEnabled { get => preferences.ClineEnabled; set { if (CanConfigureConnections) Save(preferences with { ClineEnabled = value }); } }
-    public bool OpenBrowserOnStart { get => preferences.OpenBrowser; set { if (CanConfigureSettings) Save(preferences with { OpenBrowser = value }); } }
-    public bool AutomaticAppUpdates { get => preferences.AutomaticAppUpdates; set { if (CanConfigureSettings) Save(preferences with { AutomaticAppUpdates = value }); } }
-    public bool StartOnLaunch { get => preferences.StartOnLaunch; set { if (CanConfigureSettings) Save(preferences with { StartOnLaunch = value }); } }
+    public bool CanRefreshInstallations => !checkingInstallations && !detecting && !installing && !exiting;
+    // An update closes the bridge too, so it waits for a reply in progress.
+    public bool CanUpdate => !IsBusy && !installing && !detecting && !checkingUpdates && (!IsUpdateReady || !Session.Working);
+    public bool CanCheckBridge => IsRunning && !IsBusy && !checkingBridge;
+    // Switches can change while the bridge runs. They apply after a restart.
+    public bool CanConfigure => !IsBusy;
+    public bool OpenCodeEnabled { get => preferences.OpenCodeEnabled; set { if (CanConfigure) Save(preferences with { OpenCodeEnabled = value }); } }
+    public bool McpEnabled { get => preferences.McpEnabled; set { if (CanConfigure) Save(preferences with { McpEnabled = value }); } }
+    public bool KiloEnabled { get => preferences.KiloEnabled; set { if (CanConfigure) Save(preferences with { KiloEnabled = value }); } }
+    public bool ClineEnabled { get => preferences.ClineEnabled; set { if (CanConfigure) Save(preferences with { ClineEnabled = value }); } }
+    public bool OpenBrowserOnStart { get => preferences.OpenBrowser; set => Save(preferences with { OpenBrowser = value }); }
+    public bool AutomaticAppUpdates { get => preferences.AutomaticAppUpdates; set => Save(preferences with { AutomaticAppUpdates = value }); }
+    public bool StartOnLaunch { get => preferences.StartOnLaunch; set => Save(preferences with { StartOnLaunch = value }); }
+    public bool KeepRunning { get => preferences.KeepRunning; set => Save(preferences with { KeepRunning = value }); }
+    // Windows keeps this one, so the switch always shows what Windows will do.
+    public bool OpenAtSignIn
+    {
+        get => !offline && SignInStart.IsOn();
+        set
+        {
+            if (!offline && !SignInStart.Set(value, DesktopUpdater.InstallationExecutable)) SetNotice("Windows did not save this setting. Try again.");
+            Refresh();
+        }
+    }
+    internal string AppearanceChoice => Appearance.Normalize(preferences.Appearance);
+    private void SetAppearance(string choice)
+    {
+        Save(preferences with { Appearance = choice });
+        if (System.Windows.Application.Current is { } application) Appearance.Apply(application, choice);
+    }
     public ICommand StartCommand { get; }
     public ICommand StopCommand { get; }
+    public ICommand RestartCommand { get; }
     public ICommand InstallNodeCommand { get; }
     public ICommand RecheckNodeCommand { get; }
     public ICommand RefreshInstallationsCommand { get; }
     public ICommand UpdateCommand { get; }
     public ICommand CheckBridgeCommand { get; }
     public ICommand CopyClientCommand { get; }
+    public ICommand CopyFullClientCommand { get; }
+    public ICommand CopyReportCommand { get; }
+    public ICommand ClearActivityCommand { get; }
     public ICommand McpSetupCommand { get; }
     public ICommand OpenCodeWebsiteCommand { get; }
     public ICommand ClineWebsiteCommand { get; }
     public ICommand CopyClineSignInCommand { get; }
     public ICommand NodeWebsiteCommand { get; }
+    public ICommand OpenRobloxCommand { get; }
     public ICommand HelpCommand { get; }
     public ICommand ProjectCommand { get; }
+    public ICommand ReleaseNotesCommand { get; }
     public ICommand NavigateCommand { get; }
     public ICommand DismissNoticeCommand { get; }
 
@@ -166,17 +172,49 @@ internal sealed class BridgeViewModel : INotifyPropertyChanged, IDisposable
         {
             try { preferences.Save(); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            { SetNotice("Your settings apply now, but could not be saved for the next launch."); }
+            { SetNotice("This setting works now, but Windows did not save it for next time."); }
         }
         if (updatesEnabled) nextUpdateCheck = DateTime.MinValue;
         Refresh();
     }
-    internal void SetNotice(string message) { if (disposed) return; notice = message; Refresh(); }
+    internal void SetNotice(string message, bool brief = false)
+    {
+        if (disposed) return;
+        notice = message; noticeUntil = brief ? DateTime.UtcNow.AddSeconds(7) : null; Refresh();
+    }
+    private DateTime? noticeUntil;
     private void OnChanged()
     {
         if (disposed || dispatcher.HasShutdownStarted) return;
-        if (dispatcher.CheckAccess()) Refresh();
-        else dispatcher.BeginInvoke(DispatcherPriority.DataBind, new Action(Refresh));
+        if (dispatcher.CheckAccess()) Follow();
+        else dispatcher.BeginInvoke(DispatcherPriority.DataBind, new Action(Follow));
+    }
+    // Compares the new reading with the last one, notes what happened, then redraws.
+    private void Follow()
+    {
+        if (disposed) return;
+        string state = bridge.State;
+        var session = bridge.Session;
+        if (state != seenState)
+        {
+            if (IsRunning && seenState is "Starting") Activity.Add("Bridge started", "", "good");
+            else if (state == "Stopped" && seenState is not ("Stopped" or "Starting")) Activity.Add("Bridge stopped");
+            else if (state is "Could not start" or "Could not connect") Activity.Add(state == "Could not start" ? "The bridge could not start" : "The bridge stopped by itself", bridge.Detail, "bad");
+        }
+        // A short gap in the readings is not a disconnect.
+        if (!IsRunning) { seenSession = SessionSummary.Empty; seenConnected = false; seenBridgeVersion = ""; }
+        else if (state != "Reconnecting")
+        {
+            Activity.Follow(seenSession, session, seenConnected, IsConnected);
+            delivered += Math.Max(0, session.Completed - seenSession.Completed); failures += Math.Max(0, session.Failed - seenSession.Failed);
+            if (session.Waiting > seenSession.Waiting) AttentionNeeded?.Invoke();
+            if (seenBridgeVersion.Length > 0 && bridge.BridgeVersion != seenBridgeVersion) Activity.Add("Bridge updated to " + bridge.BridgeVersion, "", "good");
+            seenSession = session; seenConnected = IsConnected; seenBridgeVersion = bridge.BridgeVersion;
+        }
+        seenState = state;
+        if (updater.ReadyToRestart && !seenReady) Activity.Add("Version " + updater.AvailableVersion + " is ready to install", "", "busy");
+        seenReady = updater.ReadyToRestart;
+        Refresh();
     }
     private void Refresh()
     {
@@ -192,19 +230,34 @@ internal sealed class BridgeViewModel : INotifyPropertyChanged, IDisposable
         if (disposed || exiting) return;
         if (offline) return;
         timer.Start();
-        if (StartOnLaunch && runtime is not null) await StartAsync();
+        SignInStart.Refresh(DesktopUpdater.InstallationExecutable);
+        if ((StartOnLaunch || LaunchedAtSignIn || Resuming) && runtime is not null) await StartAsync(openBrowser: !LaunchedAtSignIn && !Resuming);
         await CheckUpdatesAsync();
     }
+    // Set by Program: opened by Windows at sign-in, or reopened by an update while the bridge was on.
+    internal bool LaunchedAtSignIn { get; init; }
+    internal bool Resuming { get; init; }
+    // A hidden or minimized window needs fewer readings and no redraws.
+    internal void SetOnScreen(bool visible)
+    {
+        if (disposed || onScreen == visible) return;
+        onScreen = visible; timer.Interval = visible ? ActiveInterval : HiddenInterval;
+        if (visible) Refresh();
+    }
+    private bool onScreen = true;
     private async void OnTick(object? sender, EventArgs args)
     {
+        if (noticeUntil is { } until && DateTime.UtcNow >= until) SetNotice("");
         if (refreshing || busy || disposed || exiting) return;
         refreshing = true;
         try
         {
             await bridge.RefreshAsync();
+            // Running times move on even when nothing else changed.
+            if (IsRunning && onScreen) Refresh();
             if (!exiting && DateTime.UtcNow >= nextUpdateCheck) await CheckUpdatesAsync();
         }
-        catch (Exception) { SetNotice("Connection status could not refresh. Try stopping and starting the bridge."); }
+        catch (Exception) { SetNotice("The connection could not be checked. Stop the bridge and start it again."); }
         finally { refreshing = false; }
     }
     private async Task FindNodeAsync()
@@ -215,12 +268,13 @@ internal sealed class BridgeViewModel : INotifyPropertyChanged, IDisposable
         {
             runtime = await NodeRuntime.FindAsync(lifetime.Token);
             if (exiting) return;
-            nodeState = runtime is null ? "Set up Node.js" : "Node.js " + runtime.Version;
-            nodeDetail = runtime is null ? "Get a verified runtime for your account. No administrator access needed."
-                : runtime.Managed ? "Verified runtime installed for Cowork." : "Using the runtime installed on your computer.";
+            nodeState = runtime is null ? "Node.js is missing" : "Node.js " + runtime.Version;
+            nodeDetail = runtime is null ? "The bridge runs on it. The app can install it for your account."
+                : runtime.Managed ? "Installed by this app for your account." : "Installed on your computer.";
+            if (runtime is not null) setupFailed = false;
         }
         catch (OperationCanceledException) { }
-        catch (Exception) { nodeState = "Could not check Node.js"; nodeDetail = "Check again, or install Node.js from its official website."; }
+        catch (Exception) { nodeState = "Could not check Node.js"; nodeDetail = "Check again, or install it from its official website."; }
         finally { detecting = false; Refresh(); }
         if (!exiting && !disposed) await RefreshTunnelInstallationsAsync();
     }
@@ -240,14 +294,18 @@ internal sealed class BridgeViewModel : INotifyPropertyChanged, IDisposable
     private async Task InstallNodeAsync()
     {
         if (!CanInstall || offline) return;
-        installing = true; nodeState = "Setting up Node.js"; Refresh();
+        installing = true; setupFailed = false; setupProgress = -1; nodeState = "Setting up Node.js"; Refresh();
         try
         {
-            runtime = await NodeRuntime.InstallAsync(new Progress<string>(message => { if (!exiting && !disposed) { nodeDetail = message; Refresh(); } }), lifetime.Token);
-            if (!exiting) { nodeState = "Node.js " + runtime.Version; nodeDetail = "Installed for Cowork. You are ready to start."; }
+            runtime = await NodeRuntime.InstallAsync(new Progress<string>(message =>
+            {
+                if (exiting || disposed) return;
+                nodeDetail = message; setupProgress = Percent(message); Refresh();
+            }), lifetime.Token);
+            if (!exiting) { nodeState = "Node.js " + runtime.Version; nodeDetail = "Installed by this app for your account."; Activity.Add("Node.js " + runtime.Version + " installed", "", "good"); }
         }
         catch (OperationCanceledException) { }
-        catch (Exception error) { nodeState = "Download did not finish"; nodeDetail = error.Message; }
+        catch (Exception error) { nodeState = "Node.js was not installed"; nodeDetail = error.Message; setupFailed = true; }
         finally { installing = false; Refresh(); }
         if (!exiting && !disposed) await RefreshTunnelInstallationsAsync();
     }
@@ -255,9 +313,13 @@ internal sealed class BridgeViewModel : INotifyPropertyChanged, IDisposable
     {
         if (checkingUpdates || offline || exiting || (!manual && !AutomaticAppUpdates)) return;
         checkingUpdates = true; nextUpdateCheck = DateTime.UtcNow.AddMinutes(15); Refresh();
-        try { await updater.CheckAsync(lifetime.Token, retryFailed: manual); }
+        try
+        {
+            await updater.CheckAsync(lifetime.Token, retryFailed: manual);
+            if (updater.State is "Current" or "Ready") lastUpdateCheck = DateTime.Now;
+        }
         catch (OperationCanceledException) { }
-        catch (Exception) { SetNotice("The update check could not finish. Your current app is still usable."); }
+        catch (Exception) { SetNotice("The update check did not finish. You can keep using this version."); }
         finally { checkingUpdates = false; Refresh(); }
     }
     private async Task CheckBridgeUpdatesAsync()
@@ -265,17 +327,24 @@ internal sealed class BridgeViewModel : INotifyPropertyChanged, IDisposable
         if (!CanCheckBridge) return;
         checkingBridge = true; Refresh();
         try { await bridge.CheckUpdatesAsync(); }
-        catch (IOException) { SetNotice("The bridge update check could not finish. It will retry automatically."); }
+        catch (IOException) { SetNotice("The bridge update check did not finish. It is tried again automatically."); }
         finally { checkingBridge = false; Refresh(); }
     }
-    public async Task StartAsync()
+    // One button takes a new computer from nothing to a running bridge.
+    private async Task PrimaryAsync()
     {
-        if (!CanStart) return;
+        if (IsRunning) { OpenExternal(bridge.BrowserUrl!); return; }
+        if (runtime is null) await InstallNodeAsync();
+        await StartAsync();
+    }
+    public async Task StartAsync(bool openBrowser = true)
+    {
+        if (!CanStart || IsRunning) return;
         busy = true; SetNotice(""); Refresh();
         try
         {
             await bridge.StartAsync(preferences.BridgeOptions, lifetime.Token);
-            if (!exiting && !offline && preferences.OpenBrowser) OpenExternal(bridge.BrowserUrl!);
+            if (!exiting && openBrowser && preferences.OpenBrowser) OpenExternal(bridge.BrowserUrl!);
         }
         catch (OperationCanceledException) { }
         catch (IOException) { /* BridgeProcess supplies the actionable status. */ }
@@ -286,50 +355,72 @@ internal sealed class BridgeViewModel : INotifyPropertyChanged, IDisposable
         if (!CanStop) return;
         busy = true; Refresh();
         try { await bridge.StopAsync(); }
-        catch (Exception) { SetNotice("Could not stop the bridge. Close the app to release its owned processes."); }
+        catch (Exception) { SetNotice("The bridge did not stop. Closing the app ends it."); }
         finally { busy = false; Refresh(); }
     }
-    private Task OpenCoworkAsync() { if (bridge.BrowserUrl is { } url) OpenExternal(url); return Task.CompletedTask; }
-    private async Task CopyClientAsync()
+    private async Task RestartAsync()
+    {
+        // The pairing changes with a restart, so an open Cowork tab is opened again.
+        bool wasOpen = Session.Browsers > 0;
+        await StopAsync();
+        await StartAsync(openBrowser: false);
+        if (wasOpen && bridge.BrowserUrl is { } url) OpenExternal(url);
+    }
+    private Task Copy(string text, string done)
+    {
+        // Another program can hold the clipboard for a moment.
+        try { Clipboard.SetDataObject(text, true); SetNotice(done, brief: true); }
+        catch (System.Runtime.InteropServices.ExternalException) { SetNotice("Another program is using the clipboard. Try again."); }
+        return Task.CompletedTask;
+    }
+    private static int Percent(string message)
+    {
+        int end = message.EndsWith('%') ? message.Length - 1 : -1, start = end;
+        while (start > 0 && char.IsAsciiDigit(message[start - 1])) start--;
+        return end > start && int.TryParse(message.AsSpan(start, end - start), out int value) ? value : -1;
+    }
+    private async Task CopyFullClientAsync()
     {
         try
         {
             string root = await Task.Run(EmbeddedPayload.Prepare, lifetime.Token);
             string script = await File.ReadAllTextAsync(Path.Combine(root, "client", "uai.lua"), lifetime.Token);
             if (exiting || disposed) return;
-            Clipboard.SetText(script); SetNotice("Client script copied. Paste it into your Roblox executor.");
+            await Copy(script, "Full script copied. It is large, so pasting it can take a moment.");
         }
         catch (OperationCanceledException) { }
-        catch (Exception) { SetNotice("The script could not be copied. Try again, or use the published UAI loader."); }
+        catch (Exception) { SetNotice("The full script could not be copied. Try again, or use Copy script."); }
     }
-    private void OpenExternal(string url)
+    private void OpenExternal(string url, string failure = "Windows could not open the link. Set a default browser and try again.")
     {
         if (offline || exiting || disposed) return;
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
         catch (Exception error) when (error is Win32Exception or InvalidOperationException)
-        { SetNotice("Windows could not open the link. Set a default browser and try again."); }
+        { SetNotice(failure); }
     }
     internal async Task<bool> PrepareCloseAsync(bool applyUpdate)
     {
         if (exiting || (applyUpdate && (!CanUpdate || !IsUpdateReady))) return false;
+        // The updated app starts from this environment and turns the bridge on again.
+        Environment.SetEnvironmentVariable(ResumeEnvironment, applyUpdate && IsRunning ? "1" : null);
         exiting = true; timer.Stop(); if (!applyUpdate) lifetime.Cancel(); Refresh();
         try { await bridge.StopAsync(); }
         catch (Exception)
         {
             if (applyUpdate)
             {
-                exiting = false;
+                exiting = false; Environment.SetEnvironmentVariable(ResumeEnvironment, null);
                 if (!offline) timer.Start();
-                SetNotice("The bridge could not stop cleanly. Close and reopen the app to update.");
+                SetNotice("The bridge did not stop. Close and reopen the app to update.");
                 return false;
             }
             // Program disposes the controller once the ordinary close settles.
         }
         if (applyUpdate && !await updater.ApplyOnExitAsync())
         {
-            exiting = false;
+            exiting = false; Environment.SetEnvironmentVariable(ResumeEnvironment, null);
             if (!offline) timer.Start();
-            SetNotice("The update could not start. Your staged update is retained; try restarting again.");
+            SetNotice("The update could not start. It is still downloaded, so you can try again.");
             return false;
         }
         lifetime.Cancel();

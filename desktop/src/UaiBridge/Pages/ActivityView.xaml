@@ -1,0 +1,67 @@
+<UserControl x:Class="ProjectUai.Bridge.ActivityView" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ProjectUai.Bridge"
+             AutomationProperties.Name="Activity">
+    <UserControl.Resources>
+        <Style x:Key="Counter" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Padding" Value="18,14" />
+            <Setter Property="Margin" Value="0,0,12,12" />
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Activity" Style="{StaticResource PageTitle}" />
+        <TextBlock Text="What happened since you opened the app. It stays on this computer and is cleared when the app closes." Style="{StaticResource PageDescription}" />
+
+        <UniformGrid Margin="0,0,-12,8">
+            <UniformGrid.Style>
+                <Style TargetType="UniformGrid">
+                    <Setter Property="Columns" Value="4" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsCompact}" Value="True"><Setter Property="Columns" Value="2" /></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </UniformGrid.Style>
+            <Border Style="{StaticResource Counter}">
+                <StackPanel>
+                    <TextBlock Text="{Binding DeliveredText}" FontSize="24" FontWeight="SemiBold" />
+                    <TextBlock Text="Replies delivered" Style="{StaticResource BodyText}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Counter}">
+                <StackPanel>
+                    <TextBlock Text="{Binding FailedText}" FontSize="24" FontWeight="SemiBold" />
+                    <TextBlock Text="Replies failed" Style="{StaticResource BodyText}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Counter}">
+                <StackPanel>
+                    <TextBlock Text="{Binding AgentsText}" FontSize="24" FontWeight="SemiBold" />
+                    <TextBlock Text="Coding agents" Style="{StaticResource BodyText}" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Counter}">
+                <StackPanel>
+                    <TextBlock Text="{Binding RunningText}" FontSize="24" FontWeight="SemiBold" TextWrapping="NoWrap" />
+                    <TextBlock Text="Bridge running" Style="{StaticResource BodyText}" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,0,4">
+                <Button x:Name="ClearActivityButton" Content="Clear" Command="{Binding ClearActivityCommand}" Style="{StaticResource TextButton}" AutomationProperties.Name="Clear the activity list" />
+                <Button x:Name="CopyReportButton" Content="Copy report" Command="{Binding CopyReportCommand}" Style="{StaticResource TextButton}"
+                        ToolTip="States and versions for a help channel, without chat, names or keys" />
+            </StackPanel>
+            <TextBlock Text="Newest first" Style="{StaticResource SectionTitle}" />
+        </DockPanel>
+        <Border Style="{StaticResource RowsCard}">
+            <StackPanel>
+                <TextBlock Text="Nothing yet. Start the bridge and this fills up as you use it." Style="{StaticResource BodyText}" Margin="0,18"
+                           Visibility="{Binding NoActivity, Converter={StaticResource Show}}" />
+                <ItemsControl x:Name="ActivityList" ItemsSource="{Binding Activity.Entries}" ItemTemplate="{StaticResource ActivityRow}" Focusable="False" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

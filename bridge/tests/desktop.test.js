@@ -94,6 +94,30 @@ test('desktop lifecycle, native discovery and browser isolation', async t => {
   await third.stop();
 });
 
+test('the desktop window reads a short session summary without conversation text', async t => {
+  const app = await desktop(t);
+  assert.equal(app.message.type, 'ready', app.message.message);
+  const headers = { Authorization: 'Bearer ' + app.message.token };
+  const read = async query => JSON.parse((await request('/api/hello' + query, { method: 'GET', headers })).text).session;
+  assert.equal(await read(''), undefined, 'Roblox and the browser keep the small reply');
+  const idle = await read('?session=1');
+  assert.deepEqual(idle, { schema: 1, browsers: 0, agents: [], replies: { completed: 0, failed: 0, running: 0, elapsedMs: 0 } });
+  const secret = 'PRIVATE-MESSAGE-TEXT';
+  const sent = await request('/api/agent/events', { headers, body: JSON.stringify({ batchId: 'summary', sessionId: 's1',
+    events: [{ kind: 'user', text: secret }], snapshot: [], state: { protocol: 2, sessionId: 's1', player: 'Player\nOne',
+      place: { id: 1, name: 'x'.repeat(400) }, agent: { status: 'Reading scripts', busy: true, provider: 'Example', model: 'example-1' },
+      threads: [{ id: 's0', title: 'Older' }, { id: 's1', title: 'Fix the shop' }],
+      subagents: [{ status: 'running', task: secret }, { status: 'completed' }],
+      pendingPermissions: [{ id: 'p', args: secret }], questions: null, usage: { total: 1200.7 } } }) });
+  assert.equal(sent.status, 204);
+  const live = await read('?session=1');
+  assert.ok(!JSON.stringify(live).includes(secret));
+  assert.equal(live.game.name.length, 160);
+  assert.deepEqual({ ...live.game, name: undefined }, { name: undefined, player: 'Player One', status: 'Reading scripts', busy: true,
+    provider: 'Example', model: 'example-1', conversation: 'Fix the shop', conversations: 2, helpers: 1, approvals: 1, questions: 0, tokens: 1200 });
+  await app.stop();
+});
+
 test('terminal bridge does not expose desktop discovery', async t => {
   const bridge = await startBridge(t);
   const result = await fetch(bridge.base + '/api/desktop/discover', { method: 'POST',

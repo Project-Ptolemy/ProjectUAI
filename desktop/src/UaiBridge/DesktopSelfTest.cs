@@ -26,7 +26,7 @@ internal static class DesktopSelfTest
             await DesktopCapabilityTest.RunAsync(Check);
             string preferencesPath = Path.Combine(root, "preferences.json");
             Check("Missing preferences preserve enabled integrations and manual startup", DesktopPreferences.Load(preferencesPath) == new DesktopPreferences());
-            var savedPreferences = new DesktopPreferences(false, false, false, false, true, KiloEnabled: true, ClineEnabled: false); savedPreferences.Save(preferencesPath);
+            var savedPreferences = new DesktopPreferences(false, false, false, false, true, KiloEnabled: true, ClineEnabled: false, Appearance: "light", KeepRunning: true); savedPreferences.Save(preferencesPath);
             Check("All desktop switches survive a new preferences load", DesktopPreferences.Load(preferencesPath) == savedPreferences);
             File.WriteAllText(preferencesPath, "{\"OpenCodeEnabled\":false}");
             Check("Partial older preferences keep defaults for newly added controls", DesktopPreferences.Load(preferencesPath) == new DesktopPreferences(OpenCodeEnabled: false));
@@ -269,6 +269,7 @@ internal static class DesktopSelfTest
             await firstCheck;
             Check("Concurrent checks share one download and leave a settled state", concurrentDownloads == 1 && concurrentUpdater.State == "Current");
             Check("Installation cache identity ignores trailing separator and casing", DesktopUpdater.CacheFor(original) == DesktopUpdater.CacheFor(original.ToUpperInvariant() + Path.DirectorySeparatorChar));
+            CheckDisplay(Check);
             await File.WriteAllTextAsync(output, JsonSerializer.Serialize(new { ok = true, checks }, new JsonSerializerOptions { WriteIndented = true }));
             return 0;
         }
@@ -282,6 +283,46 @@ internal static class DesktopSelfTest
             Environment.SetEnvironmentVariable("UAI_TEST_NODE_VERSION", oldFixture);
             UpdateFiles.RemoveOwnedDirectory(Path.GetTempPath(), root);
         }
+    }
+
+    // The parts behind the pages that need no window.
+    private static void CheckDisplay(Action<string, bool> Check)
+    {
+        SessionSummary Read(string json) { using var document = JsonDocument.Parse(json); return SessionSummary.Read(document.RootElement); }
+        var game = Read("""
+            {"schema":1,"browsers":1,"replies":{"completed":4,"failed":1,"running":1,"elapsedMs":2500},"agents":[{"name":"Codex","activeCalls":2}],
+             "game":{"name":"Test Place","player":"Tester","status":"Ready","busy":true,"provider":"Kilo","model":"Auto","conversation":"First","conversations":2,"helpers":1,"approvals":1,"questions":1,"tokens":123456}}
+            """);
+        Check("The bridge summary fills the home page", game is { Browsers: 1, Completed: 4, Failed: 1, Working: true, Waiting: 2, Agents: [{ Name: "Codex", ActiveCalls: 2 }] } &&
+            game.Game is { Name: "Test Place", Conversation: "First", Tokens: 123456 });
+        var odd = Read("""{"schema":1,"browsers":-3,"replies":[],"agents":[1,{"activeCalls":"x"}],"game":{"name":7,"player":"  ","tokens":-1,"model":"MODEL"}}""".Replace("MODEL", new string('m', 400)));
+        Check("Missing, oversized and invalid summary values stay harmless", odd.Browsers == 0 && odd.Agents is [{ Name: "Coding agent", ActiveCalls: 0 }] &&
+            odd.Game is { Name: null, Player: null, Tokens: 0, Model.Length: 160 } && Read("[]") == SessionSummary.Empty && Read("""{"schema":2}""") == SessionSummary.Empty);
+
+        var log = new ActivityLog();
+        log.Follow(SessionSummary.Empty, game, false, true);
+        log.Follow(game, game with { Completed = 5 }, true, true);
+        log.Follow(game with { Completed = 5 }, game with { Completed = 7 }, true, true);
+        Check("Replies in a row stay one counting entry", log.Entries.Count(entry => entry.Replies > 0) == 2 && log.Entries[0] is { Title: "3 replies delivered", Replies: 3 });
+        Check("A shared report leaves out names of games and programs", log.Entries.Any(entry => entry.Detail.Contains("Test Place")) &&
+            log.Entries.All(entry => !entry.Report.Contains("Test Place") && !entry.Report.Contains("Codex")));
+        var recent = log.Recent; bool same = ReferenceEquals(recent, log.Recent);
+        for (int index = 0; index < ActivityLog.Limit + 20; index++) log.Add("Entry " + index);
+        Check("The activity list is bounded and its short form changes with it", same && log.Entries.Count == ActivityLog.Limit && log.Recent is { Count: 4 } next && next[0].Title == "Entry 139");
+
+        // A private registry key, so the person's own sign-in list is never touched.
+        string key = @"Software\ProjectUAI-Test-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            bool before = SignInStart.IsOn(key), on = SignInStart.Set(true, @"C:\Apps\UAI Bridge.exe", key) && SignInStart.IsOn(key);
+            using (var run = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(key))
+                Check("Opening with Windows writes one quoted command and removes it again", !before && on && run?.GetValueNames() is ["UAI Bridge"] &&
+                    run.GetValue("UAI Bridge") as string == "\"C:\\Apps\\UAI Bridge.exe\" background");
+            Check("Turning it off leaves nothing behind", SignInStart.Set(false, "", key) && SignInStart.Set(false, "", key) && !SignInStart.IsOn(key));
+        }
+        finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(key, false); }
+        Check("Unknown color choices follow Windows", Appearance.Normalize(null) == Appearance.System && Appearance.Normalize("blue") == Appearance.System && Appearance.Normalize("light") == Appearance.Light);
+        Check("Running times read naturally", BridgeViewModel.Span(TimeSpan.FromSeconds(20)) == "just now" && BridgeViewModel.Span(TimeSpan.FromMinutes(135)) == "2 h 15 min" && BridgeViewModel.Span(TimeSpan.FromHours(50)) == "2 d 2 h");
     }
 
     private static byte[] Manifest(string version, byte[] bytes, string? filename = null) => JsonSerializer.SerializeToUtf8Bytes(new {

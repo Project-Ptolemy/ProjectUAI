@@ -25,7 +25,7 @@ internal static class Program
         if (updateParent >= 0 && updateParent + 1 < args.Length)
             return DesktopUpdateTest.RunParentAsync(args[updateParent + 1]).GetAwaiter().GetResult();
         if (DesktopUpdateTest.TryRunWindowFixture(args, out int fixtureResult)) return fixtureResult;
-        bool offline = args.Any(argument => argument is "--smoke-test" or "--render-preview" or "--render-preview-compact" or "--render-preview-narrow" or "--self-test" or "--window-test" or "--startup-test");
+        bool offline = args.Any(argument => argument is "--smoke-test" or "--self-test" or "--window-test" or "--startup-test" || DesktopPreview.IsMode(argument));
         if (offline)
         {
             Environment.SetEnvironmentVariable("UAI_BRIDGE_TEST_NO_UPDATES", "1");
@@ -39,14 +39,26 @@ internal static class Program
         if (args.Length == 2 && args[0] == "--startup-test")
             return DesktopStartupTest.RunAsync(args[1]).GetAwaiter().GetResult();
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+        // The windows read their colors and styles from the application.
+        Appearance.Install(app, offline ? Appearance.Dark : DesktopPreferences.Load().Appearance);
         if (args.Length == 2 && args[0] == "--window-test") return DesktopWindowTest.Run(args[1]);
         string instanceName = offline && Environment.GetEnvironmentVariable("UAI_DESKTOP_TEST_INSTANCE") is { Length: > 0 } fixtureInstance
             ? "ProjectUAI.Bridge.Test." + fixtureInstance : "ProjectUAI.Bridge.28791";
         using var instance = new DesktopInstance(instanceName);
         if (!instance.OwnsWindow) { instance.RestoreExisting(); return 0; }
-        if (!offline && DesktopUpdater.TryDispatch(args)) return 0;
+        // Both notes travel through the update helper to the version that opens. They are
+        // taken out here, so nothing this app starts later inherits them.
+        bool atSignIn = args.Contains(SignInStart.Argument) || Environment.GetEnvironmentVariable(SignInStart.EnvironmentName) == SignInStart.Argument;
+        bool resuming = Environment.GetEnvironmentVariable(BridgeViewModel.ResumeEnvironment) == "1";
+        if (!offline)
+        {
+            if (atSignIn) Environment.SetEnvironmentVariable(SignInStart.EnvironmentName, SignInStart.Argument);
+            if (DesktopUpdater.TryDispatch(args)) return 0;
+        }
+        Environment.SetEnvironmentVariable(SignInStart.EnvironmentName, null);
+        Environment.SetEnvironmentVariable(BridgeViewModel.ResumeEnvironment, null);
         var bridge = new BridgeProcess();
-        var window = new MainWindow(bridge, offline);
+        var window = new MainWindow(bridge, offline, atSignIn: atSignIn && !offline, resuming: resuming && !offline);
         window.Loaded += async (_, _) =>
         {
             if (!args.Contains("--update-receipt")) return;
@@ -63,8 +75,7 @@ internal static class Program
             }
         };
         instance.Listen(window, window.RestoreWindow);
-        if (args.Length == 2 && args[0] is "--render-preview" or "--render-preview-compact" or "--render-preview-narrow")
-            window.RenderPreview(args[1], args[0] == "--render-preview-compact", args[0] == "--render-preview-narrow");
+        if (args.Length == 2 && DesktopPreview.IsMode(args[0])) DesktopPreview.Render(window, bridge, args[0], args[1]);
         try { app.Run(window); }
         finally
         {

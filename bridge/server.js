@@ -505,6 +505,27 @@ function broadcast(event) {
   }
 }
 
+// The desktop window shows these facts about the connected game. They are short
+// and bounded, and never include message text, keys, tool arguments or errors.
+function sessionSummary() {
+  const text = value => typeof value === 'string' && value ? value.replace(/\s+/g, ' ').trim().slice(0, 160) : undefined;
+  const count = value => Array.isArray(value) ? value.length : 0;
+  const summary = { schema: 1, browsers: state.subscribers.size, replies: inference.activity(),
+    agents: mcp.connections().slice(0, 8).map(agent => ({ name: text(agent.clientName) || 'Coding agent', activeCalls: agent.activeCalls })) };
+  const game = state.connected && state.agentState;
+  if (!game) return summary;
+  const threads = Array.isArray(game.threads) ? game.threads : [];
+  const helpers = Array.isArray(game.subagents) ? game.subagents : [];
+  return { ...summary, game: {
+    name: text(game.place?.name), player: text(game.player), status: text(game.agent?.status),
+    busy: game.agent?.busy === true, provider: text(game.agent?.provider), model: text(game.agent?.model),
+    conversation: text(threads.find(thread => thread && thread.id === game.sessionId)?.title), conversations: threads.length,
+    helpers: helpers.filter(helper => ['running', 'queued', 'starting'].includes(helper?.status)).length,
+    approvals: count(game.pendingPermissions), questions: count(game.questions),
+    tokens: Number.isFinite(game.usage?.total) ? Math.max(0, Math.floor(game.usage.total)) : 0,
+  } };
+}
+
 function announceConnection(connected) {
   if (state.connected === connected) return;
   state.connected = connected;
@@ -817,7 +838,7 @@ const server = http.createServer(async (req, res) => {
       if (!LEGACY) capabilities.pictures = { mode: 'provider-image-content', version: 2 };
       sendJson(res, 200, {
         ok: true, connected: state.connected, protocol: 2, instance: inference.instance,
-        capabilities, update: updateState,
+        capabilities, update: updateState, ...(url.searchParams.get('session') === '1' ? { session: sessionSummary() } : {}),
         limits: {
           pictureBytes: PICTURE_LIMITS.pictureBytes, picturesPerSend: PICTURE_LIMITS.picturesPerSend,
           pictureTotalBytes: PICTURE_LIMITS.pictureTotalBytes, pictureTtlMs: PICTURE_LIMITS.pictureTtlMs,

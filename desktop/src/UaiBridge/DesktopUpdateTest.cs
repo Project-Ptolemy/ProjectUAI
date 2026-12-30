@@ -220,6 +220,7 @@ internal static class DesktopUpdateTest
             using var instance = new DesktopInstance("ProjectUAI.Bridge.UpdateTest." + fixture.Id);
             if (!instance.OwnsWindow) throw new IOException("The private update fixture instance is already owned.");
             var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+            Appearance.Install(app, Appearance.Dark);
             var bridge = new BridgeProcess();
             var window = new MainWindow(bridge, true)
             {

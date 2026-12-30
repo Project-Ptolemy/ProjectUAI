@@ -6,7 +6,8 @@ namespace ProjectUai.Bridge;
 // Preferences are kept with the installation identity, so verified app updates
 // retain them. This file contains no tokens, provider credentials, or chat data.
 internal sealed record DesktopPreferences(bool OpenCodeEnabled = true, bool McpEnabled = true,
-    bool OpenBrowser = true, bool AutomaticAppUpdates = true, bool StartOnLaunch = false, bool KiloEnabled = true, bool ClineEnabled = true)
+    bool OpenBrowser = true, bool AutomaticAppUpdates = true, bool StartOnLaunch = false, bool KiloEnabled = true, bool ClineEnabled = true,
+    string Appearance = "system", bool KeepRunning = false)
 {
     private static string FilePath => Path.Combine(DesktopUpdater.CacheFor(DesktopUpdater.InstallationRoot), "preferences.json");
     internal static DesktopPreferences Load(string? path = null)

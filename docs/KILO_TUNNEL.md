@@ -57,8 +57,8 @@ options, but their catalog promotion expires October 31, 2026.
 
 ## Controls and status
 
-- **Windows:** Tunnels > Kilo tunnel. Enabled by default; stop Cowork to
-  change it. The first quota recovery downloads a checksum-verified 22 MB Tor
+- **Windows:** Connections > Kilo. Enabled by default; a change applies after
+  **Restart bridge**. The first quota recovery downloads a checksum-verified 22 MB Tor
   Expert Bundle. Startup can take up to 150 seconds; use an adequate inference
   deadline or the bridge's existing unlimited-wait setting.
 - **Android:** Settings > Kilo tunnel. Enabled by default; stop the relay to

@@ -7,43 +7,43 @@ The desktop project uses the existing server in `--desktop` mode on
 
 Download [UAI Bridge 4.3.5 for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.5/UAI-Bridge-4.3.5-win-x64.exe).
 Checksums and release notes are on the [4.3.5 release page](https://github.com/Project-Ptolemy/ProjectUAI/releases/tag/v4.3.5).
-Open the executable, then click
-**Start Cowork** on **Workspace**. It detects Node.js 18+ on your computer. If
-none is available, choose **Get Node.js** or **Manual setup** in the Workspace
-runtime card, then **Check again**.
+Open the executable and choose **Start**. If Node.js 18+ is not on your computer,
+the button says **Set up and start** and does both: it installs Node.js for your
+account, starts the bridge and opens Cowork in your browser.
 
-Desktop 4.3.5 uses native WPF with a responsive interface, its own
-title bar with custom window controls, keyboard navigation, and accessible controls. The sidebar
-becomes horizontal navigation on smaller windows, and page content scrolls so
-actions remain reachable. Five pages organize the app:
+The app has four pages. In a narrow window the sidebar becomes a row above the
+page, and every page scrolls.
 
 | Page | What you can do |
 | --- | --- |
-| Workspace | Start or stop the bridge, open Cowork, copy the client script, and install or recheck Node.js. |
-| Connections | Enable MCP and connect external coding agents to the workspace. |
-| Updates | Check for desktop updates, see download and staging status, restart to apply an update, and inspect bridge update status. |
-| Settings | Choose browser, launch, and automatic app update preferences. |
-| Tunnels | Enable Cline, OpenCode and Kilo routes, inspect readiness, and follow setup instructions. |
+| Home | Start and stop the bridge, open Cowork and Roblox, copy the script, and see the whole way from the browser through the bridge to the game. While a game is connected it shows the open conversation, the model, helpers and tokens. |
+| Connections | Turn coding agents (MCP), Kilo, OpenCode and Cline on or off, see whether each is ready, and get the ones that are missing. |
+| Activity | What happened since you opened the app: connections, replies, questions and updates. **Copy report** copies states and versions for a help channel. |
+| Settings | Updates, opening and closing, light or dark colors, Node.js and help. |
 
-Tunnels checks whether OpenCode and Cline are **Installed** or **Not found** as
-soon as the app opens, before Cowork starts. Use **Refresh installed apps** after
-installing or removing a CLI. This checks local files with the same detectors
-the bridge uses; it does not launch either CLI or read their account settings.
-Installation is separate from the connection's enabled, sign-in and ready state.
-If Node.js is missing, the app shows **Not checked** with Workspace setup guidance.
+The mark at the top of Home is the status light: gray when off, breathing while
+it waits for Roblox, solid when connected, and turning while UAI works. When UAI
+waits for your answer it turns yellow and the taskbar button blinks.
 
-Chat remains in the existing Cowork browser workspace; the desktop window
-does not embed chat. A second launch brings the existing window forward,
-including requests made during startup. The first launch also recovers an
-unowned mutex left by a previous instance.
+The activity list stays in memory and is cleared when the app closes. The report
+leaves out chat, game, player, conversation and program names, addresses and keys.
 
-Use **Ctrl+1** through **Ctrl+5** to switch desktop pages from Workspace through
-Tunnels. Page changes start at the heading; live refresh preserves your reading
-position. See [keyboard controls](KEYBOARD.md).
+Connections looks for OpenCode and Cline on this computer as soon as the app
+opens. **Check again** looks once more after you install or remove one. It reads
+local files with the same detectors the bridge uses; it does not start either
+program or read its account settings.
 
-OpenCode, Cline and Kilo status comes from the current bridge reply. Missing,
-unsupported or malformed capabilities clear a previous Ready badge. A temporary
-disconnect cannot retain an old OpenCode version or ready state.
+Chat remains in the Cowork browser page; the desktop window does not embed it.
+A second launch brings the existing window forward, including requests made
+during startup. The first launch also recovers an unowned mutex left by a
+previous instance.
+
+Use **Ctrl+1** through **Ctrl+4** to switch pages. Each page starts at its
+heading; live updates keep your reading position. See [keyboard controls](KEYBOARD.md).
+
+Status comes from the current bridge reply. Missing, unsupported or malformed
+capabilities clear a previous Ready status, and a temporary disconnect cannot
+retain an old OpenCode version or ready state.
 
 The app downloads the current Windows x64 LTS executable from nodejs.org, checks
 its official SHA-256, and installs it for your account without administrator
@@ -62,7 +62,7 @@ See [Obsidian setup](../docs/OBSIDIAN.md) for read-only access and reviewed edit
 ## Optional OpenCode native workaround
 
 Install [OpenCode Desktop or OpenCode Rune](https://opencode.ai) separately, then restart the bridge.
-The OpenCode card on **Tunnels** reports when its free models are ready. The
+The OpenCode row on **Connections** reports when its free models are ready. The
 bridge detects the installed native CLI, including OpenCode Rune and the legacy
 `ai.opencode.desktop` layout, starts its authenticated loopback server privately, and
 routes models in its public catalog through the native connection. OpenCode is
@@ -73,7 +73,7 @@ and closing the window shut them down. The bridge also supports an absolute
 
 For the verified free API-key route, use the current UAI client and desktop bridge.
 The bridge sends compatible direct HTTPS requests without requiring the OpenCode
-CLI or Bun; the **OpenCode tunnel** switch controls only the optional CLI path.
+CLI or Bun; the **OpenCode** switch controls only the optional CLI path.
 See the [API-key investigation](../docs/OPENCODE_API_KEY_INVESTIGATION.md).
 Direct executor and Android TLS behavior require separate device verification.
 Mobile relayed requests use the UAI Relay app from Discord. The
@@ -94,23 +94,23 @@ client starts without a provider; release 4.1.1 removes retired community access
 and retains personal connections through [migration](../docs/providers/migration.md). See the
 [provider guides](../docs/providers/README.md).
 
-The window reports bridge startup separately from Roblox connection. Minimize
-keeps Cowork in the taskbar. Closing the window stops the owned bridge and its
-OpenCode process, then exits; the app never hides in the notification area.
-Repeated launches restore the existing window. Occupied ports produce an error;
-the app never chooses an undiscoverable random port or kills another application.
+The window reports the bridge and the Roblox connection separately. Minimize
+keeps the app in the taskbar. Closing the window stops the owned bridge and its
+OpenCode process, then exits, unless **Keep running when closed** is on. Occupied
+ports produce an error; the app never chooses an undiscoverable random port or
+kills another application.
 
 ## Cline free models
 
 Install the official [Cline CLI](https://docs.cline.bot/cline-cli/overview), then
-open **Tunnels > Cline tunnel**. Cline is enabled by default. Run the following
-command in PowerShell, or use **Copy sign-in command** in the desktop app:
+open **Connections**. Cline is enabled by default. Run the following
+command in PowerShell, or use **Copy command** in the desktop app:
 
 ```powershell
 cline auth cline
 ```
 
-Restart the bridge after signing in. The card shows **Sign in needed** until the
+Restart the bridge after signing in. The row shows **Sign in needed** until the
 profile is authenticated, and **Ready** only after the bridge validates the
 current official free-model catalog. Each request must retain that exact model
 in the native CLI. Cline is installed separately and is not bundled or
@@ -122,37 +122,43 @@ for that optional profile setup.
 
 ## Desktop preferences
 
-The app saves seven controls for this installation and retains them across
-verified app updates:
+The app saves these settings for this installation and keeps them across verified
+app updates:
 
-| Control | Page | Default | Behavior |
+| Setting | Page | Default | What it does |
 | --- | --- | --- | --- |
-| OpenCode tunnel | Tunnels | On | Uses the installed CLI for native free models. Turn off to avoid starting OpenCode. |
-| Cline tunnel | Tunnels | On | Uses the installed CLI and your Cline sign-in for current free models; prefers the dedicated UAI profile when present. |
-| Kilo tunnel | Tunnels | On | Starts quota recovery after an explicit anonymous Kilo free-model refusal. |
-| MCP access | Connections | On | Allows external coding agents to connect to UAI's MCP endpoint. Turning it off rejects MCP sessions. |
-| Open browser on start | Settings | On | Opens Cowork after successful bridge startup. **Open Cowork** always opens it manually. |
-| Start bridge on launch | Settings | Off | Starts the bridge after Node.js detection; does not register Windows startup. |
-| Automatic app updates | Settings | On | Checks and downloads desktop updates automatically. **Check for updates** on Updates remains available when off. |
+| Agents on this computer | Connections | On | Lets external coding agents connect to UAI's MCP endpoint. Off rejects MCP sessions. |
+| Kilo | Connections | On | Starts quota recovery after an explicit anonymous Kilo free-model refusal. |
+| OpenCode | Connections | On | Uses the installed program for native free models. |
+| Cline | Connections | On | Uses the installed CLI and your Cline sign-in for current free models; prefers the dedicated UAI profile when present. |
+| Update the app automatically | Settings | On | Checks for and downloads new versions. **Check for updates** works either way. |
+| Start the bridge when the app opens | Settings | Off | Starts the bridge after Node.js is found. |
+| Open Cowork in the browser | Settings | On | Opens the page after a start. **Open Cowork** always opens it. |
+| Open with Windows | Settings | Off | Opens the app minimized when you sign in, with the bridge on and without a browser page. |
+| Keep running when closed | Settings | Off | Closing the window moves the app next to the clock. Right-click its icon to stop the bridge or quit. |
+| Colors | Settings | Windows | Follows the Windows light or dark setting, or keeps the one you choose. |
 
-Stop the bridge before changing any tunnel or MCP. The next start receives the
-saved settings; existing tool calls are never silently interrupted by a switch.
-The OpenCode card shows readiness, the detected CLI version, or a setup problem.
-MCP access controls external agents; OpenCode's private tool relay remains
-independent. App preferences contain no credentials, and malformed preference
-files recover to defaults. Disabling automatic app downloads lets a download
-already in progress finish. Closing always exits, including when an update is
-staged; the new version starts the next time you open the desktop app. **Restart
-to update app** on **Updates** applies a staged update after you stop the bridge
-on **Workspace**.
-Bridge worker updates continue automatically when work is idle. **Check for
-bridge updates** on **Updates** asks a running bridge to look immediately; the
-bridge and web UI version it reports ships as one package.
+**Open with Windows** adds one entry named `UAI Bridge` to the current user's own
+sign-in list (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) and removes
+it when you turn it off. Nothing is written there before that.
+
+Connections can change while the bridge runs. They apply after **Restart bridge**,
+which appears as soon as a restart is needed and waits for a reply in progress.
+An open Cowork page is opened again with the new pairing, and Roblox reconnects by
+itself. Preferences contain no credentials, and malformed files recover to defaults.
+Turning automatic updates off lets a download already in progress finish.
+
+A downloaded update installs when you choose **Restart and update** in Settings,
+or the next time you open the app. The bridge is on again afterwards if it was on
+before. The button waits while a reply is in progress.
+Bridge worker updates continue automatically when work is idle. **Check now**
+in Settings asks a running bridge to look immediately; the bridge and the Cowork
+page ship as one package.
 
 ## Automatic connection
 
 External AI harnesses can use the same desktop bridge as an MCP server. Click
-**MCP setup** on **Connections** in the running desktop app to open its browser
+**Set up in Cowork** on **Connections** in the running desktop app to open its browser
 setup panel, or open
 **Settings → MCP** in Cowork to copy the configuration for your harness. The
 single executable accepts `--mcp-stdio`, runs its verified embedded adapter with
@@ -179,26 +185,26 @@ launcher does not resend an inference request.
 Bridge releases download automatically, are verified, and activate only when
 active work and retained receipts/pictures are idle. An automatic worker restart
 keeps the same pairing token. The browser reconnects to the updated bridge.
-Refresh an open browser page to load changed web assets. **Copy client script**
-on **Workspace** copies the client embedded in the desktop executable. Desktop
-4.3.5 includes the reviewed client and bridge, including native Master Vault,
+Refresh an open browser page to load changed web assets. **Copy script** on Home
+copies the short line that loads the current script. **Copy full script** copies
+the client embedded in the executable, for executors that cannot download it.
+Desktop 4.3.5 includes the reviewed client and bridge, including native Master Vault,
 micro-goals and local Obsidian support. Master Vault notes live in the executor
 workspace; connected Obsidian folders remain on the bridge computer. The Android
 companion ships in the same release with the same version.
 
-**Tunnels > Kilo tunnel** enables anonymous Kilo quota recovery by default.
+The **Kilo** switch on **Connections** enables anonymous Kilo quota recovery by default.
 After an explicit quota refusal, the bridge starts a private Tor helper and
 makes a bounded retry through another connection. The first use downloads a
 verified 22 MB archive. Each exit still has an allowance; shared exits may
-already be limited. Stop Cowork to change the switch. See
+already be limited. See
 [Kilo setup and evidence](../docs/KILO_TUNNEL.md).
 
 When automatic app updates are enabled, the desktop app separately checks stable
 releases in `Project-Ptolemy/ProjectUAI` on startup and every 15 minutes. It
 downloads and verifies a compatible desktop executable in the background.
-**Updates** shows the check, download, and staged result.
-A ready update applies on restart; **Restart to update app** is available once
-the bridge is stopped. Updates never automatically stop an active conversation.
+Settings shows the check, the download progress and the result. Updates never
+stop an active conversation by themselves.
 Malformed or unrelated entries in the GitHub release list are skipped without
 preventing discovery of a valid desktop release.
 
@@ -271,12 +277,9 @@ single-file startup, and the absence of bundled Node/OpenCode runtimes. It exerc
 detected Node, repeated startup, discovery, simulated game status, graceful stop
 and restart with a new token. It checks persisted preferences, launch switches,
 native minimize/restore, window-close shutdown, responsive page layout, and updater
-validation and handoff fixtures. It also renders native WPF content previews in
-`desktop/.build/verification/`: `launcher.png`, `launcher-connections.png`,
-`launcher-updates.png`, `launcher-settings.png`, `launcher-tunnels.png`,
-`launcher-tunnels-bottom.png`, `launcher-compact.png`, `launcher-narrow.png`,
-`launcher-narrow-bottom.png`, `launcher-narrow-tunnels.png`, and
-`launcher-narrow-tunnels-bottom.png`. Inspect each preview.
+validation and handoff fixtures. It also renders the pages in fixed states, in dark
+and light colors and in three window sizes, to `launcher*.png` files in
+`desktop/.build/verification/`. Inspect each preview.
 The previews capture WPF content; native title-bar behavior is checked separately.
 These offline checks do not claim a live executor/Roblox connection.
 Manually review each fix before rebuilding or retesting.

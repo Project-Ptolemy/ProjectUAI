@@ -2,105 +2,59 @@ UAI BRIDGE 4.3.5 - WINDOWS 10/11 (64-BIT)
 
 1. Open UAI-Bridge-4.3.5-win-x64.exe directly. Download it at
    https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.5/UAI-Bridge-4.3.5-win-x64.exe
-2. On Workspace, if Node.js is missing, choose Get Node.js or Manual setup,
-   then Check again. Click Start Cowork.
-3. Load the updated Project UAI script in Roblox. It connects automatically.
+2. Choose Start. If Node.js is missing, the same button sets it up first.
+   Your chat opens in the browser.
+3. Join a game in Roblox and run the Project UAI script in your executor.
+   Copy script on Home gives you the line to paste. It connects by itself.
 
-The native WPF app has five pages: Workspace, Connections, Updates, Settings, and Tunnels.
-Workspace starts and stops the bridge, copies the client script, and sets up
-Node.js. Connections has MCP setup. Tunnels has Cline, OpenCode and Kilo switches,
-readiness and setup actions.
-OpenCode and Cline installation status appears before starting Cowork. After
-installing either app, use Refresh installed apps. Installation is separate from
-sign-in and model readiness. Set up Node.js first if the status says Not checked.
-Updates shows app and bridge checks, downloads, and updates ready to restart.
-Settings saves browser, launch, and automatic app update preferences. Navigation
-adapts to smaller windows, and page content scrolls to keep actions reachable.
-Ctrl+1 through Ctrl+5 switch desktop pages from Workspace through Tunnels.
-Use Tab and Shift+Tab to move between controls, then Space to activate one.
+THE FOUR PAGES
+Home         Start, stop, open Cowork, copy the script. Shows the way from the
+             browser through the bridge to the game, and the open conversation.
+Connections  Coding agents (MCP), Kilo, OpenCode and Cline: on or off, and
+             whether each is ready. All of them are optional.
+Activity     What happened since you opened the app. Copy report gives you states
+             and versions for a help channel, without chat, names or keys.
+Settings     Updates, opening and closing, light or dark colors, Node.js, help.
+Ctrl+1 to Ctrl+4 switch pages.
 
-The client starts without a provider. Add a provider from its Providers library
-and save it. The client removes retired community access and migrates personal
-connections to custom endpoints. Provider setup does not require changing desktop settings.
-
-Chat opens in the existing Cowork browser workspace. There is no embedded chat
-in the desktop window. The browser opens automatically unless you turn off
-Open browser on start in Settings. Installed Node.js 18+ is detected, or the app
-downloads a verified Node.js LTS runtime for your account. Node is no longer
-bundled. .NET, the bridge, browser assets and client are included in the single
-executable. Supporting files are prepared automatically in your private user
-cache. No ZIP extraction, terminal or administrator access is needed.
-
-OpenCode is optional and is never bundled or downloaded by this app. Install
-OpenCode Desktop or OpenCode Rune from https://opencode.ai, then restart the bridge to use its native
-free-model workaround. The OpenCode card on Tunnels shows the actual CLI
-version and readiness. Set the OpenCode tunnel switch before starting Cowork.
-The original direct desktop workaround also remains supported; on mobile,
-OpenCode requires the UAI Relay app from Discord.
-UAI tools run in Roblox. The native CLI is not allowed to run desktop tools.
-OpenCode Go subscriptions use https://opencode.ai/inference/go/v1 and your Go API
-key directly. Go does not use the native free-model route or its mobile relay requirement.
-
-Cline is also optional. Install its official CLI from
-https://docs.cline.bot/cline-cli/overview, then use Tunnels > Cline tunnel.
-Copy sign-in command gives you this PowerShell command:
+MODELS
+The client starts without a provider. Add one from its Providers library before
+your first message. Free models without an account come from Kilo.
+OpenCode is never bundled. Install OpenCode Desktop or OpenCode Rune from
+https://opencode.ai and restart the bridge to use its free models here.
+Cline is also separate. Install its CLI from
+https://docs.cline.bot/cline-cli/overview, then run this once in PowerShell:
 cline auth cline
-The bridge prefers a dedicated UAI profile when present; otherwise it uses your existing
-Cline sign-in. Restart the bridge after sign-in. Ready means the bridge checked
-Cline sign-in and its current official free-model catalog; provider quotas still
-apply. Native Cline owns authentication.
+Restart the bridge after signing in. Every service sets its own limits.
+UAI tools run in Roblox. These programs never get to run tools on your computer.
 
-Kilo quota recovery is enabled on Tunnels. It starts only after an explicit
-anonymous free-model quota response. The first recovery downloads a verified
-helper. Shared outbound connections may also reach their provider allowance.
+CODING AGENTS
+While the bridge is on, open Connections and choose Set up in Cowork, or open
+Settings > MCP in Cowork. The executable also accepts --mcp-stdio for programs
+that start a local MCP command. Roblox keeps control of tool permissions.
 
-Choose an available hosted, free or local provider before your first message.
-Discord help, availability and updates: https://discord.gg/9xYyyYuKap
+UPDATES
+The app and the bridge look for new versions in the official GitHub releases and
+check every download before using it. The bridge changes over by itself when no
+reply is in progress. The app waits for Restart and update in Settings, or for
+the next time you open it. If a new version does not open, the previous one does.
 
-The bridge downloads updates automatically and applies them when work is idle.
-Its version includes the Cowork web UI; use Check for bridge updates on Updates
-while the bridge runs to look immediately. Old cached versions are removed
-automatically. The desktop app also checks GitHub and downloads verified app
-updates when Automatic app updates is enabled in Settings. Updates shows
-progress and the staged version. Check for updates works manually even when
-automatic downloads are off. Stop the bridge on Workspace, then choose Restart
-to update app on Updates to apply a staged version immediately. Closing the app
-also leaves a staged update ready for the next launch.
+CLOSING
+Closing the window stops the bridge. Turn on Keep running when closed in Settings
+to move the app next to the clock instead; right-click its icon to quit. Open with
+Windows starts it in the background when you sign in.
 
-For Restart to update app, the old app waits for the update helper to accept the
-handoff before exiting. The new app must report successful startup; otherwise the retained
-version is opened again. Failed startup candidates are retried only when you
-manually choose Check for updates. Unrelated or malformed GitHub release entries
-are skipped. Automatic bridge updates preserve pairing; manually restarting the
-app rotates its token.
+IF ROBLOX DOES NOT CONNECT
+Keep the app open with the bridge on, and run the script on this computer. In the
+game, open UAI > Cowork, turn on "Find desktop app automatically" and choose
+Reconnect. The bridge uses port 28791. If another program uses it, the app says
+so; it never closes other programs.
+Help and updates: https://discord.gg/9xYyyYuKap
 
-The executable includes the matching client as part of its embedded files.
-Use the updated Project UAI loader in your executor.
-Roblox must remain running. The app does not launch Roblox or an executor.
-
-To connect a local coding agent, click MCP setup on Connections while the bridge
-is running, or open Settings > MCP in Cowork and choose Copy setup prompt.
-The desktop executable also supports --mcp-stdio for
-harnesses that launch local MCP commands. Roblox retains tool permissions.
-
-If Roblox is not connecting, open UAI > Cowork. Turn on "Find desktop app
-automatically" and choose Reconnect. Discovery checks port 28791 on this computer
-every four seconds. Tokens refresh automatically and stay in memory. Disconnect
-suspends discovery until you choose Reconnect. Older manual connection settings
-are discarded when the client loads.
-
-Minimize keeps the app on the Windows taskbar. Closing the window stops the
-owned bridge and exits. The app never hides itself in the system tray.
-Use Stop bridge to disconnect while keeping the settings window open.
-Stopping interrupts active bridge requests and clears temporary picture uploads.
-
-Port 28791 is reserved by this app while it is running. If another program
-uses it, the app reports the conflict. It never terminates other programs.
-
-This build is not code-signed. Windows may identify it as an unrecognized app.
-Download only from the official release. The adjacent .sha256 and
-desktop-release.json identify the executable content; they are not a publisher
-signature. The app verifies its embedded files before starting the bridge.
+This build is not code-signed, so Windows may call it an unrecognized app.
+Download it only from the official release. The .sha256 file and
+desktop-release.json there identify the exact file; they are not a publisher
+signature. The app verifies its own files before it starts the bridge.
 
 Source: https://github.com/Project-Ptolemy/ProjectUAI
 Licenses and third-party notices are included in the embedded files.

@@ -87,7 +87,8 @@ internal static class NodeRuntime
         byte[] sums = await UpdateFiles.DownloadAsync(new Uri($"https://nodejs.org/dist/{latest}/SHASUMS256.txt"), 1 << 20, true, cancellationToken);
         string hash = ParseChecksum(Encoding.UTF8.GetString(sums), "win-x64/node.exe");
         progress?.Report($"Downloading Node.js {version} for your account...");
-        byte[] binary = await UpdateFiles.DownloadAsync(new Uri($"https://nodejs.org/dist/{latest}/win-x64/node.exe"), 150 << 20, true, cancellationToken);
+        byte[] binary = await UpdateFiles.DownloadAsync(new Uri($"https://nodejs.org/dist/{latest}/win-x64/node.exe"), 150 << 20, true, cancellationToken,
+            percent => progress?.Report($"Downloading Node.js {version} for your account... {percent}%"));
         if (UpdateFiles.Hash(binary) != hash) throw new IOException("The Node.js download failed SHA-256 verification. Try again.");
         UpdateFiles.NoLinks(Cache); Directory.CreateDirectory(Cache);
         string stage = UpdateFiles.Child(Cache, ".stage-" + Guid.NewGuid().ToString("N"));
@@ -178,7 +179,8 @@ internal static class UpdateFiles
         NoLinks(checkedTarget);
         if (Directory.Exists(checkedTarget)) Directory.Delete(checkedTarget, true);
     }
-    internal static async Task<byte[]> DownloadAsync(Uri uri, int limit, bool node, CancellationToken cancellationToken)
+    // report receives each whole percent once, and only when the server names a size.
+    internal static async Task<byte[]> DownloadAsync(Uri uri, int limit, bool node, CancellationToken cancellationToken, Action<int>? report = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(4));
@@ -200,12 +202,17 @@ internal static class UpdateFiles
             response.EnsureSuccessStatusCode();
             if (response.Content.Headers.ContentLength > limit) throw new IOException("Update download is too large.");
             await using var source = await response.Content.ReadAsStreamAsync(timeout.Token);
-            using var output = new MemoryStream();
+            long expected = response.Content.Headers.ContentLength ?? 0;
+            int shown = -1;
+            using var output = new MemoryStream((int)Math.Clamp(expected, 0, limit));
             byte[] buffer = new byte[65536];
             for (int count; (count = await source.ReadAsync(buffer, timeout.Token)) != 0;)
             {
                 if (output.Length + count > limit) throw new IOException("Update download is too large.");
                 output.Write(buffer, 0, count);
+                int percent = expected > 0 ? (int)Math.Min(100, output.Length * 100 / expected) : -1;
+                if (percent <= shown) continue;
+                shown = percent; report?.Invoke(percent);
             }
             return output.ToArray();
         }

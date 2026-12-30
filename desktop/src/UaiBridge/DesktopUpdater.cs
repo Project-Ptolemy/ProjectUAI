@@ -22,13 +22,19 @@ internal sealed class DesktopUpdater
     public string State { get; private set; } = "Current";
     public string Detail { get; private set; } = "Updates are checked automatically.";
     public string? AvailableVersion { get; private set; }
+    /// <summary>Whole percent of the running download, or -1 when nothing is downloading.</summary>
+    public int Progress { get; private set; } = -1;
     public bool ReadyToRestart => stagedKey is not null;
     public event Action? Changed;
 
     public DesktopUpdater(string? installationRoot = null, Func<Uri, int, bool, CancellationToken, Task<byte[]>>? fetch = null, string? cacheDirectory = null)
     {
         string root = Path.GetFullPath(installationRoot ?? InstallationRoot);
-        cache = cacheDirectory is null ? CacheFor(root) : Path.GetFullPath(cacheDirectory); download = fetch ?? UpdateFiles.DownloadAsync;
+        cache = cacheDirectory is null ? CacheFor(root) : Path.GetFullPath(cacheDirectory); 
+        download = fetch ?? ((uri, limit, node, token) => UpdateFiles.DownloadAsync(uri, limit, node, token, State != "Downloading" ? null : percent =>
+        {
+            Progress = percent; Changed?.Invoke();
+        }));
         try
         {
             string key = ReadPointer("pending.json");
@@ -43,7 +49,7 @@ internal sealed class DesktopUpdater
         "ProjectUAI", "desktop-updates", UpdateFiles.Hash(Encoding.UTF8.GetBytes(Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar).ToLowerInvariant()))[..32]);
     private static bool Recoverable(Exception error) => error is IOException or UnauthorizedAccessException or JsonException or ArgumentException or
         KeyNotFoundException or InvalidOperationException or FormatException or HttpRequestException or OperationCanceledException or System.ComponentModel.Win32Exception or TimeoutException;
-    private void Set(string state, string detail) { State = state; Detail = detail; Changed?.Invoke(); }
+    private void Set(string state, string detail) { State = state; Detail = detail; Progress = -1; Changed?.Invoke(); }
     private string ReadPointer(string name)
     {
         using var doc = JsonDocument.Parse(UpdateFiles.ReadBounded(Path.Combine(cache, name), 4096));

@@ -46,6 +46,8 @@ function createInference({ publish = () => {}, maxBytes = 16 * 1024 * 1024,
   const effectiveMax = Math.min(deliverableMax, maxBytes);
   let retainedBytes = 0;
   let activeRequestBytes = 0;
+  // Totals for this run. A stopped reply is neither delivered nor failed.
+  const totals = { completed: 0, failed: 0 };
 
   function releaseRequest(job) {
     activeRequestBytes -= job.requestBytes || 0;
@@ -63,6 +65,8 @@ function createInference({ publish = () => {}, maxBytes = 16 * 1024 * 1024,
     job.state = state;
     job.error = error && state !== 'cancelled' ? help(error) : error;
     job.finishedAt = Date.now();
+    if (state === 'completed' && !(job.status >= 400)) totals.completed++;
+    else if (state !== 'cancelled') totals.failed++;
     releaseRequest(job);
     if (state !== 'completed') {
       retainedBytes -= job.bodyBytes || 0;
@@ -488,6 +492,11 @@ function createInference({ publish = () => {}, maxBytes = 16 * 1024 * 1024,
     pending: () => [...jobs.values()].some(job => job.state === 'running' ||
       (!job.committed && job.finishedAt && Date.now() - job.finishedAt < retentionMs)),
     limits: { maxBytes, deliverableMax: effectiveMax },
+    activity() {
+      const running = [...jobs.values()].filter(job => job.state === 'running');
+      return { ...totals, running: running.length,
+        elapsedMs: running.length ? Date.now() - Math.min(...running.map(job => job.startedAt)) : 0 };
+    },
     commit(id, sessionId) { const job = jobs.get(id); if (!job) return false; if (sessionId !== undefined && job.sessionId !== sessionId) return false; job.committed = true; return true; },
     previews(sessionId) {
       const eligible = [...jobs.values()].filter(j => j.sessionId === sessionId && !j.committed &&

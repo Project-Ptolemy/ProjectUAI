@@ -19,8 +19,8 @@ details and instructions to configure its harness, then verify tool discovery.
 The desktop endpoint is `http://127.0.0.1:28791/mcp`, with `/api/mcp` as an alias.
 All HTTP requests require `Authorization: Bearer <bridge token>`.
 
-The desktop app's **MCP access** switch controls admission when Cowork starts.
-Stop Cowork to change it, then start again. Terminal users can set
+The **Agents on this computer** switch on the desktop app's Connections page
+controls admission. A change applies after **Restart bridge**. Terminal users can set
 `UAI_MCP_DISABLED=1` before launching the bridge. When disabled, `/mcp` and
 `/api/mcp` reject connections with HTTP 503, and the authenticated capability and
 configuration routes report `enabled: false`. This switch is independent of the

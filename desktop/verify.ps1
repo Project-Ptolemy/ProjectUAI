@@ -30,22 +30,15 @@ foreach ($size in @('normal', 'compact', 'narrow')) {
     if (!$process.WaitForExit(20000)) { Stop-Process -Id $process.Id -Force; throw 'Desktop preview exceeded 20 seconds.' }
     if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $preview)) { throw 'Desktop preview failed.' }
     Write-Output "Inspect native window preview: $preview"
-    if ($size -eq 'normal') {
-        foreach ($page in @('connections', 'updates', 'settings', 'tunnels', 'tunnels-bottom')) {
-            $pagePreview = Join-Path $evidence ("launcher-$page.png")
-            if (!(Test-Path -LiteralPath $pagePreview)) { throw "Desktop $page preview failed." }
-            Write-Output "Inspect native WPF page preview: $pagePreview"
-        }
-    }
-    if ($size -eq 'narrow') {
-        $bottomPreview = Join-Path $evidence 'launcher-narrow-bottom.png'
-        if (!(Test-Path -LiteralPath $bottomPreview)) { throw 'Desktop narrow bottom preview failed.' }
-        Write-Output "Inspect native window preview: $bottomPreview"
-        foreach ($suffix in @('tunnels', 'tunnels-bottom')) {
-            $tunnelPreview = Join-Path $evidence ("launcher-narrow-$suffix.png")
-            if (!(Test-Path -LiteralPath $tunnelPreview)) { throw "Desktop narrow $suffix preview failed." }
-            Write-Output "Inspect native WPF tunnel preview: $tunnelPreview"
-        }
+    # Each size renders the pages in fixed states, in dark and light colors.
+    $pages = if ($size -eq 'normal') {
+        @('waiting', 'connected', 'working', 'attention', 'connections', 'connections-bottom', 'activity', 'settings', 'settings-bottom',
+          'light', 'light-connections', 'light-activity', 'light-settings', 'light-problem')
+    } else { @('connected', 'connections', 'connections-bottom', 'activity', 'settings', 'settings-bottom', 'light') }
+    foreach ($page in $pages) {
+        $pagePreview = $preview.Substring(0, $preview.Length - 4) + "-$page.png"
+        if (!(Test-Path -LiteralPath $pagePreview)) { throw "Desktop $size $page preview failed." }
+        Write-Output "Inspect native WPF page preview: $pagePreview"
     }
 }
 Write-Output 'Standalone executable verified without neighboring runtime or bridge folders.'

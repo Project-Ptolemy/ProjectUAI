@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -44,15 +45,15 @@ internal static class DesktopWindowTest
                 await window.Model.InitializeAsync();
                 await SettleAsync(window);
                 if (!window.Model.CanStart) throw new IOException("Offline initialization did not detect the installed Node runtime.");
-                if (window.Model.OpenCodeInstallation is not ("Installed" or "Not found") ||
-                    window.Model.ClineInstallation is not ("Installed" or "Not found") || bridge.BrowserUrl is not null)
-                    throw new IOException("Installed apps were not detected before Cowork activation.");
-                if (Named<TextBlock>(window, "OpenCodeInstallationStatus").Text != window.Model.OpenCodeInstallation ||
-                    Named<TextBlock>(window, "ClineInstallationStatus").Text != window.Model.ClineInstallation)
+                if (!Regex.IsMatch(window.Model.OpenCodeDetail, @"\AOpenCode (is installed|was not found) on this computer\.\z") ||
+                    !Regex.IsMatch(window.Model.ClineDetail, @"\ACline (is installed|was not found) on this computer\.\z") || bridge.BrowserUrl is not null)
+                    throw new IOException("Installed apps were not detected before the bridge started.");
+                if (Named<TextBlock>(window, "OpenCodeDetailText").Text != window.Model.OpenCodeDetail ||
+                    Named<TextBlock>(window, "ClineDetailText").Text != window.Model.ClineDetail)
                     throw new IOException("Native installation labels are detached from detection results.");
                 await window.Model.RefreshTunnelInstallationsAsync();
-                if (bridge.BrowserUrl is not null) throw new IOException("Refreshing installed apps started Cowork.");
-                checks.Add("Native installation status and refresh work before Cowork starts");
+                if (bridge.BrowserUrl is not null) throw new IOException("Refreshing installed apps started the bridge.");
+                checks.Add("Native installation status and refresh work before the bridge starts");
                 var start = Named<Button>(window, "StartButton");
                 var stop = Named<Button>(window, "StopButton");
                 var update = Named<Button>(window, "UpdateButton");
@@ -67,7 +68,7 @@ internal static class DesktopWindowTest
                 checks.Add("Native WPF start, stop, and update actions bind to their commands");
 
                 var shortcuts = window.InputBindings.OfType<KeyBinding>().Where(binding => binding.Modifiers == ModifierKeys.Control).ToArray();
-                for (int page = 0; page < 5; page++)
+                for (int page = 0; page < BridgeViewModel.PageCount; page++)
                 {
                     var binding = shortcuts.SingleOrDefault(item => item.Key == (Key)((int)Key.D1 + page))
                         ?? throw new IOException("A desktop page shortcut is missing.");
@@ -76,7 +77,7 @@ internal static class DesktopWindowTest
                     if (window.Model.SelectedPage != page) throw new IOException("A page shortcut opened the wrong destination.");
                 }
                 window.Model.SelectedPage = 0;
-                checks.Add("Ctrl+1 through Ctrl+5 use the same page navigation commands as the sidebar");
+                checks.Add("Ctrl+1 through Ctrl+4 use the same page navigation commands as the sidebar");
 
                 Named<ToggleButton>(window, "OpenCodeToggle").SetCurrentValue(ToggleButton.IsCheckedProperty, false);
                 Named<ToggleButton>(window, "McpToggle").SetCurrentValue(ToggleButton.IsCheckedProperty, false);
@@ -86,32 +87,53 @@ internal static class DesktopWindowTest
                 if (window.Model.OpenCodeEnabled || window.Model.McpEnabled || window.Model.ClineEnabled || window.Model.KiloEnabled)
                     throw new IOException("Native connection controls did not update their preferences.");
                 startCommand.Execute(start.CommandParameter);
-                if (window.Model.CanStart || window.Model.CanConfigureConnections)
+                if (window.Model.CanStart || window.Model.CanConfigure)
                     throw new IOException("Starting permits another start or connection changes.");
                 await WaitUntilAsync(() => bridge.BrowserUrl is not null || bridge.State == "Could not start", TimeSpan.FromSeconds(45));
                 await bridge.RefreshAsync();
                 await SettleAsync(window);
                 if (bridge.BrowserUrl is null || bridge.OpenCodeState != "disabled" || bridge.McpEnabled || bridge.ClineState != "disabled" || bridge.KiloState != "disabled")
                     throw new IOException("Integration switches did not reach the packaged bridge.");
-                if (!window.Model.CanStop || start.IsEnabled != window.Model.CanStart || !stop.IsEnabled || window.Model.CanConfigureConnections)
+                if (!window.Model.CanStop || start.IsEnabled != window.Model.CanStart || !stop.IsEnabled || !window.Model.CanConfigure || window.Model.NeedsRestart)
                     throw new IOException("Running command availability does not match the bridge state.");
                 checks.Add("Starting applies connection preferences and prevents conflicting actions");
+                if (Named<TextBlock>(window, "StatusTitle").Text != "Waiting for Roblox" || window.Model.Mood != Mood.Waiting || !window.Model.HasActivity ||
+                    window.Model.Activity.Entries[0].Title != "Bridge started")
+                    throw new IOException("The home page or the activity list missed the running bridge.");
+                checks.Add("The home page and the activity list follow the running bridge");
+
+                string firstUrl = bridge.BrowserUrl!;
+                window.Model.SelectedPage = BridgeViewModel.ConnectionsPage;
+                Named<ToggleButton>(window, "McpToggle").SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+                await SettleAsync(window);
+                var restart = Named<Button>(window, "RestartButton");
+                if (!window.Model.NeedsRestart || !restart.IsVisible || !restart.IsEnabled || window.Model.McpStatus != "On after restart" || bridge.McpEnabled)
+                    throw new IOException("A connection changed while running did not offer a restart.");
+                restart.Command.Execute(restart.CommandParameter);
+                await WaitUntilAsync(() => bridge.BrowserUrl is { } url && url != firstUrl && !window.Model.IsBusy, TimeSpan.FromSeconds(45));
+                await bridge.RefreshAsync();
+                await SettleAsync(window);
+                if (!bridge.McpEnabled || window.Model.NeedsRestart || restart.IsVisible || window.Model.McpStatus != "Ready")
+                    throw new IOException("Restarting did not apply the changed connection.");
+                window.Model.SelectedPage = BridgeViewModel.HomePage;
+                await SettleAsync(window);
+                checks.Add("A connection can change while the bridge runs and applies with one restart");
 
                 await WaitUntilAsync(() => queuedRestores == 1, TimeSpan.FromSeconds(3));
                 if (queuedRestores != 1) throw new IOException("A duplicate launch during startup lost its restore signal.");
                 checks.Add("A duplicate launch before WPF loads restores after first show");
 
                 stopCommand.Execute(stop.CommandParameter);
-                if (bridge.State != "Stopped" && (window.Model.CanStart || window.Model.CanStop || window.Model.CanConfigureConnections))
+                if (bridge.State != "Stopped" && (window.Model.CanStart || window.Model.CanStop || window.Model.CanConfigure))
                     throw new IOException("Stopping permits a conflicting bridge action.");
                 await WaitUntilAsync(() => bridge.State == "Stopped" && !window.Model.IsBusy, TimeSpan.FromSeconds(12));
                 await SettleAsync(window);
-                if (bridge.BrowserUrl is not null || bridge.State != "Stopped" || !window.Model.CanStart || !window.Model.CanConfigureConnections || stop.IsEnabled)
+                if (bridge.BrowserUrl is not null || bridge.State != "Stopped" || !window.Model.CanStart || !window.Model.CanConfigure || stop.IsEnabled)
                     throw new IOException("Stop did not release the bridge and restore idle controls.");
                 checks.Add("Stopping releases the bridge and restores connection settings");
 
                 await CheckLayoutAsync(window);
-                checks.Add("All five pages retain accessible, scroll-reachable actions at narrow and restored sizes");
+                checks.Add("All four pages retain accessible, scroll-reachable actions at narrow and restored sizes");
                 window.WindowState = WindowState.Minimized;
                 await Task.Delay(100);
                 if (!window.IsVisible || !window.ShowInTaskbar || window.WindowState != WindowState.Minimized)
@@ -121,13 +143,15 @@ internal static class DesktopWindowTest
                 if (!window.IsVisible || window.WindowState != WindowState.Normal)
                     throw new IOException("Restore did not show the app.");
                 checks.Add("Minimize retains the taskbar window and restore returns the normal window");
+                await CheckColorsAsync(window);
+                checks.Add("Light and dark colors change in place and define the same keys");
 
                 await window.Model.StartAsync();
                 await bridge.RefreshAsync();
                 if (bridge.BrowserUrl is null) throw new IOException("The stopped bridge could not restart.");
                 Task closing = window.RequestCloseAsync();
                 await Dispatcher.Yield(DispatcherPriority.Background);
-                if (!window.Model.IsExiting || window.Model.CanStart || window.Model.CanStop || window.Model.CanUpdate || window.Model.CanConfigureConnections)
+                if (!window.Model.IsExiting || window.Model.CanStart || window.Model.CanStop || window.Model.CanUpdate || window.Model.CanConfigure)
                     throw new IOException("Closing permits actions while owned bridge shutdown is pending.");
                 await closing;
                 if (!window.IsClosed || bridge.BrowserUrl is not null || bridge.State != "Stopped")
@@ -172,7 +196,7 @@ internal static class DesktopWindowTest
     };
 
     private static T Named<T>(MainWindow window, string name) where T : FrameworkElement =>
-        window.FindName(name) as T ?? throw new IOException($"The WPF interface is missing {name}.");
+        window.FindName(name) as T ?? window.Pages.Select(page => page.FindName(name) as T).FirstOrDefault(found => found is not null) ?? throw new IOException($"The WPF interface is missing {name}.");
 
     private static async Task SettleAsync(Window window)
     {
@@ -193,12 +217,15 @@ internal static class DesktopWindowTest
 
     private static async Task CheckLayoutAsync(MainWindow window)
     {
-        string[] pageNames = ["WorkspacePage", "ConnectionsPage", "UpdatesPage", "SettingsPage", "TunnelsPage"];
-        string[] actionNames = ["StartButton", "StopButton", "UpdateButton", "BridgeUpdateButton", "InstallNodeButton", "RecheckNodeButton", "OpenCodeToggle", "McpToggle", "OpenBrowserToggle", "AutomaticUpdatesToggle", "StartOnLaunchToggle", "ClineToggle", "KiloToggle", "ClineSetupButton", "ClineSignInButton", "RefreshInstallationsButton"];
+        string[] pageNames = ["HomePage", "ConnectionsPage", "ActivityPage", "SettingsPage"];
+        string[] actionNames = ["StartButton", "StopButton", "CopyScriptButton", "CopyFullScriptButton", "McpToggle", "McpSetupButton", "OpenCodeToggle", "ClineToggle", "KiloToggle",
+            "RefreshInstallationsButton", "ClearActivityButton", "CopyReportButton", "UpdateButton", "ReleaseNotesButton", "AutomaticUpdatesToggle", "BridgeUpdateButton",
+            "StartOnLaunchToggle", "OpenBrowserToggle", "OpenAtSignInToggle", "KeepRunningToggle", "WindowsColors", "LightColors", "DarkColors", "RecheckNodeButton",
+            "SettingsReportButton", "HelpButton", "ProjectButton"];
         var pages = pageNames.Select(name => Named<FrameworkElement>(window, name)).ToArray();
         var actions = actionNames.Select(name => Named<FrameworkElement>(window, name)).ToArray();
         var scroll = Named<ScrollViewer>(window, "PageScroll");
-        if (actions.Any(action => string.IsNullOrWhiteSpace(AutomationProperties.GetName(action))))
+        if (actions.Any(action => string.IsNullOrWhiteSpace(AutomationProperties.GetName(action)) && action is not ContentControl { Content: string { Length: > 0 } }))
             throw new IOException("A native action has no accessible name.");
         foreach (var size in new[] { new Size(640, 560), new Size(1120, 820) })
         {
@@ -213,6 +240,10 @@ internal static class DesktopWindowTest
                 if (window.Model.SelectedPage != page || pages[page].Visibility != Visibility.Visible ||
                     pages.Where((_, index) => index != page).Any(other => other.Visibility == Visibility.Visible))
                     throw new IOException($"Page navigation did not display {pageNames[page]} alone.");
+                bool compact = size.Width < 900;
+                if (Named<FrameworkElement>(window, "Sidebar").IsVisible == compact || Named<FrameworkElement>(window, "CompactNavigation").IsVisible != compact ||
+                    ((RadioButton)Named<Panel>(window, compact ? "CompactPages" : "SidebarPages").Children[page]).IsChecked != true)
+                    throw new IOException("The page buttons do not follow the window size and the open page.");
                 hadScrollRange |= scroll.ScrollableHeight > 0;
                 foreach (var action in actions.Where(action => action.IsVisible))
                 {
@@ -232,6 +263,19 @@ internal static class DesktopWindowTest
         window.Model.NavigateCommand.Execute(0);
         scroll.ScrollToTop();
         await SettleAsync(window);
+    }
+
+    private static async Task CheckColorsAsync(MainWindow window)
+    {
+        string[] Keys() => [.. Application.Current.Resources.MergedDictionaries[0].Keys.Cast<object>().Select(key => key.ToString()!).Order(StringComparer.Ordinal)];
+        System.Windows.Media.Color Canvas() => ((System.Windows.Media.SolidColorBrush)window.Background).Color;
+        window.Model.IsDark = true; await SettleAsync(window);
+        var dark = Canvas(); string[] darkKeys = Keys();
+        window.Model.IsLight = true; await SettleAsync(window);
+        if (Appearance.IsDark || Canvas() == dark || Application.Current.Resources.MergedDictionaries.Count != 2 || !Keys().SequenceEqual(darkKeys))
+            throw new IOException("Light and dark colors are not interchangeable.");
+        window.Model.IsDark = true; await SettleAsync(window);
+        if (!Appearance.IsDark || Canvas() != dark) throw new IOException("The dark colors did not return.");
     }
 
     private static async Task CheckStartingCloseAsync(Action<MainWindow> activate)
@@ -267,7 +311,7 @@ internal static class DesktopWindowTest
             var elapsed = Stopwatch.StartNew();
             Task closing = window.RequestCloseAsync();
             await Dispatcher.Yield(DispatcherPriority.Background);
-            if (!window.Model.IsExiting || window.Model.CanStart || window.Model.CanStop || window.Model.CanConfigureConnections)
+            if (!window.Model.IsExiting || window.Model.CanStart || window.Model.CanStop || window.Model.CanConfigure)
                 throw new IOException("Closing during startup did not disable conflicting actions.");
             await Task.WhenAll(starting, closing).WaitAsync(TimeSpan.FromSeconds(12));
             if (elapsed.Elapsed > TimeSpan.FromSeconds(12) || !window.IsClosed || bridge.State != "Stopped" || bridge.BrowserUrl is not null || !child.HasExited)

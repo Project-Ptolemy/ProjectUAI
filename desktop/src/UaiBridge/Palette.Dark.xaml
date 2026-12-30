@@ -1,0 +1,33 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- The dark ramp shared with the Roblox client, Cowork and UAI Relay. Both files define the same keys. -->
+    <SolidColorBrush x:Key="CanvasBrush" Color="#171716" />
+    <SolidColorBrush x:Key="SidebarBrush" Color="#1E1E1C" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#232321" />
+    <SolidColorBrush x:Key="RaisedBrush" Color="#2C2C29" />
+    <SolidColorBrush x:Key="ActiveBrush" Color="#373733" />
+    <SolidColorBrush x:Key="LineBrush" Color="#33332F" />
+    <SolidColorBrush x:Key="StrongLineBrush" Color="#5C5B56" />
+    <SolidColorBrush x:Key="InkBrush" Color="#F5F4EE" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#B0ADA3" />
+    <SolidColorBrush x:Key="QuietBrush" Color="#8F8C83" />
+    <SolidColorBrush x:Key="BrandBrush" Color="#DC7E5B" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#D97757" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#E58B6D" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#C56546" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#EDA182" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#33251F" />
+    <SolidColorBrush x:Key="AccentLineBrush" Color="#5A3B2E" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#1D120D" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#8CC79F" />
+    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#202B24" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#DCB765" />
+    <SolidColorBrush x:Key="WarningSoftBrush" Color="#2E281A" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#F2988F" />
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#38231F" />
+    <SolidColorBrush x:Key="KnobBrush" Color="#FFFFFF" />
+    <LinearGradientBrush x:Key="HeroBrush" StartPoint="0,0" EndPoint="1,0.6">
+        <GradientStop Color="#33251F" Offset="0" />
+        <GradientStop Color="#232321" Offset="0.75" />
+    </LinearGradientBrush>
+</ResourceDictionary>
