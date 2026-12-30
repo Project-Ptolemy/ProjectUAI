@@ -14,6 +14,7 @@ return function(env)
 	local log = env.require("runtime/log")
 	local signal = env.require("runtime/signal")
 	local codeText = env.require("runtime/code_text")
+	local support = env.require("runtime/support")
 	local prompt = env.require("agent/prompt")
 	local session = env.require("agent/session")
 
@@ -473,7 +474,8 @@ return function(env)
 				record.finishedCalls = (record.finishedCalls or 0) + 1
 				if item then
 					item.done, item.ok, item.ms = true, event.kind == "tool:result" and event.ok ~= false, event.ms
-					item.summary = util.ellipsis(tostring(event.text or event.error or ""), 1024)
+					-- The register offers help itself, so a failure drops the repeated invite.
+					item.summary = util.ellipsis(support.plain(event.text or event.error), 1024)
 				end
 				currentTool(record)
 				if record.calls - (record.runCallBase or 0) == record.finishedCalls - (record.runFinishedBase or 0) then
@@ -486,7 +488,7 @@ return function(env)
 					name = event.name,
 					ok = event.kind == "tool:result",
 					ms = event.ms,
-					summary = util.ellipsis(tostring(event.text or ""):gsub("%s+", " "), 140),
+					summary = util.ellipsis(support.plain(event.text):gsub("%s+", " "), 140),
 					-- The full result as well, for the row that can open. `summary` is what
 					-- the collapsed line shows and stays short.
 					text = tostring(event.text or ""),

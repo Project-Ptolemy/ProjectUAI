@@ -31,13 +31,15 @@ return function(env)
 		local outcome, answer = activity.outcome(step), activity.answer(step)
 		local worked = step.result and step.result.ok
 		local out = { icon = step.live and "working" or step.words.icon, title = worked and step.words.done or step.words.active,
-			detail = step.run.target(step) }
+			detail = step.run and step.run.target(step) }
 		if step.live then out.note = step.progress
 		elseif outcome then
 			out.state, out.stateColor = outcome[1], outcome[2]
 			out.note, out.noteColor = outcome[3] or util.ellipsis(step.result.text, 160), outcome[2]
 		elseif answer then out.note = "You answered: " .. util.ellipsis(answer, 160) end
 		if step.agent then out.note, out.noteColor = activity.progress(step.agent), nil end
+		-- A list whose rows have no page of their own says what came back, and how fast.
+		out.note, out.state = out.note or step.brief, out.state or step.took
 		return out
 	end
 
@@ -53,11 +55,11 @@ return function(env)
 		label.Visible = value ~= ""
 	end
 
-	-- One row. The rail joins the icons, and stops short of each so it never runs
-	-- through a glyph.
+	-- One row; without `onOpen` it is only read. The rail joins the icons, and stops
+	-- short of each so it never runs through a glyph.
 	local function stepRow(list, step, room, onOpen)
 		local size, line, inset = theme.size.icon, theme.textRole("label").height, theme.space.sm
-		local fixed = step.kind == "notice"
+		local fixed = onOpen == nil
 		local row = P.rowButton(list, { name = "Step", auto = "Y", size = UDim2.new(1, 0, 0, 0), alignY = "Top",
 			padding = { x = inset, y = inset }, gap = theme.space.md, radius = theme.radius.md, onClick = onOpen })
 		if fixed then row.setEnabled(false) end
@@ -98,7 +100,7 @@ return function(env)
 			if version == step.version and not step.live then return end
 			version = step.version
 			local shown = describe(step)
-			setText(title, clipped(shown.title, "label", fixed and 4 or 1))
+			setText(title, clipped(shown.title, "label", step.kind == "notice" and 4 or 1))
 			title.TextColor3 = theme.color[shown.color or "text"]
 			setText(detail, clipped(shown.detail, detailRole))
 			setText(note, clipped(shown.note, "caption"))
@@ -116,6 +118,8 @@ return function(env)
 		return handle
 	end
 
+	M.row = stepRow
+
 	-- The steps of a line of work, or of one delegated task, in the order they happened.
 	-- A long one starts with its newest page; older steps join above on request.
 	local function timeline(host, source, order, room, open)
@@ -130,7 +134,7 @@ return function(env)
 			for index = first, #steps do
 				local step = steps[index]
 				kept[step] = true
-				rows[step] = rows[step] or stepRow(list, step, room, function() open(step) end)
+				rows[step] = rows[step] or stepRow(list, step, room, step.kind ~= "notice" and function() open(step) end or nil)
 				rows[step].place(index, index == 1, index == #steps)
 				rows[step].paint()
 			end

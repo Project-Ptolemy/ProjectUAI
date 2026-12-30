@@ -221,7 +221,23 @@ if arg[3] == "work" then
 		local rows = h.find(modal.card, function(node) return node.Name == "Step" end)
 		table.sort(rows, function(left, right) return left.LayoutOrder < right.LayoutOrder end)
 		h.click(rows[3]); fit(modal, 330); capture("detail")
-		modal.close(); app.destroy()
+		modal.close(); h.settle(0.3)
+		-- The same steps in the Subagents register.
+		local agents, waiting = app.env.require("agent/subagent"), true
+		app.env.require("agent/loop").run = function() while waiting do h.sched.wait(0.05) end; return "Done." end
+		h.sched.spawn(function() agents.dispatch({ task = "Find what unlocks the shop door", preset = "read" }) end); h.settle(0.3)
+		local child = agents.records[1].session
+		child.emit("tool:call", { id = "1", name = "script_list" })
+		child.emit("tool:result", { id = "1", name = "script_list", ok = true, text = "14 scripts in ReplicatedStorage", ms = 1300 })
+		child.emit("tool:call", { id = "2", name = "file_read" })
+		child.emit("tool:error", { id = "2", name = "file_read", ok = false, text = "No file at scripts/door.lua", ms = 4 })
+		child.emit("tool:call", { id = "3", name = "script_source" })
+		child.emit("tool:progress", { id = "3", text = "Reading ReplicatedStorage.DoorService" })
+		app.app.show("agents"); h.settle(0.5); capture("agents")
+		h.click(h.byName("Open", h.byName("Agents"))); h.settle(0.3)
+		h.click(h.byName("AgentTab_tools")); h.settle(0.3); capture("agent-tools")
+		waiting = false; h.settle(0.3)
+		overlay.open[#overlay.open].close(); app.destroy()
 	end
 	return
 end

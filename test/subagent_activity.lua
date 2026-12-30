@@ -49,8 +49,9 @@ case("open details show delivered output and parallel call progress without rebu
 	child.emit("tool:progress", { text = "Ambiguous legacy progress" })
 	settle(h, 0.2)
 	local first, second = find("Call_1"), find("Call_2")
-	check("parallel progress belongs to its call", find("CallDetail", first).Text == "Reading the first file"
-		and find("CallDetail", second).Text == "Searching the second file")
+	check("parallel progress belongs to its call", find("StepNote", first).Text == "Reading the first file"
+		and find("StepNote", second).Text == "Searching the second file")
+	check("calls read in plain words", find("StepTitle", first).Text == "Reading a file" and find("StepTitle", second).Text == "Searching files")
 	check("the current work is visible at the top", find("CurrentProgress").Text:find("Reading the first file", 1, true) ~= nil)
 	check("final content replaces the transient preview", record.preview == nil and find("LatestMessage").Text == "I found two files."
 		and find("LatestReasoning").Text == "Verified its shape")
@@ -59,14 +60,16 @@ case("open details show delivered output and parallel call progress without rebu
 	for index = 1, 30 do
 		child.emit("tool:progress", { id = "first", text = "Progress " .. index })
 		settle(h, 0.02)
-		if index == 15 then check("continuous updates do not starve rendering", find("CallDetail", first).Text:find("Progress", 1, true) ~= nil) end
+		if index == 15 then check("continuous updates do not starve rendering", find("StepNote", first).Text:find("Progress", 1, true) ~= nil) end
 	end
 	settle(h, 0.15)
 	check("progress updates reuse every existing row and action", find("Call_1") == first
 		and f.host:FindFirstChild("Agent_" .. record.id, true) == card and f.host:FindFirstChild("Stop", true) == button
-		and h.instanceState.count == created and find("CallDetail", first).Text == "Progress 30")
+		and h.instanceState.count == created and find("StepNote", first).Text == "Progress 30")
 	child.emit("tool:result", { id = "second", name = "file_search", text = "Found two matches", ms = 20 })
 	check("finishing the latest parallel call reveals the remaining one", record.currentTool == "file_read")
+	settle(h, 0.2)
+	check("a finished call says what came back", find("StepTitle", second).Text == "Searched files" and find("StepNote", second).Text == "Found two matches")
 	child.emit("tool:progress", { text = "Only one remains" })
 	check("unscoped progress is safe with one remaining call", record.activity[1].progress == "Only one remains")
 	child.emit("tool:result", { id = "first", name = "file_read", text = "Read complete", ms = 40 })
@@ -126,6 +129,9 @@ case("a slow call survives faster parallel activity without unbounded retention"
 		child.emit("tool:call", { id = "fast-" .. index, name = "file_read" })
 		child.emit("tool:result", { id = "fast-" .. index, text = "Read" })
 	end
+	child.emit("tool:call", { id = "broken", name = "file_read" })
+	child.emit("tool:error", { id = "broken", name = "file_read", text = "No file at a.lua" })
+	check("a failure is listed without the repeated help line", record.activity[#record.activity].summary == "No file at a.lua")
 	child.emit("tool:progress", { id = "slow", text = "Still fetching the page" })
 	settle(f.h, 0.2)
 	check("the active call remains current and visible", #record.activity == 24 and record.activity[1].id == "slow"
@@ -142,7 +148,7 @@ case("stop, close and hidden views release monitor work", function()
 	h.click(find("StopAgent"))
 	settle(h, 0.2)
 	check("stop reaches the child and preserves an interrupted outcome", record.status == "stopped" and child.abortFlag
-		and record.activity[1].interrupted and find("CallTitle").Text:find("no result", 1, true) ~= nil)
+		and record.activity[1].interrupted and find("StepState", find("Call_1")).Text == "Stopped")
 	modal.close(); settle(h, 0.25)
 	local note = f.host:FindFirstChild("Note", true)
 	local oldText = note.Text

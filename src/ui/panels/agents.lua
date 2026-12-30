@@ -20,6 +20,8 @@ return function(env)
 	local overlay = env.require("ui/overlay")
 	local subagent = env.require("agent/subagent")
 	local registry = env.require("agent/registry")
+	local labels = env.require("runtime/tool_labels")
+	local steps = env.require("ui/chat/steps")
 
 	local M = {}
 
@@ -68,7 +70,7 @@ return function(env)
 			local calls, finished = counts(record)
 			local pending = calls - finished
 			if pending > 1 then return tostring(pending) .. " tool calls in progress" end
-			if pending > 0 and record.currentTool then return env.require("runtime/tool_labels").describe(record.currentTool).active end
+			if pending > 0 and record.currentTool then return labels.describe(record.currentTool).active end
 			if pending > 0 then return "A tool call is still in progress" end
 			if record.preview and record.preview.text ~= "" then return "Writing a response" end
 			if record.preview and record.preview.reasoning ~= "" then return "Reasoning" end
@@ -200,6 +202,10 @@ return function(env)
 			local activityTitle = textBlock(activity, "ActivityTitle", "label", 1)
 			local activityHint = textBlock(activity, "ActivityHint", "caption", 2)
 			setText(activityTitle, "Recent tool activity")
+			local callList = P.column(activity, { name = "Calls", size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = 0, layoutOrder = 3 })
+			local function callRoom()
+				return modal.card.Size.X.Offset - theme.space.lg * 2 - theme.space.sm * 2 - theme.size.icon - theme.space.md
+			end
 			local report = section("AgentReport", 5)
 			setText(textBlock(report, "ReportTitle", "label", 1), "Report")
 			local reportLabel = textBlock(report, "Report", "small", 2)
@@ -290,13 +296,14 @@ return function(env)
 				for _, item in ipairs(entries) do
 					if not item.done then
 						active = active + 1
-						if #work < 4 then work[#work + 1] = item.name .. ": "
+						if #work < 4 then work[#work + 1] = labels.describe(item.name).active .. ": "
 							.. util.ellipsis(item.progress or "waiting for progress", 220) end
 					end
 				end
 				if active > #work then work[#work + 1] = tostring(active - #work) .. " more calls in progress" end
 				setText(workLabel, table.concat(work, "\n"))
-				workLabel.Visible = #work > 0
+				-- The Tools tab lists the same calls right below.
+				workLabel.Visible = #work > 0 and monitor.section ~= "tools"
 				setText(activityHint, #entries == 0 and "Tool calls appear here as they start."
 					or calls > #entries and ("Showing " .. tostring(#entries) .. " active or recent calls; earlier calls are omitted.")
 					or "Each call updates as progress and results arrive.")
@@ -306,18 +313,19 @@ return function(env)
 					retained[key] = true
 					local row = monitor.rows[key]
 					if not row then
-						local root = P.column(activity, { name = "Call_" .. tostring(key), auto = "Y",
-							size = UDim2.new(1, 0, 0, 0), gap = theme.space.xxs })
-						row = { root = root, title = textBlock(root, "CallTitle", "monoSmall", 1), detail = textBlock(root, "CallDetail", "small", 2) }
+						-- The same row as a step in the chat, read from the register's record.
+						local step = { kind = "tool", name = item.name, words = labels.describe(item.name) }
+						row = steps.row(callList, step, callRoom)
+						row.step, row.root.Name = step, "Call_" .. tostring(key)
 						monitor.rows[key] = row
 					end
-					row.root.LayoutOrder = index + 2
-					local outcome = item.interrupted and "no result" or item.done and (item.ok and "finished" or "failed") or "in progress"
-					setText(row.title, item.name .. "  \194\183  " .. outcome
-						.. (item.ms and ("  \194\183  " .. util.formatDuration(item.ms)) or ""))
-					row.title.TextColor3 = item.interrupted and theme.color.warn or item.done
-						and (item.ok and theme.color.success or theme.color.danger) or theme.color.accent
-					setText(row.detail, item.done and (item.summary or item.progress or "") or (item.progress or "Waiting for progress or a result."))
+					local step, ended = row.step, item.done or item.interrupted
+					local said = util.trim((tostring(ended and item.summary or item.progress or ""):gsub("%s+", " ")))
+					step.live, step.version, step.progress, step.brief = not ended, ended and 1 or 0, said, said
+					step.took = item.ms and item.ms >= 1000 and util.formatDuration(item.ms) or nil
+					step.result = ended and { ok = item.ok == true and not item.interrupted, error = item.interrupted and "aborted" or nil, text = said } or nil
+					row.place(index, index == 1, index == #entries)
+					row.paint()
 				end
 				for key, row in pairs(monitor.rows) do
 					if not retained[key] then row.root:Destroy(); monitor.rows[key] = nil end

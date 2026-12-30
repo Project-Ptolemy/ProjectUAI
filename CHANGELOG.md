@@ -352,7 +352,8 @@ APK and pair again. Later versions update themselves as before.
   scripts, read a file". While something runs, the line names it. Tap it for a timeline
   of every step, and tap a step for its exact input and result. Long chats are lighter,
   because a line replaces the rows that each call used to add.
-- A "running task" line under the chat opens your subagents while they work.
+- A "running task" line under the chat opens your subagents while they work. Their
+  **Tools** tab lists each call the same way, in plain words.
 - Attached files show as names.
 - Motion across the whole client: the window, sidebar, panels, settings pages, Code
   tabs, menus, dialogs, folders, tool details and new messages move into place with
