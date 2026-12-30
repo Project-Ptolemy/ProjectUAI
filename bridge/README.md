@@ -6,7 +6,7 @@ detects installed Node.js and offers a verified download if needed. Open the
 Windows executable, complete Node setup, choose **Start**, and load the
 updated UAI script. The browser opens and Roblox connects automatically on
 dedicated port **28791**. No terminal or token copying is needed.
-[Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.6/UAI-Bridge-4.3.6-win-x64.exe)
+[Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/latest)
 
 The bridge needs **Node.js 18 or newer** and has no production npm dependencies.
 
@@ -126,7 +126,7 @@ and reasoning counts remain available separately for UAI's usage accounting.
 
 1. **Start the desktop app.** Open the Windows executable. In **Workspace**,
    finish Node.js setup if requested, then choose **Start**.
-   [Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.6/UAI-Bridge-4.3.6-win-x64.exe)
+   [Download for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/latest)
 2. **Connect Roblox.** Load the updated UAI script on this computer. In
    **UAI → Cowork**, keep **Find desktop app automatically** enabled. Use
    **Reconnect** if discovery was disconnected. Credentials refresh automatically

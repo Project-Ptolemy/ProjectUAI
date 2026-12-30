@@ -63,10 +63,8 @@ still requires the device's credential-storage setup or unlock.
 
 The website release-notes link opens `docs/RELEASE_4_3_6.md` on GitHub, which exists
 as soon as the release is pushed and needs no tag. The Windows and Android downloads
-both point at the unified `v4.3.6` release:
-`releases/download/v4.3.6/UAI-Bridge-4.3.6-win-x64.exe` and
-`releases/download/v4.3.6/UAI-Relay-4.3.6.apk`. Update the release-notes link,
-download URLs and visible versions together. Before publishing the site, publish
-the matching release assets; local browser checks establish URL and layout
+both point at `releases/latest`, which always has the newest published apps. Update
+the release-notes link and visible versions together, and publish the matching
+release assets soon after; local browser checks establish URL and layout
 consistency without confirming remote downloads. UI LIB remains
 independently versioned at 1.7.1.

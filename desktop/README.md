@@ -5,8 +5,8 @@ workspace. The Roblox client discovers the running desktop bridge automatically.
 The desktop project uses the existing server in `--desktop` mode on
 **127.0.0.1:28791**.
 
-Download [UAI Bridge 4.3.6 for Windows x64](https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.6/UAI-Bridge-4.3.6-win-x64.exe).
-Checksums and release notes are on the [4.3.6 release page](https://github.com/Project-Ptolemy/ProjectUAI/releases/tag/v4.3.6).
+Download `UAI-Bridge-<version>-win-x64.exe` from the
+[latest release](https://github.com/Project-Ptolemy/ProjectUAI/releases/latest). Checksums and release notes are on the same page.
 Open the executable and choose **Start**. If Node.js 18+ is not on your computer,
 the button says **Set up and start** and does both: it installs Node.js for your
 account, starts the bridge and opens Cowork in your browser.
