@@ -85,9 +85,35 @@ class RelayUpdaterTest {
         assertFalse(fetcher.calls.any { it.endsWith(".apk") })
         updater.check(download = true)
         assertEquals("ready", updater.state.value.phase)
-        val count = fetcher.calls.size
+        fetcher.calls.clear()
         updater.check()
-        assertEquals(count, fetcher.calls.size)
+        assertEquals("ready", updater.state.value.phase)
+        assertFalse("a verified update is not downloaded twice", fetcher.calls.any { it.endsWith(".apk") })
+    }
+
+    @Test fun `a newer release replaces a waiting update and failures keep it installable`() = runBlocking {
+        val dir = temporary.newFolder(); val fetcher = fixture()
+        val updater = RelayUpdater(dir, "1.1.0", 2, 36, { _, _ -> }, fetcher)
+        assertTrue(updater.check())
+        val waiting = updater.state.value
+        val catalog = fetcher.responses.remove(RelayUpdater.RELEASES_URL)!!
+        assertFalse("an unread list is not a finished check", updater.check())
+        assertEquals(waiting, updater.state.value)
+        assertTrue(updater.verifiedApk()!!.isFile)
+
+        val newer = fixture(manifest("1.3.0", 4))
+        fetcher.responses[RelayUpdater.RELEASES_URL] = catalog
+        fetcher.responses.putAll(newer.responses.filterKeys { !it.endsWith(".apk") })
+        assertTrue(updater.check())
+        assertEquals("a broken download keeps the older verified update", waiting, updater.state.value)
+        fetcher.responses.putAll(newer.responses)
+        assertTrue(updater.check(download = false))
+        assertEquals("1.2.0", updater.state.value.version)
+        assertTrue(updater.check())
+        assertEquals("ready", updater.state.value.phase)
+        assertEquals("1.3.0", updater.state.value.version)
+        assertTrue(updater.verifiedApk()!!.name.startsWith("4-"))
+        assertEquals(1, dir.listFiles()!!.count { it.name.endsWith(".apk") })
     }
 
     @Test fun `bad hash or Android signature rejection never publishes pending pointer`() = runBlocking {

@@ -2,7 +2,8 @@
 <resources>
     <string name="app_name">UAI Relay</string>
     <string name="notification_channel">Relay status</string>
-    <string name="notification_channel_description">Shows the local inference relay while it is running</string>
-    <string name="notification_title">UAI Relay active</string>
-    <string name="notification_stop">Stop</string>
+    <string name="notification_channel_description">Shows whether Roblox is connected while the relay runs</string>
+    <string name="notification_stop">Stop relay</string>
+    <string name="open_roblox">Open Roblox</string>
+    <string name="tile_label">UAI Relay</string>
 </resources>

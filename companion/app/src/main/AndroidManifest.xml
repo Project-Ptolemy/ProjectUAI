@@ -12,6 +12,12 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Only to open Roblox when the person taps Open Roblox. -->
+    <queries>
+        <package android:name="com.roblox.client" />
+        <package android:name="com.roblox.client.vnggames" />
+    </queries>
+
     <application
         android:name=".RelayApp"
         android:allowBackup="false"
@@ -46,6 +52,17 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="local inference relay for the Project UAI client" />
+        </service>
+
+        <service
+            android:name=".service.RelayTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_brand"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
         </service>
 
         <receiver

@@ -58,16 +58,23 @@ class RelayServer(
     @Volatile var lastClientAt: Long = 0
         private set
 
+    /** @throws java.io.IOException when another app already uses the port. */
     fun start() {
         if (server != null) return
         val created = embeddedServer(CIO, port = port, host = LOOPBACK) { module() }
-        created.start(wait = false)
+        try {
+            created.start(wait = false)
+        } catch (failure: Exception) {
+            runCatching { created.stop(0, 200) }
+            throw java.io.IOException("The local port could not be opened", failure)
+        }
         server = created
         log.add("Relay listening on $LOOPBACK:$port")
     }
 
     fun stop() {
-        server?.stop(500, 1500)
+        val running = server ?: return
+        running.stop(100, 700)
         server = null
         log.add("Relay stopped")
     }
@@ -116,7 +123,9 @@ class RelayServer(
             return
         }
         if (!authorisedToken(input.token)) { call.respondExecutor(ErrorBody("bad token"), 401); return }
-        val id = Regex("^/api/inference/([A-Za-z0-9_-]{1,128})$").matchEntire(input.path)?.groupValues?.get(1)
+        val target = JOB_PATH.matchEntire(input.path)
+        val id = target?.groupValues?.get(1)
+        val after = target?.groupValues?.get(2).orEmpty()
         when {
             input.method == "GET" && input.path == "/api/hello" -> call.respondExecutor(hello())
             input.method == "GET" && input.path == "/api/status" -> call.respondExecutor(status())
@@ -129,11 +138,11 @@ class RelayServer(
                 }
             }
             input.method == "GET" && id != null -> {
-                val view = engine.poll(id)
+                val view = engine.poll(id, after.toLongOrNull())
                 if (view == null) call.respondExecutor(ErrorBody("Unknown inference ID; do not resubmit"), 404)
                 else call.respondExecutor(view)
             }
-            input.method == "DELETE" && id != null -> {
+            input.method == "DELETE" && id != null && after.isEmpty() -> {
                 if (engine.cancel(id)) call.respondExecutor(CancelledResponse(true))
                 else call.respondExecutor(ErrorBody("Unknown inference ID"), 404)
             }
@@ -179,7 +188,8 @@ class RelayServer(
     private suspend fun handlePoll(call: ApplicationCall) {
         val id = call.parameters["id"]
         if (id.isNullOrEmpty()) { call.respondJson(ErrorBody("missing id"), HttpStatusCode.BadRequest); return }
-        val view: JobView = engine.poll(id)
+        val after = call.request.queryParameters["after"]?.toLongOrNull()?.takeIf { it >= 0 }
+        val view: JobView = engine.poll(id, after)
             ?: run { call.respondJson(ErrorBody("Unknown inference ID; do not resubmit"), HttpStatusCode.NotFound); return }
         call.respondJson(view)
     }
@@ -214,7 +224,8 @@ class RelayServer(
         paired = settings.token.isNotEmpty(),
         userStopped = settings.userStopped,
         lastClientAt = lastClientAt,
-        activity = engine.activity(),
+        // The script reads a short status reply; the app keeps the longer list.
+        activity = engine.activity().let { it.copy(recent = it.recent.take(8)) },
     )
 
     private fun pairAllowed(): Boolean {
@@ -255,6 +266,7 @@ class RelayServer(
     companion object {
         const val LOOPBACK = "127.0.0.1"
         const val MAX_REQUEST_BYTES = 8L * 1024 * 1024
+        private val JOB_PATH = Regex("^/api/inference/([A-Za-z0-9_-]{1,128})(?:\\?after=([0-9]{1,15}))?$")
         private const val PAIR_LIMIT = 10
         private const val PAIR_WINDOW_MS = 60_000L
 

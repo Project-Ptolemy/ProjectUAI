@@ -859,7 +859,7 @@ width, and live refreshes are coalesced and disconnected when the inspector clos
 
 Native requests no longer apply an executor-specific output ceiling; saved
 `agent.executorReplyCeiling` values are ignored. Genuine socket frames and live
-Cowork relay deltas produce transient `assistant:preview` events through
+Cowork or companion relay deltas produce transient `assistant:preview` events through
 `agent/stream`, with coalesced 64 KiB
 text/reasoning previews and cancellation. Final text/reasoning replace their
 previews and are retained once; buffered HTTP replies render immediately without
@@ -2485,14 +2485,17 @@ five seconds of the remaining budget. A confirmed restart or an unrecoverable
 result ends the request without another inference submission. Discovery may
 catch up to the instance confirmed by the request's pre-submission hello.
 
-Updated bridges advertise `capabilities.inferencePreview = {schema:1}`. Native
-Cowork requests with a preview callback poll `/api/inference/<id>?after=<cursor>`
-at the existing roughly one-second cadence. Running receipts return bounded,
+Updated bridges and Android companions advertise
+`capabilities.inferencePreview = {schema:1}`. Native requests with a preview callback
+poll `/api/inference/<id>?after=<cursor>` about once a second, and after 0.4 seconds
+while text is arriving. The companion's DataModel transport accepts the same numeric
+cursor on GET only. Running receipts return bounded,
 ordered text/reasoning pages from the real provider stream; cursor deduplication
 prevents repeated fragments. Gaps or clipped pages freeze a labelled preview
 until the final result. Completed receipts retain the exact raw provider body,
-without duplicate preview payload. Old bridges and the companion keep their
-existing completed-body exchange. No provider inference is replayed for previews.
+without duplicate preview payload. Old bridges and old companions keep their
+existing completed-body exchange. Cowork forces provider streaming; the companion
+previews only when the person's own streaming setting is on. No provider inference is replayed for previews.
 Up to 16 relay waiters are accounted separately from the eight native HTTP
 connection slots. Bridge control and result polls may wait for an available
 native slot within their individual call budget. A timed-out native call still
@@ -2696,7 +2699,11 @@ limit and finite jobs retain their original overall deadline. Explicit complete
 Kilo quota refusals retain their separately bounded recovery policy. A Kilo tunnel
 failure before the request is sent retires that tunnel and uses the direct route;
 after sending, it is reported and never replayed. A reply whose terminal event has
-arrived is complete even if the connection then closes without a clean ending.
+arrived is complete even if the connection then closes without a clean ending, or
+stays open and quiet for five more seconds.
+The companion parses a provider event stream only to show it: at most 512 Ki
+characters wait for the client, a cursor confirms and frees everything before it, and
+an event above 1 MiB ends that preview. The final body is always the original bytes.
 Companion jobs retain a separate 120-second monotonic ownership lease, renewed only
 by their authenticated result poll or matching submission retry. A five-second
 service sweep cancels abandoned provider calls and releases idle wake locks after

@@ -4,6 +4,7 @@ import dev.projectuai.relay.protocol.JobState
 import dev.projectuai.relay.protocol.JobView
 import dev.projectuai.relay.protocol.JobActivity
 import dev.projectuai.relay.protocol.ActivitySnapshot
+import dev.projectuai.relay.protocol.PreviewPage
 import dev.projectuai.relay.protocol.SubmitRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -17,6 +18,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.Buffer
 import okio.BufferedSink
+import okio.utf8Size
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.ConnectException
@@ -47,9 +49,11 @@ class JobEngine(
         val retainedBytes: Long = 32L * 1024 * 1024,
         val retentionMs: Long = 60_000,
         val tombstones: Int = 20_000,
+        val drainMs: Long = 5_000,
+        val recent: Int = 30,
     )
 
-    private class Job(val id: String, val provider: String, val startedAt: Long, var lastOwnerAt: Long) {
+    private class Job(val id: String, val provider: String, @Volatile var model: String, val startedAt: Long, var lastOwnerAt: Long) {
         @Volatile var state = JobState.RUNNING
         @Volatile var status = 0
         @Volatile var headers: Map<String, String> = emptyMap()
@@ -64,6 +68,7 @@ class JobEngine(
         @Volatile var call: Call? = null
         @Volatile var cancelled = false
         @Volatile var sent = false
+        @Volatile var preview: LivePreview? = null
     }
 
     sealed class Submission {
@@ -76,10 +81,11 @@ class JobEngine(
     private val knownFingerprints = HashMap<String, String>()
     private val tombstones = ArrayDeque<String>()
     private val tombstoneSet = HashSet<String>()
-    private var retainedBytes = 0L
+    @Volatile private var retainedBytes = 0L
     @Volatile private var activeJobs = 0
     @Volatile private var totalJobs = 0
     private var completedJobs = 0
+    private var refusedJobs = 0
     private var failedJobs = 0
     private var cancelledJobs = 0
     private var closed = false
@@ -92,11 +98,18 @@ class JobEngine(
 
     fun activity(): ActivitySnapshot = synchronized(lock) {
         ActivitySnapshot(activeJobs, totalJobs, completedJobs, failedJobs, cancelledJobs,
-            recent.values.toList().asReversed().map { item -> jobs[item.id]?.let(::activityOf) ?: item })
+            recent.values.toList().asReversed().map { item -> jobs[item.id]?.let(::activityOf) ?: item }, refusedJobs)
     }
 
-    private fun activityOf(job: Job) = JobActivity(job.id, job.provider, job.state, job.stage,
-        job.startedAt, job.finishedAt, job.receivedBytes, job.status, job.errorCode)
+    private fun stageOf(job: Job) = when (job.preview?.channel.takeIf { job.stage == "receiving" }) {
+        LivePreview.TEXT -> "writing"
+        LivePreview.REASONING -> "thinking"
+        else -> job.stage
+    }
+
+    private fun activityOf(job: Job) = JobActivity(job.id, job.provider, job.state, stageOf(job),
+        job.startedAt, job.finishedAt, job.receivedBytes, job.status, job.errorCode,
+        (job.preview?.servedModel ?: job.model).take(64))
 
     private fun notifyChanged() { runCatching(onChanged) }
 
@@ -107,13 +120,14 @@ class JobEngine(
             return Submission.Rejected(409, "The relay restarted; submit a new request")
         }
         RequestRules.validateUrl(request.url)?.let { return Submission.Rejected(400, it) }
-        if (request.body.toByteArray(Charsets.UTF_8).size.toLong() > limits.bodyBytes) {
+        if (request.body.utf8Size() > limits.bodyBytes) {
             return Submission.Rejected(413, "request body exceeds the relay limit")
         }
 
         val headers = RequestRules.filterRequestHeaders(request.headers)
         val timeout = RequestRules.clampTimeout(request.timeout)
         val fingerprint = Fingerprint.of(request.url, headers, request.body, request.sessionId)
+        val model = RequestRules.modelIn(request.body)
 
         var job: Job? = null
         synchronized(lock) {
@@ -133,11 +147,11 @@ class JobEngine(
             if (activeJobs >= limits.maxActive) return Submission.Rejected(503, "at capacity; retry shortly")
             pruneLocked()
             if (jobs.size >= limits.maxJobs) return Submission.Rejected(503, "at capacity; retry shortly")
-            val created = Job(request.id, request.url.toHttpUrl().host, clock(), ownerClock())
+            val created = Job(request.id, request.url.toHttpUrl().host, model, clock(), ownerClock())
             job = created
             jobs[request.id] = created
             recent[request.id] = activityOf(created)
-            while (recent.size > 12) recent.remove(recent.keys.first())
+            while (recent.size > limits.recent) recent.remove(recent.keys.first())
             knownFingerprints[request.id] = fingerprint
             activeJobs += 1
             totalJobs += 1
@@ -150,14 +164,15 @@ class JobEngine(
         return Submission.Accepted(view(started))
     }
 
-    fun poll(id: String): JobView? {
+    /** @param after the last preview frame the client has; null asks for no preview. */
+    fun poll(id: String, after: Long? = null): JobView? {
         sweep()
         synchronized(lock) {
             jobs[id]?.let {
                 // RelayServer authenticates this exact job poll before calling us.
                 // Status, hello and another job's traffic cannot keep it alive.
                 if (it.state == JobState.RUNNING) it.lastOwnerAt = ownerClock()
-                return view(it)
+                return view(it, after)
             }
             if (tombstoneSet.contains(id)) return JobView(id, JobState.EXPIRED, error = "expired; do not resubmit")
             return null
@@ -263,15 +278,31 @@ class JobEngine(
                 var over = false
                 if (body != null) {
                     val source = body.source()
+                    val type = response.header("content-type").orEmpty().lowercase()
+                    val preview = if (response.isSuccessful && !type.contains("json")) LivePreview() else null
+                    job.preview = preview
+                    var draining = false
                     var total = 0L
                     while (true) {
                         val read = try { source.read(buffer, 64L * 1024L) } catch (error: IOException) {
-                            // Some gateways drop the socket after the final event. The
-                            // answer is already complete, so keep it.
-                            if (job.cancelled || !response.isSuccessful || !StreamEnd.reached(buffer)) throw error
+                            // Some gateways drop the socket after the final event, and
+                            // others leave it open. The answer is already complete, so keep it.
+                            val complete = preview?.finished == true || StreamEnd.reached(buffer)
+                            if (job.cancelled || !response.isSuccessful || !complete) throw error
                             -1L
                         }
                         if (read == -1L) break
+                        if (preview != null) {
+                            val arrived = Buffer()
+                            buffer.copyTo(arrived, total, read)
+                            preview.feed(arrived.readByteArray())
+                            if (preview.finished && !draining) {
+                                // Usage may still follow the last event. After that, a
+                                // connection left open must not hold the reply back.
+                                draining = true
+                                source.timeout().timeout(limits.drainMs, TimeUnit.MILLISECONDS)
+                            }
+                        }
                         total += read
                         val changed = synchronized(lock) {
                             if (job.state != JobState.RUNNING) false else {
@@ -331,12 +362,14 @@ class JobEngine(
             job.errorCode = errorCode
             job.stage = state
             job.finishedAt = clock()
-            job.retained = (body?.toByteArray(Charsets.UTF_8)?.size ?: 0).toLong() +
-                (error?.toByteArray(Charsets.UTF_8)?.size ?: 0).toLong()
+            // The preview was only for display; the finished reply is delivered whole.
+            job.preview?.servedModel?.let { job.model = it }
+            job.preview = null
+            job.retained = (body?.utf8Size() ?: 0L) + (error?.utf8Size() ?: 0L)
             retainedBytes += job.retained
             activeJobs = (activeJobs - 1).coerceAtLeast(0)
             when (state) {
-                JobState.COMPLETED -> completedJobs++
+                JobState.COMPLETED -> { completedJobs++; if (status !in 200..299) refusedJobs++ }
                 JobState.FAILED -> failedJobs++
                 JobState.CANCELLED -> cancelledJobs++
             }
@@ -366,8 +399,11 @@ class JobEngine(
         }
     }
 
-    private fun view(job: Job): JobView = synchronized(lock) {
+    private fun view(job: Job, after: Long? = null): JobView = synchronized(lock) {
         val completed = job.state == JobState.COMPLETED
+        val preview = if (after != null && job.state == JobState.RUNNING) {
+            job.preview?.page(after) ?: PreviewPage(after = after, cursor = after)
+        } else null
         JobView(
             id = job.id,
             state = job.state,
@@ -376,6 +412,7 @@ class JobEngine(
             status = job.status,
             headers = if (completed) job.headers else emptyMap(),
             body = if (completed) job.body else null,
+            preview = preview,
         )
     }
 

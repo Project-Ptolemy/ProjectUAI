@@ -472,6 +472,27 @@ case("Delta ConnectFail can pair and infer through the advertised DataModel tran
 	f.finish()
 end)
 
+case("the DataModel transport reads previews with one numeric cursor and nothing else", function()
+	local f = dataModelFixture()
+	f.probe()
+	local request = f.env.require("net/relay_datamodel").request
+	local paths = {}
+	f.postOverride = function(url, body)
+		if not url:find("/api/executor", 1, true) then return end
+		paths[#paths + 1] = f.h.json.decode(body).path
+		return f.h.json.encode({ schema = 1, status = 200, body = "{}" })
+	end
+	local function send(method, path)
+		return (pcall(request, { Url = "http://127.0.0.1:8790" .. path, Method = method, Headers = { Authorization = "Bearer " .. f.token } }))
+	end
+	check("a poll can carry its cursor", send("GET", "/api/inference/inference_a?after=12") and paths[1] == "/api/inference/inference_a?after=12")
+	for _, path in ipairs({ "?after=", "?after=-1", "?after=1&x=2", "?before=1", "?after=1234567890123456" }) do
+		check("other queries are refused: " .. path, not send("GET", "/api/inference/inference_a" .. path))
+	end
+	check("only polls take a cursor", not send("DELETE", "/api/inference/inference_a?after=1") and not send("POST", "/api/inference?after=1") and #paths == 1)
+	f.finish()
+end)
+
 case("a DataModel-only executor can discover, pair and infer without a request alias", function()
 	local f = dataModelFixture(false, { executor = false })
 	check("no native request alias is available", f.caps.fn.request == nil and #f.caps.requestAliases() == 0)

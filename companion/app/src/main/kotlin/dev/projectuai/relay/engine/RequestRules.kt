@@ -15,6 +15,7 @@ object RequestRules {
         "te", "trailer", "transfer-encoding", "upgrade",
     )
     val ID = Regex("^[\\w-]{8,100}$")
+    private val MODEL = Regex("\"model\"\\s*:\\s*\"([^\"]{1,400})\"")
 
     fun filterRequestHeaders(input: Map<String, String>): Map<String, String> {
         val out = LinkedHashMap<String, String>()
@@ -38,6 +39,10 @@ object RequestRules {
         if (isBlockedHost(parsed.host)) return "url targets a blocked address"
         return null
     }
+
+    /** The requested model, for this phone's Activity page. Escaped text inside messages never matches. */
+    fun modelIn(body: String): String =
+        MODEL.find(body)?.groupValues?.get(1)?.replace("\\/", "/")?.take(200).orEmpty()
 
     private fun isBlockedHost(host: String): Boolean {
         val lowered = host.lowercase()

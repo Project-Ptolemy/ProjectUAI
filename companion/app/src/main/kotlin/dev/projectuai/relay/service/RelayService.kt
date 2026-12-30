@@ -44,6 +44,9 @@ sealed interface RelayState {
         val paired: Boolean,
         val startedAt: Long,
     ) : RelayState
+
+    /** The port could not be opened. The watchdog and the Start button both try again. */
+    data class Failed(val port: Int) : RelayState
 }
 
 /**
@@ -60,6 +63,7 @@ class RelayService : Service() {
     private var server: RelayServer? = null
     private var maintenance: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var shownStatus: RelayStatusLine? = null
 
     private val client = JobEngine.providerClient()
 
@@ -72,7 +76,7 @@ class RelayService : Service() {
         log = app.log
         synchronized(installLock) { liveService = this; installPending = settings.updateInstallPending }
         createChannel()
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(settings.port, false), foregroundType())
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, buildNotification(currentStatus()), foregroundType())
         _state.value = RelayState.Stopped
     }
 
@@ -88,7 +92,8 @@ class RelayService : Service() {
             }
             else -> start()
         }
-        return START_STICKY
+        // A port that cannot open must not make Android restart the service in a loop.
+        return if (server == null && _state.value is RelayState.Failed) START_NOT_STICKY else START_STICKY
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -101,7 +106,8 @@ class RelayService : Service() {
     }
 
     override fun onDestroy() {
-        shutdown()
+        // A failed start already cleaned up; its state and retry must outlive the service.
+        if (server != null || engine != null) shutdown()
         synchronized(installLock) { if (liveService === this) liveService = null }
         scope.cancel()
         super.onDestroy()
@@ -127,20 +133,36 @@ class RelayService : Service() {
             val createdEngine = JobEngine(instance, scope, client, onChanged = { updateActivity() }, kilo = kilo)
             val createdServer = RelayServer(settings.port, instance, settings, createdEngine, log,
                 onPaired = { token, place -> _token.value = token; _place.value = place },
-                onClientContact = { at -> _lastClientAt.value = at })
+                onClientContact = { at ->
+                    val before = _lastClientAt.value
+                    _lastClientAt.value = at
+                    if (at - before > CLIENT_FRESH_MS) refreshNotification()
+                })
             engine = createdEngine
             _kilo.value = createdEngine.kiloCapability()
             server = createdServer
             _activity.value = ActivitySnapshot()
             _lastClientAt.value = 0
             _place.value = 0
-            createdServer.start()
+            try {
+                createdServer.start()
+            } catch (_: Exception) {
+                val port = settings.port
+                shutdown()
+                _state.value = RelayState.Failed(port)
+                log.add("Port $port could not be opened; another app is probably using it")
+                scheduleWatchdog(this, immediate = false)
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return
+            }
             maintenance = scope.launch {
                 while (isActive) {
                     delay(5_000)
                     if (engine !== createdEngine) break
                     createdEngine.sweep()
                     _kilo.value = createdEngine.kiloCapability()
+                    refreshNotification()
                 }
             }
             _token.value = settings.token
@@ -168,6 +190,7 @@ class RelayService : Service() {
         engine = null
         cancelWatchdog(this)
         releaseWakeLock()
+        shownStatus = null
         _state.value = RelayState.Stopped
         _kilo.value = dev.projectuai.relay.protocol.KiloCapability()
         _lastClientAt.value = 0
@@ -197,8 +220,20 @@ class RelayService : Service() {
         val engine = engine ?: return
         val working = engine.activeCount > 0
         if (working) acquireWakeLock() else releaseWakeLock()
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        manager.notify(NOTIFICATION_ID, buildNotification(settings.port, working))
+        refreshNotification()
+    }
+
+    private fun currentStatus() = relayStatusLine(_state.value is RelayState.Running, installPending,
+        _activity.value, _lastClientAt.value, System.currentTimeMillis())
+
+    /** Android limits how often a notification may change, so only new text is posted. */
+    @Synchronized
+    private fun refreshNotification() {
+        if (server == null) return
+        val status = currentStatus()
+        if (status == shownStatus) return
+        shownStatus = status
+        getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, buildNotification(status))
     }
 
     private fun createChannel() {
@@ -210,18 +245,29 @@ class RelayService : Service() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(port: Int, working: Boolean) =
+    private fun buildNotification(status: RelayStatusLine) =
         NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle(getString(R.string.notification_title))
-            .setContentText(if (installPending) "Relay paused for Android update confirmation"
-                else if (working) "Inference running on port $port" else "Listening on 127.0.0.1:$port")
+            .setSmallIcon(R.drawable.ic_brand)
+            .setColor(ContextCompat.getColor(this, R.color.brand))
+            .setContentTitle(status.title)
+            .setContentText(status.detail)
+            // Android counts the seconds itself; the app does not wake up for them.
+            .setShowWhen(status.since > 0)
+            .setUsesChronometer(status.since > 0)
+            .apply { if (status.since > 0) setWhen(status.since) }
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(
                 PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
             )
+            .apply {
+                Roblox.launchIntent(this@RelayService)?.let { launch ->
+                    addAction(0, getString(R.string.open_roblox), PendingIntent.getActivity(this@RelayService, 3, launch,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                }
+            }
             .addAction(0, getString(R.string.notification_stop),
                 PendingIntent.getService(this, 2, Intent(this, RelayService::class.java).setAction(ACTION_KILL),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
@@ -315,11 +361,21 @@ class RelayService : Service() {
             ContextCompat.startForegroundService(context, Intent(context, RelayService::class.java).setAction(ACTION_START))
         }
 
+        /** Android may refuse to start a service while the app is in the background. */
+        fun tryStart(context: Context, userInitiated: Boolean = false): Boolean = try {
+            start(context, userInitiated)
+            true
+        } catch (_: IllegalStateException) {
+            (context.applicationContext as RelayApp).log.add("Android did not allow a background start; open the app to start the relay")
+            false
+        }
+
         fun kill(context: Context) {
             synchronized(installLock) {
                 InstallationRecord.stopRequested((context.applicationContext as RelayApp).settings)
             }
-            context.startService(Intent(context, RelayService::class.java).setAction(ACTION_KILL))
+            // Android refuses this only when no relay is running, and then Stop is already saved.
+            try { context.startService(Intent(context, RelayService::class.java).setAction(ACTION_KILL)) } catch (_: IllegalStateException) {}
         }
 
         /** Apply a settings change while preserving a Stop issued before delivery. */

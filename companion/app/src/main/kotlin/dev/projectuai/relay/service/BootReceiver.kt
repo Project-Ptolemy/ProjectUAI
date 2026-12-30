@@ -16,10 +16,10 @@ class BootReceiver : BroadcastReceiver() {
             if (settings.lastInstallVersion == installedVersion) {
                 val resume = InstallationRecord.consumeReplacement(settings, installedVersion)
                 RelayService.endUpdateInstall(context)
-                if (InstallationRecord.mayResume(settings, resume)) RelayService.start(context)
+                if (InstallationRecord.mayResume(settings, resume)) RelayService.tryStart(context)
             }
             return
         }
-        if (settings.autoStart && !settings.userStopped) RelayService.start(context)
+        if (settings.autoStart && !settings.userStopped) RelayService.tryStart(context)
     }
 }

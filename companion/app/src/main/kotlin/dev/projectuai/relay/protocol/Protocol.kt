@@ -25,9 +25,14 @@ data class Capabilities(
     val serverSidePairing: Boolean = true,
     val deltas: Boolean = false,
     val inference: InferenceCapability = InferenceCapability(),
+    val inferencePreview: PreviewCapability = PreviewCapability(),
     val executorPost: ExecutorPostCapability = ExecutorPostCapability(),
     val kilo: KiloCapability = KiloCapability(),
 )
+
+/** Polls may ask for the reply so far with `?after=<cursor>`. */
+@Serializable
+data class PreviewCapability(val schema: Int = 1)
 
 @Serializable
 data class KiloCapability(val schema: Int = 1, val enabled: Boolean = false, val available: Boolean = false,
@@ -91,6 +96,22 @@ data class JobView(
     val headers: Map<String, String> = emptyMap(),
     val body: String? = null,
     val errorCode: String? = null,
+    val preview: PreviewPage? = null,
+)
+
+@Serializable
+data class PreviewFrame(val seq: Long, val channel: String, val text: String)
+
+/** Reply text received so far. Display only; the final body is always the original. */
+@Serializable
+data class PreviewPage(
+    val schema: Int = 1,
+    val after: Long,
+    val cursor: Long,
+    val frames: List<PreviewFrame> = emptyList(),
+    val model: String? = null,
+    val gap: Boolean = false,
+    val limited: Boolean = false,
 )
 
 /** Diagnostic metadata only: no request/response contents, URL paths or credentials. */
@@ -105,6 +126,7 @@ data class JobActivity(
     val receivedBytes: Long = 0,
     val status: Int = 0,
     val errorCode: String? = null,
+    val model: String = "",
 )
 
 @Serializable
@@ -115,6 +137,8 @@ data class ActivitySnapshot(
     val failedJobs: Int = 0,
     val cancelledJobs: Int = 0,
     val recent: List<JobActivity> = emptyList(),
+    /** Completed jobs whose provider answered with an HTTP error. */
+    val refusedJobs: Int = 0,
 )
 
 @Serializable

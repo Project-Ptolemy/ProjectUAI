@@ -97,6 +97,70 @@ class JobEngineTest {
         assertEquals("Bearer key", recorded.getHeader("authorization"))
     }
 
+    private fun sse(vararg texts: String) = texts.joinToString("") { "data: {\"model\":\"served\",\"choices\":[{\"delta\":{\"content\":\"$it\"}}]}\n\n" }
+
+    @Test
+    fun `shows a streamed reply while it arrives and returns the original bytes`() {
+        val body = sse("Live ", "reply") + "data: [DONE]\n\n"
+        upstream.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream").setBody(body)
+            .throttleBody(sse("Live ").length.toLong(), 400, TimeUnit.MILLISECONDS))
+        val engine = engine()
+        engine.submit(submitRequest())
+        var cursor = 0L
+        val seen = StringBuilder()
+        val deadline = System.currentTimeMillis() + 5000
+        while (engine.activeCount > 0 && System.currentTimeMillis() < deadline) {
+            val view = engine.poll("inference_abcdef12", cursor)!!
+            view.preview?.let { page ->
+                assertEquals(cursor, page.after)
+                page.frames.forEach { seen.append(it.text) }
+                cursor = page.cursor
+            }
+            assertNull(if (view.state == JobState.RUNNING) view.body else null)
+            Thread.sleep(20)
+        }
+        assertTrue(seen.toString(), seen.startsWith("Live "))
+        val done = engine.poll("inference_abcdef12", cursor)!!
+        assertEquals(JobState.COMPLETED, done.state)
+        assertEquals(body, done.body)
+        assertNull(done.preview)
+        assertEquals("served", engine.activity().recent.first().model)
+    }
+
+    @Test
+    fun `provider errors count as refused replies`() {
+        upstream.enqueue(MockResponse().setResponseCode(429).setBody("{}"))
+        val engine = engine()
+        engine.submit(submitRequest())
+        waitFor(engine, "inference_abcdef12")
+        val activity = engine.activity()
+        assertEquals(1, activity.completedJobs)
+        assertEquals(1, activity.refusedJobs)
+    }
+
+    @Test
+    fun `older clients receive no preview`() {
+        upstream.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream").setBody(sse("Hi")).setBodyDelay(1, TimeUnit.SECONDS))
+        val engine = engine()
+        engine.submit(submitRequest())
+        assertNull(engine.poll("inference_abcdef12")!!.preview)
+        assertEquals(0L, engine.poll("inference_abcdef12", 0)!!.preview!!.cursor)
+        assertEquals("m", engine.activity().recent.first().model)
+        engine.cancelAll()
+    }
+
+    @Test
+    fun `a finished stream left open completes after a short wait`() {
+        val body = sse("Done") + "data: [DONE]\n\n"
+        upstream.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream").setBody(body)
+            .setHeader("Content-Length", body.length + 100).setSocketPolicy(SocketPolicy.KEEP_OPEN))
+        val engine = engine(JobEngine.Limits(drainMs = 200))
+        engine.submit(submitRequest())
+        val view = waitFor(engine, "inference_abcdef12")!!
+        assertEquals(view.error, JobState.COMPLETED, view.state)
+        assertEquals(body, view.body)
+    }
+
     @Test
     fun `is idempotent for the same id and fingerprint`() {
         upstream.enqueue(MockResponse().setResponseCode(200).setBody("{}"))

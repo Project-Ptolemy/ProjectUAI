@@ -83,31 +83,36 @@ class RelayUpdater(
         }
     }
 
-    suspend fun check(download: Boolean = true) = withContext(Dispatchers.IO) {
+    /** @return whether the official release list was read. */
+    suspend fun check(download: Boolean = true): Boolean = withContext(Dispatchers.IO) {
         mutex.withLock {
-            if (staged != null) return@withLock
+            // A verified update stays installable while a newer one is looked for, and
+            // whenever that search or download fails.
+            val held = staged?.let { key -> runCatching { manifestFor(key) }.getOrNull() }
             root.mkdirs()
-            mutableState.value = UpdateState("checking", "Checking official relay releases...")
+            if (held == null) mutableState.value = UpdateState("checking", "Looking for a newer version...")
             var partial: File? = null
+            var listed = false
             try {
                 val catalog = fetchText(RELEASES_URL, 2L * 1024 * 1024)
                 var selected: Pair<Candidate, RelayManifest>? = null
                 for (candidate in candidates(catalog, currentVersion)) {
                     val manifest = parseManifest(fetchText(candidate.manifestUrl, 64L * 1024), candidate.version)
-                    if (manifest.versionCode <= currentVersionCode || manifest.minSdk > sdkInt) continue
+                    if (manifest.versionCode <= maxOf(currentVersionCode, held?.versionCode ?: 0L) || manifest.minSdk > sdkInt) continue
                     selected = candidate to manifest
                     break
                 }
+                listed = true
                 if (selected == null) {
-                    mutableState.value = UpdateState("idle", "No newer compatible relay release is published.")
-                    return@withLock
+                    if (held == null) mutableState.value = UpdateState("idle", "You have the latest version.")
+                    return@withLock true
                 }
                 val (candidate, manifest) = selected
                 if (!download) {
-                    mutableState.value = UpdateState("available", "Version ${manifest.version} is available to download.", manifest.version)
-                    return@withLock
+                    if (held == null) mutableState.value = UpdateState("available", "Version ${manifest.version} is ready to download.", manifest.version)
+                    return@withLock true
                 }
-                mutableState.value = UpdateState("downloading", "Downloading a verified relay update...", manifest.version, 0, manifest.artifact.bytes)
+                mutableState.value = UpdateState("downloading", "Downloading version ${manifest.version}...", manifest.version, 0, manifest.artifact.bytes)
                 val file = child("stage-${UUID.randomUUID()}.apk")
                 partial = file
                 FileOutputStream(file).use { output ->
@@ -127,11 +132,16 @@ class RelayUpdater(
                 atomicText(child("pending.json"), buildJsonObject { put("key", key) }.toString())
                 staged = key
                 ready(manifest)
+                true
             } catch (cancelled: CancellationException) {
-                mutableState.value = UpdateState("idle", "Update download stopped. The installed app is unchanged.")
+                if (held != null) ready(held)
+                else mutableState.value = UpdateState("idle", "Update download stopped. The installed app is unchanged.")
                 throw cancelled
             } catch (_: Exception) {
-                mutableState.value = UpdateState("error", "The update could not be downloaded or verified. The installed app is unchanged; try again later.")
+                if (held != null) ready(held)
+                else mutableState.value = if (listed) UpdateState("error", "The update could not be downloaded or verified. The installed app is unchanged.")
+                    else UpdateState("error", "Could not check for updates. Check your internet connection.")
+                listed
             } finally {
                 partial?.let { runCatching { it.delete() } }
                 cleanupUnusedStages()
@@ -158,7 +168,7 @@ class RelayUpdater(
     }
 
     private fun ready(manifest: RelayManifest) {
-        mutableState.value = UpdateState("ready", "Version ${manifest.version} is verified and ready to install.", manifest.version, manifest.artifact.bytes, manifest.artifact.bytes)
+        mutableState.value = UpdateState("ready", "Downloaded and verified. Android will ask you to confirm.", manifest.version, manifest.artifact.bytes, manifest.artifact.bytes)
     }
 
     private suspend fun fetchText(url: String, limit: Long): String {

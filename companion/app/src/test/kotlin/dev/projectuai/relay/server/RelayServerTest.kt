@@ -115,6 +115,34 @@ class RelayServerTest {
     }
 
     @Test
+    fun `a taken port is reported and can be retried`() {
+        val port = freePort()
+        val blocked = RelayServer(port, "blocked", MemorySettings(), engine, RelayLog())
+        ServerSocket(port, 1, java.net.InetAddress.getByName("127.0.0.1")).use {
+            org.junit.Assert.assertThrows(java.io.IOException::class.java) { blocked.start() }
+            blocked.stop()
+        }
+        blocked.start()
+        blocked.stop()
+    }
+
+    @Test
+    fun `status stays short for the script while the app keeps more history`() {
+        val token = pair()
+        repeat(12) { index ->
+            upstream.enqueue(MockResponse().setBody("{}"))
+            engine.submit(SubmitRequest(id = "inference_history$index", instance = "inst-test", url = upstream.url("/v1/" + "m".repeat(60)).toString(),
+                body = "{\"model\":\"${"m".repeat(300)}\"}"))
+            val deadline = System.currentTimeMillis() + 5000
+            while (engine.activeCount > 0 && System.currentTimeMillis() < deadline) Thread.sleep(5)
+        }
+        assertEquals(12, engine.activity().recent.size)
+        val text = call("/api/status", token = token).use { it.body!!.string() }
+        assertEquals(8, RelayJson.decodeFromString<StatusResponse>(text).activity.recent.size)
+        assertTrue("the script reads at most 8 KiB", text.length < 8192)
+    }
+
+    @Test
     fun `pairing is idempotent and persists the token`() {
         val first = pair()
         val second = pair()
@@ -143,6 +171,35 @@ class RelayServerTest {
             assertEquals(404, response.code)
             assertTrue(response.body!!.string().contains("do not resubmit"))
         }
+    }
+
+    @Test
+    fun `both transports page a running reply and keep the cursor numeric`() {
+        val token = pair()
+        val event = "data: {\"choices\":[{\"delta\":{\"content\":\"Live\"}}]}\n\n"
+        upstream.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream").setBody(event + "data: [DONE]\n\n")
+            .throttleBody(event.length.toLong(), 2, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(1, RelayJson.decodeFromString<Hello>(call("/api/hello").use { it.body!!.string() }).capabilities.inferencePreview.schema)
+        call("/api/inference", "POST", """{"id":"inference_preview1","instance":"inst-test","url":"${upstream.url("/v1/chat/completions")}","body":"{}"}""",
+            token = token).use { assertEquals(202, it.code) }
+        val path = "/api/inference/inference_preview1?after=0"
+        val deadline = System.currentTimeMillis() + 1500
+        var view = RelayJson.decodeFromString<JobView>(call(path, token = token).use { it.body!!.string() })
+        while (view.preview!!.frames.isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20)
+            view = RelayJson.decodeFromString<JobView>(call(path, token = token).use { it.body!!.string() })
+        }
+        assertEquals(listOf("Live"), view.preview!!.frames.map { it.text })
+        fun executor(method: String, target: String): ExecutorResponse =
+            call("/api/executor", "POST", RelayJson.encodeToString(ExecutorRequest(1, method, target, token))).use {
+                RelayJson.decodeFromString<ExecutorResponse>(it.body!!.string())
+            }
+        assertEquals(view.preview, RelayJson.decodeFromString<JobView>(executor("GET", path).body).preview)
+        listOf("?after=", "?after=-1", "?after=1&x=2", "?before=1").forEach {
+            assertEquals(it, 400, executor("GET", "/api/inference/inference_preview1$it").status)
+        }
+        assertEquals(400, executor("DELETE", path).status)
+        assertEquals(200, executor("DELETE", "/api/inference/inference_preview1").status)
     }
 
     @Test

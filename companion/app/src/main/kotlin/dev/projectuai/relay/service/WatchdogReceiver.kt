@@ -17,7 +17,7 @@ class WatchdogReceiver : BroadcastReceiver() {
         if (RelayService.state.value is RelayState.Running) {
             RelayService.scheduleWatchdog(context, immediate = false)
         } else {
-            RelayService.start(context)
+            RelayService.tryStart(context)
         }
     }
 }

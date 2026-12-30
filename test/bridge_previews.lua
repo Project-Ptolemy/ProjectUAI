@@ -132,8 +132,8 @@ case("missing or malformed preview pages freeze an honest prefix without losing 
 	end
 end)
 
-case("old bridges and companion keep the existing completed-body exchange", function()
-	for _, options in ipairs({ { old = true }, { target = "companion" } }) do
+case("old bridges and old companions keep the existing completed-body exchange", function()
+	for _, options in ipairs({ { old = true }, { old = true, target = "companion" } }) do
 		local f = fixture(options); local received = 0
 		f.onPoll = function()
 			if f.polls == 1 then return f.running(page(0, 1, { frame(1, "not supported") })) end
@@ -144,6 +144,28 @@ case("old bridges and companion keep the existing completed-body exchange", func
 			and f.result and f.result.content == "Final answer" and f.posts == 1)
 		f.done()
 	end
+end)
+
+case("a companion that previews replies shows them early and is read sooner while text arrives", function()
+	local f = fixture({ target = "companion" }); local received, times = {}, {}
+	local pages = {
+		function() return f.running(page(0, 1, { frame(1, "Live ") })) end,
+		function() return f.running(page(1, 2, { frame(2, "reply") })) end,
+		function() return f.running(page(2, 2)) end,
+	}
+	f.onPoll = function()
+		times[#times + 1] = f.h.sched.now
+		return pages[f.polls] and pages[f.polls]() or f.complete()
+	end
+	f.start(nil, function(value) received[#received + 1] = value.choices[1].delta.content end)
+	f.h.sched.advance(6)
+	check("the phone shows the reply before it completes", table.concat(received) == "Live reply" and f.result
+		and f.result.content == "Final answer" and f.posts == 1)
+	check("the cursor follows the received text", f.paths[1]:find("after=0", 1, true) and f.paths[2]:find("after=1", 1, true)
+		and f.paths[3]:find("after=2", 1, true))
+	check("arriving text shortens the wait and a quiet provider does not",
+		times[2] - times[1] < 0.7 and times[3] - times[2] < 0.7 and times[4] - times[3] >= 0.9)
+	f.done()
 end)
 
 case("Stop inside a preview cancels the same accepted job and suppresses late output", function()

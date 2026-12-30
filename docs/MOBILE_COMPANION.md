@@ -401,6 +401,12 @@ A confirmed restart or unavailable result after the recheck ends the request.
 The recovery exchanges read the relay and the original job without submitting
 another inference.
 
+Since 4.3.6 a poll may add `?after=<cursor>`. While the job runs, the reply then carries
+`preview: {schema:1, after, cursor, frames:[{seq, channel:"text"|"reasoning", text}], model}`
+with at most 128 frames of at most 8 KiB. `gap` or `limited` tells the client to stop
+adding to its preview and wait for the result. The app offers this through
+`capabilities.inferencePreview = {schema:1}`.
+
 ### 4.7 `DELETE /api/inference/:id`
 
 Cancels the upstream call and marks the job `cancelled`. Idempotent. Used by the client
@@ -975,7 +981,7 @@ outputs, then run tests) from `AGENTS.md`.
 | **2. Companion MVP** | Ktor server, router, auth/pair, job engine, fingerprint, Start/Kill, notification, basic Compose UI | JVM tests green; on a device, a real inference from the client completes through the companion; Start/Kill behave | 2–3 weeks |
 | **3. Survival hardening** | `specialUse` FGS, watchdog alarms, battery exemption, OEM onboarding, wakelock policy, survival self-test | Self-test survives lock + Roblox foreground for 2 min; resurrection after `am kill`; Kill stays down | 1–2 weeks |
 | **4. Polish** | Jobs/diagnostics UI, token rotation, docs, budget tuning | Budgets met; README/onboarding complete | ~1 week |
-| **5. Streaming (optional)** | Deltas endpoint + `relay.lua` extension + incremental UI | Reply renders progressively on the phone | TBD |
+| **5. Streaming (4.3.6)** | Preview pages on polls (Section 4.6) + `relay.lua` | Reply renders progressively on the phone | Done |
 
 Phase 1 ships value on its own: it also enables pointing the client at a relay running
 anywhere reachable (a LAN PC or a VPS running the unmodified `server.js`), which needs no
@@ -992,7 +998,7 @@ Android app.
 | OEM background killing | "MUST NOT DIE" fails on real phones | `specialUse` FGS, exact-alarm watchdog, OEM onboarding, self-test |
 | Force stop / clear-all | Unrecoverable without reopen | Documented onboarding |
 | Android FGS policy keeps changing | Future OS updates break survival | `specialUse` (no 6 h cap); keep watchdog independent of boot |
-| Buffered output UX (spinner until done) | Perceived slowness | Accepted v1; Phase 5 deltas |
+| Buffered output UX (spinner until done) | Perceived slowness | Live text since 4.3.6 when streaming is on |
 | Second protocol implementation drifts from `relay.lua` | Silent breakage | Contract fixtures (9.2) + companion tests; `relay.lua` change checklist |
 | Mobile memory pressure evicts jobs early | `expired` results | Small caps + 60 s retention; retry is a new turn |
 | Sideload friction / Play Protect prompts | Install friction | README + onboarding; no Play dependency |

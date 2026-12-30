@@ -60,15 +60,35 @@ the same production signer.
 
 ## Use
 
-1. Start the app and tap **Start relay**. The notification appears and the relay listens
+1. Open the app and tap **Start relay**. The notification appears and the relay listens
    on `127.0.0.1:8790` only.
-2. In Roblox, run the Project UAI script. The Cowork panel's Relay card shows the
-   companion once paired — no token copying.
-3. Keep Roblox and the relay running. **Stop relay** in the app is authoritative: the
-   watchdogs stay down until you start again.
+2. Tap **Open Roblox** and run the Project UAI script. The Cowork panel's Relay card
+   shows the companion once paired. There is no code to copy.
+3. Keep Roblox and the relay running. **Stop relay** is authoritative: the watchdogs
+   stay down until you start again. During a reply the app asks before stopping.
 
-If Roblox cannot find the companion, first confirm that the app's status reads
-**Relay on this phone: Running** and both show the same port. Opening the app alone does not start its
+The app has three pages. **Home** shows whether Roblox, the relay and your AI provider
+are connected, and the reply in progress with its model, time and size. **Activity**
+lists the last 30 replies since the relay started and says why one failed. **Settings**
+holds updates, background access, colors (the phone's, light or dark), the port, pairing,
+the Kilo tunnel and a report to share when asking for help.
+
+The notification names the current state and times a running reply. On Android 13 and
+later, **Settings > Quick Settings tile** adds a tile that starts and stops the relay
+without leaving Roblox; on older versions add it from Android's own tile editor.
+
+### Live replies
+
+While a provider streams, the relay reads a bounded copy of the reply for display.
+The current script asks for it with each poll (`?after=<cursor>`), so text and thinking
+appear in Roblox as they are written. The finished reply still arrives whole and byte
+for byte unchanged. `capabilities.inferencePreview = {schema:1}` advertises this. Older
+scripts never ask, older apps never offer it, and both keep the previous behavior.
+Turning streaming off in Project UAI also turns live text off.
+
+If Roblox cannot find the companion, first confirm that Home shows **Relay: On** and
+that both sides use the same port. **Port 8790 is taken** means that another app owns
+it: tap **Try again**, or choose another port from 1024 to 65535 in both places. Opening the app alone does not start its
 server. On that same phone, open `http://127.0.0.1:8790/api/hello` in a browser
 (replace the port if it was changed). A JSON reply containing `"server":"uai-relay"`
 and `"protocol":2` confirms that the local listener answered. This public endpoint
@@ -101,12 +121,6 @@ OpenCode requires the UAI Relay app from Discord. The
 [standard request API](https://docs.sunc.io/Miscellaneous/request/) documents
 optional Headers and does not document Timeout.
 
-Version 3.6.0 puts connection status and Start/Stop first. Setup steps explain what
-to do in Roblox. **Your messages** shows active work and received responses;
-expand recent messages for details. Connection settings and diagnostics are
-collapsed initially. App update progress, installation and recovery actions stay
-visible when needed.
-
 If pairing succeeds but a message returns `invalid executor request`, the outer
 HttpPost message could not be decoded; this is before provider dispatch and token
 validation. 3.6.0 accepts gzip bodies, including chunked uploads and wrappers that
@@ -133,10 +147,9 @@ reported Roblox native crash. See [the investigation](../docs/INVESTIGATION_MOBI
 
 The Roblox status reports actual pairing or authenticated client contact in the
 current service run. A saved token alone is shown as saved pairing, not a live
-connection. Requests shows accepted jobs, active work, received responses,
-failures and cancellations. If Accepted stays at zero, inference has not reached
-the app. Recent jobs show only the provider hostname, elapsed time, received bytes
-and a safe result category; provider keys and message contents never appear.
+connection. If Activity stays empty, no message has reached the app. Each reply shows
+only its model, provider hostname, elapsed time, received bytes and a safe result
+category; provider keys and message contents never appear.
 
 Updated clients negotiate `capabilities.inference = {schema:1, unlimited:true}`
 and send `timeout:0` for requests without an explicit finite budget. The companion
@@ -167,7 +180,10 @@ status and other jobs cannot renew it. A lost client produces terminal
 - An exact-alarm watchdog and `BOOT_COMPLETED` resurrect the service unless the
   user pressed Stop. **Force stop** is unrecoverable without reopening the app.
 - Grant the battery-optimisation exemption, and allow auto-start in vendor settings
-  on Xiaomi/Samsung/Oppo/vivo. The Diagnostics screen logs every restart.
+  on Xiaomi/Samsung/Oppo/vivo. **Settings > Keep replies running** lists what is still
+  missing, and **Recent events** logs every restart.
+- Saved settings that Android can no longer decrypt are replaced with the defaults
+  instead of stopping the app. Roblox then pairs again by itself.
 
 ## Security
 

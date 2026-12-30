@@ -48,7 +48,8 @@ return function(env)
 		return imageRequest == true or M.coworkWeb() or M.companionReady() or relayLink.mode() == "always"
 	end
 
-	-- Streaming is forced only for Cowork; the companion returns the whole body.
+	-- Streaming is forced only for Cowork. The companion previews a streamed reply
+	-- too, but keeps the person's own streaming setting.
 	function M.streamForced()
 		return M.coworkWeb()
 	end

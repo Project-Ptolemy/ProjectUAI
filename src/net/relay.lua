@@ -174,7 +174,8 @@ return function(env)
 			return failure("Web runtime cannot connect. Open UAI Bridge, click Start Cowork, then reconnect from Cowork settings.")
 		end
 		local capability = type(info.capabilities) == "table" and info.capabilities.inferencePreview
-		local previews = target == "cowork" and type(spec.onFrame) == "function"
+		-- Older relays never advertise this, so they keep the completed-body exchange.
+		local previews = type(spec.onFrame) == "function"
 			and type(capability) == "table" and capability.schema == 1
 		local cursor, frozen = 0, false
 		local function integer(value)
@@ -193,7 +194,7 @@ return function(env)
 			end
 			if page.cursor < cursor then return end
 			if page.gap then limitPreview(); return end
-			local previous = page.after
+			local previous, arrived = page.after, false
 			-- Validate the complete page before displaying any part. Preview errors
 			-- cannot cancel a paid request or make its authoritative body unusable.
 			for _, frame in ipairs(page.frames) do
@@ -208,10 +209,12 @@ return function(env)
 					local delta = frame.channel == "text" and { content = frame.text } or { reasoning_content = frame.text }
 					local model = type(page.model) == "string" and #page.model <= 1200 and page.model or nil
 					if not pcall(spec.onFrame, { model = model, choices = { { delta = delta } } }) then limitPreview(); return end
+					arrived = true
 				end
 			end
 			cursor = page.cursor
 			if page.limited then limitPreview() end
+			return arrived
 		end
 		if clock.ms() >= deadline then return failure("Relay request deadline reached before submission.") end
 		local input = { id = id, instance = info.instance, url = spec.url, headers = headers,
@@ -428,7 +431,9 @@ return function(env)
 				local job = util.decode(response.body)
 				if type(job) ~= "table" or job.id ~= id then cancel(); return failure("Invalid relay response; inference was not resubmitted.") end
 				submitted = true
-				if job.state == "running" then feedPreview(job.preview) end
+				-- Text that is arriving now is read again sooner, so it flows. A quiet
+				-- provider keeps the slower pace.
+				if job.state == "running" and feedPreview(job.preview) and not frozen then sleepSeconds = 0.4 end
 				if ended() then cancel(); pending[id] = nil; return nil, "aborted" end
 				if job.state == "completed" then
 					if type(job.status) ~= "number" then

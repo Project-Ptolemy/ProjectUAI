@@ -14,7 +14,7 @@ class RelayApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        settings = PrefsSettings(this)
+        settings = PrefsSettings(this).also { if (it.wasReset) log.add("Saved settings could not be read; starting with the defaults") }
         updates = UpdateCoordinator(this, settings, log)
     }
 }

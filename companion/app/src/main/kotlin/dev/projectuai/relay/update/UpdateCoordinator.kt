@@ -75,7 +75,7 @@ class UpdateCoordinator(
                     val resume = InstallationRecord.consumeReplacement(settings, currentVersion)
                     withContext(Dispatchers.Main) {
                         RelayService.endUpdateInstall(context)
-                        if (InstallationRecord.mayResume(settings, resume)) RelayService.start(context)
+                        if (InstallationRecord.mayResume(settings, resume)) RelayService.tryStart(context)
                         _install.value = InstallState("idle", "Android installed the update.")
                     }
                 }
@@ -105,11 +105,13 @@ class UpdateCoordinator(
     private fun check(manual: Boolean) {
         scope.launch {
             restored.await()
-            if (!checkLock.tryLock()) return@launch
+            // Never replace a verified file while Android is being asked to install it.
+            if (settings.updateInstallPending || installLock.isLocked || !checkLock.tryLock()) return@launch
             try {
-                updater.check(download = manual || settings.automaticUpdates)
-                settings.lastUpdateCheckAt = System.currentTimeMillis()
-                _lastChecked.value = settings.lastUpdateCheckAt
+                if (updater.check(download = manual || settings.automaticUpdates)) {
+                    settings.lastUpdateCheckAt = System.currentTimeMillis()
+                    _lastChecked.value = settings.lastUpdateCheckAt
+                } else log.add("App update check could not finish; another check will follow")
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (_: Exception) { log.add("App update check could not finish; another check will follow")
             } finally { checkLock.unlock() }
@@ -143,9 +145,15 @@ class UpdateCoordinator(
         }
         scope.launch {
             if (!installLock.tryLock()) return@launch
+            var ownsChecks = false
             try {
                 restored.await()
                 if (settings.updateInstallPending) { _install.value = interrupted(); return@launch }
+                if (!checkLock.tryLock()) {
+                    _install.value = InstallState("waiting", "Wait for the update check to finish, then tap Install.")
+                    return@launch
+                }
+                ownsChecks = true
                 _install.value = InstallState("preparing", "Checking the downloaded Android package again.")
                 // RelayUpdater keeps a verified staged file/version immutable across
                 // checks. Restore is finished and installLock serializes invalidation.
@@ -186,7 +194,10 @@ class UpdateCoordinator(
             } catch (_: Exception) {
                 if (recovery.resume()) _install.value = InstallState("error", "The installation could not start. The current app remains available.")
                 else _install.value = interrupted()
-            } finally { installLock.unlock() }
+            } finally {
+                if (ownsChecks) checkLock.unlock()
+                installLock.unlock()
+            }
         }
     }
 
@@ -260,7 +271,7 @@ class UpdateCoordinator(
                 confirmation = null
                 confirmationIntent = null
                 _install.value = InstallState("idle", message)
-                if (InstallationRecord.mayResume(settings, restart)) RelayService.start(context)
+                if (InstallationRecord.mayResume(settings, restart)) RelayService.tryStart(context)
             }
         } else _install.value = InstallState("interrupted", "Android could not cancel the pending installation. Finish or cancel it in Android before resuming the relay.")
     }

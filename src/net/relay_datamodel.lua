@@ -20,6 +20,11 @@ return function(env)
 			return { StatusCode = 200, Body = host:HttpPost(options.Url, options.Body or "{}", "application/json"), Headers = {} }
 		end
 		local id = path:match("^/api/inference/([%w_%-]+)$")
+		if not id and method == "GET" then
+			-- A poll may name the last preview it has; nothing else may follow the ID.
+			local polled, cursor = path:match("^/api/inference/([%w_%-]+)%?after=(%d+)$")
+			if cursor and #cursor <= 15 then id = polled end
+		end
 		local allowed = (method == "GET" and (path == "/api/hello" or path == "/api/status" or id))
 			or (method == "POST" and path == "/api/inference") or (method == "DELETE" and id)
 		if not allowed or (id and #id > 128) or type(auth) ~= "string" then error("invalid companion transport operation", 0) end

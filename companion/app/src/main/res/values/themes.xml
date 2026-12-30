@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Relay" parent="android:Theme.Material.NoActionBar">
-        <!-- The launch window and system bars match the first Compose frame. -->
+    <!-- The launch window matches the first Compose frame in the phone's own theme. -->
+    <style name="Theme.Relay" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/canvas</item>
         <item name="android:colorBackground">@color/canvas</item>
         <item name="android:statusBarColor">@color/canvas</item>
         <item name="android:navigationBarColor">@color/canvas</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>
