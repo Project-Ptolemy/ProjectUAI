@@ -36,7 +36,7 @@ function bufferedResponse(status, headers, body) {
 function createKilo({ enabled = process.env.UAI_KILO_TUNNEL !== '0', torFactory = createTor,
   agentFactory = createProxyAgent, request = https.request, now = Date.now, warm = false, onChange = () => {} } = {}) {
   let state = enabled ? 'standby' : 'disabled';
-  let message = enabled ? 'Starts automatically after an anonymous Kilo quota response.' : 'Kilo tunnel is off.';
+  let message = enabled ? 'Starts by itself when the free Kilo allowance runs out.' : 'Kilo is turned off.';
   let directUntil = 0, blockedUntil = 0, blockedResponse, cooldownTimer, agent, stopped = false;
   const jobs = new Set();
   const capability = () => {

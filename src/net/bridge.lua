@@ -464,6 +464,7 @@ return function(env)
 			tools[#tools + 1] = {
 				name = tool.name,
 				group = tool.group,
+				groupLabel = registry.groupLabel(tool.group),
 				description = tool.description,
 				risk = tool.risk or "write",
 				parameters = schemas[tool.name] or tool.parameters,

@@ -4,6 +4,7 @@ const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className
 const button=(text,fn,cls,key)=>{const n=el('button',cls,text);n.type='button';n.onclick=fn;if(key)n.dataset.focusKey=key;return n;};
 function icon(name){const n=document.createElementNS('http://www.w3.org/2000/svg','svg'),use=document.createElementNS(n.namespaceURI,'use');n.classList.add('icon');n.setAttribute('aria-hidden','true');use.setAttribute('href','icons.svg#'+name);n.append(use);return n;}
 const uuid=()=>crypto.randomUUID();
+const touchTyping=matchMedia('(hover: none) and (pointer: coarse)');
 const providerTestStarts=new Set(),providerTestCancels=new Set();
 function stored(storage,key){try{return window[storage].getItem(key);}catch{return null;}}
 const fromHash=location.hash.match(/(?:#|&)t=([a-f0-9]{64})(?:$|&)/i);
@@ -219,8 +220,8 @@ function refresh(){
   $('connectionLabel').textContent=connected?'Game connected':link==='online'?'Connect your game':'Bridge reconnecting';
   $('localConnection').textContent=link==='online'?'Connected locally':'Draft kept here';
   $('connectionBanner').hidden=connected||page==='cowork';
-  $('connectionMessage').textContent=link==='online'?'One last step: connect Roblox to this bridge.':'Connection interrupted. Keep the bridge terminal open; your draft is safe here.';
-  $('composerHint').textContent=UAI.pictures?.hasErrors()?'Retry or remove the picture that could not be attached.':picturesBusy()?'Preparing images…':readingFiles?'Reading attached files…':draftLoads.has(sessionId)?'Restoring your draft…':stopping?'Stopping the current turn…':sendPhase!=='idle'?(OP_LABEL[sendPhase]||'Working…'):queueing?'Enter to queue a follow-up · Stop ends the current turn':'Enter to send · Shift+Enter for a new line';
+  $('connectionMessage').textContent=link==='online'?'One last step: connect Roblox to this bridge.':'Connection interrupted. Keep UAI Bridge running; your draft is safe here.';
+  $('composerHint').textContent=UAI.pictures?.hasErrors()?'Retry or remove the picture that could not be attached.':picturesBusy()?'Preparing images…':readingFiles?'Reading attached files…':draftLoads.has(sessionId)?'Restoring your draft…':stopping?'Stopping the current turn…':sendPhase!=='idle'?(OP_LABEL[sendPhase]||'Working…'):queueing?(touchTyping.matches?'Send queues a follow-up · Stop ends the current turn':'Enter to queue a follow-up · Stop ends the current turn'):touchTyping.matches?'Return starts a new line · Tap Send to send':'Enter to send · Shift+Enter for a new line';
   $('deliveryNotice').hidden=sendPhase!=='uncertain';
   $('deliveryMessage').textContent=sendOperation?.lost?'Delivery could not be confirmed. Review your conversation before sending again.':'Still waiting for a delivery receipt. Your draft is safe.';
   $('deliveryReview').hidden=!sendOperation?.lost;
@@ -474,7 +475,7 @@ function failureInfo(event,raw,tool=false){
   if(event.code==='no_answer')return {title:'The provider returned no answer',message:text,tone:'warning'};
   if(/invalid\s*executor.?request|companion could not read the executor|request encoding|invalid gzip request/i.test(text))return {title:'Update UAI Relay to continue',message:'Update the UAI Relay app and reload the UAI script. Keep your current pairing.',action:'connection',tone:'warning'};
   if(/(?:bridge|relay)[\s\S]{0,120}(?:token|unauthorized|authentication|authorization)|(?:token|unauthorized|authentication|authorization)[\s\S]{0,80}(?:bridge|relay)|token no longer works/i.test(text))return {title:'Check your bridge connection',message:'The bridge did not accept this connection. Open Connection to check the current pairing details.',action:'connection',tone:'warning'};
-  if(/FreeUsageLimitError|free usage limit reached\. free models work in opencode|OpenCode refused free API usage/i.test(text))return {title:'OpenCode free API access refused',message:'OpenCode refused this direct free-model request. Use the current UAI client and a supported free Chat model. Direct free Chat API access depends on the host transport; Project UAI Desktop Bridge supplies compatible API-key transport. The installed OpenCode tunnel is optional. Changing keys may not restore access.',action:'providers',tone:'warning'};
+  if(/FreeUsageLimitError|free usage limit reached\. free models work in opencode|OpenCode refused free API usage/i.test(text))return {title:'OpenCode free API access refused',message:'OpenCode refused this direct free-model request. Use the current UAI client and a supported free Chat model. Direct free Chat API access depends on the host transport; UAI Bridge supplies compatible API-key transport. The installed OpenCode tunnel is optional. Changing keys may not restore access.',action:'providers',tone:'warning'};
   // The relay already says exactly what happened and whether anything was sent.
   if(/before your request was sent|dropped partway through its reply|closed the connection without replying/i.test(text)){
     const unsent=/before your request was sent/i.test(text);
@@ -905,10 +906,18 @@ function renderStrips(){
   strip.firstElementChild.textContent=`${loops.length} chat loop(s) running`;
 }
 function answerQuestion(card,text){return action('ask:answer',{id:card._request.id,text});}
+// Arguments as a person reads them: code keeps its lines, one plain value stands alone.
+function requestText(args){
+  if(!args||typeof args!=='object')return args===undefined||args===null?'':String(args);
+  const entries=Object.entries(args),show=value=>typeof value==='string'?value:JSON.stringify(value,null,2);
+  if(entries.length===1&&typeof entries[0][1]==='string')return entries[0][1];
+  return entries.map(([name,value])=>{const text=show(value);return text.includes('\n')?name+':\n'+text:name+': '+text;}).join('\n');
+}
 function renderQuestions(){
   const root=$('questions'),entries=[...(state.pendingPermissions||[]).map(req=>({type:'permission',req})),...(state.questions||[]).map(req=>({type:'question',req}))];
   for(const entry of entries){const req=entry.req;entry.key=entry.type+':'+req.id;entry.context=req.sessionTitle||state.threads?.find(t=>t.id===req.sessionId)?.title||req.sessionId||'Current conversation';}
   const signature=JSON.stringify(entries);if(root.dataset.signature===signature)return;root.dataset.signature=signature;
+  root.dataset.count=String(entries.length);root.setAttribute('aria-label',entries.length===1?'1 request is waiting for you':entries.length+' requests are waiting for you');
   const focused=root.contains(document.activeElement)?document.activeElement:null,selection=focused&&typeof focused.selectionStart==='number'?[focused.selectionStart,focused.selectionEnd,focused.selectionDirection]:null;
   const existing=new Map([...root.children].map(card=>[card.dataset.requestKey,card])),keys=new Set(entries.map(entry=>entry.key));
   for(const [key,card]of existing)if(!keys.has(key))card.remove();
@@ -931,7 +940,7 @@ function renderQuestions(){
       }
     }
     card._request=req;card._title.textContent=type==='permission'?'Allow '+req.name+'?':req.question;card._context.textContent='Conversation: '+context;
-    if(type==='permission'){card._args.textContent=JSON.stringify(req.args||{},null,2);card._args.setAttribute('aria-label','Arguments for '+req.name);}
+    if(type==='permission'){card._args.textContent=requestText(req.args);card._args.hidden=!card._args.textContent;card._args.setAttribute('aria-label','Arguments for '+req.name);}
     else{
       const optionsSignature=JSON.stringify(req.options||[]);
       if(card._options.dataset.signature!==optionsSignature){card._options.replaceChildren(...(req.options||[]).map(option=>button(option,()=>answerQuestion(card,option))));card._options.dataset.signature=optionsSignature;}
@@ -941,7 +950,7 @@ function renderQuestions(){
   if(focused){const target=focused.isConnected?focused:root.querySelector('button,input,[tabindex="0"]')||$('input');if(document.activeElement!==target)target.focus({preventScroll:true});if(selection&&target===focused)focused.setSelectionRange(...selection);}
 }
 const workspaceViews={cowork:['Connection','Bring Roblox, your tools, and this conversation together.'],providers:['Providers','Choose the models and connections you work with.'],tools:['Tools','Browse available tools and control what they can do.'],agents:['Subagents','Follow delegated work and inspect its results.'],loops:['Chat loops','Manage recurring conversations and game workflows.'],memory:['Memory & skills','Keep useful context and reusable workflows close.'],logs:['Activity','Review requests, execution details, and diagnostic messages.']};
-workspaceViews.tunnels=['Tunnels','Free model connections owned by your local bridge.'];
+workspaceViews.tunnels=['Free models','Models you can use without paying, through programs on this computer.'];
 let workspaceOpener=null,workspaceRestore=true,workspaceBackdropStart=false;
 function markPage(){document.querySelectorAll('button[data-page]').forEach(b=>{b.classList.toggle('selected',b.dataset.page===page);if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});}
 function show(next){
@@ -994,12 +1003,38 @@ function buildPanel(root){root.replaceChildren();
       if(test||starting){const cancelling=test&&(test.state==='cancelling'||providerTestCancels.has(test.id)),text=starting&&!testActive?'Starting connection test…':cancelling?'Cancelling connection test':test.text||'Testing connection';const status=el('p',test?.state==='failed'?'provider-error provider-test-status':'field-help provider-test-status',text+(test?.state==='succeeded'&&Number.isFinite(test.ms)?' · '+test.ms+' ms':''));status.setAttribute('aria-live','polite');c.append(status);}
       if(p.health?.lastError)c.append(el('p','provider-error',p.health.lastError));}
   }
-  else if(page==='tools'){const filter=el('input');filter.type='search';filter.placeholder='Search tools';filter.setAttribute('aria-label','Search tools');filter.value=toolFilter;filter.oninput=()=>{toolFilter=filter.value;renderToolCards(list);};heading(root,'Tools',filter);root.append(el('p','panel-description','Explore the actions available in your game. Review permissions or run a tool directly.'));const list=el('div','tool-grid');root.append(list);renderToolCards(list);}
+  else if(page==='tools'){const filter=el('input');filter.type='search';filter.placeholder='Search tools';filter.setAttribute('aria-label','Search tools');filter.value=toolFilter;filter.oninput=()=>{toolFilter=filter.value;renderToolCards(list);};heading(root,'Tools',filter);root.append(el('p','panel-description','Explore the actions available in your game. Review permissions or run a tool directly.'));const list=el('div','tool-groups');root.append(list);renderToolCards(list);}
   else if(page==='agents'){heading(root,'Subagents');root.append(el('p','panel-description','Follow delegated work, review results, and stop a task when you need to.'));for(const a of state.subagents||[]){const c=card(root);c.classList.add('agent-card');const head=el('div','item-heading');head.append(el('h3',null,a.label||a.id),el('span','pill',agentStatus(a)));c.append(head,el('p','agent-task-excerpt',a.currentTask||a.task));const facts=[a.provider,a.model,agentElapsed(a.elapsedMs??a.ms)];c.append(el('small','agent-card-meta',facts.filter(Boolean).join(' · ')));const actions=el('div','agent-card-actions');actions.append(button('Preview',()=>agentDetails(a.id),'outline','agent:'+a.id+':preview'));if(['running','queued'].includes(a.status))actions.append(button('Stop',()=>action('subagent:stop',{id:a.id}),'danger outline'));c.append(actions);}}
   else if(page==='loops'){heading(root,'Chat loops',button('Start chatbot',()=>runTool('chat_bot',{instructions:'Be friendly, casual, and helpful.'}),'primary'));root.append(el('p','panel-description','Set up a repeating conversation and keep track of what is running.'));const row=el('div','loop-launchers');for(const [name,title,detail]of [['quiz_bot','Run a quiz','Host questions and keep score.'],['auto_chat','Auto chat','Send messages on a schedule.'],['auto_reply','Auto reply','Respond to incoming messages.']]){const launch=button('',()=>runTool(name),'loop-launcher');launch.append(el('strong',null,title),el('small',null,detail));row.append(launch);}root.append(row);for(const l of state.loops||[]){const c=card(root);c.classList.add('loop-card');const head=el('div','item-heading');head.append(el('h3',null,l.kind==='bot'?'Chatbot':l.kind),el('span','pill',l.state));c.append(head,el('p','muted',`${l.channel} · ${l.sent}/${l.count} messages sent`));if(l.reason)c.append(el('small',null,l.reason));for(const score of Object.values(l.scores||{}))c.append(el('div','score-row',`${score.name}: ${score.points}`));if(l.state==='running')c.append(button('Stop',()=>action('loops:stop',{id:l.id}),'danger outline'));}}
   else if(page==='logs'){heading(root,'Activity',button('Clear logs',()=>action('logs:clear'),'outline'));root.append(el('p','panel-description','Requests, connection events, and diagnostic messages from your workspace.'));const filter=field(root,'Filter activity',logFilter);filter.type='search';filter.placeholder='Search by message, provider, or endpoint';const list=el('div','activity-list');root.append(list);filter.oninput=()=>{logFilter=filter.value;renderLogs(list);};renderLogs(list);}
 }
-function renderToolCards(root){root.replaceChildren();for(const t of state.tools||[]){if(!`${t.name} ${t.description}`.toLowerCase().includes(toolFilter.toLowerCase()))continue;const c=card(root),copy=el('div','catalog-copy'),head=el('div','item-heading');head.append(el('h3',null,t.name),el('span','pill',t.risk||'Tool'));copy.append(head,el('p',null,t.description));if(!t.available)copy.append(el('small','unavailable','Unavailable on this executor'));const row=el('div','tool-actions');const rule=select(row,'Permission',['default','ask','allow','deny'],t.rule||'default');rule.onchange=()=>action('tool:rule',{name:t.name,rule:rule.value});row.append(button('Run…',()=>runTool(t.name),'outline'),button(t.enabled?'Disable group':'Enable group',()=>action('tool:group',{group:t.group,enabled:!t.enabled})));c.append(copy,row);}if(toolFilter&&!root.childElementCount)root.append(el('p','model-empty','No tools match your search.'));}
+const toolRisks={read:'Reads',write:'Changes',exec:'Runs code',danger:'Careful'};
+function renderToolCards(root){
+  root.replaceChildren();const query=toolFilter.trim().toLowerCase(),groups=new Map();
+  for(const t of state.tools||[]){
+    if(query&&!`${t.name} ${t.description} ${t.groupLabel||t.group||''}`.toLowerCase().includes(query))continue;
+    const id=t.group||'other';if(!groups.has(id))groups.set(id,[]);groups.get(id).push(t);
+  }
+  for(const [id,tools]of [...groups].sort((a,b)=>groupTitle(a[1][0],a[0]).localeCompare(groupTitle(b[1][0],b[0])))){
+    const title=groupTitle(tools[0],id),enabled=tools.some(t=>t.enabled),section=el('section','tool-group'),head=el('div','tool-group-head'),name=el('h2',null,title),list=el('div','tool-grid');
+    section.dataset.enabled=String(enabled);section.append(head,list);name.id='tool-group-'+id;section.setAttribute('aria-labelledby',name.id);
+    const toggle=button(enabled?'Turn off':'Turn on',()=>action('tool:group',{group:id,enabled:!enabled}),enabled?null:'outline','tool-group:'+id);
+    toggle.setAttribute('aria-label',(enabled?'Turn off ':'Turn on ')+title);toggle.disabled=!connected;
+    head.append(name,el('small',null,(tools.length===1?'1 tool':tools.length+' tools')+(enabled?'':' · off')),toggle);
+    for(const t of tools){
+      const c=card(list),copy=el('div','catalog-copy'),row=el('div','item-heading'),risk=el('span','pill',toolRisks[t.risk]||t.risk||'Tool');
+      risk.dataset.tone=t.risk==='danger'?'bad':t.risk==='exec'||t.risk==='write'?'warn':'quiet';
+      row.append(el('h3',null,t.name),risk);copy.append(row,el('p',null,t.description));
+      if(!t.available)copy.append(el('small','unavailable','Unavailable on this executor'));
+      const actions=el('div','tool-actions'),rule=select(actions,'Permission',[['default','Default'],['ask','Always ask'],['allow','Allow'],['deny','Never']],t.rule||'default');
+      rule.setAttribute('aria-label','Permission for '+t.name);rule.onchange=()=>action('tool:rule',{name:t.name,rule:rule.value});
+      actions.append(button('Run…',()=>runTool(t.name),'outline'));c.append(copy,actions);
+    }
+    root.append(section);
+  }
+  if(query&&!groups.size)root.append(el('p','model-empty','No tools match your search.'));
+}
+function groupTitle(tool,id){return tool.groupLabel||String(id).replace(/[_-]+/g,' ').replace(/^./,letter=>letter.toUpperCase());}
 function renderLogs(root){root.replaceChildren();const query=logFilter.trim().toLowerCase();
   for(const request of [...(state.requests||[])].reverse()){if(query&&!JSON.stringify(request).toLowerCase().includes(query))continue;
     const c=card(root),heading=el('div','activity-heading');heading.append(el('strong',null,request.tag||request.method||'Request'),el('span','pill',String(request.status||'Error')),el('small',null,(request.ms||0)+' ms'));c.append(heading,el('p','provider-url',request.url||'Local request'));if(request.via)c.append(el('small','muted','Via '+request.via));if(request.error){c.append(el('p','provider-error',request.error));deadlineHelp(c,request.error,request.status);}}
@@ -1314,29 +1349,34 @@ function tunnelModels(id,name){
   });
 }
 function renderTunnels(root){
-  heading(root,'Tunnels',button('Refresh status',async()=>{
+  heading(root,'Free models',button('Refresh',async()=>{
     try{const hello=await api('/hello');kiloStatus=hello.capabilities?.kilo||{};clineStatus=hello.capabilities?.cline||{};openCodeStatus=hello.capabilities?.opencode||{};requestPanelRefresh();}
     catch(error){toast(error.message);}
   },'outline'));
-  root.append(el('p','panel-description','Use free models through your local bridge. Configure connections in the desktop app while the bridge is stopped. Select the matching provider and fetch its models in Roblox or Cowork.'));
+  root.append(el('p','panel-description','Turn these on or off in the Windows app, under Connections. Then choose the matching provider in Roblox or here.'));
   const labels={standby:'Ready when needed',disabled:'Off',missing:'Setup needed','auth-required':'Sign in required',starting:'Connecting',downloading:'Downloading helper',ready:'Ready',limited:'Quota reached',rotating:'Changing connection',failed:'Needs attention',stopped:'Stopped'};
-  for(const [id,name,status,detail,docs]of [
-    ['opencode','OpenCode',openCodeStatus,'Free models through your separately installed OpenCode CLI. Choose OpenCode Zen in Providers.','https://opencode.ai'],
-    ['kilo','Kilo',kiloStatus,'Anonymous Kilo quota recovery. Shared exits retain their provider allowances. Choose Kilo Code in Providers.','https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/KILO_TUNNEL.md'],
-    ['cline','Cline',clineStatus,'Free promotional models through the signed-in Cline CLI. Choose Cline (Bridge) in Providers; this route requires the connected bridge.','https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/CLINE_TUNNEL.md']
+  const tones={ready:'good',standby:'good',missing:'warn','auth-required':'warn',limited:'warn',failed:'bad',starting:'busy',downloading:'busy',rotating:'busy'};
+  const list=el('div','source-list');root.append(list);
+  for(const [id,name,provider,status,detail,docs]of [
+    ['kilo','Kilo','Kilo Code',kiloStatus,'No account and nothing to install. When an exit reaches its allowance, the bridge tries another one.','https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/KILO_TUNNEL.md'],
+    ['opencode','OpenCode','OpenCode Zen',openCodeStatus,'Uses the OpenCode program installed on this computer.','https://opencode.ai'],
+    ['cline','Cline','Cline (Bridge)',clineStatus,'Uses the Cline program on this computer and your Cline sign-in.','https://github.com/Project-Ptolemy/ProjectUAI/blob/main/docs/CLINE_TUNNEL.md']
   ]){
-    const box=card(root);box.dataset.tunnel=id;box.append(el('h2',null,name),el('span','pill',link==='online'?(labels[status.state]||'Unavailable'):'Disconnected'),el('p',null,link==='online'?(status.message||detail):'Reconnect the bridge to read its tunnel status.'));
-    if(status.message)box.append(el('small','muted',detail));
-    const actions=el('div','tool-actions'),guide=el('a','outline','Setup guide');guide.href=docs;guide.target='_blank';guide.rel='noopener noreferrer';actions.append(guide);
+    const box=card(list),online=link==='online',copy=el('div','source-copy'),head=el('div','item-heading'),pill=el('span','pill',online?(labels[status.state]||'Unavailable'):'Disconnected');
+    box.classList.add('source-row');box.dataset.tunnel=id;pill.dataset.tone=online&&tones[status.state]||'quiet';
+    head.append(el('h2',null,name),pill);copy.append(head,el('p',null,online?(status.message||detail):'Reconnect the bridge to read its status.'));
+    if(online&&status.message)copy.append(el('small','muted',detail));
+    copy.append(el('small','muted','Provider: '+provider));
+    const actions=el('div','source-actions'),guide=el('a','source-guide','Setup guide');guide.href=docs;guide.target='_blank';guide.rel='noopener noreferrer';
     if(id!=='kilo'){
-      const models=button('Free models',()=>tunnelModels(id,name),'outline');models.disabled=link!=='online'||status.state==='disabled'||status.state==='missing';actions.append(models);
+      const models=button('See models',()=>tunnelModels(id,name),'outline');models.disabled=!online||status.state==='disabled'||status.state==='missing';actions.append(models);
     }
-    box.append(actions);
+    actions.append(guide);box.append(copy,actions);
   }
 }
 function renderCowork(root){
   const hero=el('section','connection-hero'),copy=el('div'),eyebrow=el('p','connection-eyebrow');hero.dataset.connected=String(connected);eyebrow.append(el('span','status-dot'),document.createTextNode(connected?'CONNECTED':'READY TO CONNECT'));
-  copy.append(eyebrow,el('h2',null,connected?'Your workspace is connected.':'One connection. Your whole workspace.'),el('p',null,connected?(state.place?.name||'Roblox')+' is connected to this browser. Your conversations, tools, and changes stay in sync.':'Start Cowork in Project UAI Desktop, then load the updated client in Roblox. It connects automatically.'));
+  copy.append(eyebrow,el('h2',null,connected?'Your workspace is connected.':'One connection. Your whole workspace.'),el('p',null,connected?(state.place?.name||'Roblox')+' is connected to this browser. Your conversations, tools, and changes stay in sync.':'Choose Start in UAI Bridge, then load the updated client in Roblox. It connects automatically.'));
   const actions=el('div','connection-hero-actions');actions.append(connected?button('Open chat',()=>show('chat'),'primary'):button('View setup steps',()=>{const guide=$('connectionGuide');guide.open=true;guide.scrollIntoView({block:'start',behavior:'smooth'});},'primary'));hero.append(copy,actions);root.append(hero);
   const path=el('div','connection-path');path.setAttribute('aria-label','Browser, bridge, and Roblox connection status');
   for(const [name,detail,symbol,ready]of [['This browser','Open and ready','chat',true],['Local bridge',link==='online'?'Running on port '+location.port:'Reconnecting…','bridge',link==='online'],['Roblox',connected?(state.place?.name||'Connected'):'Waiting to connect','player',connected]]){
@@ -1344,7 +1384,7 @@ function renderCowork(root){
   }root.append(path);
   const runtime=card(root);runtime.classList.add('runtime-summary');const runtimeHead=el('div','provider-heading');runtimeHead.append(el('h2',null,state.runtime==='web'?'Web runtime':'Game runtime'),el('span','pill','Automatic'));runtime.append(runtimeHead,el('p',null,'Web runtime starts as soon as Roblox connects. Disconnecting returns your game to Game runtime.'),el('small','muted','The bridge waits without a time limit for completion, a provider error, or Stop. Roblox continues to run tools and save your conversation.'));
   const kilo=card(root),kiloLabels={standby:'Ready when needed',disabled:'Off',starting:'Connecting',downloading:'Downloading helper',ready:'Ready',limited:'Quota reached',rotating:'Changing connection',failed:'Unavailable'};
-  kilo.append(el('h2',null,'Kilo tunnel'),el('span','pill',link==='online'?(kiloLabels[kiloStatus.state]||'Unavailable'):'Disconnected'),el('p',null,link==='online'?(kiloStatus.message||'Update the bridge to use automatic Kilo quota recovery.'):'Reconnect the bridge to read its Kilo tunnel status.'),el('small','muted','Anonymous Kilo free models only. Each outbound address still has an allowance. Manage this connection in the desktop app or with UAI_KILO_TUNNEL.'));
+  kilo.classList.add('source-summary');const kiloHead=el('div','provider-heading');kiloHead.append(el('h2',null,'Free Kilo models'),el('span','pill',link==='online'?(kiloLabels[kiloStatus.state]||'Unavailable'):'Disconnected'));kilo.append(kiloHead,el('p',null,link==='online'?(kiloStatus.message||'Update UAI Bridge to keep using free Kilo models when an allowance runs out.'):'Reconnect the bridge to read its status.'),el('small','muted','No account needed. Turn this on or off under Connections in UAI Bridge.'));
   const usage=card(root),unknownCosts=Number.isFinite(state.usage?.unpriced)?Math.max(0,Math.floor(state.usage.unpriced)):0,requests=state.usage?.requests||0;
   const allCostsUnknown=unknownCosts>0&&unknownCosts>=requests;
   usage.classList.add('metrics');usage.append(metric(state.usage?.total||0,state.usage?.estimated?'Tokens · estimated':'Tokens used'),metric(requests,'Requests'),metric(allCostsUnknown?'Unknown':'$'+(state.usage?.cost||0).toFixed(4),unknownCosts>0&&!allCostsUnknown?'Known estimated cost':'Estimated cost'));
@@ -1354,19 +1394,19 @@ function renderCowork(root){
   const guide=el('details','setup-guide');guide.id='connectionGuide';guide.open=!connected;guide.append(el('summary',null,'Setup instructions'));root.append(guide);
   const steps=el('div','setup-steps');guide.append(steps);
   function step(number,title,complete){const n=el('section','setup-step');n.dataset.complete=String(complete);n.append(el('span','step-number',String(number)),el('h3',null,title));steps.append(n);return n;}
-  const one=step(1,'Start Project UAI Desktop',link==='online');
-  one.append(el('p',null,'Open the Windows desktop app from the official release. Complete Node.js setup if prompted, then choose Start Cowork on Workspace.'));
+  const one=step(1,'Start UAI Bridge',link==='online');
+  one.append(el('p',null,'Open UAI Bridge from the official release and choose Start. If Node.js is missing, the same button sets it up.'));
   const download=el('a','button outline','Get desktop app');download.href='https://github.com/Project-Ptolemy/ProjectUAI/releases/download/v4.3.5/UAI-Bridge-4.3.5-win-x64.exe';download.target='_blank';download.rel='noopener noreferrer';one.append(download,el('small','setup-detail','The desktop app prepares its files and opens Cowork. Keep it running on the same computer as Roblox.'));
   const two=step(2,'Connect Roblox',connected);
   two.append(el('p',null,'Load the updated UAI client in Roblox. In Cowork, keep Find desktop app automatically enabled. Discovery connects to the running desktop app.'),el('small','setup-detail','If you previously disconnected, choose Reconnect in UAI → Cowork. Old manual ports and tokens are discarded by client 4.0.0.'));
   const three=step(3,'Open your workspace',connected);
   three.append(el('p',null,'Use the browser opened by the desktop app. Choose a provider and model, then send your first message. Roblox stays in control of tools and permissions.'));
-  three.append(button(connected?'Open chat':'Check connection',async()=>{if(connected){show('chat');$('input').focus();return;}try{const hello=await api('/hello');connected=!!hello.connected;refresh();renderPanel();if(!connected)toast('Still waiting. Start Cowork in the desktop app, then choose Reconnect in Roblox’s Cowork panel.');}catch(e){toast(e.message);}},connected?'primary':'outline'));
+  three.append(button(connected?'Open chat':'Check connection',async()=>{if(connected){show('chat');$('input').focus();return;}try{const hello=await api('/hello');connected=!!hello.connected;refresh();renderPanel();if(!connected)toast('Still waiting. Choose Start in UAI Bridge, then choose Reconnect in Roblox’s Cowork panel.');}catch(e){toast(e.message);}},connected?'primary':'outline'));
   three.append(el('small','setup-detail',connected?'Browser and Roblox share the active conversation.':'Your connection status updates automatically.'));
   const faq=el('div','setup-faq');
   for(const [question,answer]of [
-    ['Roblox is still waiting to connect','Keep Roblox and Project UAI Desktop running on the same computer. Start Cowork on Workspace. In UAI → Cowork, enable Find desktop app automatically and choose Reconnect. Discovery refreshes its connection credentials automatically.'],
-    ['Node.js is unavailable','Open Workspace in Project UAI Desktop. Choose Get Node.js or follow its Node.js setup instructions, then Check again and Start Cowork.'],
+    ['Roblox is still waiting to connect','Keep Roblox and UAI Bridge running on the same computer. Choose Start in UAI Bridge. In UAI → Cowork, enable Find desktop app automatically and choose Reconnect. Discovery refreshes its connection credentials automatically.'],
+    ['Node.js is unavailable','Open UAI Bridge. When Node.js is missing, its button says Set up and start and installs it for your account.'],
     ['Can the AI see attached pictures?','Yes, when your selected model supports vision. PNG, JPEG, and WebP images are sent with your message. Keep the bridge running; if an image expires or the bridge restarts, attach it again. Reload the updated game client to enable image sends.'],
     ['What happens if I refresh or close the browser?','Refreshing reconnects to the conversation. Drafts are saved in this browser when storage is available. Closing the browser does not stop work in Roblox. Use Stop to cancel a turn. Pictures expire after 15 minutes of inactivity and are cleared when the bridge stops.']
   ]){const detail=el('details');detail.append(el('summary',null,question),el('p',null,answer));faq.append(detail);}root.append(faq);
@@ -1621,7 +1661,13 @@ function download(name,text,type){const url=URL.createObjectURL(new Blob([text],
 $('send').onclick=submit;$('stop').onclick=async()=>{if(stopping)return;stopping=true;refresh();try{await command('abort');}catch(e){toast(e.message);}finally{stopping=false;refresh();}};armButton($('clear'),'Confirm clear',()=>action('clear'));
 $('input').oninput=grow;
 $('input').onpaste=pasteInput;
-$('input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();submit();}};
+// A phone or tablet keyboard has no Shift+Enter, so there Return starts a new line
+// and the button sends. A real keyboard sends with Enter, and always with Ctrl+Enter.
+$('input').onkeydown=e=>{
+  if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;
+  if(e.ctrlKey||e.metaKey||!e.shiftKey&&!touchTyping.matches){e.preventDefault();submit();}
+};
+touchTyping.addEventListener('change',()=>refresh());
 $('newThread').onclick=$('newConversation').onclick=()=>openConversation();$('modelButton').onclick=models;
 $('contextButton').onclick=contextDetails;
 $('attach').onclick=()=>$('fileInput').click();$('fileInput').onchange=attachFiles;
@@ -1692,7 +1738,7 @@ function rememberSidebar(){try{localStorage.setItem('uai.sidebar',document.body.
 function restoreNavigation(){
   const saved=stored('localStorage','uai.sidebar'),nav=stored('localStorage','uai.workspaceNav');
   document.body.classList.toggle('sidebar-hidden',saved?saved==='closed':innerWidth<1100);
-  document.querySelector('.more-nav').open=nav?nav==='open':innerWidth>768&&innerHeight>=1000;
+  document.querySelector('.more-nav').open=nav?nav==='open':innerWidth>768&&innerHeight>=700;
 }
 document.querySelector('.more-nav summary').addEventListener('click',()=>{try{localStorage.setItem('uai.workspaceNav',document.querySelector('.more-nav').open?'closed':'open');}catch{}});
 function themeChanged(){

@@ -97,7 +97,9 @@ const { navigation } = require('./helpers/browser-ui');
     await publish();
     const permission = page.locator('#questions .question[data-request-key="permission:normal-mod-policy"]');
     await permission.getByText('Allow ui_mod_apply?', { exact: true }).waitFor({ state: 'visible' });
-    assert.deepEqual(JSON.parse(await permission.locator('pre').textContent()), guarded.arguments);
+    assert.deepEqual((await permission.locator('pre').textContent()).split('\n'),
+      Object.entries(guarded.arguments).map(([name, value]) => name + ': ' + (typeof value === 'string' ? value : JSON.stringify(value))),
+      'A request lists every argument it carries');
     const allowed = await sent(() => permission.getByRole('button', { name: 'Allow', exact: true }).click());
     assert.equal(allowed.type, 'permission'); assert.equal(allowed.id, 'normal-mod-policy'); assert.equal(allowed.allow, true);
     state.pendingPermissions = []; await publish(); await closeResult();

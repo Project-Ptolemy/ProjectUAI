@@ -54,7 +54,7 @@ executor and Android TLS behavior remain unverified. See the
 
 Version 3.2 also added an optional native route through an **already installed
 OpenCode CLI**. Install
-[OpenCode Desktop or OpenCode Rune](https://opencode.ai), restart Cowork, and wait for its OpenCode
+[OpenCode Desktop or OpenCode Rune](https://opencode.ai), restart the bridge, and wait for its OpenCode
 status to become ready. UAI does not download or package the OpenCode binary.
 Mobile relayed requests use the UAI Relay app from Discord; install and start
 the app, then connect it in UAI. The [4.1.1 matrix](../docs/OPENCODE_4_1_1_VALIDATION.md)

@@ -90,7 +90,7 @@ const { navigation } = require('./helpers/browser-ui');
     const cline = { schema: 1, enabled: true, available: true, state: 'ready', message: 'Fixture ready' };
     await publish([{ kind: 'cline:state', cline }]);
     await navigation(page).navigate('tunnels');
-    const catalog = page.locator('[data-tunnel="cline"]').getByRole('button', { name: 'Free models', exact: true });
+    const catalog = page.locator('[data-tunnel="cline"]').getByRole('button', { name: 'See models', exact: true });
     await catalog.click();
     await page.locator('#modalBody').getByText('Loading current free models...', { exact: true }).waitFor();
     await page.waitForFunction(() => document.querySelector('#modal').open);

@@ -93,6 +93,8 @@ const { startBridge } = require('./helpers/bridge');
     assert.equal(await drawer.getAttribute('open'), '', 'the activity drawer is keyboard operable');
     const thoughts = drawer.locator('.thinking');
     await thoughts.locator(':scope > summary').click();
+    // Folded reasoning is painted by the disclosure's toggle event, which follows the click.
+    await thoughts.locator('.reasoning-body h3').first().waitFor();
     assert.equal(await thoughts.locator('.reasoning-body h3').count(), 2, 'reasoning retains its document hierarchy');
     assert.equal(await thoughts.locator('.reasoning-body li').count(), 3);
     assert.equal(await thoughts.locator('.thinking-state').textContent(), 'Complete');
@@ -203,7 +205,7 @@ const { startBridge } = require('./helpers/bridge');
       if (title === 'OpenCode free API access refused') {
         assert.match(await card.locator('.error-message').textContent(), /current UAI client and a supported free Chat model/);
         assert.match(await card.locator('.error-message').textContent(), /Direct free Chat API access depends on the host transport/);
-        assert.match(await card.locator('.error-message').textContent(), /Desktop Bridge supplies compatible API-key transport/);
+        assert.match(await card.locator('.error-message').textContent(), /UAI Bridge supplies compatible API-key transport/);
         assert.match(await card.locator('.error-message').textContent(), /installed OpenCode tunnel is optional/);
         assert.match(await card.locator('.error-message').textContent(), /Changing keys may not restore access/);
         assert.doesNotMatch(await card.locator('.error-message').textContent(), /wait a moment/i);

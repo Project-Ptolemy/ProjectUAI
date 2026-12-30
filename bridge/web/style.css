@@ -135,6 +135,14 @@ kbd { font-family: var(--mono); }
   border-radius: 999px; padding: 4px 8px;
 }
 
+.pill[data-tone=good] { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); }
+
+.pill[data-tone=busy] { background: var(--accent-soft); color: var(--accentHot); }
+
+.pill[data-tone=warn] { background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--warning); }
+
+.pill[data-tone=bad] { background: var(--danger-soft); color: var(--danger); }
+
 .status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; background: var(--textTertiary); flex-shrink: 0; }
 
 .dot { flex-shrink: 0; display: inline-block; border-radius: 50%; height: 6px; width: 6px; background: var(--model-accent); }
@@ -245,7 +253,10 @@ summary { cursor: pointer; color: var(--textSecondary); padding: 8px 0; }
 
 .more-nav summary:hover { color: var(--textSecondary); }
 
-.more-nav nav { display: flex; flex-direction: column; gap: 2px; padding-top: 3px; }
+/* Two columns, so every page fits without hiding the conversations. */
+.more-nav nav { display: grid; grid-template-columns: minmax(0, .84fr) minmax(0, 1fr); gap: 2px; padding-top: 3px; }
+
+.more-nav nav button { gap: 8px; padding: 7px 7px; font-size: 12.5px; white-space: nowrap; }
 
 .history-heading { display: flex; align-items: center; justify-content: space-between; padding: 10px 8px 4px; margin: 4px 0 0; }
 
@@ -897,15 +908,24 @@ body[data-op=awaiting-turn] #send { animation: pulse 1500ms ease-in-out infinite
   max-height: min(240px, 25dvh); overflow: auto; overscroll-behavior: contain;
 }
 
-#questions { padding: 0 max(28px, calc((100% - var(--reading)) / 2)); max-height: 35dvh; overflow: auto; }
+#questions {
+  padding: 0 max(28px, calc((100% - var(--reading)) / 2)); max-height: min(46dvh, 460px); overflow: auto;
+  overscroll-behavior: contain; scroll-snap-type: y proximity;
+}
+
+/* With several requests, a line says how many there are, since some can be below the edge. */
+#questions:not([data-count="1"]):not(:empty)::before {
+  content: attr(data-count) " requests are waiting for you"; position: sticky; top: 0; z-index: 1; display: block;
+  padding: 7px 4px 5px; background: var(--canvas); color: var(--accentHot); font-size: 12px; font-weight: 600;
+}
 
 #questions:not(:empty) { min-height: 80px; }
 
-.question { background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: 12px; padding: 16px 18px; margin: 8px 0; }
+.question { background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: 12px; padding: 13px 16px; margin: 6px 0 8px; scroll-snap-align: start; scroll-margin-top: 30px; }
 
-.question pre { max-height: 140px; font-size: 12px; padding: 8px 0; }
+.question pre { max-height: 112px; margin: 0 0 10px; padding: 9px 11px; font-size: 12px; border-radius: 8px; background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; }
 
-.question-context { display: block; margin-bottom: 12px; font-size: 11.5px; }
+.question-context { display: block; margin-bottom: 9px; font-size: 11.5px; }
 
 .question-options { flex-basis: 100%; }
 
@@ -924,7 +944,7 @@ body[data-op=awaiting-turn] #send { animation: pulse 1500ms ease-in-out infinite
 
 .stream-error .deadline-help { flex-basis: 100%; }
 
-.question strong { display: block; font-size: 13px; margin-bottom: 8px; }
+.question strong { display: block; font-size: 13.5px; margin-bottom: 2px; }
 
 .question input[type=text] { flex: 1; min-width: 100px; }
 
@@ -1089,7 +1109,40 @@ body[data-op=awaiting-turn] #send { animation: pulse 1500ms ease-in-out infinite
 
 .tool-grid .card:last-child { border-bottom: 0; }
 
-.tool-grid .card { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 18px; background: var(--surfaceRaised); }
+.tool-grid .card { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 13px 18px; background: var(--surfaceRaised); }
+
+.tool-groups { display: flex; flex-direction: column; gap: 26px; }
+
+.tool-group-head { display: flex; align-items: center; gap: 10px; min-height: 34px; margin-bottom: 8px; padding: 0 4px; }
+
+.tool-group-head h2 { margin: 0; font-size: 14px; letter-spacing: -.01em; }
+
+.tool-group-head small { flex: 1; font-size: 12px; color: var(--textTertiary); }
+
+.tool-group-head button { min-height: 32px; padding: 5px 10px; font-size: 12px; color: var(--accentHot); }
+
+.tool-group[data-enabled=false] .catalog-copy { opacity: .62; }
+
+.source-list { border: 1px solid var(--border); border-radius: 14px; background: var(--surfaceRaised); }
+
+.source-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 18px 20px; }
+
+.source-row:last-child { border-bottom: 0; }
+
+.source-copy { flex: 1; min-width: 0; }
+
+.source-copy .item-heading { justify-content: flex-start; gap: 10px; }
+
+.source-copy h2 { margin: 0; font-size: 15px; letter-spacing: -.01em; }
+
+.source-copy p { margin: 6px 0 4px; font-size: 13px; }
+
+.source-copy small { display: block; font-size: 12px; line-height: 1.65; }
+
+.source-actions { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+
+.source-actions button,
+.source-guide { font-size: 12.5px; }
 
 .catalog-copy { flex: 1; min-width: 0; }
 
@@ -1097,13 +1150,14 @@ body[data-op=awaiting-turn] #send { animation: pulse 1500ms ease-in-out infinite
 
 .catalog-copy h3 { margin: 0; font: 13px/1.65 var(--mono); overflow-wrap: anywhere; }
 
-.catalog-copy p { margin: 8px 0 0; color: var(--textSecondary); font-size: 13px; line-height: 1.75; }
+.catalog-copy p { margin: 3px 0 0; color: var(--textSecondary); font-size: 13px; line-height: 1.6; }
 
 .catalog-copy .unavailable { display: block; margin-top: 8px; font-size: 12px; }
 
 .tool-actions { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 7px; flex-shrink: 0; max-width: 340px; }
 
-.tool-actions label { color: var(--textTertiary); font-size: 11.5px; gap: 5px; }
+/* The control names itself for assistive technology; the rows stay one line high. */
+.tool-actions label { font-size: 0; gap: 0; }
 
 .tool-actions select { padding: 7px 9px; font-size: 12px; }
 
@@ -1206,11 +1260,16 @@ body[data-op=awaiting-turn] #send { animation: pulse 1500ms ease-in-out infinite
 
 .connection-node small { grid-column: 2; font-size: 12px; overflow-wrap: anywhere; }
 
-.runtime-summary { padding: 22px 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--sidebar); }
+.runtime-summary,
+.source-summary { padding: 22px 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--sidebar); }
 
-.runtime-summary p { margin: 12px 0 8px; font-size: 13px; }
+.runtime-summary p,
+.source-summary p { margin: 12px 0 8px; font-size: 13px; }
 
-.runtime-summary small { display: block; max-width: 710px; font-size: 12px; line-height: 1.8; }
+.runtime-summary small,
+.source-summary small { display: block; max-width: 710px; font-size: 12px; line-height: 1.8; }
+
+.source-summary { margin-top: 14px; }
 
 .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: 26px 0; }
 
@@ -1508,9 +1567,15 @@ body[data-density=compact] #transcript { padding-top: 20px; }
 
 body[data-density=compact] .message { padding-bottom: 18px; }
 
-body[data-code-theme=light] .code-block { --code-bg: #f5f3ec; color: #2b2924; }
+body[data-code-theme=light] .code-block {
+  --code-bg: #f5f3ec; --code-key: #a03e6b; --code-text: #4a7030; --code-number: #a85a14; --code-note: #706a5e;
+  --code-call: #2d6496; color: #2b2924;
+}
 
-body[data-code-theme=dark] .code-block { --code-bg: #1c1c1a; color: #ebe8df; }
+body[data-code-theme=dark] .code-block {
+  --code-bg: #1c1c1a; --code-key: #e59bb8; --code-text: #b3cf95; --code-number: #e5b375; --code-note: #8f8c82;
+  --code-call: #92bfe6; color: #ebe8df;
+}
 
 body[data-code-theme=dark] .code-head { color: #b5b2a7; background: #262623; border-color: #373733; }
 
@@ -1564,7 +1629,9 @@ body[data-code-theme=light] .code-head button:hover { background: #e3dfd3; }
 
   .permission-badge { display: none; }
 
-  .tool-grid .card { align-items: flex-start; flex-direction: column; gap: 14px; }
+  .tool-grid .card { align-items: flex-start; flex-direction: column; gap: 10px; }
+
+  .source-row { align-items: flex-start; flex-direction: column; gap: 14px; padding: 16px; }
 
   .tool-actions { max-width: 100%; }
 
@@ -1733,11 +1800,17 @@ body[data-code-theme=light] .code-head button:hover { background: #e3dfd3; }
 
   .connection-node small { grid-column: 1/-1; font-size: 11.5px; }
 
-  .runtime-summary { padding: 18px; }
+  .runtime-summary,
+  .source-summary { padding: 18px; }
 
-  .runtime-summary p { font-size: 13px; }
+  .runtime-summary p,
+  .source-summary p { font-size: 13px; }
 
-  .question .row { align-items: stretch; }
+  .question .row { align-items: stretch; gap: 6px; }
+
+  .question { padding: 11px 13px; }
+
+  .question label { align-self: center; }
 
   .question .row>input { width: 100%; flex-basis: 100%; }
 

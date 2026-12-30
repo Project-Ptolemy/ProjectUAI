@@ -23,7 +23,7 @@ const HOST_GUARD = 'project-uai.desktop-guard';
 const HANDOFF_WAIT_MS = 5000;
 const REQUIRED_ROUTES = ['/api/model', '/api/session', '/api/session/{sessionID}', '/api/session/{sessionID}/prompt',
   '/api/session/{sessionID}/message', '/api/session/{sessionID}/interrupt', '/api/session/{sessionID}/permission', '/api/experimental/mcp/{server}', '/api/plugin'];
-const missing = 'OpenCode CLI not found. Install OpenCode Desktop or OpenCode Rune, or run npm install -g @opencode/cli, then restart Cowork.';
+const missing = 'OpenCode CLI not found. Install OpenCode Desktop or OpenCode Rune, or run npm install -g @opencode/cli, then restart the bridge.';
 const pause = (ms, signal) => new Promise((resolve, reject) => {
   if (signal?.aborted) { reject(Error('Stopped')); return; }
   const abort = () => { clearTimeout(timer); reject(Error('Stopped')); };
@@ -299,16 +299,16 @@ function createOpenCode({ env = process.env, binary, binaryArgs = [], startupMs 
   const enabled = env.UAI_OPENCODE_DISABLED !== '1';
   const binaries = !enabled ? [] : binary === undefined ? findBinaries(env) : binary ? [binary] : [];
   binary = binaries[0] || null;
-  const unavailable = env.UAI_OPENCODE_BINARY ? 'The configured OpenCode CLI was not found. Check UAI_OPENCODE_BINARY, then restart Cowork.' : missing;
+  const unavailable = env.UAI_OPENCODE_BINARY ? 'The configured OpenCode CLI was not found. Check UAI_OPENCODE_BINARY, then restart the bridge.' : missing;
   let state = !enabled ? 'disabled' : binary ? 'starting' : 'missing', modelsCache = [], version;
-  let failure = 'OpenCode could not start. Update OpenCode Desktop and restart Cowork.';
+  let failure = 'OpenCode could not start. Update OpenCode Desktop and restart the bridge.';
   const jobs = new Map();
   const killOwnedChild = () => { if (child && child.exitCode === null && child.signalCode === null) child.kill(); };
   process.once('exit', killOwnedChild);
   const api = (route, method, body, signal, timeout) => jsonRequest(base, password, route, method, body, signal, timeout);
   const capability = () => ({ schema: 1, enabled, available: !!binary && !closed && state !== 'failed', state, models: '/api/opencode/models',
     ...(binary ? { binary: path.basename(binary) } : {}), ...(version ? { version } : {}),
-    ...(state === 'disabled' ? { message: 'OpenCode tunnel is turned off. Enable it in the desktop app, then start Cowork again.' }
+    ...(state === 'disabled' ? { message: 'OpenCode is turned off. Turn it on under Connections in UAI Bridge, then restart the bridge.' }
       : state === 'missing' ? { message: help(unavailable) } : state === 'failed' ? { message: help(failure) } : {}) });
 
   async function start() {
@@ -413,7 +413,7 @@ function createOpenCode({ env = process.env, binary, binaryArgs = [], startupMs 
       for (const candidate of binaries) {
         if (closed) throw Error('OpenCode bridge stopped');
         binary = candidate; state = 'starting'; modelsCache = [];
-        failure = 'OpenCode could not start. Update OpenCode Desktop and restart Cowork.';
+        failure = 'OpenCode could not start. Update OpenCode Desktop and restart the bridge.';
         // Probe each installed native candidate before admitting inference. An
         // old PATH installation must not hide a compatible npm/Desktop copy.
         version = await new Promise(resolve => execFile(binary, [...binaryArgs, '--version'],
@@ -434,14 +434,14 @@ function createOpenCode({ env = process.env, binary, binaryArgs = [], startupMs 
           try {
             const spec = await api('/openapi.json');
             if (!REQUIRED_ROUTES.every(route => spec.paths?.[route])) {
-              failure = 'OpenCode CLI' + (version ? ' ' + version : '') + ' has an incompatible server API. Install OpenCode Desktop or Rune v2, or run npm install -g @opencode/cli, then restart Cowork.';
+              failure = 'OpenCode CLI' + (version ? ' ' + version : '') + ' has an incompatible server API. Install OpenCode Desktop or Rune v2, or run npm install -g @opencode/cli, then restart the bridge.';
               break;
             }
             const list = await api('/api/model');
             modelsCache = modelRows(list);
             await verifyGuard();
             if (modelsCache.length && !exited) { state = 'ready'; return; }
-            failure = 'OpenCode is installed but returned no supported free models. Update OpenCode and restart Cowork.';
+            failure = 'OpenCode is installed but returned no supported free models. Update OpenCode and restart the bridge.';
           } catch { /* The native server and its built-in provider plugin start independently. */ }
           await pause(pollMs);
         }
@@ -451,7 +451,7 @@ function createOpenCode({ env = process.env, binary, binaryArgs = [], startupMs 
           const stopped = once(owned, 'exit').catch(() => {});
           owned.kill(); await Promise.race([stopped, pause(2500)]);
           if (owned.exitCode === null && owned.signalCode === null) {
-            failure = 'OpenCode did not stop during setup. Stop and start Cowork to try again.';
+            failure = 'OpenCode did not stop during setup. Restart the bridge to try again.';
             break;
           }
         }
@@ -488,7 +488,7 @@ function createOpenCode({ env = process.env, binary, binaryArgs = [], startupMs 
       if (guard?.state?.status === 'failed') break;
       await pause(pollMs, signal);
     } while (!closed && Date.now() < expires);
-    throw Error('OpenCode desktop tool guard did not load. Update OpenCode Desktop and restart Cowork.');
+    throw Error('OpenCode desktop tool guard did not load. Update OpenCode Desktop and restart the bridge.');
   }
 
   async function request({ body, url, signal, onFrame = () => {} }) {

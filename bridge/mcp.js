@@ -45,7 +45,7 @@ function createMcp({ version, getState, connected, enqueue, receipt, cancelComma
   function capability() {
     return { schema: 1, endpoint: '/mcp', transports: ['streamable-http', 'stdio'], enabled,
       available: ready(), connected: connected(), tools: catalog().length, sessions: sessions.size,
-      ...(!enabled ? { message: 'MCP is turned off. Enable MCP in the desktop app, then start Cowork again.' } : {}) };
+      ...(!enabled ? { message: 'MCP is turned off. Turn it on under Connections in UAI Bridge, then restart the bridge.' } : {}) };
   }
   function catalogFingerprint(tools) {
     return crypto.createHash('sha256').update(JSON.stringify(tools)).digest('hex');
@@ -202,7 +202,7 @@ function createMcp({ version, getState, connected, enqueue, receipt, cancelComma
   }
 
   async function handle(req, res) {
-    if (!enabled) return json(res, 503, rpcError(null, -32000, 'MCP is turned off. Enable MCP and restart Cowork.'), { connection: 'close' });
+    if (!enabled) return json(res, 503, rpcError(null, -32000, 'MCP is turned off. Turn it on in UAI Bridge and restart the bridge.'), { connection: 'close' });
     if (closed) return json(res, 503, rpcError(null, -32000, 'MCP bridge stopped'));
     const versionHeader = req.headers['mcp-protocol-version'];
     if (versionHeader && !PROTOCOLS.includes(versionHeader)) return json(res, 400, rpcError(null, -32600, 'Unsupported MCP protocol version'));

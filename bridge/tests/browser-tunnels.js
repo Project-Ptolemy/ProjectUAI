@@ -64,7 +64,7 @@ const { navigation } = require('./helpers/browser-ui');
       assert.ok(panel.left >= 0 && panel.right <= size.width && panel.top >= 0 && panel.bottom <= size.height, JSON.stringify(panel));
       assert.ok(panel.scrollWidth <= panel.width + 1, 'Tunnel cards fit: ' + JSON.stringify(panel));
       await screenshot('tunnels-' + size.width);
-      await cline.getByRole('button', { name: 'Free models', exact: true }).click();
+      await cline.getByRole('button', { name: 'See models', exact: true }).click();
       await page.locator('#modal').waitFor({ state: 'visible' });
       assert.equal(await page.locator('#modalTitle').textContent(), 'Cline free models');
       await page.locator('#modalBody code').first().waitFor();
@@ -78,12 +78,12 @@ const { navigation } = require('./helpers/browser-ui');
       await page.locator('#modalClose').click(); await page.locator('#modal').waitFor({ state: 'hidden' });
     }
     modelData = { data: [null, {}, { id: 42 }, { id: '' }, { id: ' ' }, { id: 'valid-fixture:free' }] };
-    await cline.getByRole('button', { name: 'Free models', exact: true }).click();
+    await cline.getByRole('button', { name: 'See models', exact: true }).click();
     await page.locator('#modal').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#modalBody code').textContent(), 'valid-fixture:free');
     await page.locator('#modalClose').click(); await page.locator('#modal').waitFor({ state: 'hidden' });
     modelData = { data: { unexpected: true } };
-    await cline.getByRole('button', { name: 'Free models', exact: true }).click();
+    await cline.getByRole('button', { name: 'See models', exact: true }).click();
     await page.locator('#modal').waitFor({ state: 'visible' });
     await page.locator('#modalBody').getByText('No free models are currently available.', { exact: true }).waitFor();
     assert.equal(await page.locator('#modalBody code').count(), 0);
@@ -93,17 +93,17 @@ const { navigation } = require('./helpers/browser-ui');
       caps.cline = { schema: 1, enabled: state !== 'disabled', available: false, state, message: 'Fixture ' + state };
       await publishCaps();
       await page.waitForFunction(expected => document.querySelector('[data-tunnel="cline"] .pill')?.textContent === expected, label);
-      assert.equal(await cline.getByRole('button', { name: 'Free models', exact: true }).isDisabled(), state === 'disabled');
+      assert.equal(await cline.getByRole('button', { name: 'See models', exact: true }).isDisabled(), state === 'disabled');
     }
     caps.cline = { schema: 1, enabled: true, available: true, state: 'ready', message: 'Fixture refreshed.' };
-    await page.getByRole('button', { name: 'Refresh status', exact: true }).click();
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[data-tunnel="cline"] .pill')?.textContent === 'Ready');
     // Close the live SSE socket. Network emulation alone can leave an already
     // established loopback EventSource open in Chromium.
     await bridge.stop();
     await page.waitForFunction(() => document.body.dataset.link === 'offline');
     await page.waitForFunction(() => [...document.querySelectorAll('[data-tunnel] .pill')].every(node => node.textContent === 'Disconnected'));
-    assert.equal(await cline.getByRole('button', { name: 'Free models', exact: true }).isDisabled(), true);
+    assert.equal(await cline.getByRole('button', { name: 'See models', exact: true }).isDisabled(), true);
     assert.deepEqual(errors, []);
     console.log('Tunnels browser checks passed: real SSE status, refresh, free catalogs, exact copy, long IDs at 320/390/1440 px, malformed catalogs, disconnect.');
   } finally { await browser?.close(); await bridge.stop(); }

@@ -44,7 +44,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
             code: { type: 'string', minLength: 1, description: 'Source to run.' },
             timeout: { type: 'number', minimum: 1, maximum: 60 },
           } } },
-        { name: 'file_edit', risk: 'write', group: 'fs', available: true, enabled: true,
+        { name: 'file_edit', risk: 'write', group: 'fs', groupLabel: 'Files', available: true, enabled: true,
           parameters: { required: ['path', 'old_text', 'new_text'], properties: {
             path: { type: 'string' }, old_text: { type: 'string', minLength: 1 }, new_text: { type: 'string' }, replace_all: { type: 'boolean' },
           } } },
@@ -286,7 +286,12 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       assert.equal(await page.locator('#sidebarToggle').getAttribute('aria-expanded'), 'true');
       await navigate('tools');
       assert.equal(await page.locator('#sidebarToggle').getAttribute('aria-expanded'), 'false');
-      await page.locator('.tool-grid .card').first().getByRole('button', { name: 'Run…', exact: true }).click();
+      assert.deepEqual(await page.locator('.tool-group-head h2').allTextContents(), ['Files', 'Script', 'Test'], 'tools are listed by group');
+      const sentBefore = commands.length;
+      await page.getByRole('button', { name: 'Turn off Files', exact: true }).click();
+      const group = await waitCommands(sentBefore + 1);
+      assert.deepEqual([group.type, group.group, group.enabled], ['tool:group', 'fs', false], 'one switch covers the whole group');
+      await page.locator('.tool-grid .card').filter({ has: page.getByRole('heading', { name: 'run_luau', exact: true }) }).getByRole('button', { name: 'Run…', exact: true }).click();
       await parameter('code').fill('local long_line = "' + 'x'.repeat(400) + '"');
       const dimensions = await page.locator('#modal').evaluate(node => ({ left: node.getBoundingClientRect().left, right: node.getBoundingClientRect().right, width: innerWidth }));
       assert.ok(dimensions.left >= 0 && dimensions.right <= dimensions.width);

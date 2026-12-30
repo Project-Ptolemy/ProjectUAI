@@ -58,7 +58,7 @@ const { navigation } = require('./helpers/browser-ui');
     };
 
     await page.goto(bridge.base); await page.locator('#gate').waitFor({ state: 'visible' });
-    assert.match(await page.locator('.gate-help').textContent(), /Project UAI Desktop.*Start Cowork.*automatically/s);
+    assert.match(await page.locator('.gate-help').textContent(), /UAI Bridge.*Choose Start.*automatically/s);
     assert.doesNotMatch(await page.locator('.gate-help').textContent(), /start\.txt|Paste the same token|Download bridge files/);
     await screenshot('bridge-gate-light');
     await page.goto(bridge.base + '/#t=' + bridge.token); await page.locator('#app').waitFor({ state: 'visible' });
@@ -78,7 +78,7 @@ const { navigation } = require('./helpers/browser-ui');
     await navigate('cowork');
     await page.locator('#connectionGuide summary').click();
     assert.equal(await page.locator('.setup-step').count(), 3);
-    assert.match(await page.locator('.setup-step').first().textContent(), /Project UAI Desktop.*Start Cowork/s);
+    assert.match(await page.locator('.setup-step').first().textContent(), /UAI Bridge.*choose Start/s);
     assert.equal(await page.getByLabel('Your installation').count(), 0, 'native setup has no manual bridge installation selector');
     assert.doesNotMatch(await page.locator('#connectionGuide').textContent(), /start\.txt|Paste the bridge token|turn Enabled on/);
     await screenshot('bridge-setup-light');

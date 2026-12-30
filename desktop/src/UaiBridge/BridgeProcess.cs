@@ -37,8 +37,8 @@ internal sealed class BridgeProcess : IAsyncDisposable
     {
         "ready" => "Your installed OpenCode CLI is connected" + (OpenCodeVersion is { Length: > 0 } ? " (" + OpenCodeVersion + ")." : "."),
         "starting" => "Starting your installed OpenCode CLI...",
-        "missing" => OpenCodeMessage ?? "Install OpenCode Desktop or OpenCode Rune, or the v2 CLI, then restart Cowork.",
-        "failed" => OpenCodeMessage ?? "OpenCode could not start. Update OpenCode Desktop or Rune, then restart Cowork.",
+        "missing" => OpenCodeMessage ?? "Install OpenCode Desktop or OpenCode Rune, or the v2 CLI, then restart the bridge.",
+        "failed" => OpenCodeMessage ?? "OpenCode could not start. Update OpenCode Desktop or Rune, then restart the bridge.",
         "unavailable" => "OpenCode status is unavailable. Refresh the bridge connection or check for updates.",
         "disabled" => "Native OpenCode is off for this bridge session.",
         _ => "Use free models through your installed OpenCode CLI."
@@ -113,7 +113,7 @@ internal sealed class BridgeProcess : IAsyncDisposable
             OpenCodeState = (options?.OpenCodeEnabled ?? Environment.GetEnvironmentVariable("UAI_OPENCODE_DISABLED") != "1") ? "starting" : "disabled";
             OpenCodeMessage = null; OpenCodeVersion = null;
             KiloState = (options?.KiloEnabled ?? Environment.GetEnvironmentVariable("UAI_KILO_TUNNEL") != "0") ? "standby" : "disabled";
-            KiloDetail = KiloState == "disabled" ? "Kilo tunnel is off for this bridge session." : "Starts automatically after an anonymous Kilo quota response.";
+            KiloDetail = KiloState == "disabled" ? "Kilo is turned off for this session." : "Starts by itself when the free Kilo allowance runs out.";
             ClineState = (options?.ClineEnabled ?? Environment.GetEnvironmentVariable("UAI_CLINE_DISABLED") != "1") ? "starting" : "disabled";
             ClineDetail = ClineState == "disabled" ? "Cline is off for this bridge session." : "Checking your installed Cline CLI and sign-in.";
             ClineVersion = null;
@@ -273,8 +273,8 @@ internal sealed class BridgeProcess : IAsyncDisposable
         string? message = value?.Message;
         KiloDetail = !string.IsNullOrWhiteSpace(message) ? message : KiloState switch
         {
-            "disabled" => "Kilo tunnel is off for this bridge session.",
-            "standby" => "Starts automatically after an anonymous Kilo quota response.",
+            "disabled" => "Kilo is turned off for this session.",
+            "standby" => "Starts by itself when the free Kilo allowance runs out.",
             "ready" => "Kilo tunnel is ready for eligible free-model requests.",
             "limited" => "Shared Kilo exits are limited. Wait before another attempt.",
             "starting" => "Starting the Kilo tunnel connection.",
