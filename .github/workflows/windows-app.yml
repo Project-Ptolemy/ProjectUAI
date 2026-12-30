@@ -1,0 +1,58 @@
+# Builds UAI Bridge on Windows and runs desktop/verify.ps1, which needs a real
+# Windows desktop. It reads the repository only: it signs, publishes and
+# releases nothing. The executable and page previews are kept as artifacts.
+name: Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "claude/**"]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/windows-app.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the standalone app
+        shell: pwsh
+        run: ./desktop/build.ps1
+      - name: Verify it on Windows
+        shell: pwsh
+        run: ./desktop/verify.ps1
+      - name: Keep the app
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-app
+          path: desktop/release/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Keep the previews and results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-previews
+          path: |
+            desktop/.build/verification/*.png
+            desktop/.build/verification/*.json
+          if-no-files-found: ignore
+          retention-days: 14
