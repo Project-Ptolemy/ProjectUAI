@@ -1,9 +1,11 @@
 -- The composer: the scope chips, the prompt field, send/stop, and the meta row.
 --
 -- Send behaviour differs by platform on purpose. With a keyboard, Enter sends --
--- that is what everyone expects and reaching for a button breaks the typing rhythm.
--- On touch Enter always inserts a newline and only the button sends. Normal
--- typing keeps a compact row; explicit expansion gives a long draft more space.
+-- that is what everyone expects and reaching for a button breaks the typing rhythm --
+-- and Shift+Enter starts a new line in the longer editor, where Ctrl+Enter sends.
+-- On touch Return always starts a new line and only the button sends. Many phones
+-- close the keyboard on Return instead, so a new line has its own button too. The
+-- box grows with the lines typed; explicit expansion gives a long draft more space.
 --
 -- Everything on the two rows around the field states something the client knows and
 -- changes something when pressed. That is worth saying because it was not true: the
@@ -583,23 +585,81 @@ return function(env)
 		-- The text has the box to itself and the controls sit on a row below it. A short
 		-- window or an open keyboard puts everything back on one line; an expanded draft
 		-- keeps its row for as long as it can.
+		local function lineButtonShown(stacked, width)
+			-- Shift+Enter does the same with a keyboard, so there the model name goes first.
+			return responsive.touch or stacked and width - (chipHeight + theme.space.xs) * 2
+				- controlHeight - chipHeight - controlGap * 2 - (composer.busy and controlHeight + controlGap or 0) >= theme.size.composerModelMin
+		end
+		-- What the controls beside the text take on each side, and the model chip's width.
+		local function rowWidths(stacked, width)
+			local left = chipHeight + theme.space.xs
+			if lineButtonShown(stacked, width) then left = left + chipHeight + theme.space.xxs end
+			local stopWidth = composer.busy and controlHeight + controlGap or 0
+			local right = controlHeight + chipHeight + controlGap * 2 + stopWidth
+			-- Size to the actual label, not a permanent 144px slot around 'big-pickle'.
+			local measured = math.max(P.measureText(composer.modelLabel.Text, { role = "caption" }).X, composer.modelLabel.TextBounds.X)
+			local wanted = math.ceil(measured) + theme.size.dot + theme.size.icon
+				+ math.ceil(composer.contextLabel.TextBounds.X) + theme.space.xs * 3 + theme.space.sm * 2 + theme.space.md
+			local available = width - left - right - (stacked and 0
+				-- A small phone would lose the button altogether to a roomy field.
+				or theme.size.composerFieldMin * (theme.handheld and 0.7 or 1))
+			-- A long model name takes what the field can spare; the mode chip comes second.
+			local model = math.max(0, math.min(wanted, theme.size.composerModel * 1.5, available))
+			local spare = available - model
+			if model < math.min(wanted, theme.size.composerModelMin) then model = 0 end
+			return left, right, model, spare
+		end
+		local function fieldWidth(stacked)
+			local width = math.max(surface.AbsoluteSize.X - inset * 2, 0)
+			if stacked or not composer.modelLabel then return width - theme.space.xs * 2 end
+			local left, right, model = rowWidths(false, width)
+			return width - left - right - (model > 0 and model + theme.space.sm or 0)
+		end
+		-- The height several typed lines ask for; 0 while the text fits on one.
+		local function typedHeight(width)
+			local field = composer.field
+			if not field or composer.expanded or not field.instance.MultiLine or width <= 0 then return 0 end
+			local text = field.get()
+			if text == "" then return 0 end
+			-- Far more than is ever shown, so it needs no measuring.
+			if #text > 2000 then return theme.size.composerExpanded end
+			-- A last empty line is only measured with something on it.
+			local height = P.measureText(text .. " ", { role = "body", width = width }).Y
+			return height >= theme.text.body.height * 1.6 and height + theme.space.sm * 2 or 0
+		end
 		local function stackedInput()
 			local height = parent.AbsoluteSize.Y
 			-- Before the first layout pass, go by the screen so the box opens in its final shape.
 			if height <= 0 then height = responsive.viewport.Y * 0.65 end
 			if height >= theme.size.composerRoomy + extraHeight then return true end
-			return composer.expanded and height >= extraHeight + controlHeight * 2
+			return height >= extraHeight + controlHeight * 2
 				+ inset * 2 + topInset + bottomInset + theme.space.xs + theme.text.body.height * 2
+				and (composer.expanded or typedHeight(fieldWidth(true)) > 0)
 		end
 		local function promptHeight()
-			if composer.expanded and stackedInput() then
+			local stacked = stackedInput()
+			if composer.expanded and stacked then
 				local wanted = math.max(theme.text.body.height * 2 + theme.space.md,
 					math.min(theme.size.composerExpanded, responsive.viewport.Y * 0.25))
 				local room = parent.AbsoluteSize.Y - extraHeight - controlHeight - theme.space.xs
 					- inset * 2 - topInset - bottomInset - theme.text.body.height * 2
 				return math.max(controlHeight, math.min(wanted, room))
 			end
-			return math.max(theme.size.control, theme.text.body.height, responsive.minTarget())
+			local single = math.max(theme.size.control, theme.text.body.height, responsive.minTarget())
+			local typed = typedHeight(fieldWidth(stacked))
+			if typed <= single then return single end
+			local limit = math.min(theme.size.composerExpanded, responsive.viewport.Y * 0.25)
+			if parent.AbsoluteSize.Y > 0 then
+				limit = math.min(limit, parent.AbsoluteSize.Y - extraHeight - inset * 2 - topInset - bottomInset
+					- (stacked and controlHeight + theme.space.xs or 0) - theme.text.body.height * 2)
+			end
+			return math.max(single, math.floor(math.min(typed, limit)))
+		end
+		-- Typing only relays out when the box needs another shape.
+		local fitted = {}
+		local function fitTyped()
+			if composer.field and composer.field.instance.MultiLine and not composer.expanded
+				and (fitted.stacked ~= stackedInput() or fitted.height ~= promptHeight()) then resizeComposer() end
 		end
 		-- The hint that fits: a cut-off sentence tells the reader less than a short one.
 		-- An expanded field wraps its hint, so it always has room for the whole one.
@@ -631,6 +691,7 @@ return function(env)
 					if not alive() or type(text) ~= "string" then return end
 					syncSend()
 					saveDraft()
+					fitTyped()
 					if restoring then
 						previousText = text
 						if composer.suggest then composer.suggest.hide() end
@@ -663,6 +724,8 @@ return function(env)
 					if composer.suggest and composer.suggest.accept() then return end
 					if not mobile and not composer.expanded then submit() end
 				end,
+				onSend = submit,
+				onNewLine = function() composer.addLine() end,
 			})
 		end
 		composer.field = buildField(nil)
@@ -716,6 +779,10 @@ return function(env)
 			name = "AddContext", icon = "plus", variant = "ghost", diameter = theme.size.chip,
 			onClick = function(handle) attachMenu(handle.instance) end,
 		})
+		local lineButton = P.iconButton(metaRow, {
+			name = "NewLine", icon = "newline", variant = "ghost", diameter = theme.size.chip,
+			onClick = function() composer.addLine() end,
+		})
 		local function permissionMenu(target)
 			local modes = {}
 			for _, mode in ipairs(permissions.MODES) do
@@ -757,6 +824,7 @@ return function(env)
 			auto = "X", size = UDim2.new(0, 0, 0, theme.text.caption.height), layoutOrder = 3,
 		})
 		modelChip.icon("chevron", 4, theme.color.textTertiary, theme.size.icon)
+		composer.modelLabel, composer.contextLabel = modelLabel, contextLabel
 		function composer.compact()
 			local ok, err = sessions.current().compact(function(done, summary, reason)
 				if not alive() then return end
@@ -849,30 +917,22 @@ return function(env)
 			if not alive() then return end
 			local expanded = stackedInput()
 			local width = math.max(surface.AbsoluteSize.X - inset * 2, 0)
-			local left = chipHeight + theme.space.xs
+			local left, right, modelWidth, spare = rowWidths(expanded, width)
 			local stopWidth = composer.busy and controlHeight + controlGap or 0
-			local right = controlHeight + chipHeight + controlGap * 2 + stopWidth
-			-- Size to the actual label, not a permanent 144px slot around 'big-pickle'.
-			local measured = math.max(P.measureText(modelLabel.Text, { role = "caption" }).X, modelLabel.TextBounds.X)
-			local wanted = math.ceil(measured) + theme.size.dot + theme.size.icon
-				+ math.ceil(contextLabel.TextBounds.X) + theme.space.xs * 3 + theme.space.sm * 2 + theme.space.md
-			local available = width - left - right - (expanded and 0
-				-- A small phone would lose the button altogether to a roomy field.
-				or theme.size.composerFieldMin * (theme.handheld and 0.7 or 1))
-			-- A long model name takes what the field can spare; the mode chip comes second.
-			local modelWidth = math.max(0, math.min(wanted, theme.size.composerModel * 1.5, available))
 			local permissionWidth = math.ceil(P.measureText(permissionShown.Text, { role = "caption" }).X)
 				+ theme.size.icon + theme.space.xs + theme.space.sm * 2
-			permissionChip.instance.Visible = expanded and available - modelWidth >= permissionWidth + theme.space.sm
+			permissionChip.instance.Visible = expanded and spare >= permissionWidth + theme.space.sm
 			permissionChip.instance.AnchorPoint = Vector2.new(0, 0.5)
 			permissionChip.instance.Position = UDim2.new(0, left, 0.5, 0)
-			if modelWidth < math.min(wanted, theme.size.composerModelMin) then modelWidth = 0 end
 			modelChip.instance.Visible = modelWidth > 0
 			modelChip.instance.Size = UDim2.fromOffset(modelWidth, chipHeight)
 			modelChip.instance.AnchorPoint = Vector2.new(1, 0.5)
 			modelChip.instance.Position = UDim2.new(1, -right, 0.5, 0)
 			plusButton.instance.AnchorPoint = Vector2.new(0, 0.5)
 			plusButton.instance.Position = UDim2.fromScale(0, 0.5)
+			lineButton.instance.Visible = lineButtonShown(expanded, width)
+			lineButton.instance.AnchorPoint = Vector2.new(0, 0.5)
+			lineButton.instance.Position = UDim2.new(0, chipHeight + theme.space.xxs, 0.5, 0)
 			moreButton.instance.AnchorPoint = Vector2.new(1, 0.5)
 			moreButton.instance.Position = UDim2.new(1, -(controlHeight + controlGap + stopWidth), 0.5, 0)
 			sendButton.instance.AnchorPoint = Vector2.new(1, 0.5)
@@ -924,11 +984,13 @@ return function(env)
 			extraHeight = noticeHeight + top - inset
 			local fieldHeight = promptHeight()
 			local expanded = stackedInput()
+			fitted.stacked, fitted.height = expanded, fieldHeight
 			inputHolder.Position = UDim2.fromOffset(inset, top)
 			local inputHeight = fieldHeight + (expanded and controlHeight + theme.space.xs or 0)
 			inputHolder.Size = UDim2.new(1, -inset * 2, 0, inputHeight)
 			composer.field.shell.Size = UDim2.new(1, 0, 0, fieldHeight)
-			metaRow.Position = UDim2.fromOffset(0, expanded and fieldHeight + theme.space.xs or 0)
+			-- Beside several lines the controls stay at the bottom, next to Send.
+			metaRow.Position = UDim2.fromOffset(0, expanded and fieldHeight + theme.space.xs or math.max(0, fieldHeight - controlHeight))
 			metaRow.Size = UDim2.new(1, 0, 0, controlHeight)
 			local surfaceHeight = top + inputHeight + inset
 			-- Above a tall keyboard the padding inside the box goes before the box leaves the page.
@@ -1064,6 +1126,16 @@ return function(env)
 			saveDraft()
 		end
 
+		-- A new line at the caret. A single-line box becomes the longer editor for it.
+		function composer.addLine()
+			if not alive() then return end
+			if not composer.field.instance.MultiLine then
+				local caret, anchor = composer.field.caret()
+				composer.setExpanded(true, false)
+				composer.field.newline(caret, anchor)
+			else composer.field.newline() end
+		end
+
 		function composer.insert(text)
 			if not alive() then return end
 			local previous = composer.field.get()
@@ -1154,6 +1226,7 @@ return function(env)
 			permissionChip.instance.Size = UDim2.fromOffset(0, chipHeight)
 			permissionChip.row.Size = UDim2.fromOffset(0, chipHeight)
 			moreButton.instance.Size = UDim2.fromOffset(chipHeight, chipHeight)
+			lineButton.instance.Size = UDim2.fromOffset(chipHeight, chipHeight)
 			sendButton.instance.Size = UDim2.fromOffset(controlHeight, controlHeight)
 			stopButton.instance.Size = UDim2.fromOffset(controlHeight, controlHeight)
 			scopeRow.Size = UDim2.fromOffset(0, chipHeight)

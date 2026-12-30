@@ -909,6 +909,10 @@ return function(env)
 	-- inside a container that owns them -- the composer puts the field and the send
 	-- button in one bordered box, which is one control to look at rather than two.
 	-- In that mode the caller paints focus itself, from onFocus and onBlur.
+	--
+	-- A multiline field has `newline()`, for when the Return key adds none. On a touch
+	-- device it also carries a button for it, except where the caller draws its own.
+	-- `onNewLine` gives a single line Shift+Enter; `onSend` a longer field Ctrl+Enter.
 	function P.field(parent, props)
 		props = props or {}
 		local role = theme.textRole(props.role or "body")
@@ -976,6 +980,7 @@ return function(env)
 
 		local handle = { instance = box, shell = shell, stroke = stroke,
 			enabled = props.enabled ~= false, readOnly = props.readOnly == true }
+		local lineBreak = env.require("ui/line_break")
 
 		local focused, hovered = false, false
 		local function paintField()
@@ -1000,8 +1005,9 @@ return function(env)
 			paintField()
 			-- On a multiline box Enter inserts a newline, so submit is the caller's
 			-- job there; on a single line it means "go".
-			if enterPressed and not multiline and props.onSubmit then
-				pcall(props.onSubmit, box.Text, handle)
+			if enterPressed and not multiline then
+				if props.onNewLine and lineBreak.shift() then pcall(props.onNewLine, handle)
+				elseif props.onSubmit then pcall(props.onSubmit, box.Text, handle) end
 			end
 			if props.onBlur then pcall(props.onBlur, box.Text, handle) end
 		end)
@@ -1029,6 +1035,7 @@ return function(env)
 			box.TextEditable = handle.enabled and not handle.readOnly
 			box.Active, box.Selectable = handle.enabled, handle.enabled
 			box.TextColor3 = handle.enabled and theme.color.text or theme.color.textDisabled
+			if handle.lineButton then handle.lineButton.instance.Visible = handle.enabled and not handle.readOnly end
 			if not handle.enabled then pcall(function()
 				if env.uis:GetFocusedTextBox() == box then box:ReleaseFocus() end
 			end) end
@@ -1036,6 +1043,21 @@ return function(env)
 		function handle.setReadOnly(value)
 			handle.readOnly = value == true
 			handle.setEnabled(handle.enabled)
+		end
+		if multiline or props.onNewLine then
+			-- After the handlers above, so a field that takes focus back settles last.
+			local lines = lineBreak.attach(box, { indent = props.role == "mono", onSend = props.onSend,
+				editable = function() return handle.enabled and not handle.readOnly and box.TextEditable end })
+			handle.newline, handle.caret = lines.add, lines.caret
+		end
+		if multiline and not bare and not handle.readOnly and responsive.touch then
+			local diameter = math.max(theme.size.controlSmall, responsive.minTarget())
+			handle.lineButton = P.iconButton(shell, {
+				name = "NewLine", icon = "newline", variant = "ghost", diameter = diameter, zIndex = box.ZIndex + 8,
+				position = UDim2.new(1, -theme.space.hair, 1, -theme.space.hair), anchor = Vector2.new(1, 1),
+				onClick = function() handle.newline() end,
+			})
+			padding.PaddingRight = UDim.new(0, diameter + theme.space.xxs)
 		end
 		handle.setEnabled(handle.enabled)
 		if multiline and props.role == "mono" and props.syntax ~= false then

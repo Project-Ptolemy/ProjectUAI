@@ -313,7 +313,7 @@ return function(env)
 			local status = bridge.clineStatus()
 			local endpoint = env.require("net/transport").endpoint("cowork")
 			if not problem and (not bridge.online or not endpoint or not status.enabled or not status.available) then
-				problem = status.message or "Start UAI Bridge, enable Cline in Tunnels and sign in before using this provider."
+				problem = status.message or "Start UAI Bridge, turn on Cline under Connections and sign in before you use this provider."
 			end
 			if problem then
 				return { status = 599, ok = false, body = util.encode({ error = { message = problem } }),

@@ -62,6 +62,8 @@ return function(env)
 		local caret = P.frame(scroll.instance, { name = "SourceCaret", bg = theme.color.codeText, size = UDim2.fromOffset(2, role.height), zIndex = 7, visible = false })
 		caret.Active, caret.Selectable = false, false
 		handle.box, handle.scroll = box, scroll.instance
+		handle.newline = env.require("ui/line_break").attach(box, { indent = true, limit = limits.nativeText,
+			editable = function() return handle.alive and handle.visible and box.TextEditable end }).add
 		local document, ignore, focused, cache, pending = nil, false, false, nil, false
 		local selectionPointer
 		local restoring, layingOut = false, false

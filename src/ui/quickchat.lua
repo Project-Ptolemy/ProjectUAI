@@ -2,7 +2,7 @@
 --
 -- The window is the place to read a conversation; this is the place to start one
 -- without leaving what you were doing. It floats in the middle of the screen, takes
--- a single line, sends to the same session the Chat panel shows -- so whatever is
+-- a line or a few, sends to the same session the Chat panel shows -- so whatever is
 -- typed here appears there -- and dismisses itself. Nothing about it is a second
 -- transcript.
 --
@@ -58,6 +58,7 @@ return function(env)
 			visible = false,
 		})
 		M.root.Active = false
+		local root = M.root
 
 		-- A scrim, so the rest of the screen recedes and a click outside dismisses.
 		local scrim = Instance.new("TextButton", M.root)
@@ -117,18 +118,59 @@ return function(env)
 			onClick = function() M.hide() end,
 		})
 
-		M.field = P.field(content, {
-			name = "QuickPrompt",
-			placeholder = "Tell your agent what you have in mind…",
-			bare = true,
-			height = math.max(theme.size.control, responsive.minTarget()),
-			multiline = mobile,
-			layoutOrder = 2,
-			onFocus = function() P.animate(outline, "hover", { Color = theme.color.accent }) end,
-			onBlur = function() P.animate(outline, "hover", { Color = theme.color.border }) end,
-			onChange = function() refreshSend(providers.admissionProblem()) end,
-			onSubmit = function(text) if not mobile then M.submit(text) end end,
-		})
+		-- One line until there is more than one to show, then as tall as the text.
+		local function fitField()
+			local shell, single = M.field.shell, math.max(theme.size.control, responsive.minTarget())
+			local height, width = single, M.field.instance.AbsoluteSize.X
+			if M.field.instance.MultiLine and width > 0 and M.field.get() ~= "" then
+				local text = M.field.get()
+				local typed = #text > 2000 and theme.size.composerExpanded or P.measureText(text .. " ", { role = "body", width = width }).Y
+				if typed >= theme.text.body.height * 1.6 then
+					height = math.floor(math.max(single, math.min(typed + theme.space.sm * 2, theme.size.composerExpanded, responsive.viewport.Y * 0.25)))
+				end
+			end
+			if shell.Size.Y.Offset ~= height then shell.Size = UDim2.new(1, 0, 0, height) end
+		end
+		local function buildField(multiline, text)
+			M.field = P.field(content, {
+				name = "QuickPrompt",
+				placeholder = "Tell your agent what you have in mind…",
+				bare = true,
+				text = text,
+				height = math.max(theme.size.control, responsive.minTarget()),
+				multiline = multiline,
+				layoutOrder = 2,
+				onFocus = function() P.animate(outline, "hover", { Color = theme.color.accent }) end,
+				onBlur = function() P.animate(outline, "hover", { Color = theme.color.border }) end,
+				onChange = function() refreshSend(providers.admissionProblem()); fitField() end,
+				onSubmit = function(value) if not mobile then M.submit(value) end end,
+				onSend = function() M.submit(M.field.get()) end,
+				onNewLine = function() M.addLine() end,
+			})
+			M.field.instance:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if M.root == root and M.field.shell.Parent then fitField() end end)
+			fitField()
+		end
+		-- Changing MultiLine on a live TextBox leaves its alignment wrong, so the field
+		-- is made again, like the message box in the full window.
+		local function setLines(multiline)
+			if mobile or M.field.instance.MultiLine == multiline then return end
+			local text = M.field.get()
+			M.field.shell:Destroy()
+			buildField(multiline, text)
+			refreshHint()
+		end
+		function M.addLine()
+			if M.root ~= root or not M.visible then return end
+			local caret, anchor = M.field.caret()
+			setLines(true)
+			M.field.newline(caret, anchor)
+		end
+		function M.setText(text)
+			if text:find("\n", 1, true) then setLines(true) end
+			M.field.set(text)
+		end
+		function M.singleLine() if M.root == root and M.field.get() == "" then setLines(false) end end
+		buildField(mobile)
 
 		M.hint = P.text(content, {
 			name = "QuickHint",
@@ -169,9 +211,13 @@ return function(env)
 				end
 			end,
 		})
+		P.iconButton(footer, {
+			name = "NewLine", icon = "newline", diameter = theme.size.controlSmall, layoutOrder = 3,
+			onClick = function() M.addLine() end,
+		})
 		M.sendButton = P.button(footer, {
 			name = "SendQuickChat", text = "Send", icon = "send",
-			variant = "primary", size = "sm", layoutOrder = 3, enabled = false,
+			variant = "primary", size = "sm", layoutOrder = 4, enabled = false,
 			onClick = function() M.submit(M.field.get()) end,
 		})
 		local function layoutCard()
@@ -206,7 +252,6 @@ return function(env)
 				layoutCard()
 			end
 		end), "quick chat provider settings")
-		local root = M.root
 		root.Destroying:Connect(function()
 			unsubscribe()
 			unsubscribeProviders()
@@ -219,7 +264,7 @@ return function(env)
 			local cursor, selection = M.field.instance.CursorPosition, M.field.instance.SelectionStart
 			root:Destroy()
 			M.mount(layer)
-			M.field.set(text)
+			M.setText(text)
 			if visible then M.show({ cursor = cursor, selection = selection }) end
 		end
 		local queueRebuild, cancelRebuild = clock.debounce(rebuild, theme.duration("fast"))
@@ -257,7 +302,8 @@ return function(env)
 		M.hint.Visible = true
 		M.hint.Text = problem and ("Sending is disabled. " .. problem) or (record
 			and (responsive.isMobile() and string.format("%s  ·  Tap Send to send", tostring(record.label))
-				or string.format("%s  ·  Enter to send  ·  Esc to close", tostring(record.label)))
+				or string.format(M.field.instance.MultiLine and "%s  ·  Ctrl+Enter to send  ·  Esc to close"
+					or "%s  ·  Enter to send  ·  Shift+Enter for a new line  ·  Esc to close", tostring(record.label)))
 			or "")
 	end
 
@@ -265,6 +311,7 @@ return function(env)
 		local vault = config.vaultStatus()
 		if vault.required == true and vault.ready ~= true then return end
 		if not M.mounted or M.visible then return end
+		M.singleLine()
 		M.visible = true
 		visibilityGeneration = visibilityGeneration + 1
 		refreshHint()

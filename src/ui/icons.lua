@@ -68,7 +68,7 @@ return function(env)
 		message = "code", monitor = "terminal", plug = "branch", wrench = "worktree", bot = "spark",
 		palette = "sliders", target = "circleHollow", heart = "spark", gift = "spark", keyboard = "bars",
 		command = "search", graduation = "book", info = "circleHollow", shield = "check", eye = "circleHollow",
-		windowRestore = "copy", pin = "circleHollow", chart = "sliders", pencil = "document", download = "document", refresh = "worktree", list = "bars",
+		windowRestore = "copy", pin = "circleHollow", chart = "sliders", pencil = "document", download = "document", refresh = "worktree", list = "bars", newline = "arrowLeft",
 		infinity = "terminal", play = "arrowRight", store = "folder", puzzle = "branch", calendar = "bars", user = "circleHollow",
 		star = false, snowflake = false, ghost = false, leaf = false, feather = false, burst = false,
 		rainbow = false, tree = false, moon = false,

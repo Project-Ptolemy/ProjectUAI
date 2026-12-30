@@ -165,9 +165,11 @@ The normal sidebar collapse control, app menu and conversation search remain.
 Settings categories and providers reflow between columns and scrolling strips.
 Menus remain anchored to their controls and scroll within the available space.
 
-Ordinary mobile typing stays compact in both orientations; explicit expansion
-opens the longer draft editor. Mobile Return adds a newline in Chat and Quick
-Chat. Rotation keeps the native fields, selections and drafts mounted. When a
+Ordinary mobile typing starts on one line in both orientations and the box grows
+with the lines in it; explicit expansion opens the longer draft editor. Mobile
+Return adds a newline in Chat, Quick Chat, Code and every other multiline field,
+also on phones whose Return key only closes the keyboard. A **New line** button
+does the same. Rotation keeps the native fields, selections and drafts mounted. When a
 landscape keyboard leaves too little space, form actions join the scrollable
 body; dismissing it restores the pinned actions. Focused fields account for the
 keyboard edge and clipping ancestors without repeating nested scroll movement.

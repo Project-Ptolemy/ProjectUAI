@@ -138,7 +138,7 @@ return function(env)
 		local desktopCard = P.card(container, { name = "DesktopBridge", layoutOrder = nextOrder(), gap = theme.space.md })
 		local desktopIntro = P.column(desktopCard, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.xxs, layoutOrder = 1 })
 		P.text(desktopIntro, { text = "UAI Bridge desktop app", role = "bodyStrong", wrap = true, auto = "Y", layoutOrder = 1 })
-		P.text(desktopIntro, { text = "Click Start Cowork in UAI Bridge.exe. This script connects automatically and reconnects when the app restarts.",
+		P.text(desktopIntro, { text = "Choose Start in UAI Bridge. This script connects automatically and reconnects when the app restarts.",
 			role = "caption", color = theme.color.textSecondary, wrap = true, auto = "Y", layoutOrder = 2 })
 		P.divider(desktopCard, { layoutOrder = 5 })
 		local autoRow = P.row(desktopCard, { size = UDim2.new(1, 0, 0, 0), auto = "Y", gap = theme.space.sm, layoutOrder = 6 })
@@ -201,7 +201,7 @@ return function(env)
 			if runtimeText then runtimeText.Text = status.online and "Web runtime · Connected" or "Game runtime · No bridge connection" end
 			if not status.running then
 				dot.BackgroundColor3 = theme.color.textTertiary
-				statusText.Text = status.searching and "Looking for UAI Bridge. Click Start Cowork in the desktop app."
+				statusText.Text = status.searching and "Looking for UAI Bridge. Choose Start in the desktop app."
 					or not caps.has("http") and "This host cannot connect to the desktop app because HTTP is unavailable."
 					or config.get("bridge.autoDiscover", true) ~= true and "Automatic desktop connection is off. Enable Find desktop app automatically to connect."
 					or "Cowork is disconnected. Choose Reconnect to look for the desktop app."

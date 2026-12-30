@@ -93,7 +93,9 @@ for _, size in ipairs({ { 844, 390 }, { 932, 430 }, { 1194, 834 }, { 667, 375 },
 		check("shared composer controls stay mounted", h.byName("ModelChip", composer.shell) ~= nil
 			and h.byName("AddContext", composer.shell).Visible)
 		field.FocusLost:Fire(true)
-		check("keyboard return never accidentally submits", sends == 0)
+		h.settle(0.3)
+		check("keyboard return adds a line and never submits", sends == 0 and composer.field.get() == "A first line\nAnd a second line\n")
+		composer.field.set("A first line\nAnd a second line")
 		composer.setExpanded(true)
 		check("expansion keeps the native input object", composer.field.instance == field)
 		local chosen = app.app.window.root.Size.Y.Offset

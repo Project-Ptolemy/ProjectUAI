@@ -2073,10 +2073,11 @@ remain available. Settings categories and provider lists use their normal
 column or horizontally scrolling strip according to the available width. Menus
 use the same anchored, bounded, scrolling presentation on every device.
 
-Ordinary handheld typing stays compact until explicitly expanded. In short
-keyboard space, the same multiline input contracts without replacing its native
-field or changing its draft. Quick Chat retains its field, draft and selection
-on rotation, and mobile Return inserts a newline. Slider gestures wait for
+Ordinary handheld typing starts on one line and grows with the lines it holds, up
+to a quarter of the viewport or `composerExpanded`; the full editor opens only when
+asked. In short keyboard space, the same multiline input contracts without replacing
+its native field or changing its draft. Quick Chat retains its field, draft and
+selection on rotation, and mobile Return inserts a newline. Slider gestures wait for
 horizontal intent, so vertical page swipes cannot alter values. Code, table and
 reasoning scroll areas account for keyboard-obstructed height. Settings
 categories retain live fields and their individual scroll positions.
@@ -2159,6 +2160,16 @@ Typography (`Sans`, `System`, `Mono`) and TabHeader (`Simple`, `Detailed`, `Hidd
 Neutral and Hidden are defaults. `GetAppearance`/`SetAppearance` update semantic
 settings; `GetAppearanceOptions` and `GetPalette` return copied values.
 Configuration remains version 1, and omitted new fields retain current choices.
+
+`ui/line_break.lua` owns new lines in every multiline field, because the host does
+not do it reliably: on phones the Return key of the on-screen keyboard often closes
+the keyboard and leaves the text unchanged. It follows the caret while a field has
+the focus, adds the missing line there, replaces a selection, and opens the keyboard
+again after 0.1 seconds. A focus loss within 0.15 seconds of that is the host's own
+loop and is ignored. Every multiline field on touch, the composer, Quick Chat and
+the Code toolbar also show a New line button. With a keyboard, Enter sends from a
+single line. Shift+Enter adds a line and opens the taller editor, where Enter adds
+lines and Ctrl+Enter sends.
 
 On touch devices, Enter inserts a newline; only Send submits. Attachments use the
 shared wrapping scroll region, with management available from Message options
@@ -2553,17 +2564,32 @@ payload in one executable and verifies it into a private user cache. It detects
 Node.js 18+ or offers an official, checksum-verified LTS installation per user.
 Desktop release updates verify executable bytes and stage them for the next
 app restart, preserving the original executable and a working fallback.
-Its native dashboard persists OpenCode, MCP, browser-open, start-on-launch and
-automatic desktop-update preferences under the stable installation identity.
-Ctrl+1 through Ctrl+5 select Workspace, Connections, Updates, Settings and Tunnels
-through the same navigation commands. Current supported capability replies own
-OpenCode/Cline/Kilo status; missing, malformed or disconnected replies clear stale
-readiness and versions. Desktop 4.3.5 embeds the matching reviewed client and
+Its preferences live under the stable installation identity: OpenCode, MCP, Kilo,
+Cline, browser-open, start-on-launch, automatic app updates, appearance and
+keep-running. Ctrl+1 through Ctrl+4 select Home, Connections, Activity and Settings
+through the same navigation commands. `BridgeViewModel.Display.cs` decides every
+word and tone; the views in `Pages/` only place them. `Palette.Dark.xaml` and
+`Palette.Light.xaml` define the same keys, and `Appearance` swaps them live with the
+Windows setting. Current supported capability replies own OpenCode/Cline/Kilo status;
+missing, malformed or disconnected replies clear stale readiness and versions.
+
+Home and Activity read `GET /api/hello?session=1`: counts, tones and short names of the
+connected game, conversation and coding agents. The summary never holds message
+text, tool arguments, errors or keys. Activity is an in-memory list of at most 120
+entries; its shared report leaves out every game, player, conversation and program
+name. A hidden or minimized window polls every five seconds instead of 1.5.
+
+Integration switches can change while the bridge runs and apply after **Restart
+bridge**, which waits for a reply in progress. Minimize retains the taskbar window.
+Closing stops owned processes and exits, unless Keep running when closed is on and
+Windows accepted the tray icon; then the window hides and the icon opens, stops or
+quits. Open with Windows writes one HKCU Run value and removes it again; the app
+then starts minimized, starts the bridge and opens no browser. An app update started
+with the bridge on turns it on again in the new version. Both facts travel to the
+new process in environment variables, which it clears on arrival. Disabling
+automatic desktop downloads keeps manual update checks and previously verified
+staged updates available. Desktop 4.3.5 embeds the matching reviewed client and
 bridge, including all native/browser Obsidian payload modules.
-Integration switches apply at Start and remain disabled while running. Minimize
-retains the taskbar window; closing stops owned processes and exits. No tray icon
-or close-to-tray behavior remains. Disabling automatic desktop downloads keeps
-manual update checks and previously verified staged updates available.
 The launcher owns a bridge supervisor and its attached worker in
 `--desktop` mode on `127.0.0.1:28791`. Start opens Cowork after a structured ready
 message; Stop/Exit use owned stdin control, and a Windows Job Object prevents
@@ -2580,7 +2606,7 @@ window; it discovers an already-running desktop bridge. Checkout users can run
 `node bridge/server.js --mcp-stdio`. Connection examples live in the browser's
 Settings modal and [bridge/MCP.md](bridge/MCP.md).
 
-The Updates page triggers a bridge and web UI check on demand through the
+**Check now** in Settings triggers a bridge and web UI check on demand through the
 authenticated `POST /api/desktop/update-check`; the supervisor answers with its
 update state after the check and applies a staged release once the worker is
 idle, so the reply is never severed by the restart it causes. Extracted-payload,

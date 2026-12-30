@@ -37,7 +37,7 @@ return function(env)
 	local opencodeStates = { disabled = true, missing = true, starting = true, ready = true, failed = true, stopped = true }
 	local function readCline(value)
 		local state = capability.read(value, clineStates)
-		if state and state.message == "" then state.message = "Check the Cline connection in the Windows app's Tunnels tab." end
+		if state and state.message == "" then state.message = "Check Cline on the Connections page of the Windows app." end
 		return state
 	end
 	local uploadFailed, pollFailed = false, false
@@ -206,7 +206,7 @@ return function(env)
 		if not M.online then return { enabled = false, available = false, state = "disconnected",
 			message = "Start UAI Bridge and connect Cowork before using Cline. Android and direct executor requests cannot use this provider." } end
 		if not cline then return { enabled = false, available = false, state = "unavailable",
-			message = "Update UAI Bridge to use the Cline connection, then enable it in Tunnels." } end
+			message = "Update UAI Bridge to use Cline, then turn it on under Connections." } end
 		return util.copy(cline)
 	end
 
@@ -226,7 +226,7 @@ return function(env)
 		if mine ~= generation or instance ~= bridgeInstance or not M.online or not M.clineStatus().enabled then
 			return nil, "Cline connection changed; fetch models again."
 		end
-		if not res or not res.ok then return nil, err or "Could not read Cline's free models. Check its sign-in and status in Tunnels." end
+		if not res or not res.ok then return nil, err or "Could not read Cline's free models. Check its sign-in and status under Connections in UAI Bridge." end
 		local value = #res.body <= 2097152 and util.decode(res.body)
 		if type(value) ~= "table" or type(value.data) ~= "table" or value.error then
 			return nil, "Cline returned an invalid model list."
@@ -812,7 +812,7 @@ return function(env)
 		if M.running then return true end
 		if not caps.has("http") then return false, caps.reason("http") end
 		if util.trim(connection.get().token) == "" then
-			return false, "No desktop connection yet. Open UAI Bridge and click Start Cowork."
+			return false, "No desktop connection yet. Open UAI Bridge and choose Start."
 		end
 
 		M.running = true

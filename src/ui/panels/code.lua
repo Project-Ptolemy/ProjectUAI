@@ -141,7 +141,7 @@ return function(env)
 				{ label = "Indentation to four spaces", value = "spaces" }, { label = "Indentation to tabs", value = "tabs" },
 				{ label = "Document details", value = "documentDetails" },
 				{ label = "Reload unchanged draft from disk", value = "reloadFile" },
-				{ label = "Indent", value = "indent" }, { label = "Outdent", value = "outdent" },
+				{ label = "New line", value = "newline" }, { label = "Indent", value = "indent" }, { label = "Outdent", value = "outdent" },
 				{ label = "Undo source", value = "undo" }, { label = "Redo source", value = "redo" },
 				{ label = "Copy source", value = "copy" }, { label = "Save as action…", value = "action" },
 				{ label = store.workspace.filesVisible == false and "Show files pane" or "Hide files pane", value = "filesPane" },
@@ -201,6 +201,7 @@ return function(env)
 					local view = store.view(doc.id)
 					overlay.code({ title = doc.name, code = env.require("runtime/code_summary").label(doc.source, view.cursor, view.selection) .. "\nRevision " .. doc.revision .. "\n" .. (doc.provenance or "Workspace draft") })
 				elseif action == "comment" or action == "duplicate" or action == "trim" or action == "spaces" or action == "tabs" or action == "deleteLines" then transform(action == "deleteLines" and "delete" or action)
+				elseif action == "newline" then if editor() and not store.workspace.sourceId then editor().newline() end
 				elseif action == "indent" or action == "outdent" then if editor() then editor().indent(action == "outdent") end
 				elseif action == "undo" then common.message(store.undoSource(doc.id))
 				elseif action == "redo" then common.message(store.redoSource(doc.id))
@@ -228,6 +229,11 @@ return function(env)
 		saveButton = actionBar.add("Save", function() save(false) end, { name = "SaveCodeFile", tight = true, minWidth = common.pixels(56) })
 		stopButton = actionBar.add("", function() runner.stop() end, { icon = "stop", iconOnly = true, name = "StopCode" })
 		stopButton.instance.Visible = false
+		-- Return closes the keyboard on many phones instead of starting a line.
+		if responsive.touch then
+			actionBar.add("", function() if editor() and not store.workspace.sourceId then editor().newline() end end,
+				{ icon = "newline", iconOnly = true, name = "CodeNewLine" })
+		end
 		moreButton = actionBar.add("", more, { icon = "ellipsis", iconOnly = true, name = "CodeActions" })
 		local function destroyView(id)
 			local view = views[id]

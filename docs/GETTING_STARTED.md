@@ -41,7 +41,9 @@ if you want to review tool calls. A useful first request is:
 
 UAI sends your message and relevant conversation/tool content to your selected
 provider. **Stop** cancels future work cooperatively; completed effects remain.
-On touch devices, Return inserts a newline and **Send** submits.
+On touch devices, Return or the **New line** button starts a new line and **Send**
+submits. With a keyboard, Enter sends, Shift+Enter starts a new line and
+Ctrl+Enter sends a message with several lines.
 
 ## Find your way around
 

@@ -44,10 +44,13 @@ for _, size in ipairs({ { 320, 568 }, { 390, 844 }, { 844, 390 }, { 834, 1194 } 
 		local h, app = boot(size[1], size[2])
 		local composer = app.app.chatPanel.composer
 		local field = composer.field.instance
-		composer.field.set("A short draft\nWith a second line")
+		composer.field.set("A short draft")
 		field.Focused:Fire()
+		local single = composer.shell.Size.Y.Offset
+		check("focus keeps the compact composer", single <= (size[2] >= 480 and 84 or 72))
+		composer.field.set("A short draft\nWith a second line")
 		local resting = composer.shell.Size.Y.Offset
-		check("focus and newlines keep the compact composer", resting <= (size[2] >= 480 and 84 or 72))
+		check("a second line grows the box by little more than its own height", resting >= single and resting - single <= app.env.require("ui/theme").size.control * 2)
 		field.CursorPosition, field.SelectionStart = 10, 4
 		composer.setExpanded(true, false)
 		check("expansion increases editable space", composer.shell.Size.Y.Offset > resting)
@@ -95,11 +98,13 @@ scenario("quick chat keeps mobile newlines, selection and actions through rotati
 	quick.field.set("A quick draft\nA second line")
 	local field, card = quick.field.instance, quick.card
 	field.CursorPosition, field.SelectionStart = 12, 3
-	field.FocusLost:Fire(true)
+	field.FocusLost:Fire(true); h.settle(0.3)
 	check("mobile Return never sends quick chat", sends == 0 and quick.visible and field.MultiLine)
+	check("mobile Return replaces the selection with a new line", field.Text == "A \nft\nA second line")
+	field.CursorPosition, field.SelectionStart = 5, 3
 	h.setViewport(844, 390); h.settle(0.4)
 	check("rotation retains quick chat's native field", quick.field.instance == field and quick.card == card)
-	check("rotation keeps the selection", field.CursorPosition == 12 and field.SelectionStart == 3)
+	check("rotation keeps the selection", field.CursorPosition == 5 and field.SelectionStart == 3)
 	local send = h.byName("SendQuickChat", card)
 	check("quick actions use the same footer as desktop", send.Parent.Name == "QuickFooter"
 		and h.byName("OpenFullChat", card).Parent == send.Parent)

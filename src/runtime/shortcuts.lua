@@ -13,6 +13,12 @@ return function(env)
 		{ key = "Up", id = "promptPrevious", label = "Previous prompt", display = "Ctrl+Up" },
 		{ key = "Down", id = "promptNext", label = "Next prompt", display = "Ctrl+Down" },
 	}
+	-- What the message fields do with Enter; the fields handle these themselves.
+	M.writing = {
+		{ id = "send", label = "Send message", display = "Enter" },
+		{ id = "newline", label = "New line, in a taller box", display = "Shift+Enter" },
+		{ id = "sendLines", label = "Send from the taller box", display = "Ctrl+Enter" },
+	}
 	function M.resolve(key, modifiers, state)
 		modifiers, state = modifiers or {}, state or {}
 		if not modifiers.control or modifiers.alt or state.gated or state.disposed then return nil end

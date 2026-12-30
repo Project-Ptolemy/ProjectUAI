@@ -193,7 +193,7 @@ return function(env)
 			authStyle = "none",
 			claudeUa = false,
 			docs = "https://docs.cline.bot/cline-cli/overview",
-			note = "In the Windows app, open Tunnels, enable Cline and sign in. Connect Cowork, then fetch models here. Cline must be installed separately. This connection supports text only; image requests are rejected. Only the bridge's current free catalog is supported; provider allowances still apply. Android and direct executor requests cannot use this connection. No Cline sign-in credentials are copied into Roblox.",
+			note = "In the Windows app, open Connections, turn on Cline and sign in. Connect Cowork, then fetch models here. Cline must be installed separately. This connection supports text only; image requests are rejected. Only the bridge's current free catalog is supported; provider allowances still apply. Android and direct executor requests cannot use this connection. No Cline sign-in credentials are copied into Roblox.",
 			badge = "Free CLI",
 			badgeTone = "good",
 		},

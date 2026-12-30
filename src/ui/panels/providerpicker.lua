@@ -36,7 +36,7 @@ return function(env)
 		local route, tone = urls.display(record.baseUrl), theme.color.textTertiary
 		if providers.isCline(record) then
 			local state = bridge.clineStatus()
-			local labels = { ready = "Desktop connected", ["auth-required"] = "Sign in on desktop", disabled = "Enable in Tunnels",
+			local labels = { ready = "Desktop connected", ["auth-required"] = "Sign in on desktop", disabled = "Turn on under Connections",
 				missing = "Install Cline on desktop", starting = "Connecting on desktop", failed = "Check desktop connection",
 				disconnected = "Connect the desktop bridge", unavailable = "Update the desktop bridge" }
 			detail = (labels[state.state] or "Check desktop connection") .. (free > 0 and (" / " .. free .. " free") or "")
