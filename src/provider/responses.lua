@@ -284,6 +284,7 @@ return function(env)
 		local input, instructions = {}, {}
 		local scope = historyScope(record)
 		local direct = directOpenai(record)
+		local wireCalls = env.require("provider/tool_calls")
 		for _, message in ipairs(messages or {}) do
 			local role = message.role
 			if role == "system" or role == "developer" then
@@ -312,8 +313,8 @@ return function(env)
 					input[#input + 1] = {
 						type = "function_call",
 						call_id = tostring(call.id or ""),
-						name = tostring((type(fn) == "table" and fn.name) or call.name or ""),
-						arguments = tostring((type(fn) == "table" and fn.arguments) or call.arguments or "{}"),
+						name = wireCalls.name((type(fn) == "table" and fn.name) or call.name),
+						arguments = tostring(wireCalls.arguments(call)),
 					}
 				end
 			elseif role == "user" or role == "assistant" then

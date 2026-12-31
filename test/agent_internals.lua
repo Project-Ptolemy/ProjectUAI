@@ -407,4 +407,36 @@ case("a broken search pattern is refused before it runs", function()
 	check("a literal bracket is only text", #text.search("a[1]", "a[", {}).items == 1)
 	f.healthy(); f.close()
 end)
+case("a damaged tool call cannot spoil the rest of a conversation", function()
+	local f = F.new(); local calls, json = f.env.require("provider/tool_calls"), f.h.json
+	local function call(id, name, arguments) return { id = id, type = "function", ["function"] = { name = name, arguments = arguments } } end
+	local sound = '{"b":{}, "a":1}'
+	local list = { call("same", "file_read", sound), call("same", "run_luau", '{"code":"print('), call("", "", ""),
+		call("d", "file_read<|channel|>json", '{"path":"a.txt",}'), call("e", "todo_write", "null") }
+	local result = calls.settle({ toolCalls = list, raw = {
+		{ type = "text", text = "Working" }, { type = "tool_use", id = "same", name = "file_read", input = { a = 1 } },
+		{ type = "tool_use", id = "same", name = "run_luau", input = {} }, { type = "tool_use", id = "", name = "", input = {} },
+		{ type = "tool_use", id = "d", name = "file_read<|channel|>json", input = {} }, { type = "tool_use", id = "e", name = "todo_write", input = {} } } })
+	local message = { role = "assistant", content = "", toolCalls = list }
+	local seen, unique = {}, true
+	for _, item in ipairs(list) do unique = unique and item.id ~= "" and not seen[item.id]; seen[item.id] = true end
+	check("every call has its own id and the first keeps its own", unique and list[1].id == "same")
+	check("a provider copy uses the same ids", result.raw[2].id == "same" and result.raw[3].id == list[2].id and result.raw[4].id == list[3].id)
+	local wire = f.env.require("provider/openai").wireMessages({ message })[1].tool_calls
+	check("a sound call is replayed byte for byte", wire[1]["function"].arguments == sound and wire[1]["function"].name == "file_read")
+	check("cut-off, empty and null arguments become an empty object", wire[2]["function"].arguments == "{}"
+		and wire[3]["function"].arguments == "{}" and wire[5]["function"].arguments == "{}")
+	check("repaired arguments are replayed as they ran", json.decode(wire[4]["function"].arguments).path == "a.txt")
+	check("names hold only what a provider accepts", wire[3]["function"].name == "unnamed_tool" and wire[4]["function"].name == "file_read_channel_json")
+	check("the tool still sees what the model wrote", list[2]["function"].arguments == '{"code":"print(')
+	for _, saved in ipairs({ message, { role = "assistant", content = "", toolCalls = list, raw = result.raw } }) do
+		local blocks = f.env.require("provider/anthropic").wireMessages({ { role = "user", content = "Go" }, saved })[2].content
+		local good = true
+		for _, block in ipairs(blocks) do if block.type == "tool_use" then good = good and block.name:find("^[%w_]+$") ~= nil and seen[block.id] end end
+		check("Anthropic history is accepted too", good)
+	end
+	local old = f.env.require("provider/openai").wireMessages({ { role = "assistant", toolCalls = { call("x", "run_luau", '{"code":"pri') } } })
+	check("an older saved conversation is repaired on the way out", old[1].tool_calls[1]["function"].arguments == "{}")
+	f.close()
+end)
 suite.finish()

@@ -130,6 +130,7 @@ return function(env)
 	-- the route that issued it, so another route gets the text and calls without it.
 	function M.wireMessages(messages, scope)
 		local system, out = {}, {}
+		local wireCalls = env.require("provider/tool_calls")
 
 		local function push(role, content)
 			out[#out + 1] = { role = role, content = content }
@@ -165,7 +166,7 @@ return function(env)
 						and (scope == nil or message.rawScope == nil or message.rawScope == scope)
 					local written = {}
 					for _, call in ipairs(message.toolCalls or {}) do
-						if call.id then written[call.id] = (call["function"] or {}).arguments end
+						if call.id then written[call.id] = wireCalls.arguments(call) end
 					end
 					local blocks = {}
 					for _, block in ipairs(message.raw) do
@@ -177,6 +178,8 @@ return function(env)
 							elseif type(block.input) ~= "table" or util.count(block.input) == 0 then
 								block = util.copy(block); block.input = util.emptyObject()
 							end
+							local name = wireCalls.name(block.name)
+							if name ~= block.name then block = util.copy(block); block.name = name end
 							blocks[#blocks + 1] = block
 						elseif (signed or not isThinking(block)) and not isBlank(block) then
 							blocks[#blocks + 1] = block
@@ -191,7 +194,7 @@ return function(env)
 					end
 					for _, call in ipairs(message.toolCalls or {}) do
 						local fn = call["function"] or {}
-						local input = util.decode(fn.arguments or call.arguments or "{}")
+						local input = util.decode(wireCalls.arguments(call))
 						-- `input` is a schema-shaped object, so an empty one has to encode
 						-- as {} rather than as [].
 						if type(input) ~= "table" or util.count(input) == 0 then
@@ -200,7 +203,7 @@ return function(env)
 						blocks[#blocks + 1] = {
 							type = "tool_use",
 							id = call.id,
-							name = fn.name or call.name,
+							name = wireCalls.name(fn.name or call.name),
 							input = input,
 						}
 					end

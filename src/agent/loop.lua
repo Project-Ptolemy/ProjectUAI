@@ -512,6 +512,7 @@ return function(env)
 			local coordination = #result.toolCalls == 0 and delegationReminder(session) or nil
 			local executionCalls, immediate, askingUser
 			if #result.toolCalls > 0 then
+				env.require("provider/tool_calls").settle(result)
 				executionCalls, immediate = toolCatalog.resolve(result, definitions)
 				if requestToolNames.ask_user and result.finish ~= "length" then
 					for index, call in ipairs(executionCalls) do

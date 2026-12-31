@@ -478,7 +478,7 @@ scenario("stopped long delays drain promptly without native cancellation", funct
 	h.sched.delay(0.1, function() stopped = true end)
 	local result = run("run_luau", { code = "task.delay(86400, function() _G.tomorrow=true end); task.wait(86400)" }, 0.3)
 	check("long timers settle after Stop", not result.ok and result.data.status == "aborted")
-	h.sched.advance(1) -- let the fixture's debounced settings save settle too
+	h.sched.advance(5) -- let the fixture's debounced settings save and its second copy settle too
 	check("no orphaned one-day timer remains", h.sched.pending() == 0 and nativeCalls == 0 and h.sandbox.tomorrow == nil)
 end)
 

@@ -76,6 +76,7 @@ return function(env)
 	-- the route that issued it.
 	function M.wireMessages(messages, record)
 		local out = {}
+		local wireCalls = env.require("provider/tool_calls")
 		local scope = record and registry.compatibilityKey(record)
 		-- Google checks signatures behind a relay too, and a custom host has no known
 		-- provider. Catalogued resellers such as OpenRouter keep their own replay format.
@@ -106,8 +107,8 @@ return function(env)
 							type = "function",
 							extra_content = extra,
 							["function"] = {
-								name = call["function"] and call["function"].name or call.name,
-								arguments = call["function"] and call["function"].arguments or call.arguments or "{}",
+								name = wireCalls.name(call["function"] and call["function"].name or call.name),
+								arguments = wireCalls.arguments(call),
 							},
 						}
 					end

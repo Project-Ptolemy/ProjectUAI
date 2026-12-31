@@ -132,6 +132,8 @@ SDK **1.1.0**, relay protocol `2`.
 - The script checker no longer fails on a counting loop with a missing end value, and the log names a saved conversation
   that could not be read.
 - UI LIB: `window:Notify("Saved")` shows its text, and a list passed to a single-choice dropdown says what to pass instead.
+- One damaged tool call from a model no longer makes a provider refuse the rest of the conversation. Cut-off arguments,
+  repeated ids and unusable names are corrected in the history that is sent back; the tool's own error is unchanged.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models
