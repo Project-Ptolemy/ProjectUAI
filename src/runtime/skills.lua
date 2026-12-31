@@ -67,22 +67,27 @@ return function(env)
 		local body = afterOpen:sub(closeEnd + 1)
 
 		-- Enough YAML for real skill files: plain and quoted values, and `>` or `|`
-		-- blocks whose text is on the indented lines below the key.
-		local open
+		-- blocks whose text is on the indented lines below the key. A plain value may
+		-- also run on over lines that are indented further than its key.
+		local open, depth
 		for line in (block .. "\n"):gmatch("(.-)\r?\n") do
-			local indented = line:match("^%s") ~= nil
+			local indent = #line:match("^%s*")
+			local indented = indent > 0 and (not depth or indent > depth)
 			local key, value = line:match("^([%w%-_]+)%s*:%s*(.-)%s*$")
-			if not key and not open then key, value = line:match("^%s*([%w%-_]+)%s*:%s*(.-)%s*$") end
+			if not key and not (open and indented) then key, value = line:match("^%s*([%w%-_]+)%s*:%s*(.-)%s*$") end
 			if open and (indented or util.trim(line) == "") then
 				local text = util.trim(line)
 				if text ~= "" then header[open] = header[open] and header[open] .. " " .. text or text end
 			elseif key then
-				open = nil
+				open, depth = nil, nil
 				local quote, inner = value:match("^([\"'])(.*)%1$")
-				if value:match("^[>|][%+%-%d]*$") then open = key:lower()
+				if value:match("^[>|][%+%-%d]*$") then open, depth = key:lower(), indent
 				elseif quote == '"' then value = util.decode(value) or inner
 				elseif quote then value = inner:gsub("''", "'") end
-				if not open and value ~= "" then header[key:lower()] = tostring(value) end
+				if not open and value ~= "" then
+					header[key:lower()] = tostring(value)
+					if not quote then open, depth = key:lower(), indent end
+				end
 			end
 		end
 		return header, body
