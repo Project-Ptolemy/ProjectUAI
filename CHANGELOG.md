@@ -134,6 +134,8 @@ SDK **1.1.0**, relay protocol `2`.
 - UI LIB: `window:Notify("Saved")` shows its text, and a list passed to a single-choice dropdown says what to pass instead.
 - One damaged tool call from a model no longer makes a provider refuse the rest of the conversation. Cut-off arguments,
   repeated ids and unusable names are corrected in the history that is sent back; the tool's own error is unchanged.
+- A plugin made with the plugin maker keeps text that runs over several lines exactly as written.
+- In a narrow window, the providers in the strip no longer touch each other or the **Add** button.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

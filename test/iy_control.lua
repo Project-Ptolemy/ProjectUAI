@@ -646,6 +646,9 @@ scenario("plugin descriptions are checked before anything is written", function(
 		local result, why = builder.normalize(spec)
 		check("refused: " .. expected, result == nil and has(why, expected))
 	end
+	local lines = "return 'one\\\ntwo'"
+	local spec = assert(builder.normalize({ name = "Lines", commands = { { name = "lines", code = lines } } }))
+	check("text that runs over several lines gains no tabs", has(builder.source(spec), "\n" .. lines .. "\n") and builder.open(builder.source(spec)) ~= nil)
 	refused(function(s) s.name = "" end, "needs a name")
 	refused(function(s) s.commands = {} end, "at least one command")
 	refused(function(s) s.commands[1].name = "two words" end, "one word")

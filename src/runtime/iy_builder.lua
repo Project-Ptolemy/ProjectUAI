@@ -331,7 +331,8 @@ end
 
 	local function quote(value) return (string.format("%q", tostring(value)):gsub("\\\n", "\\n"):gsub("\r", "\\r")) end
 	local function indent(code)
-		return code:find("[%[=]%[") and code or "\t\t" .. code:gsub("\n", "\n\t\t")
+		-- Text that runs over several lines would gain the tabs too.
+		return (code:find("[%[=]%[") or code:find("\\\r?\n")) and code or "\t\t" .. code:gsub("\n", "\n\t\t")
 	end
 	-- An event's own values arrive as `event`, after the command's arguments.
 	local function body(item, code, event)

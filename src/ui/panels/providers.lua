@@ -1699,7 +1699,7 @@ return function(env)
 		local railScroll = P.scroll(railScrollHolder, {
 			name = "ProviderList",
 			size = UDim2.fromScale(1, 1),
-			gap = theme.space.hair,
+			gap = wide and theme.space.hair or theme.space.xs,
 			horizontal = not wide,
 			alignX = "Left",
 		})
@@ -1848,6 +1848,7 @@ return function(env)
 			divider.Size = wide and UDim2.new(0, theme.stroke.hair, 1, 0)
 				or UDim2.new(1, 0, 0, theme.stroke.hair)
 			detailHolder.Size = wide and UDim2.new(0, 0, 1, 0) or UDim2.new(1, 0, 0, 0)
+			railScroll.layout.Padding = UDim.new(0, wide and theme.space.hair or theme.space.xs)
 			railScroll.layout.FillDirection = wide and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
 			railScroll.layout.VerticalAlignment = wide and Enum.VerticalAlignment.Top or Enum.VerticalAlignment.Center
 			railScroll.instance.AutomaticCanvasSize = wide and Enum.AutomaticSize.Y or Enum.AutomaticSize.X
