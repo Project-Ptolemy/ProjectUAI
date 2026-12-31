@@ -16,8 +16,8 @@ return function(env)
 	-- What the message fields do with Enter; the fields handle these themselves.
 	M.writing = {
 		{ id = "send", label = "Send message", display = "Enter" },
-		{ id = "newline", label = "New line, in a taller box", display = "Shift+Enter" },
-		{ id = "sendLines", label = "Send from the taller box", display = "Ctrl+Enter" },
+		{ id = "newline", label = "New line", display = "Shift+Enter" },
+		{ id = "sendLines", label = "Send a message with several lines", display = "Ctrl+Enter" },
 	}
 	function M.resolve(key, modifiers, state)
 		modifiers, state = modifiers or {}, state or {}

@@ -154,8 +154,13 @@ scenario("compact composer keeps secondary controls in overflow", function()
 	check("multiline Enter does not send", attempts == 0)
 	openOptions()
 	harness.click(harness.byName("Option_expand"))
-	check("overflow returns to single-line input", not composer.expanded and not composer.field.instance.MultiLine)
+	check("compact input still shows both lines", not composer.expanded and composer.field.instance.MultiLine
+		and math.abs(composer.shell.Size.Y.Offset - restingHeight
+			- handle.env.require("ui/primitives").measureText("A", { role = "body" }).Y) <= 2)
 	check("collapse preserves draft", composer.field.get() == "First line\nSecond line")
+	harness.type(composer.field.instance, "First line")
+	harness.settle(0.1)
+	check("one line returns to single-line input", not composer.field.instance.MultiLine and composer.field.get() == "First line")
 	check("collapse restores exact compact height", composer.shell.Size.Y.Offset == restingHeight)
 
 	for _, width in ipairs({ 260, 420, 900 }) do

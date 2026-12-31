@@ -962,7 +962,7 @@ return function(env)
 		box.Selectable = true
 		local padding = P.pad(box, {
 			x = props.padX or (bare and theme.space.none or theme.space.md),
-			y = multiline and theme.space.sm or 0,
+			y = multiline and (props.padY or theme.space.sm) or 0,
 		})
 		if multiline then
 			-- Compact composers keep their native field when the keyboard opens.
@@ -970,7 +970,7 @@ return function(env)
 			local function fitPadding()
 				local room = shell.AbsoluteSize.Y
 				if room <= 0 then room = height end
-				local inset = math.max(0, math.min(theme.space.sm, math.floor((room - role.height) / 2)))
+				local inset = math.max(0, math.min(props.padY or theme.space.sm, math.floor((room - role.height) / 2)))
 				padding.PaddingTop = UDim.new(0, inset)
 				padding.PaddingBottom = UDim.new(0, inset)
 			end
@@ -1048,7 +1048,7 @@ return function(env)
 			-- After the handlers above, so a field that takes focus back settles last.
 			local lines = lineBreak.attach(box, { indent = props.role == "mono", onSend = props.onSend,
 				editable = function() return handle.enabled and not handle.readOnly and box.TextEditable end })
-			handle.newline, handle.caret = lines.add, lines.caret
+			handle.newline, handle.caret, handle.focusAt = lines.add, lines.caret, lines.focusAt
 		end
 		if multiline and not bare and not handle.readOnly and responsive.touch then
 			local diameter = math.max(theme.size.controlSmall, responsive.minTarget())

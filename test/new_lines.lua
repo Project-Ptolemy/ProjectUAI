@@ -121,7 +121,7 @@ case("the phone message box grows with its lines and never sends on Return", fun
 	box:ReleaseFocus(false); f.h.click(f.h.byName("NewLine", view.shell))
 	check("the button adds one and returns to typing", box.Text == "First\n\n" and box:IsFocused() and view.shell.Size.Y.Offset > two)
 	box.Text = string.rep("line\n", 60)
-	check("a long message stops growing", view.field.shell.Size.Y.Offset <= f.env.require("ui/theme").size.composerExpanded)
+	check("a long message stops growing", view.field.shell.Size.Y.Offset <= 844 * 0.25)
 	box.Text = "First\nSecond"
 	f.h.click(f.h.byName("Send", view.shell))
 	check("Send delivers the lines and the box rests again", sent[1] == "First\nSecond" and view.shell.Size.Y.Offset == resting)
@@ -134,7 +134,7 @@ case("with a keyboard Enter sends and Shift+Enter starts a line", function()
 	view.field.focus(); view.field.instance.Text = "one two"; view.field.instance.CursorPosition = 4
 	f.h.hold("LeftShift"); view.field.instance:ReleaseFocus(true); f.h.hold("LeftShift", false); f.h.settle(0.2)
 	check("Shift+Enter keeps the message", #sent == 0 and view.field.get() == "one\n two")
-	check("the taller box is open with the caret after the line", view.expanded and view.field.instance.MultiLine
+	check("the caret is after the line", not view.expanded and view.field.instance.MultiLine
 		and view.field.instance:IsFocused() and view.field.instance.CursorPosition == 5)
 	f.h.press("Return"); check("Enter alone does not send from it", #sent == 0)
 	f.h.hold("LeftControl")
@@ -143,14 +143,85 @@ case("with a keyboard Enter sends and Shift+Enter starts a line", function()
 	view.field.instance.Text = "one\n\n two"
 	f.h.settle(0.2); f.h.hold("LeftControl", false)
 	check("Ctrl+Enter sends exactly what was written", #sent == 1 and sent[1] == "one\n two")
-	check("the box returns to one line", not view.expanded and view.field.get() == "")
+	check("the box returns to one line", not view.field.instance.MultiLine and view.field.get() == "")
 	view.field.focus(); view.field.instance.Text = "plain"
 	f.h.hold("LeftControl"); f.h.press("Return"); f.h.hold("LeftControl", false)
 	check("one line leaves Ctrl+Enter to Enter", #sent == 1)
 	view.field.instance:ReleaseFocus(true); f.h.settle(0.2)
 	check("Enter still sends one line", #sent == 2 and sent[2] == "plain")
 	view.field.instance.Text = "button"; f.h.click(f.h.byName("NewLine", view.shell))
-	check("the button works with a mouse too", view.field.get() == "button\n" and view.expanded)
+	check("the button works with a mouse too", view.field.get() == "button\n" and view.field.instance.MultiLine)
+	f.healthy(); f.close()
+end)
+
+-- Scenarios of the box growing from its one-line state.
+local function shiftEnter(f, view)
+	f.h.hold("LeftShift"); view.field.instance:ReleaseFocus(true); f.h.hold("LeftShift", false); f.h.settle(0.1)
+end
+-- Measured lines are rounded up to a pixel together, not one by one.
+local function near(a, b) return math.abs(a - b) <= 2 end
+local function top(field)
+	return field.instance:FindFirstChildOfClass("UIPadding").PaddingTop.Offset
+end
+for _, size in ipairs({ { 1100, 1000 }, { 1100, 800 }, { 900, 620 }, { 700, 420 }, { 500, 330 } }) do
+	case("the box grows one line at a time at " .. size[1] .. "x" .. size[2], function()
+		local f = boot(false, size[1], size[2])
+		local view = composer(f)
+		local line = f.P.measureText("A", { role = "body" }).Y
+		local exact = f.P.measureText("A" .. string.rep("\nA", 9), { role = "body" }).Y / 10
+		local resting = view.field.shell.Size.Y.Offset
+		view.field.focus(); view.field.instance.Text = "W"; view.field.instance.CursorPosition = 2
+		f.h.settle(0.1)
+		check("one line rests", view.field.shell.Size.Y.Offset == resting and not view.field.instance.MultiLine)
+		shiftEnter(f, view)
+		check("the first new line adds one line", near(view.field.shell.Size.Y.Offset, resting + line))
+		check("the first line keeps its place", top(view.field) == math.floor((resting - line) / 2))
+		local before, capped, whole, shown = resting + line, nil, true, 2
+		for _ = 1, 30 do
+			view.field.instance.Text = view.field.get() .. "W\n"
+			local height = view.field.shell.Size.Y.Offset
+			whole = whole and (height == before or near(height, before + line))
+			if height == before then capped = true else shown = shown + 1; check("growth never resumes past the limit", not capped) end
+			before = height
+		end
+		check("only whole lines are ever in view", whole and capped and near((before - top(view.field) * 2 + 1) % exact, 1))
+		check("a tall window shows many lines", size[2] < 1000 or shown >= 10)
+		check("the message box stays inside its page", view.shell.Size.Y.Offset <= f.host.AbsoluteSize.Y)
+		f.healthy(); f.close()
+	end)
+end
+
+case("lines come and go without losing the text or the caret", function()
+	local f = boot(false, 1100, 800)
+	local view, sent = composer(f)
+	local line, resting = f.P.measureText("A", { role = "body" }).Y, view.shell.Size.Y.Offset
+	view.field.focus(); shiftEnter(f, view)
+	check("an empty message can start with a line", view.field.get() == "\n" and near(view.shell.Size.Y.Offset, resting + line))
+	view.field.instance.Text = "ab"; view.field.instance.CursorPosition = 2; f.h.settle(0.1)
+	check("one line left goes back to Enter to send", not view.field.instance.MultiLine and view.shell.Size.Y.Offset == resting)
+	check("typing goes on at the same place", view.field.instance:IsFocused() and view.field.instance.CursorPosition == 2)
+	view.field.instance.Text = "a\nb\nc"; f.h.settle(0.1)
+	check("pasted lines open the box", view.field.instance.MultiLine and view.field.instance:IsFocused()
+		and near(view.shell.Size.Y.Offset, resting + line * 2))
+	view.setExpanded(true)
+	local expanded = view.shell.Size.Y.Offset
+	check("Expand input gives more room", expanded > resting + line * 2)
+	view.field.instance.Text = string.rep("x\n", 9)
+	check("an expanded box grows as well", view.shell.Size.Y.Offset > expanded)
+	view.field.instance.Text = "a\nb"; view.setExpanded(false)
+	check("Compact input fits the lines", near(view.shell.Size.Y.Offset, resting + line))
+	view.field.instance.Text = "one"; view.field.instance.CursorPosition = 4; f.h.settle(0.1); shiftEnter(f, view)
+	view.field.instance.CursorPosition, view.field.instance.SelectionStart = 1, 4
+	view.addLine()
+	check("a selection is replaced", view.field.get() == "\n\n")
+	local sessions = f.env.require("agent/session")
+	local first = sessions.current()
+	view.field.instance.Text = "kept\ndraft"
+	view.attach(sessions.newThread())
+	check("another chat starts on one line", view.field.get() == "" and not view.field.instance.MultiLine and view.shell.Size.Y.Offset == resting)
+	view.attach(first)
+	check("the draft returns with its lines", view.field.get() == "kept\ndraft" and view.field.instance.MultiLine and near(view.shell.Size.Y.Offset, resting + line))
+	check("nothing was sent on the way", #sent == 0)
 	f.healthy(); f.close()
 end)
 

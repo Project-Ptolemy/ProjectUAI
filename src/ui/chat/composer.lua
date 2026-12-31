@@ -2,7 +2,7 @@
 --
 -- Send behaviour differs by platform on purpose. With a keyboard, Enter sends --
 -- that is what everyone expects and reaching for a button breaks the typing rhythm --
--- and Shift+Enter starts a new line in the longer editor, where Ctrl+Enter sends.
+-- and Shift+Enter starts a new line, after which Enter adds lines and Ctrl+Enter sends.
 -- On touch Return always starts a new line and only the button sends. Many phones
 -- close the keyboard on Return instead, so a new line has its own button too. The
 -- box grows with the lines typed; explicit expansion gives a long draft more space.
@@ -14,6 +14,7 @@
 -- the model name was a literal that no provider had ever reported.
 return function(env)
 	local util = env.require("runtime/util")
+	local clock = env.require("runtime/clock")
 	local config = env.require("runtime/config")
 	local caps = env.require("runtime/caps")
 	local fsx = env.require("runtime/fsx")
@@ -612,17 +613,24 @@ return function(env)
 			local left, right, model = rowWidths(false, width)
 			return width - left - right - (model > 0 and model + theme.space.sm or 0)
 		end
+		local function singleHeight() return math.max(theme.size.control, theme.text.body.height, responsive.minTarget()) end
+		local function promptPad() return env.require("ui/line_break").pad(singleHeight()) end
+		-- The most the text may take. The send button and what is above the box stay in view.
+		local function promptLimit(stacked)
+			local limit = math.min(theme.size.composerTall, responsive.viewport.Y * (mobile and 0.25 or 0.4))
+			local height = parent.AbsoluteSize.Y
+			if height > 0 then
+				limit = math.min(limit, height * 0.5, height - extraHeight - inset * 2 - topInset - bottomInset
+					- (stacked and controlHeight + theme.space.xs or 0)
+					- math.max(theme.text.body.height * 2, props.headroom and props.headroom() or 0))
+			end
+			return limit
+		end
 		-- The height several typed lines ask for; 0 while the text fits on one.
-		local function typedHeight(width)
+		local function typedHeight(stacked)
 			local field = composer.field
-			if not field or composer.expanded or not field.instance.MultiLine or width <= 0 then return 0 end
-			local text = field.get()
-			if text == "" then return 0 end
-			-- Far more than is ever shown, so it needs no measuring.
-			if #text > 2000 then return theme.size.composerExpanded end
-			-- A last empty line is only measured with something on it.
-			local height = P.measureText(text .. " ", { role = "body", width = width }).Y
-			return height >= theme.text.body.height * 1.6 and height + theme.space.sm * 2 or 0
+			if not field or not field.instance.MultiLine then return 0 end
+			return env.require("ui/line_break").height(field.get(), fieldWidth(stacked), promptPad(), promptLimit(stacked))
 		end
 		-- The text has the box to itself and the controls sit on a row below it. A short
 		-- window or an open keyboard puts everything back on one line; an expanded draft
@@ -634,33 +642,30 @@ return function(env)
 			if height >= theme.size.composerRoomy + extraHeight then return true end
 			return height >= extraHeight + controlHeight * 2
 				+ inset * 2 + topInset + bottomInset + theme.space.xs + theme.text.body.height * 2
-				and (composer.expanded or typedHeight(fieldWidth(true)) > 0)
+				and (composer.expanded or typedHeight(true) > 0)
 		end
 		local function promptHeight()
 			local stacked = stackedInput()
+			local typed = typedHeight(stacked)
 			if composer.expanded and stacked then
 				local wanted = math.max(theme.text.body.height * 2 + theme.space.md,
 					math.min(theme.size.composerExpanded, responsive.viewport.Y * 0.25))
 				local room = parent.AbsoluteSize.Y - extraHeight - controlHeight - theme.space.xs
 					- inset * 2 - topInset - bottomInset - theme.text.body.height * 2
-				return math.max(controlHeight, math.min(wanted, room))
+				typed = math.max(typed, controlHeight, math.min(wanted, room))
 			end
-			local single = math.max(theme.size.control, theme.text.body.height, responsive.minTarget())
-			local typed = typedHeight(fieldWidth(stacked))
-			if typed <= single then return single end
-			local limit = math.min(theme.size.composerExpanded, responsive.viewport.Y * 0.25)
-			if parent.AbsoluteSize.Y > 0 then
-				limit = math.min(limit, parent.AbsoluteSize.Y - extraHeight - inset * 2 - topInset - bottomInset
-					- (stacked and controlHeight + theme.space.xs or 0) - theme.text.body.height * 2)
-			end
-			return math.max(single, math.floor(math.min(typed, limit)))
+			return math.max(singleHeight(), typed)
 		end
 		-- Typing only relays out when the box needs another shape.
 		local fitted = {}
 		local function fitTyped()
-			if composer.field and composer.field.instance.MultiLine and not composer.expanded
+			if composer.field and composer.field.instance.MultiLine
 				and (fitted.stacked ~= stackedInput() or fitted.height ~= promptHeight()) then resizeComposer() end
 		end
+		-- With a keyboard the box takes several lines only while it holds or was asked to
+		-- hold them, because Enter sends from a single line.
+		local function wantsLines(text) return mobile or composer.expanded or text:find("\n", 1, true) ~= nil end
+		local syncLines
 		-- The hint that fits: a cut-off sentence tells the reader less than a short one.
 		-- An expanded field wraps its hint, so it always has room for the whole one.
 		local function placeholder(width)
@@ -671,14 +676,15 @@ return function(env)
 			if not composer.expanded and width and width > 0 and P.measureText(full, { role = "body" }).X > width then return short end
 			return full
 		end
-		local function buildField(carried)
+		local function buildField(carried, multiline)
 			local previousText = carried or ""
 			return P.field(fieldHolder, {
 				name = "Prompt",
 				bare = true,
 				placeholder = placeholder(fieldHolder.AbsoluteSize.X),
-				multiline = mobile or composer.expanded,
-				height = promptHeight(),
+				multiline = multiline,
+				height = singleHeight(),
+				padY = promptPad(),
 				text = carried,
 				onFocus = function()
 					paintFocus(true)
@@ -696,6 +702,11 @@ return function(env)
 						previousText = text
 						if composer.suggest then composer.suggest.hide() end
 						return
+					end
+					if composer.field.instance.MultiLine ~= wantsLines(text) then
+						-- Not from inside the change: the native field is still being edited.
+						local field = composer.field
+						clock.delay(0, function() if alive() and composer.field == field then syncLines(true) end end)
 					end
 					if composer.suggest then composer.suggest.update(text) end
 					if composer.field.get() ~= text then return end
@@ -722,13 +733,13 @@ return function(env)
 				end,
 				onSubmit = function()
 					if composer.suggest and composer.suggest.accept() then return end
-					if not mobile and not composer.expanded then submit() end
+					if not mobile then submit() end
 				end,
 				onSend = submit,
 				onNewLine = function() composer.addLine() end,
 			})
 		end
-		composer.field = buildField(nil)
+		composer.field = buildField(nil, mobile)
 
 		local metaRow = P.frame(inputRow, { name = "Meta", size = UDim2.fromScale(1, 1) })
 		sendButton = P.iconButton(metaRow, {
@@ -1108,32 +1119,43 @@ return function(env)
 
 		-- Rebuilding the field is the honest way to switch MultiLine: changing the
 		-- property on a live TextBox leaves its alignment and height wrong.
+		local function swapField(multiline, keepFocus)
+			local old = composer.field
+			local caret = old.caret()
+			composer.field = buildField(old.get(), multiline)
+			pcall(function() old.shell:Destroy() end)
+			paintFocus(keepFocus == true)
+			resizeComposer()
+			if not keepFocus then return end
+			if caret > 0 then composer.field.focusAt(caret) else composer.field.focus() end
+		end
+		-- Gives the text the kind of box it needs. `follow` keeps the person typing.
+		syncLines = function(follow)
+			local multiline = wantsLines(composer.field.get())
+			if composer.field.instance.MultiLine ~= multiline then
+				swapField(multiline, follow and env.uis:GetFocusedTextBox() == composer.field.instance)
+			end
+		end
 		function composer.setExpanded(value, keepFocus)
 			if not alive() then return end
 			composer.expanded = value == true
-			if mobile then
+			local multiline = wantsLines(composer.field.get())
+			if composer.field.instance.MultiLine ~= multiline then swapField(multiline, keepFocus ~= false)
+			else
 				if keepFocus ~= false then composer.field.focus() end
-				resizeComposer(); syncSend(); saveDraft()
-				return
+				resizeComposer()
 			end
-			paintFocus(false)
-			local carried = composer.field.get()
-			pcall(function() composer.field.shell:Destroy() end)
-			composer.field = buildField(carried)
-			if keepFocus ~= false then composer.field.focus() end
-			resizeComposer()
 			syncSend()
 			saveDraft()
 		end
 
-		-- A new line at the caret. A single-line box becomes the longer editor for it.
+		-- A new line at the caret. The box grows by that line and no more.
 		function composer.addLine()
 			if not alive() then return end
-			if not composer.field.instance.MultiLine then
-				local caret, anchor = composer.field.caret()
-				composer.setExpanded(true, false)
-				composer.field.newline(caret, anchor)
-			else composer.field.newline() end
+			local caret, anchor = composer.field.caret()
+			if not composer.field.instance.MultiLine then swapField(true, false) end
+			composer.field.newline(caret, anchor)
+			syncLines(true)
 		end
 
 		function composer.insert(text)
@@ -1151,6 +1173,8 @@ return function(env)
 			composer.attachments = copyAttachments(draft.attachments)
 			composer.field.set(draft.text or "")
 			if composer.expanded ~= (draft.expanded == true) then composer.setExpanded(draft.expanded == true, false) end
+			syncLines()
+			fitTyped()
 			renderAttachments()
 			restoring = false
 			syncSend()

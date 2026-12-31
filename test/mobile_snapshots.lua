@@ -1,7 +1,7 @@
 -- Export UI instances from the shipped bundle under LuaJIT or Lune for offline image QA.
 -- This is a layout preview, not a substitute for Roblox's native text renderer.
--- luajit test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|failure|tutorial|work|major-release]
--- lune run test/lune_runner.luau test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|conversations|failure|tutorial|work|major-release]
+-- luajit test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|composer|conversations|failure|tutorial|work|major-release]
+-- lune run test/lune_runner.luau test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|composer|conversations|failure|tutorial|work|major-release]
 package.path = "test/?.lua;test/mock/?.lua;" .. package.path
 local envMock = require("env")
 -- The embedded icon files, as a host with getcustomasset shows them. Without it every
@@ -90,6 +90,28 @@ if arg[3] == "boot" then
 		boot.fail("synthetic startup failure")
 		write(h, surface, prefix .. "-failed", width, height)
 		boot.destroy(); app.destroy()
+	end
+	return
+end
+
+-- The message box from one line past its limit, on the home page and in short windows.
+if arg[3] == "composer" then
+	for _, size in ipairs({ { 1280, 900 }, { 1100, 620 }, { 800, 450 } }) do
+		local width, height = size[1], size[2]
+		local h = newHost(); h.setViewport(width, height)
+		local app = assert(h.boot(bundle))
+		app.config.set("ui.tutorial.seen", true, { quiet = true })
+		app.config.set("ui.changelogAutoShownVersion", app.env.require("runtime/changelog").latest().version, { quiet = true })
+		require("password_fixture")(h, app)
+		local record = app.providers.blank("custom")
+		record.label, record.baseUrl, record.apiKey, record.model = "Preview", "https://preview.fixture/v1", "fixture-key", "preview-model"
+		assert(app.providers.save(record, { force = true })); app.app.show("chat"); h.settle(1)
+		local composer = app.app.chatPanel.composer
+		for _, lines in ipairs({ 1, 2, 5, 9, 20 }) do
+			composer.field.set("W" .. string.rep("\nW", lines - 1)); h.settle(0.2)
+			write(h, app, string.format("composer-%dx%d-%02d", width, height, lines), width, height)
+		end
+		app.destroy()
 	end
 	return
 end

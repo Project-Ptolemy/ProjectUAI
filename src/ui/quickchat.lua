@@ -118,19 +118,21 @@ return function(env)
 			onClick = function() M.hide() end,
 		})
 
+		local function linePad() return env.require("ui/line_break").pad(math.max(theme.size.control, responsive.minTarget())) end
 		-- One line until there is more than one to show, then as tall as the text.
+		local lineWidth = 0
 		local function fitField()
 			local shell, single = M.field.shell, math.max(theme.size.control, responsive.minTarget())
 			local height, width = single, M.field.instance.AbsoluteSize.X
-			if M.field.instance.MultiLine and width > 0 and M.field.get() ~= "" then
-				local text = M.field.get()
-				local typed = #text > 2000 and theme.size.composerExpanded or P.measureText(text .. " ", { role = "body", width = width }).Y
-				if typed >= theme.text.body.height * 1.6 then
-					height = math.floor(math.max(single, math.min(typed + theme.space.sm * 2, theme.size.composerExpanded, responsive.viewport.Y * 0.25)))
-				end
+			-- A field that was just remade has no size of its own yet.
+			if width > 0 then lineWidth = width else width = lineWidth end
+			if M.field.instance.MultiLine then
+				height = math.max(single, env.require("ui/line_break").height(M.field.get(), width, linePad(),
+					math.min(theme.size.composerTall, responsive.viewport.Y * (mobile and 0.25 or 0.4))))
 			end
 			if shell.Size.Y.Offset ~= height then shell.Size = UDim2.new(1, 0, 0, height) end
 		end
+		local setLines
 		local function buildField(multiline, text)
 			M.field = P.field(content, {
 				name = "QuickPrompt",
@@ -139,10 +141,18 @@ return function(env)
 				text = text,
 				height = math.max(theme.size.control, responsive.minTarget()),
 				multiline = multiline,
+				padY = linePad(),
 				layoutOrder = 2,
 				onFocus = function() P.animate(outline, "hover", { Color = theme.color.accent }) end,
 				onBlur = function() P.animate(outline, "hover", { Color = theme.color.border }) end,
-				onChange = function() refreshSend(providers.admissionProblem()); fitField() end,
+				onChange = function(value, field)
+					refreshSend(providers.admissionProblem()); fitField()
+					if mobile or field.instance.MultiLine == (value:find("\n", 1, true) ~= nil) then return end
+					clock.delay(0, function()
+						if M.root ~= root or M.field ~= field then return end
+						setLines(M.field.get():find("\n", 1, true) ~= nil, true)
+					end)
+				end,
 				onSubmit = function(value) if not mobile then M.submit(value) end end,
 				onSend = function() M.submit(M.field.get()) end,
 				onNewLine = function() M.addLine() end,
@@ -152,11 +162,15 @@ return function(env)
 		end
 		-- Changing MultiLine on a live TextBox leaves its alignment wrong, so the field
 		-- is made again, like the message box in the full window.
-		local function setLines(multiline)
+		setLines = function(multiline, follow)
 			if mobile or M.field.instance.MultiLine == multiline then return end
-			local text = M.field.get()
-			M.field.shell:Destroy()
+			local old, text = M.field, M.field.get()
+			local focused, caret = follow and env.uis:GetFocusedTextBox() == old.instance, old.caret()
+			old.shell:Destroy()
 			buildField(multiline, text)
+			if focused then
+				if caret > 0 then M.field.focusAt(caret) else M.field.focus() end
+			end
 			refreshHint()
 		end
 		function M.addLine()

@@ -20,6 +20,29 @@ return function(env)
 	end
 	function M.shift() return held("LeftShift", "RightShift") end
 
+	-- Measured over several lines, because a measurement is rounded up to a pixel.
+	local function lineHeight()
+		return env.require("ui/primitives").measureText("A" .. string.rep("\nA", 9), { role = "body" }).Y / 10
+	end
+	-- The space above the text that keeps the first line where it is on one line, in a
+	-- box this tall, once there are several.
+	function M.pad(single)
+		return math.max(0, math.min(env.require("ui/theme").space.sm, math.floor((single - lineHeight()) / 2)))
+	end
+	-- The height a field needs to show several lines, or 0 while the text fits on one.
+	-- `pad` is the space above and below the text. Past `limit` the field scrolls, and
+	-- stops at a whole number of lines so that none is cut in half.
+	function M.height(text, width, pad, limit)
+		if text == "" or width <= 0 then return 0 end
+		local measure = env.require("ui/primitives").measureText
+		local line = lineHeight()
+		-- Far more than is ever shown needs no measuring. A last empty line is only
+		-- measured with something on it.
+		local typed = #text > 4000 and math.huge or measure(text .. " ", { role = "body", width = width }).Y
+		if typed < line * 1.6 then return 0 end
+		return math.floor(math.min(typed, math.max(1, math.floor((limit - pad * 2) / line)) * line) + pad * 2)
+	end
+
 	-- options.editable(): false keeps the text as it is.
 	-- options.limit: the most bytes the field may hold.
 	-- options.indent: a new line starts below the text of the line before it.
@@ -104,6 +127,8 @@ return function(env)
 			return true
 		end
 		function handle.caret() return caret, anchor end
+		-- Takes the focus with the caret at a known place, for a field that was remade.
+		function handle.focusAt(position) focus(math.max(1, math.min(position, #box.Text + 1))) end
 
 		-- Ctrl+Enter. The host may add its own new line for the same key press, which
 		-- is taken back before the text is sent.

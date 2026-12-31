@@ -2073,9 +2073,10 @@ remain available. Settings categories and provider lists use their normal
 column or horizontally scrolling strip according to the available width. Menus
 use the same anchored, bounded, scrolling presentation on every device.
 
-Ordinary handheld typing starts on one line and grows with the lines it holds, up
-to a quarter of the viewport or `composerExpanded`; the full editor opens only when
-asked. In short keyboard space, the same multiline input contracts without replacing
+Typing starts on one line and the box grows by each line it holds, keeping the first
+line in place, up to `composerTall`, half the page, and 40% of the viewport (a quarter
+on handhelds). Past that it scrolls and shows whole lines only. **Expand input** starts
+at `composerExpanded` and grows the same way; it opens only when asked. In short keyboard space, the same multiline input contracts without replacing
 its native field or changing its draft. Quick Chat retains its field, draft and
 selection on rotation, and mobile Return inserts a newline. Slider gestures wait for
 horizontal intent, so vertical page swipes cannot alter values. Code, table and
@@ -2168,8 +2169,9 @@ the focus, adds the missing line there, replaces a selection, and opens the keyb
 again after 0.1 seconds. A focus loss within 0.15 seconds of that is the host's own
 loop and is ignored. Every multiline field on touch, the composer, Quick Chat and
 the Code toolbar also show a New line button. With a keyboard, Enter sends from a
-single line. Shift+Enter adds a line and opens the taller editor, where Enter adds
-lines and Ctrl+Enter sends.
+single line. Shift+Enter, the button or pasted lines turn the box into a multiline
+one, where Enter adds lines and Ctrl+Enter sends. When one line is left it goes back.
+The native field is remade for this, with its text, caret and focus.
 
 On touch devices, Enter inserts a newline; only Send submits. Attachments use the
 shared wrapping scroll region, with management available from Message options

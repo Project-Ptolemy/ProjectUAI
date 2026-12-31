@@ -445,6 +445,8 @@ return function(env)
 		-- Chat-only geometry: a full-width prompt above an independent toolbar.
 		composerPrompt = 44,
 		composerExpanded = 144,
+		-- The most a message box grows to as lines are added.
+		composerTall = 320,
 		composerModel = 200,
 		composerModelMin = 110,
 		composerFieldMin = 240,

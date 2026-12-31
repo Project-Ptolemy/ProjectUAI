@@ -1127,6 +1127,8 @@ return function(env)
 			actions = panel.actions,
 			placeholder = not responsive.isMobile() and "Message UAI, / for commands, @ to mention" or nil,
 			shortPlaceholder = "Message UAI…",
+			-- A long message stops growing before it pushes itself off the home page.
+			headroom = function() return home and home.Parent and home.Size.Y.Offset + theme.space.lg * 3 or 0 end,
 			onRefresh = function() panel.view.refresh() end,
 			onSend = function(text, files)
 				local session = sessions.current()
