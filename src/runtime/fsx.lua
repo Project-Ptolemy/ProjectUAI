@@ -361,6 +361,7 @@ return function(env)
 		["ui_mods"] = true,
 		["config.json"] = true,
 		["config.vault.pending.json"] = true,
+		["config.backup.json"] = true,
 		["stats.json"] = true,
 		["channel.txt"] = true,
 		["workspace.json"] = true,

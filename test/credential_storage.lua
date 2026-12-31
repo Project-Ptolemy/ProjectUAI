@@ -123,6 +123,28 @@ case("legacy migration encodes existing pools before optional session-only choic
 	f.healthy(); f.close()
 end)
 
+case("a half-written settings file is restored without spreading keys", function()
+	local f, config, util, snapshot = setup()
+	local FILE, BACKUP = "UAI/config.json", "UAI/config.backup.json"
+	f.h.files[FILE] = util.encode(snapshot); config.load()
+	config.set("ui.fontScale", 1.15); f.h.settle(5)
+	local copy = util.decode(f.h.files[BACKUP])
+	check("a second copy follows a save", type(copy) == "table" and copy.ui.fontScale == 1.15)
+	check("the copy holds no keys, plain or encoded", excludes(f.h.files[BACKUP], PRIVATE) and copy.providers.list[1].storedCredentials == nil)
+	for _, damage in ipairs({ "", f.h.files[FILE]:sub(1, 200) }) do
+		f.h.files[FILE] = damage; config.load()
+		check("settings and providers survive the cut", config.get("ui.fontScale") == 1.15 and #config.data.providers.list == #snapshot.providers.list
+			and config.get("security.rememberCredentials") == true)
+		check("the restored provider asks for its key", config.data.providers.list[1].credentialsOmitted == true)
+		check("the main file is whole again", type(util.decode(f.h.files[FILE])) == "table")
+	end
+	f.h.files[FILE] = nil; config.load()
+	check("deleting the settings file still starts over", #config.data.providers.list == 0)
+	f.h.files[FILE], f.h.files[BACKUP] = "{", "{"; config.load()
+	check("two damaged files fall back to defaults", #config.data.providers.list == 0)
+	f.close()
+end)
+
 case("failed or unverifiable storage changes never report success", function()
 	local f, config, util, snapshot = setup()
 	snapshot.security.rememberCredentials = true

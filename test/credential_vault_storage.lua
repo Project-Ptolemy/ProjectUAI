@@ -147,6 +147,17 @@ case("an interrupted primary write recovers from verified encrypted staging", fu
 	f.finish()
 end)
 
+case("a damaged settings file recovers encrypted keys from the second copy", function()
+	local f = setup(); local config = f.config; f.enable(); f.h.settle(5)
+	local copy = f.h.files["UAI/config.backup.json"]
+	check("the second copy is encrypted and complete", excludes(copy) and same(f.util.decode(copy).credentialVault, f.util.decode(f.disk()).credentialVault))
+	f.h.files["UAI/config.json"] = f.disk():sub(1, 300); config.load()
+	check("recovery starts locked", config.vaultStatus().locked and f.record().apiKey == "")
+	assert(f.call(config.unlockVault, PASSWORD))
+	check("the password opens the recovered keys", same(f.record(), f.expected))
+	f.finish()
+end)
+
 case("cancellation after staging stops before the primary commit", function()
 	local f = setup(); local config = f.config; local before = f.disk()
 	local caps = f.env.require("runtime/caps"); local write = caps.fn.writefile

@@ -127,6 +127,8 @@ SDK **1.1.0**, relay protocol `2`.
   `:WaitForChild("Name")` and `['Name']`. Nothing in a path is run.
 - A provider that puts its error in a list or an object, as Google's OpenAI-compatible address does, is quoted in its
   own words. Before, the message could read `table: 0x…` or give no reason.
+- Settings survive a game that closes during a save. A damaged `config.json` is restored from a second copy, which holds
+  keys only when they are encrypted with your password; otherwise the keys need to be entered again.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

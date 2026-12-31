@@ -18,6 +18,7 @@ return function(env)
 
 	local FILE = "config.json"
 	local STAGED = "config.vault.pending.json"
+	local BACKUP = "config.backup.json"
 
 	local DEFAULTS = {
 		version = 1,
@@ -365,6 +366,17 @@ return function(env)
 		end
 		return true
 	end
+	-- A game that closes in the middle of a save leaves half a file. The second
+	-- copy is written later, never beside the first, and holds credentials only
+	-- in their encrypted form: remembered keys stay in one place.
+	local mirror = clock.debounce(function(projected)
+		local copy = projected
+		if projected.credentialVault == nil then
+			copy = credentials.sanitise(projected)
+			copy.security = util.deepCopy(projected.security)
+		end
+		if not fsx.writeJson(BACKUP, copy, { sensitive = true }) and fsx.exists(BACKUP) then fsx.delete(BACKUP) end
+	end, 3)
 	local function writeProjected(projected, verify, guard)
 		if writing then return false, "A configuration save is already in progress." end
 		local token = {}
@@ -372,7 +384,18 @@ return function(env)
 		local called, ok, why = pcall(commitProjected, projected, verify, guard)
 		if writing == token then writing = nil end
 		if not called then return false, "Could not complete credential storage. Keep this session open and retry." end
+		if ok then mirror(projected) end
 		return ok, why
+	end
+	-- Only for a file that is there and cannot be read: deleting config.json is
+	-- how a person starts over.
+	local function recovered()
+		if not fsx.exists(FILE) then return nil end
+		local copy = fsx.readJson(BACKUP, nil, { sensitive = true })
+		if type(copy) ~= "table" or copy.version ~= DEFAULTS.version then return nil end
+		log.warn("config", "config.json was cut off or damaged; settings were restored from the last good copy",
+			copy.credentialVault == nil and "Provider keys are not in that copy and need to be entered again." or nil)
+		return copy
 	end
 	local function writeSnapshot(snapshot, verify, guard)
 		local projected, why = credentials.persistent(snapshot)
@@ -398,6 +421,7 @@ return function(env)
 				and type(stored.security) == "table" and (stored.security.rememberCredentials == false
 					or stored.security.credentialProtection == "unprotected")
 			if (not complete or removedPrimary) and type(pending) == "table" and vault.validate(pending.credentialVault) then stored = pending end
+			if type(stored) ~= "table" then stored = recovered() end
 		end
 		if type(stored) == "table" then
 			M.data = util.merge(DEFAULTS, credentials.restore(stored))
