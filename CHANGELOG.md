@@ -92,6 +92,9 @@ SDK **1.1.0**, relay protocol `2`.
   longer makes the next request fail.
 - UI library: `Reset` keeps working after `SetOptions` removes a control's default, and stepping
   down from a maximum between two steps no longer skips one.
+- On a phone, a long tab name such as **Commands** is no longer cut while its neighbours have room,
+  **New** in the code workspace becomes a plus instead of half a word, and the model name beside
+  Send gets the space of the context percentage when it does not fit.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

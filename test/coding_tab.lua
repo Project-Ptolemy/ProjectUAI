@@ -424,4 +424,24 @@ case("the workspace redraws only what an event can change", function()
 	f.healthy(); panel.destroy(); f.close()
 end)
 
+case("a narrow strip keeps whole labels", function()
+	local f = F.ui(390, 844); local h = f.h
+	local host = h.Instance.new("Frame"); host.Parent = f.host
+	local strip = f.env.require("ui/code/tabs").new(host, { name = "Strip" })
+	local items = { { id = "a", label = "Untitled.lua" }, { id = "new", label = "New", icon = "plus", action = true, closable = false } }
+	strip.root.AbsoluteSize = h.dt.Vector2.new(600, 30); strip.set(items, "a")
+	check("New keeps its word where it fits", strip.cells.new.label.Visible == true)
+	local wide = strip.cells.new.root.Size.X.Offset
+	strip.root.AbsoluteSize = h.dt.Vector2.new(strip.cells.new.x + 12, 30); strip.layout()
+	check("and is a plus where it does not", strip.cells.new.label.Visible == false and strip.cells.new.root.Size.X.Offset < wide
+		and strip.cells.a.label.Visible ~= false)
+	local tabs = f.env.require("ui/controls").segmented(host, { fill = true, value = "c", options = {
+		{ value = "c", label = "Commands" }, { value = "s", label = "All" } } })
+	tabs.instance.AbsoluteSize = h.dt.Vector2.new(600, 30); h.settle(0.1)
+	check("segments are equal with room to spare", tabs.buttons.c.button.Size.X.Offset == 0 and tabs.buttons.s.button.Size.X.Offset == 0)
+	tabs.instance.AbsoluteSize = h.dt.Vector2.new(120, 30); h.settle(0.1)
+	check("a long label takes more than a short one when tight", tabs.buttons.c.button.Size.X.Offset > tabs.buttons.s.button.Size.X.Offset)
+	f.healthy(); f.close()
+end)
+
 suite.finish()

@@ -92,15 +92,19 @@ return function(env)
 			if layingOut then return end; layingOut = true
 			local padding, gap = common.inset(), theme.space.xxs
 			local x, selectedCell = padding, nil
-			for index, item in ipairs(handle.items) do
+			local pictured = theme.size.icon + theme.space.sm * 2
+			local function place(index, item, iconOnly, reserve)
 				local cell = cells[item.id]
 				local close = cell.close and item.closable ~= false
 				local target = common.controlHeight()
 				local left = theme.space.sm + (cell.icon and theme.size.icon + theme.space.xxs or 0)
 				local right = close and target or theme.space.sm
 				local minimum = math.max(target, left + common.pixels(36) + right)
-				local maximum = math.max(minimum, math.min(options.maxWidth or common.pixels(200), root.AbsoluteSize.X - padding * 2))
+				local maximum = math.max(minimum, math.min(options.maxWidth or common.pixels(200), root.AbsoluteSize.X - padding * 2 - reserve))
 				local width = math.max(minimum, math.min(maximum, math.ceil(P.measureText(item.label, { role = "small" }).X) + left + right + theme.space.xs))
+				-- An action with a picture gives up its word before the strip cuts it in half.
+				if iconOnly then width = math.max(target, pictured) end
+				cell.label.Visible = not iconOnly
 				cell.root.Position, cell.root.Size = UDim2.fromOffset(x, theme.space.xxs), UDim2.new(0, width, 1, -theme.space.xxs * 2)
 				cell.button.SelectionOrder = index
 				cell.label.Position, cell.label.Size = UDim2.fromOffset(left, 0), UDim2.new(1, -left - (close and 0 or right), 1, 0)
@@ -114,6 +118,16 @@ return function(env)
 				if item.id == selected then selectedCell = cell end
 				x = x + width + gap
 			end
+			local function run(iconOnly)
+				x = padding
+				for index, item in ipairs(handle.items) do
+					local action = item.action and item.icon ~= nil
+					-- One open script leaves the action beside it in view.
+					place(index, item, iconOnly and action, iconOnly and not action and #handle.items == 2 and math.max(common.controlHeight(), pictured) + gap or 0)
+				end
+				return x - gap + padding
+			end
+			if run(false) > root.AbsoluteSize.X and root.AbsoluteSize.X > 0 then run(true) end
 			x = x - (#handle.items > 0 and gap or 0) + padding
 			root.CanvasSize = UDim2.fromOffset(x, 0)
 			local left = math.min(root.CanvasPosition.X, math.max(0, x - root.AbsoluteSize.X))

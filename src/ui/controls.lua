@@ -602,6 +602,25 @@ return function(env)
 
 		handle.set = choose
 
+		-- Equal shares, unless that would cut a long label beside short ones: then each
+		-- segment starts from what its own words need and shares only what is left.
+		local count = #(props.options or {})
+		local function share()
+			local room = (row.AbsoluteSize.X - theme.space.hair * (count + 1)) / math.max(count, 1)
+			if room <= 0 then return end
+			local needs, longest = {}, 0
+			for value, entry in pairs(handle.buttons) do
+				needs[value] = math.ceil(P.measureText(entry.label.Text, { role = "label" }).X) + theme.space.xs * 2 + theme.space.hair
+				longest = math.max(longest, needs[value])
+			end
+			-- The label font can draw a little wider than it measures.
+			for value, entry in pairs(handle.buttons) do
+				entry.button.Size = UDim2.new(0, longest * 1.15 > room and needs[value] or 0, 1, 0)
+			end
+		end
+		row:GetPropertyChangedSignal("AbsoluteSize"):Connect(share)
+		share()
+
 		paint()
 		handle.instance = row
 		return handle

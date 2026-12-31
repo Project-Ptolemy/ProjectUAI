@@ -598,7 +598,8 @@ return function(env)
 			-- Size to the actual label, not a permanent 144px slot around 'big-pickle'.
 			local measured = math.max(P.measureText(composer.modelLabel.Text, { role = "caption" }).X, composer.modelLabel.TextBounds.X)
 			local wanted = math.ceil(measured) + theme.size.dot + theme.size.icon
-				+ math.ceil(composer.contextLabel.TextBounds.X) + theme.space.xs * 3 + theme.space.sm * 2 + theme.space.md
+				-- Measured, not read back: the label may be hidden to make room for the name.
+				+ math.ceil(P.measureText(composer.contextLabel.Text, { role = "caption" }).X) + theme.space.xs * 3 + theme.space.sm * 2 + theme.space.md
 			local available = width - left - right - (stacked and 0
 				-- A small phone would lose the button altogether to a roomy field.
 				or theme.size.composerFieldMin * (theme.handheld and 0.7 or 1))
@@ -606,7 +607,7 @@ return function(env)
 			local model = math.max(0, math.min(wanted, theme.size.composerModel * 1.5, available))
 			local spare = available - model
 			if model < math.min(wanted, theme.size.composerModelMin) then model = 0 end
-			return left, right, model, spare
+			return left, right, model, spare, model >= wanted
 		end
 		local function fieldWidth(stacked)
 			local width = math.max(surface.AbsoluteSize.X - inset * 2, 0)
@@ -930,7 +931,7 @@ return function(env)
 			if not alive() then return end
 			local expanded = stackedInput()
 			local width = math.max(surface.AbsoluteSize.X - inset * 2, 0)
-			local left, right, modelWidth, spare = rowWidths(expanded, width)
+			local left, right, modelWidth, spare, whole = rowWidths(expanded, width)
 			local stopWidth = composer.busy and controlHeight + controlGap or 0
 			local permissionWidth = math.ceil(P.measureText(permissionShown.Text, { role = "caption" }).X)
 				+ theme.size.icon + theme.space.xs + theme.space.sm * 2
@@ -938,6 +939,8 @@ return function(env)
 			permissionChip.instance.AnchorPoint = Vector2.new(0, 0.5)
 			permissionChip.instance.Position = UDim2.new(0, left, 0.5, 0)
 			modelChip.instance.Visible = modelWidth > 0
+			-- A cut-off name needs the room more; the dot keeps the colour of the share.
+			contextLabel.Visible = whole
 			modelChip.instance.Size = UDim2.fromOffset(modelWidth, chipHeight)
 			modelChip.instance.AnchorPoint = Vector2.new(1, 0.5)
 			modelChip.instance.Position = UDim2.new(1, -right, 0.5, 0)
