@@ -63,6 +63,21 @@ h.settle(0.5)
 composer.field.set("/ren")
 composer.suggest.update("/ren")
 check("a command is suggested", composer.suggest.isOpen() and h.byName("ComposerSuggestions", root) ~= nil)
+composer.field.set("/"); composer.suggest.update("/"); h.settle(0.5)
+local list = h.byName("SuggestionList", root)
+local names = 0
+for _, child in ipairs(list:GetChildren()) do if child.Name == "Suggestion" then names = names + 1 end end
+check("every command is in the list", names >= 13)
+check("the list is shorter than its rows", names * list:FindFirstChild("Suggestion").Size.Y.Offset > list.AbsoluteSize.Y)
+composer.focus()
+local input = app.env.uis
+local focusedBox = input.GetFocusedTextBox
+input.GetFocusedTextBox = function() return composer.field.instance end
+for _ = 1, names - 1 do input.InputBegan:Fire({ KeyCode = h.sandbox.Enum.KeyCode.Down }, true) end
+check("the arrow keys scroll to the last command", list.CanvasPosition.Y > 0)
+input.InputBegan:Fire({ KeyCode = h.sandbox.Enum.KeyCode.Down }, true)
+check("wrapping returns to the first command", list.CanvasPosition.Y == 0)
+input.GetFocusedTextBox = focusedBox
 composer.suggest.update("plain text")
 check("ordinary text closes the list", not composer.suggest.isOpen())
 

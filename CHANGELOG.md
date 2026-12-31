@@ -67,6 +67,9 @@ SDK **1.1.0**, relay protocol `2`.
   instead of ending the turn.
 - When a provider's server is down or its address is wrong, the error says so instead of
   suggesting that the client's identity was refused.
+- Typing `/` lists every command: the list scrolls by touch, wheel or arrow keys instead
+  of stopping at the seventh. On the home page it no longer covers the window's header,
+  and the chosen row is highlighted.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

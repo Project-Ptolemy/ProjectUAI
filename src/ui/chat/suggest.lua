@@ -24,7 +24,7 @@ return function(env)
 		local composer, actions = props.composer, props.actions
 		local S = {}
 		local card, rows, entries, selected, token = nil, {}, {}, 1, nil
-		local previous, generation = "", 0
+		local previous, generation, scroll, scrolledAt = "", 0, nil, 0
 
 		local commands = {
 			{ id = "new", detail = "Start another conversation", icon = "plus", run = function() app().newConversation() end },
@@ -113,13 +113,22 @@ return function(env)
 			return out
 		end
 
-		local function paint() for index, row in ipairs(rows) do row.setSelected(index == selected) end end
+		local function paint()
+			for index, row in ipairs(rows) do row.setSelected(index == selected) end
+			-- Keep the chosen row in view.
+			local list, row = scroll and scroll.instance, rows[selected]
+			if not list or not row then return end
+			local height = row.instance.Size.Y.Offset
+			local top, at = (selected - 1) * (height + theme.space.hair), list.CanvasPosition.Y
+			local wanted = math.min(math.max(at, top + height - list.AbsoluteSize.Y), top)
+			if wanted ~= at then list.CanvasPosition = Vector2.new(0, wanted) end
+		end
 
 		function S.isOpen() return card ~= nil end
 		function S.hide()
 			generation = generation + 1
 			if card then card:Destroy() end
-			card, rows, entries, token = nil, {}, {}, nil
+			card, scroll, rows, entries, token = nil, nil, {}, {}, nil
 		end
 
 		local function accept(index)
@@ -151,15 +160,27 @@ return function(env)
 			if card then card:Destroy() end
 			entries, rows, selected = found, {}, 1
 			local rowHeight = math.max(theme.size.row, responsive.minTarget())
-			-- Never taller than the conversation above the field.
-			local room = props.shell.Parent.AbsoluteSize.Y - props.shell.AbsoluteSize.Y - theme.space.sm * 3
+			-- Never past the page. On the home page the field sits in the middle, so the
+			-- list opens on whichever side has more room.
+			local page, shell = props.shell.Parent, props.shell
+			local above = shell.AbsolutePosition.Y - page.AbsolutePosition.Y
+			local below = page.AbsoluteSize.Y - above - shell.AbsoluteSize.Y
+			local down = below > above
+			local room = math.max(above, below) - theme.space.sm * 3
 			local fits = room > 0 and math.floor(room / (rowHeight + theme.space.hair)) or LIMIT
-			while #entries > math.max(1, math.min(LIMIT, fits)) do entries[#entries] = nil end
+			local shown = math.min(#entries, math.max(1, math.min(LIMIT, fits)))
+			local listHeight = shown * (rowHeight + theme.space.hair) - theme.space.hair
+			-- Half a row at the bottom edge says that the list goes on.
+			if shown < #entries and shown > 1 then listHeight = listHeight - math.floor(rowHeight / 2) end
 			card = P.column(props.shell, { name = "ComposerSuggestions", bg = theme.color.surfaceOverlay, radius = theme.radius.lg,
-				size = UDim2.new(1, -props.inset * 2, 0, #entries * (rowHeight + theme.space.hair) - theme.space.hair + theme.space.xs * 2),
-				anchor = Vector2.new(0, 1), position = UDim2.fromOffset(props.inset, -theme.space.xs),
-				gap = theme.space.hair, padding = theme.space.xs, zIndex = theme.z.raised + 1 })
+				size = UDim2.new(1, -props.inset * 2, 0, listHeight + theme.space.xs * 2),
+				anchor = Vector2.new(0, down and 0 or 1),
+				position = down and UDim2.new(0, props.inset, 1, theme.space.xs) or UDim2.fromOffset(props.inset, -theme.space.xs),
+				padding = theme.space.xs, zIndex = theme.z.raised + 1 })
 			card.Active = true
+			scroll = P.scroll(card, { name = "SuggestionList", gap = theme.space.hair })
+			local list = scroll.instance
+			list:GetPropertyChangedSignal("CanvasPosition"):Connect(function() scrolledAt = clock.ms() end)
 			-- One column of names, so every description starts at the same place.
 			local nameWidth = 0
 			for _, entry in ipairs(entries) do
@@ -168,8 +189,9 @@ return function(env)
 			nameWidth = math.min(math.ceil(nameWidth) + theme.space.sm, math.floor(math.max(props.shell.AbsoluteSize.X, 1) * 0.5))
 			P.stroke(card, theme.color.border)
 			for index, entry in ipairs(entries) do
-				local row = P.rowButton(card, { name = "Suggestion", height = rowHeight, padding = { x = theme.space.sm }, gap = theme.space.sm,
-					selected = index == 1, layoutOrder = index, onClick = function() accept(index) end })
+				local row = P.rowButton(list, { name = "Suggestion", height = rowHeight, padding = { x = theme.space.sm }, gap = theme.space.sm,
+					-- The usual selected colour is this card's own background.
+					bgSelected = theme.color.surfaceActive, selected = index == 1, layoutOrder = index, onClick = function() accept(index) end })
 				row.icon(entry.icon, 1, theme.color.textSecondary)
 				P.text(row.row, { name = "SuggestionLabel", text = util.ellipsis(entry.label, 32), role = "small", truncate = true,
 					size = UDim2.new(0, nameWidth, 1, 0), layoutOrder = 2 })
@@ -217,7 +239,12 @@ return function(env)
 		-- A click on a row takes focus from the field before it lands.
 		function S.blur()
 			local mine = generation
-			clock.delay(0.4, function() if card and mine == generation then S.hide() end end)
+			local function settle()
+				if not card or mine ~= generation then return end
+				-- A drag on the list also takes the focus; leave the list open for it.
+				if clock.ms() - scrolledAt < 3000 then clock.delay(1, settle) else S.hide() end
+			end
+			clock.delay(0.4, settle)
 		end
 
 		local input = env.uis.InputBegan:Connect(function(event)
