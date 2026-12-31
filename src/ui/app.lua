@@ -61,10 +61,7 @@ return function(env)
 
 	-- Recheck at every public entry point as well as the runtime notification.
 	-- The hidden window and launcher cannot be exposed by closing the gate.
-	function M.syncCredentialAccess()
-		if M.disposed or dispose.draining or not M.screen or not M.screen.Parent then return not accessRequired() end
-		if accessSyncing then return not accessRequired() end
-		accessSyncing = true
+	local function syncAccess()
 		if accessRequired() then
 			local entering = not M.credentialsGated
 			M.credentialsGated = true
@@ -82,7 +79,6 @@ return function(env)
 			else
 				credentialGate = env.require("ui/credentialvault").open("required", { onClose = M.syncCredentialAccess })
 			end
-			accessSyncing = false
 			return false
 		end
 		local wasGated = M.credentialsGated
@@ -95,8 +91,17 @@ return function(env)
 			if M.launcher then M.launcher.Visible = not M.suppressInitialShow end
 			if M.window and not M.suppressInitialShow then M.window.show() end
 		end
-		accessSyncing = false
 		return true
+	end
+	function M.syncCredentialAccess()
+		if M.disposed or dispose.draining or not M.screen or not M.screen.Parent then return not accessRequired() end
+		if accessSyncing then return not accessRequired() end
+		accessSyncing = true
+		local ok, open = pcall(syncAccess)
+		-- A failure must not leave this marked as running, or no later call would ask.
+		accessSyncing = false
+		if not ok then error(open, 0) end
+		return open
 	end
 
 	local KOFI_URL = "https://ko-fi.com/davidkreutzer"
@@ -1325,14 +1330,46 @@ return function(env)
 		end
 	end
 
+	local rebuilding, rebuildAgain, restoreWindow, showAfter = false, nil, false, nil
+	local function windowOpen()
+		local window = M.window
+		return window ~= nil and window.visible and window.root.Visible and window.root.Parent ~= nil
+	end
+	-- Opens the window. Returns false when the language or password question is in the way.
+	-- On the last attempt a page that fails does not keep the window closed.
+	local function present(id, last)
+		if not M.syncCredentialAccess() then return false end
+		if not M.window then error("the window was not built", 0) end
+		if M.launcher then M.launcher.Visible = not responsive.isMobile() end
+		local shown, why = pcall(M.showPanel, id or M.panel)
+		if not shown and not last then error(why, 0) end
+		M.window.show()
+		if not windowOpen() then error("the window was closed by an earlier failure", 0) end
+		if not shown then error(why, 0) end
+		return true
+	end
 	function M.show(id)
 		if M.disposed or dispose.draining then return end
 		M.suppressInitialShow = false
 		if not M.screen then M.mount() end
-		if not M.syncCredentialAccess() or not M.window then return end
-		if M.launcher then M.launcher.Visible = not responsive.isMobile() end
-		M.showPanel(id or M.panel)
-		M.window.show()
+		-- The window being replaced cannot be opened; the new one opens once it is built.
+		if rebuilding then showAfter = id or M.panel; return end
+		local ok, opened = pcall(present, id)
+		if not ok then
+			-- Whatever broke the old interface may be over, so build it again and retry.
+			log.error("app", "window failed to open: " .. util.ellipsis(tostring(opened), 600), opened)
+			M.rebuild("recovery")
+			if M.disposed or dispose.draining then return end
+			ok, opened = pcall(present, id, true)
+			if not ok then
+				-- The log is inside the window that did not open, so say it outside as well.
+				local reason = util.ellipsis(tostring(opened), 300)
+				log.error("app", "window still failed after a rebuild: " .. reason, opened)
+				pcall(warn, "[uai] The window could not open properly: " .. reason)
+				pcall(overlay.toast, "UAI could not open properly: " .. reason .. " Rejoin the game, then run UAI again.", "warn", 15)
+			end
+		end
+		if not windowOpen() then return end
 		M.setLauncherBusy(false)
 		if M.panel == "chat" then M.readNotifications(sessions.activeId) end
 	end
@@ -1353,7 +1390,7 @@ return function(env)
 	end
 
 	function M.toggle()
-		if M.window and M.window.visible then M.hide() else M.show() end
+		if windowOpen() then M.hide() else M.show() end
 	end
 
 	-- Opens a conversation: switches the thread, points the transcript at it, and
@@ -1971,7 +2008,10 @@ return function(env)
 	-- Cheap enough to be the answer to every discrete change, and it means no
 	-- component has to know how to re-theme itself in place.
 	local function rebuildNow(reason)
-		local wasVisible = M.window and M.window.visible
+		-- A rebuild that failed part way leaves a closed window behind, so what was open is
+		-- remembered until one succeeds.
+		local wasVisible = restoreWindow or M.window and M.window.visible
+		restoreWindow = wasVisible
 		local panel = M.requestedPanel or M.panel
 
 		if M.sessionUnsubscribe then
@@ -2000,23 +2040,33 @@ return function(env)
 		M.buildLauncher()
 		M.buildWindow()
 		if M.syncCredentialAccess() and wasVisible then M.window.show() end
+		restoreWindow = false
 		M.setLauncherBusy(not wasVisible and sessions.busyCount() > 0)
 		log.debug("app", "rebuilt for " .. tostring(reason) .. " as " .. responsive.mode)
 	end
 
 	-- One at a time. Saving panels can wait, and a second rebuild inside that wait
 	-- would build a window that nothing owns; it runs once the first has finished.
-	local rebuilding, rebuildAgain = false, nil
 	function M.rebuild(reason)
 		if M.disposed or dispose.draining or not M.screen then return end
 		if rebuilding then rebuildAgain = reason or "repeat"; return end
 		rebuilding = true
 		local ok, why = pcall(rebuildNow, reason)
+		if not ok and not M.disposed and not dispose.draining then
+			-- One failure would otherwise leave a launcher with nothing to open.
+			log.warn("app", "rebuild failed, trying again: " .. util.ellipsis(tostring(why), 600), why)
+			ok, why = pcall(rebuildNow, reason)
+		end
 		rebuilding = false
 		local again = rebuildAgain
 		rebuildAgain = nil
 		if not ok then log.error("app", "rebuild failed: " .. util.ellipsis(tostring(why), 600), why) end
 		if again then M.rebuild(again) end
+		if showAfter and not rebuilding then
+			local id = showAfter
+			showAfter = nil
+			M.show(id)
+		end
 	end
 
 	return M

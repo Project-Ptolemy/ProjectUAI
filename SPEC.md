@@ -1217,6 +1217,9 @@ Dynamically loaded code, native engine calls, and persistent engine-signal
 callbacks are outside this guarantee. Failed turns invalidate their tool contexts;
 starting another main or subagent turn cannot revive old workers.
 
+Both tools refuse a hook whose replacement calls the local that the same statement
+declares (`local old = hookfunction(f, function(...) return old(...) end)`): `old` is
+nil there, and every game call through the hook would fail until the player rejoins.
 `check_luau` only compiles. Both `check_luau` and `run_luau` accept either inline
 `code` or a saved `path`, using the same workspace/paste resolution as `file_read`.
 This keeps saved source out of repeated model output. `file_edit` requires an exact
@@ -1951,7 +1954,11 @@ choice, the automatic-seasonal toggle and the seasonal-effects toggle.
 
 Panels build once per window body even when a builder yields. The latest requested
 panel is the one shown, a panel finished for a replaced window is destroyed, and
-rebuilds never overlap. Code fills the window; every other panel is capped at the
+rebuilds never overlap. A rebuild that fails is tried once more. Opening checks that
+the window is really on screen: if not, the interface is rebuilt and opened again, and
+a second failure is reported in a notice and the console, because Logs is inside the
+window. A page that fails does not keep the window closed, and none of this passes the
+language or password question. Code fills the window; every other panel is capped at the
 reading width and centred.
 If the host cannot read a local calendar, automatic selection keeps Standard.
 

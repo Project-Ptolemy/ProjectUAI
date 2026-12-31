@@ -47,6 +47,28 @@ local function fixture()
 	return h, env, registry, dispatch, ctx
 end
 
+scenario("a hook that would lose the original function is refused before it runs", function()
+	local _, env, _, dispatch = fixture()
+	local X = env.require("tools/execution")
+	local function lost(code) return X.lostOriginal(code) end
+	local name, line = lost("local x = 1\n-- old\nlocal old = hookfunction(f, function(...)\n return old(...)\nend)")
+	check("the name and line are found", name == "old" and line == 3)
+	check("metamethod hooks too", lost('local o = hookmetamethod(game, "__namecall", newcclosure(function(self, ...) return o(self, ...) end))') == "o")
+	for label, code in pairs({
+		["declared first"] = "local old\nold = hookfunction(f, function(...) return old(...) end)",
+		["redeclared"] = "local old; local old = hookfunction(f, function(...) return old(...) end)",
+		["called afterwards"] = "local old = hookfunction(f, function(...) return 1 end)\nold()",
+		["a parameter"] = "local old = hookfunction(f, function(old) return old() end)",
+		["its own local"] = "local old = hookfunction(f, function() local old = g; return old() end)",
+		["only text"] = "local s = [[local old = hookfunction(f, function() return old() end)]]",
+		["a parenthesis in text"] = "local old = hookfunction(f, function() print('(') end)\nold()",
+		["a longer name"] = "local old = hookfunction(f, function() return older() end)",
+	}) do check(label .. " is allowed", lost(code) == nil) end
+	local result = dispatch("run_luau", { code = "ran = true\nlocal old = hookfunction(print, function(...) return old(...) end)" })
+	local text = tostring(result.text or result.content or result)
+	check("run_luau explains it: " .. text, contains(text, "Not run") and contains(text, "local old"))
+end)
+
 scenario("compilation is read-only and execution failures are failures", function()
 	local h, env, registry, run = fixture()
 	check("valid code compiles", run("check_luau", { code = "_G.checked = true" }).ok)

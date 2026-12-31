@@ -118,6 +118,46 @@ return function(env)
 		return table.concat(parts), name
 	end
 
+	-- The code with comments and text blanked out, so what is left can be searched.
+	local function plain(code)
+		local parts, at, copied = {}, 1, 1
+		while at <= #code do
+			at = code:find("['\"`%-%[]", at)
+			if not at then break end
+			local char, stop = code:sub(at, at), nil
+			if char == "'" or char == '"' or char == "`" then stop = skipQuoted(code, at)
+			elseif code:sub(at, at + 1) == "--" then stop = skipComment(code, at)
+			elseif char == "[" then stop = skipLong(code, at) end
+			if stop then
+				parts[#parts + 1] = code:sub(copied, at - 1) .. code:sub(at, stop - 1):gsub("[^\n]", " ")
+				copied = stop
+			end
+			at = stop or at + 1
+		end
+		parts[#parts + 1] = code:sub(copied)
+		return table.concat(parts)
+	end
+	-- `local old = hookfunction(f, function(...) return old(...) end)`: a local does not
+	-- exist yet inside its own statement, so `old` is nil there and every call the game
+	-- makes through the hook fails until the player rejoins. Returns the name and line.
+	function M.lostOriginal(code)
+		if not code:find("hook", 1, true) then return nil end
+		local text = plain(code)
+		for start, name, maker, open in text:gmatch("()local%s+([%a_][%w_]*)%s*=%s*([%w_]+)%s*()%(") do
+			if maker == "hookfunction" or maker == "hookmetamethod" then
+				local body = text:match("^%b()", open)
+				local word = "%f[%w_]" .. name .. "%f[^%w_]"
+				-- Any other declaration or assignment of the name may be the one that is meant.
+				if body and body:find(word .. "%s*%(") and not text:sub(1, start - 1):find(word)
+					and not body:find(word .. "%s*=[^=]") and not body:find("local%s+[^=\n]*" .. word)
+					and not body:find("function[%s%w_]*%([^)]*" .. word) then
+					return name, select(2, text:sub(1, start):gsub("\n", "")) + 1
+				end
+			end
+		end
+		return nil
+	end
+
 	function M.timeout(args)
 		local seconds = tonumber(args and args.timeout) or M.DEFAULT_TIMEOUT
 		if seconds ~= seconds then seconds = M.DEFAULT_TIMEOUT end
@@ -144,6 +184,12 @@ return function(env)
 		local compiler = caps.fn.loadstring
 		local fn, err = compile(code)
 		if not fn then return { ok = false, text = "Compile error: " .. tostring(err), data = { status = "compile_error" } } end
+		local lost, line = M.lostOriginal(code)
+		if lost then
+			return { ok = false, data = { status = "source_error" }, text = string.format("Not run. The hook on line %d calls `%s`, "
+				.. "but `%s` is still nil inside the statement that declares it, so every call the game makes through this hook would fail. "
+				.. "Write `local %s` on its own line first, then `%s = ...`.", line, lost, lost, lost, lost) }
+		end
 		if compiler == caps.fn.loadstring and compiler == checkedCompiler and not checkedSources[code] then
 			while #checkedOrder >= 16 or checkedBytes + #code > W.MAX_BYTES do
 				local oldest = table.remove(checkedOrder, 1)

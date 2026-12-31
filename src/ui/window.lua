@@ -577,9 +577,12 @@ return function(env)
 			local leaving = root.Visible and root.Position.Y.Offset
 			handle.visible = true
 			release.Modal = mouseLocked()
-			handle.layout("show")
+			local placed, why = pcall(handle.layout, "show")
+			-- Without a place it stays closed, and says so, rather than count as open unseen.
+			if not placed then handle.visible, release.Modal = false, false; error(why, 0) end
 			root.Visible = true
-			P.arrive(root, leaving and leaving - root.Position.Y.Offset or responsive.viewport.Y, 0, "windowEnter")
+			-- The slide is decoration. If it cannot start, the window is simply in place.
+			if not pcall(P.arrive, root, leaving and leaving - root.Position.Y.Offset or responsive.viewport.Y, 0, "windowEnter") then P.rest(root) end
 			if handle.onShow then pcall(handle.onShow) end
 		end
 
