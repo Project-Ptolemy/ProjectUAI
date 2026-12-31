@@ -151,6 +151,8 @@ SDK **1.1.0**, relay protocol `2`.
   fractions without float noise.
 - Times over an hour read as hours and days, so a server's uptime is `1d 0h` instead of `1453m 12s`. Code, comparison and
   attachment details say `1 line` and `1 byte`.
+- Chat messages, quizzes and replies sent to `team` reach your team in games on the current Roblox chat, which names each
+  team's channel after its colour. They used to fail with "No sendable chat channel".
 - `@` in the message field lists objects that share a name once, and works with names in other alphabets.
 - `key_press` accepts a space character and common spellings such as `ArrowUp`, `LeftCtrl` and `PgDn`.
 - One object that the host refuses to read no longer ends an instance search, a class count or a remote recording's setup

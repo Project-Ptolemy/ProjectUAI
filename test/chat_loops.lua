@@ -73,6 +73,21 @@ scenario("quiz accepts the first answer and ignores self, duplicates, and other 
 	check("no asynchronous errors", #h.errors() == 0)
 end)
 
+scenario("team chat uses the channel named after the team's colour", function()
+	local h, app, chat = boot()
+	local gamechat, player = app.env.require("runtime/gamechat"), app.env.plr
+	chat.addChannel("RBXTeamBright red")
+	rawset(player, "TeamColor", { Name = "Bright red" }); rawset(player, "Neutral", true)
+	check("a player without a team keeps the plain name", gamechat.channel("team") == "RBXTeam")
+	rawset(player, "Neutral", false)
+	check("the coloured channel is found", gamechat.channel("Team") == "RBXTeamBright red" and gamechat.channel("RBXTeam") == "RBXTeamBright red")
+	check("a message reaches it", start(app, "chat_send", { message = "hello team", channel = "team" }).ok
+		and chat.sent[#chat.sent].channel == "RBXTeamBright red")
+	rawset(player, "TeamColor", { Name = "Teal" })
+	check("a colour without a channel falls back", gamechat.channel("team") == "RBXTeam")
+	check("no asynchronous errors", #h.errors() == 0)
+end)
+
 scenario("quiz answers and channel names ignore case in other alphabets", function()
 	local h, app, chat, loops = boot()
 	check("quiz starts", start(app, "quiz_bot", { interval = 10, channel = "team", questions = { { question = "Столица Франции?", answer = "Париж" } } }).ok)

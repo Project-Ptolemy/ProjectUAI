@@ -7,11 +7,22 @@ return function(env)
 	local M = { history = {}, received = signal.new("game chat") }
 	local sequence = 0
 
+	-- The current chat names a team's channel after its colour: "RBXTeamBright red".
+	local function teamChannel()
+		local ok, name = pcall(function()
+			local player = env.plr
+			if not player.TeamColor or player.Neutral == true then return nil end
+			local wanted = "RBXTeam" .. player.TeamColor.Name
+			return env.services.TextChatService:FindFirstChild("TextChannels"):FindFirstChild(wanted) and wanted
+		end)
+		return ok and name or "RBXTeam"
+	end
+
 	function M.channel(name)
 		name = util.trim(tostring(name or ""))
 		local alias = name:lower()
 		if alias == "" or alias == "all" or alias == "general" then return "RBXGeneral" end
-		if alias == "team" then return "RBXTeam" end
+		if alias == "team" or alias == "rbxteam" then return teamChannel() end
 		return name
 	end
 
