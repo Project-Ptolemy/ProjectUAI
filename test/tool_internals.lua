@@ -450,4 +450,20 @@ case("a button that only listens for MouseButton1Click can be pressed", function
 	f.close()
 end)
 
+case("one protected object does not hide the rest of the tree", function()
+	local f = F.new(); local workspace, Instance = f.h.sandbox.workspace, f.h.sandbox.Instance
+	local locked = setmetatable({}, { __index = function(_, key) error("The current identity cannot access '" .. key .. "'") end })
+	local folder = Instance.new("Folder"); folder.Name = "Vault"; folder.Parent = workspace
+	local coin = Instance.new("Part"); coin.Name = "Coin"; coin.Parent = folder
+	local children = folder.GetChildren
+	rawset(folder, "GetChildren", function(self) local list = children(self); table.insert(list, 1, locked); return list end)
+	check("the fixture is protected", folder:GetChildren()[1] == locked)
+	f.tools({ "instance", "perf" })
+	local found = f.dispatch("instance_find", { name = "coin", root = "Workspace.Vault" })
+	check("a later object is found and the gap is reported", found.ok and has(found.text, "Coin") and found.data.complete == false)
+	check("its path resolves", f.env.require("runtime/instance_paths").resolve("Workspace.Vault.Coin") == coin)
+	check("classes are still counted", has(f.dispatch("class_counts", { root = "Workspace.Vault" }).text, "Part"))
+	f.close()
+end)
+
 suite.finish()

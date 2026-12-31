@@ -53,6 +53,17 @@ case("explicit provider refusal permits fallback", function()
 	f.healthy(); f.close()
 end)
 
+case("common key spellings reach the right key", function()
+	local f, ctx = fixture(); local pressed
+	f.h.services.VirtualInputManager.SendKeyEvent = function(_, down, key) if down then pressed = key.Name end end
+	for spelling, name in pairs({ [" "] = "Space", SpaceBar = "Space", ArrowUp = "Up", LeftCtrl = "LeftControl", Enter = "Return" }) do
+		local result = f.dispatch("key_press", { key = spelling }, ctx)
+		check("'" .. spelling .. "' presses " .. name, result.ok and pressed == name)
+	end
+	check("an empty key is refused", not f.dispatch("key_press", { key = "  " }, ctx).ok)
+	f.healthy(); f.close()
+end)
+
 case("holds belong to the conversation and release through their original provider", function()
 	local f, ctx = fixture(); local original, replacement = 0, 0
 	f.h.services.VirtualInputManager.SendKeyEvent = function(_, down) if not down then original = original + 1 end end

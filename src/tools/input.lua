@@ -38,6 +38,18 @@ return function(env)
 		down = "Down",
 		left = "Left",
 		right = "Right",
+		arrowup = "Up",
+		arrowdown = "Down",
+		arrowleft = "Left",
+		arrowright = "Right",
+		leftctrl = "LeftControl",
+		rightctrl = "RightControl",
+		spacebar = "Space",
+		caps = "CapsLock",
+		del = "Delete",
+		ins = "Insert",
+		pgup = "PageUp",
+		pgdn = "PageDown",
 		["/"] = "Slash",
 		["\\"] = "BackSlash",
 		["."] = "Period",
@@ -66,6 +78,8 @@ return function(env)
 
 	local function resolveKeyCode(rawName)
 		local cleaned = util.trim(rawName or "")
+		-- The character itself, which trimming would remove.
+		if rawName == " " then cleaned = "Space" end
 		if cleaned == "" then return nil, "no key specified" end
 
 		local lower = cleaned:lower()

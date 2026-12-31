@@ -52,7 +52,8 @@ return function(env)
 					local descend = true
 					if stats.scanned >= (offset or 1) then
 						local ok, keep = pcall(visit, node, stats.scanned)
-						if not ok then stats.complete, stats.reason = false, "visitor error"; break end
+						-- One protected object must not hide everything after it.
+						if not ok then stats.unreadable, keep = stats.unreadable + 1, nil end
 						if keep == false then stats.complete, stats.reason = false, "page full"; break end
 						descend = keep ~= "skip"
 					end

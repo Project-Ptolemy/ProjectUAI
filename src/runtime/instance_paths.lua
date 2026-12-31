@@ -100,6 +100,9 @@ return function(env)
 	-- Properties a script writes as if they were children. A child of that name wins.
 	local INSTANCE_LINKS = { LocalPlayer = true, Character = true, CurrentCamera = true, PrimaryPart = true, RootPart = true, Parent = true }
 
+	-- Some hosts refuse even the name of a protected object.
+	local function nameOf(instance) return instance.Name end
+
 	-- "Workspace.Folder.Part", "game.Players.Someone", "me.Character.Humanoid".
 	--
 	-- A leading `game.` is optional, service names resolve through GetService (so a
@@ -136,7 +139,10 @@ return function(env)
 			local ambiguous = false
 			local okChild, child = pcall(function()
 				local found
-				for _, candidate in ipairs(node:GetChildren()) do if candidate.Name == segment then if found then ambiguous = true; break end; found = candidate end end
+				for _, candidate in ipairs(node:GetChildren()) do
+					local readable, name = pcall(nameOf, candidate)
+					if readable and name == segment then if found then ambiguous = true; break end; found = candidate end
+				end
 				return found
 			end)
 			if ambiguous then return nil, "Ambiguous path segment '" .. segment .. "'; inspect children and use an instance_id" end

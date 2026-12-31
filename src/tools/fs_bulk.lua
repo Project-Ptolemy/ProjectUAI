@@ -111,7 +111,7 @@ return function(env)
 			if not firstFile then return H.fail("cursor file is no longer in this search; restart with the current path and glob") end
 			firstLine = args.cursor.line
 		end
-		local needle = args.case_sensitive and args.query or args.query:lower()
+		local needle = args.case_sensitive and args.query or util.lower(args.query)
 		local lines, hits, errors = {}, {}, inventory.errors
 		local remaining, bytesRead, filesRead, scannedLines, skipped = cap - 320, 0, 0, 0, 0
 		local nextCursor, stopped, limited = nil, inventory.reason == "aborted", inventory.reason
@@ -149,7 +149,7 @@ return function(env)
 				local walkedLines = 0
 				-- Most files in a search hold no match. One pass over the text settles
 				-- that, so only files with a match are walked line by line.
-				if not (args.case_sensitive and content or content:lower()):find(needle, at, true) then at = #content + 1 end
+				if not (args.case_sensitive and content or util.lower(content)):find(needle, at, true) then at = #content + 1 end
 				while at <= #content do
 					local eligible = fileIndex > firstFile or number >= firstLine
 					if eligible and scannedLines >= 50000 then
@@ -166,7 +166,7 @@ return function(env)
 						if W.stopped(ctx) then stopped = true; break end
 					end
 					if eligible then
-						local haystack = args.case_sensitive and line or line:lower()
+						local haystack = args.case_sensitive and line or util.lower(line)
 						local found = haystack:find(needle, 1, true)
 						if found then
 							local from = math.max(1, found - 60)
