@@ -183,8 +183,9 @@ what is assumed or untried.
    - Each step looks fresh, decides from what the game shows now rather than what the script
      did last, acts once and checks the value that should change. After a wait it looks
      again. Results are counted, not attempts. A target without progress is left for the next.
-   - The window shows what the script is doing, why it waits and the last problem. Catch a
-     failed call once per job and show it; print and warn reach nobody after the run returns.
+   - The window shows what the script is doing, why it waits and the last problem. Catch
+     failures once around each plan and each job: show the reason, let the others carry on.
+     print and warn reach nobody after the run returns.
    - Everything starts off. Off stops within a cycle; closing or rerunning releases every
      connection, object, changed property and hook.
 5. Review: reread it as someone hunting the mistake. check_luau also lists likely faults by

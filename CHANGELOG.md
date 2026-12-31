@@ -16,9 +16,10 @@ SDK **1.1.0**, relay protocol `2`.
 - Any number of subagents can run at once. The old limit of 12 is gone; Settings can
   still set one.
 - Agents have a full method for making scripts: survey the game, prove one action, build
-  on a tested skeleton where only one feature at a time moves the character, then operate
-  the finished window themselves and repair what does not work. When something cannot be
-  read or tried they take the next best route and say so.
+  on a tested skeleton where only one feature at a time moves the character and a broken
+  one does not stop the others, then operate the finished window themselves and repair what
+  does not work. When something cannot be read or tried they take the next best route and
+  say so.
 - `scripting_docs` has four new sections: `learning_a_game`, `reliable_scripts`,
   `script_recipes` with 17 tested parts such as quests, purchases, travel, marks and saved
   settings, and `script_review`. One read now returns a whole section.

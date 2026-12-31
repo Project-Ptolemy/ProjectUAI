@@ -999,7 +999,9 @@ Four sections teach script making: `learning_a_game` finds the facts of a game,
 parts for it, and `script_review` finds faults, drives a running script and repairs a
 broken one. The prompt block in `src/agent/prompt.lua` is their short form. Both are
 written as ways to finish the work: where a step can be impossible they name the next
-best route, and they give no reason to refuse, wait or deliver less.
+best route, and they give no reason to refuse, wait or deliver less. The skeleton catches
+every plan and job on its own: one that fails is named in the window and tried again less
+often, and the others keep their pace.
 `test/reliable_scripts.lua` runs every script of these sections and checks that wording.
 
 The native bundler invokes `tools/build_script_docs.lua` before collecting modules

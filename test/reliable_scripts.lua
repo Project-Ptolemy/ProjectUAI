@@ -185,7 +185,7 @@ do
 	w.set("collect", false)
 
 	w.blade.Parent = nil; w.beat(3)
-	check("a failure is shown to the user", w.shown("Problem") == "Act: No tool to attack with", w.shown("Problem"))
+	check("a failure is shown to the user", w.shown("Problem") == "Fight: No tool to attack with", w.shown("Problem"))
 	local backpack = w.make("Backpack", "Backpack", w.player)
 	w.blade.Parent = backpack
 	w.humanoid.EquipTool = function(_, tool) tool.Parent = w.character end
@@ -211,6 +211,68 @@ do
 		return not ok and tostring(why):find("Workspace.Enemies is missing", 1, true) and w.UI():GetWindow("enemy-farm") == nil
 	end)())
 	check("the skeleton leaves no error behind", #w.errors() == 0, w.errors()[1] and w.errors()[1].message)
+end
+
+-- One broken feature. It says so under its own name, and the rest of the script keeps its pace.
+local EXTRA = [[
+local extra = setup:Toggle({ Id = "extra", Text = "Extra", Default = false })
+table.insert(plans, 1, { name = "Extra", switch = extra, step = function()
+	state.tried = (state.tried or 0) + 1
+	if state.broken then error("this part broke", 0) end
+	return nil
+end })]]
+do
+	local w = world()
+	local _, bandit = w.being("Bandit", w.enemies, 20)
+	w.victim, w.damage = bandit, 0.01
+	local state = w.build("", { EXTRA }, "state")
+	w.set("farm", true); w.set("extra", true); w.beat(1)
+	local before = w.swings; w.beat(20)
+	local pace = w.swings - before
+	check("a feature with nothing to do costs the fight nothing", pace >= 95 and w.shown("Doing") == "Fighting Bandit", pace)
+	state.broken, state.tried, before = true, 0, w.swings; w.beat(20)
+	check("a broken feature above the fight does not slow it", w.swings - before == pace, w.swings - before)
+	check("the window shows the work and names what broke", w.shown("Doing") == "Fighting Bandit" and w.shown("Problem") == "Extra: this part broke", w.shown("Problem"))
+	check("it is tried again, less and less often", state.tried >= 5 and state.tried <= 10, state.tried)
+	state.broken = false; w.beat(6)
+	check("once it works the problem is gone", w.shown("Problem") == "None" and w.shown("Doing") == "Fighting Bandit", w.shown("Problem"))
+	state.tried = 0; w.beat(2)
+	check("and it is asked on every step again", state.tried >= 9, state.tried)
+	state.broken = true; w.beat(8)
+	check("a new failure is shown again", w.shown("Problem") == "Extra: this part broke", w.shown("Problem"))
+	w.set("farm", false); w.beat(1)
+	check("alone it says that it will try again", w.shown("Doing") == "Trying again in a moment" and w.shown("Problem") == "Extra: this part broke", w.shown("Doing"))
+	w.set("extra", false); w.beat(1)
+	check("switched off, its problem goes with it", w.shown("Doing") == "Off" and w.shown("Problem") == "None", w.shown("Problem"))
+	check("a broken feature leaves no error behind", #w.errors() == 0, w.errors()[1] and w.errors()[1].message)
+end
+do
+	-- The other way round: the last feature is broken, and one above it gets something to do.
+	local w = world()
+	w.being("Bandit", w.enemies, 20)
+	w.run(SKELETON, "skeleton")
+	w.blade.Parent = nil
+	w.set("farm", true); w.set("collect", true); w.beat(20)
+	check("a broken last feature is named too", w.shown("Problem") == "Fight: No tool to attack with" and w.shown("Doing") == "Trying again in a moment", w.shown("Doing"))
+	w.part("Gem", w.drops, 60); w.beat(0.4)
+	check("and a drop is still collected at once", w.root.Position.X == 60, w.root.Position.X)
+end
+do
+	-- A row without a name, and a job that fails beside the fight.
+	local w = world()
+	local _, bandit = w.being("Bandit", w.enemies, 20)
+	w.victim, w.damage = bandit, 0.01
+	local state = w.build("", { 'table.insert(plans, 1, { switch = collect, step = function() error("no name here", 0) end })',
+		'jobs[#jobs + 1] = { name = "Shop", every = 1, run = function() if state.shut then error("closed", 0) end end }' }, "state")
+	w.set("farm", true); w.beat(1)
+	local before = w.swings; w.beat(10)
+	local pace = w.swings - before
+	w.set("collect", true); before = w.swings; w.beat(10)
+	check("a row without a name still shows its reason", w.shown("Problem") == "Script: no name here" and w.swings - before == pace, w.shown("Problem"))
+	w.set("collect", false); state.shut = true; before = w.swings; w.beat(10)
+	check("a job that fails is named and the fight keeps its pace", w.shown("Problem") == "Shop: closed" and w.swings - before == pace, w.shown("Problem"))
+	state.shut = false; w.beat(6)
+	check("and its problem goes once it works", w.shown("Problem") == "None", w.shown("Problem"))
 end
 
 -- Learning a game: the survey and the before-and-after script.

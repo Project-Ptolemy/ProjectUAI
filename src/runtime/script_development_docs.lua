@@ -976,6 +976,7 @@ look  ->  decide  ->  act once  ->  check the value  ->  show
 | Plans | One small step each: do it and say what it is, or return `nil` when there is nothing to do |
 | Brain | Asks the plans in order of importance. The first with something to do gets the step |
 | Jobs | Everything on a timer, run by one scheduler, never overlapping itself |
+| Failures | Caught once around each plan and each job, shown under its name, tried again soon. The others carry on |
 | Owner | The window. Closing it or running the script again ends all of it |
 
 What the feature does decides where it goes:
@@ -1108,19 +1109,37 @@ local function fight(plan, root, humanoid, wanted)
 	return "Fighting " .. plan.target.Name
 end
 
--- 7. BRAIN. The most important plan comes first. The first one with something to do gets
--- this step, so two features never pull at the character together.
-local plans = { { switch = collect, step = pickUp }, { switch = farm, step = fight } }
+-- 7. BRAIN. Every plan and job runs through `attempt`. One that fails is named in the window
+-- and rests a little longer each time, while the others carry on.
+local function report(item, problem)
+	if problem then state.problem, state.problemOf = (item.name or "Script") .. ": " .. problem, item
+	elseif state.problemOf == item then state.problem, state.problemOf = "None", nil end
+end
+local function attempt(item, run, ...)
+	if os.clock() < (item.nextAt or 0) then return nil end -- Still resting.
+	local ok, result = pcall(run, ...)
+	item.failures = ok and 0 or (item.failures or 0) + 1
+	local rest = ok and 0 or math.min(5, (item.every or 0.15) * 2 ^ item.failures)
+	item.nextAt = os.clock() + math.max(item.every or 0, rest)
+	report(item, not ok and tostring(result) or nil)
+	return ok and result or nil
+end
+-- The most important plan comes first. The first one with something to do gets this step,
+-- so two features never pull at the character together.
+local plans = {
+	{ name = "Collect", switch = collect, step = pickUp },
+	{ name = "Fight", switch = farm, step = fight },
+}
 local function think()
 	local root, humanoid = body(player.Character)
 	state.doing = "Off"
 	for _, plan in ipairs(plans) do
-		if not plan.switch:Get() then aim(plan, nil)
+		if not plan.switch:Get() then aim(plan, nil); report(plan, nil)
 		elseif not root then state.doing = "Waiting for your character"
 		else
-			local doing = plan.step(plan, root, humanoid)
-			state.doing = doing or "Nothing in range"
-			if doing then return end
+			local doing = attempt(plan, plan.step, plan, root, humanoid)
+			if doing then state.doing = doing; return end
+			state.doing = plan.failures > 0 and "Trying again in a moment" or "Nothing in range"
 		end
 	end
 end
@@ -1131,18 +1150,12 @@ local function show()
 	status:SetValue("Problem", state.problem)
 end
 
--- 8. JOBS. One scheduler. A job never overlaps itself, and one that fails or hangs says so.
+-- 8. JOBS. One scheduler. A job never overlaps itself, and one that hangs says so.
 local jobs = { { name = "Act", every = 0.15, run = think }, { name = "Status", every = 0.5, run = show } }
-local function report(job, problem)
-	if problem then state.problem, state.problemOf = job.name .. ": " .. tostring(problem), job
-	elseif state.problemOf == job then state.problem, state.problemOf = "None", nil end
-end
 local function runJob(job)
 	job.busy, job.startedAt = true, os.clock()
-	local ok, problem = pcall(job.run)
-	job.busy, job.failures = false, ok and 0 or (job.failures or 0) + 1
-	job.nextAt = os.clock() + math.max(job.every, math.min(5, job.every * 2 ^ job.failures)) -- Slower while it fails.
-	report(job, not ok and problem or nil)
+	attempt(job, job.run)
+	job.busy = false
 end
 window:Give(RunService.Heartbeat:Connect(function()
 	for _, job in ipairs(jobs) do
@@ -1160,11 +1173,13 @@ return { ready = window.Alive, character = root ~= nil, enemies = #enemies:GetCh
 
 ### Extending it
 
-- **A feature that wants the character** is one more row in `plans` with its own step
-  function. Its place in the list is its importance: retreat first, then rare drops, a
+- **A feature that wants the character** is one more row in `plans` with a name and its own
+  step function. Its place in the list is its importance: retreat first, then rare drops, a
   boss, the quest, ordinary enemies.
 - **A feature beside the others** is one more row in `jobs`. Its first line is
   `if not switch:Get() then return end`.
+- **A plan or job that cannot go on** calls `error("the reason", 0)`. The window shows the
+  reason under its name, it is tried again soon, and the other features keep working.
 - **Two features on the same object** stay apart because each plan keeps its own target.
 - **A job may wait**, for example on a `RemoteFunction`. After every wait it looks again
   before it acts: the window, its switch, the character and the target can all have changed.
@@ -1437,7 +1452,7 @@ local function fetch(plan, root)
 	moveTo(root, part.CFrame)
 	return "Fetching " .. item.Name
 end
-table.insert(plans, 1, { switch = collect, step = fetch })
+table.insert(plans, 1, { name = "Fetch", switch = collect, step = fetch })
 ```
 
 ### A choice filled from the game
@@ -1593,7 +1608,8 @@ Fix each one, or know why the line is right, and run the script.
 | `local character = player.Character` or `local level = data.Level.Value` at the top | The old body after the first respawn, the first number forever | Read it in the step that uses it |
 | `FindFirstChild("Boss", true)` | The first match anywhere, often a sign or a quest giver | Search the folder you saw and check for a living Humanoid |
 | `for i, v in ipairs(list) do table.remove(list, i) end` | Skips every other entry | Count down from the end |
-| `pcall(function() ... end)` with nothing kept | The feature stops and nobody knows why | Let the job fail; the scheduler shows it |
+| `pcall(function() ... end)` with nothing kept | The feature stops and nobody knows why | Let the plan or job fail; the window shows it |
+| `retreat(); collect(); fight()` in one step | The first one that fails stops all after it | Each through its own `attempt`, as in the skeleton |
 | A remote, a wide search or `require` on every frame | Lag, and the server stops listening | A job with an interval |
 | `task.spawn(sweep)` from a timer | A slow sweep starts again on top of itself | A busy flag, as in the scheduler |
 | Two loops that both set the character's position | It jumps between two places | Plans in one brain |
@@ -1649,6 +1665,7 @@ Read before you edit. Each row names the one reading that settles it.
 | It moves but does no damage | The enemy's value during one attack by hand | Distance, tool, cooldown, arguments |
 | The character jumps between places | Every line that sets its position | Two features move it |
 | It works for a while and stops | The time since the start, a respawn, `Problem` | A loop ended by the run's deadline, an old body |
+| One switch on, and the other features stop | `Problem` while it is on | Its error ends the step for all of them |
 | It snaps back | The position one second later | The server limits speed: shorter steps, or walking |
 | The counter runs ahead | The line that raises it | It counts attempts |
 | Frames drop | `performance` with the switch off and on | A search or a remote on every frame |
