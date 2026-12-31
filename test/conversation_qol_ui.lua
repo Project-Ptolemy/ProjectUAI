@@ -80,6 +80,17 @@ case("search selects a stable transcript event and releases pending work", funct
 	f.h.byName("TranscriptSearch", modal.card):FindFirstChildOfClass("TextBox").Text = "Parser"
 	f.h.settle(0.25)
 	checkStack(f, modal, "TranscriptSearchResults")
+	local older = f.h.byName("OlderSearchResults", modal.content)
+	check("nothing older leaves no button and no footer", not older.Visible and #modal.footer:GetChildren() <= 2)
+	local search = session.searchTranscript
+	session.searchTranscript = function(...) local page = search(...); page.nextBefore, page.complete = 1, false; return page end
+	f.h.byName("TranscriptSearch", modal.card):FindFirstChildOfClass("TextBox").Text = "parser"; f.h.settle(0.25)
+	modal.scroll.instance.CanvasPosition = f.h.dt.Vector2.new(0, 40)
+	check("older history is offered below the results", older.Visible)
+	f.h.click(older); f.h.settle(0.1)
+	check("older results start from the top", modal.scroll.instance.CanvasPosition.Y == 0)
+	session.searchTranscript = search
+	f.h.byName("TranscriptSearch", modal.card):FindFirstChildOfClass("TextBox").Text = "Parser"; f.h.settle(0.25)
 	local latest = session.log[#session.log].transcriptId
 	f.h.click(assert(f.h.byName("SearchResult_" .. latest, modal.card)))
 	check("result opens its conversation and exact event", modal.closed and opened == session.id and selected == latest)

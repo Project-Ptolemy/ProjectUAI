@@ -79,8 +79,9 @@ return function(env)
 				if ok and ready and after then after() end
 			end)
 		end
-		load = P.button(engine, { name = "LoadInfiniteYield", text = "Load Infinite Yield", icon = "download", variant = "primary", size = "sm",
-			layoutOrder = 4, onClick = function() start() end })
+		-- Beside the state it changes, where it costs no row of its own.
+		load = P.button(stateRow, { name = "LoadInfiniteYield", text = "Load Infinite Yield", icon = "download", variant = "primary", size = "sm",
+			layoutOrder = 3, onClick = function() start() end })
 
 		-- Command bar ------------------------------------------------------------
 

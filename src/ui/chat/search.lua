@@ -50,7 +50,7 @@ return function(env)
 			for _, child in ipairs(rows:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
 			if util.trim(query) == "" then
 				hits, status.Text = {}, PROMPT
-				keys.set({}); more.setEnabled(false)
+				keys.set({}); more.instance.Visible = false
 				return
 			end
 			local page = session.searchTranscript(query, { before = before, role = role })
@@ -67,15 +67,19 @@ return function(env)
 					label = hit.label, snippet = hit.snippet, fact = outline.when(hit.at), layoutOrder = index, onClick = function() open(hit) end })
 			end
 			keys.set(shown)
-			more.setEnabled(page.nextBefore ~= nil)
+			more.instance.Visible = page.nextBefore ~= nil
 			more.nextBefore = page.nextBefore
 		end
 		local update, cancel = clock.debounce(refresh, 0.15)
 		render = update
-		P.button(modal.footer, { text = "Close", variant = "ghost", size = "sm", layoutOrder = 1, onClick = modal.close })
-		more = P.button(modal.footer, { name = "OlderSearchResults", text = "Search older", variant = "secondary", size = "sm", layoutOrder = 2,
-			onClick = function() before = more.nextBefore; refresh() end })
-		more.setEnabled(false)
+		-- Below the results it continues, and only while there is more to search: a bar
+		-- of its own would take the room of two results on a short screen.
+		more = P.button(modal.content, { name = "OlderSearchResults", text = "Search older", variant = "secondary", size = "sm", layoutOrder = 5,
+			onClick = function()
+				before = more.nextBefore; refresh()
+				modal.scroll.instance.CanvasPosition = Vector2.new(0, 0)
+			end })
+		more.instance.Visible = false
 		modal.scrim.Destroying:Connect(cancel)
 		field.focus()
 		return modal
