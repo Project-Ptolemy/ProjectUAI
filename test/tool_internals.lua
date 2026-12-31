@@ -52,6 +52,32 @@ case("values are shown in a form that can be written back", function()
 	f.close()
 end)
 
+case("a path may be written the way a script writes it", function()
+	local f = F.new(); local paths = f.env.require("runtime/instance_paths")
+	local I, player, ws = f.h.sandbox.Instance, f.h.localPlayer, f.h.services.Workspace
+	rawset(f.h.services.Players, "GetChildren", function() return {} end)
+	-- As in the engine, only a real service name is a service.
+	local lookup = f.h.sandbox.game.GetService
+	rawset(f.h.sandbox.game, "GetService", function(self, name)
+		if not f.h.services[name] then error("'" .. name .. "' is not a valid Service name", 0) end
+		return lookup(self, name)
+	end)
+	local folder = I.new("Folder", ws); folder.Name = "Shop"
+	local odd = I.new("Folder", folder); odd.Name = "Door: main (old)"
+	local part = I.new("Part", odd); part.Name = "it's"
+	local function same(path, wanted) local found, why = paths.resolve(path); check(path .. " " .. tostring(why or ""), found == wanted) end
+	same("game.Players.LocalPlayer", player); same("Players.LocalPlayer", player)
+	same('game:GetService("Players").LocalPlayer', player)
+	same("game:GetService('Workspace'):WaitForChild(\"Shop\", 5)", folder)
+	same('workspace:FindFirstChild("Shop"):FindFirstChild("Door: main (old)")', odd)
+	same("workspace.Shop.Door: main (old)", odd); same("workspace['Shop']['Door: main (old)']", odd)
+	same(paths.pathOf(part), part); same("workspace.Shop.Parent", ws)
+	for _, path in ipairs({ 'workspace:Destroy("Shop")', "workspace:GetChildren()", 'workspace:FindFirstChild("Shop"', "workspace['Shop'", 'workspace:FindFirstChild("Gone")' }) do
+		check(path .. " is refused", paths.resolve(path) == nil)
+	end
+	f.close()
+end)
+
 case("moving something keeps the way it faces", function()
 	local f = F.new()
 	local legacy = f.env.require("runtime/legacy_values")

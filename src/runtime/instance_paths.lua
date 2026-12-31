@@ -39,8 +39,17 @@ return function(env)
 
 	M.ROOT_NAMES = { "game", "workspace", "players", "lighting", "me", "character", "playergui", "hui", "camera" }
 
+	-- Lookups with one quoted name, which is all that is read of them: game:GetService("Players")
+	-- names the same thing as game.Players. Nothing here is ever called.
+	local LOOKUPS = { GetService = true, FindService = true, FindFirstChild = true, WaitForChild = true }
+	local function lookup(text, at)
+		local method, _, name, finish = text:match("^:(%a+)%(%s*([\"'])([^\"'\\]+)%2[^%)]*%)()", at)
+		if method and LOOKUPS[method] then return name, finish end
+	end
+
 	-- Bracket segments are JSON strings, never executable Luau. They make names
 	-- containing dots, quotes or brackets round-trip through every path tool.
+	-- A plain name in single quotes is read as well.
 	local function segmentsOf(text)
 		local parts, at = {}, 1
 		if #text > 4096 then return nil, "instance path is too long" end
@@ -48,6 +57,8 @@ return function(env)
 			if text:sub(at, at) == "[" then
 				at = at + 1
 				while text:sub(at, at):match("%s") do at = at + 1 end
+				local single = text:match("^'([^'\\]+)'", at)
+				if single then text = text:sub(1, at - 1) .. util.encode(single) .. text:sub(at + #single + 2) end
 				if text:sub(at, at) ~= '"' then return nil, 'use ["exact name"] for a bracketed path segment' end
 				local start = at
 				at = at + 1
@@ -66,22 +77,28 @@ return function(env)
 				at = at + 1
 			else
 				local finish = text:find("[%.%[%]]", at) or (#text + 1)
-				if finish == at then return nil, "empty or malformed instance path segment" end
-				parts[#parts + 1] = text:sub(at, finish - 1)
-				at = finish
+				local call = text:find(":%a+%(%s*[\"']", at)
+				local name, after
+				if call and call < finish then name, after = lookup(text, call) end
+				if name then finish = call end
+				if finish == at and not name then return nil, "empty or malformed instance path segment" end
+				if finish > at then parts[#parts + 1] = text:sub(at, finish - 1) end
+				if name then parts[#parts + 1] = name end
+				at = after or finish
 			end
 			if at <= #text then
 				local char = text:sub(at, at)
 				if char == "." then
 					at = at + 1
 					if at > #text or text:sub(at, at) == "[" then return nil, "empty instance path segment" end
-				elseif char ~= "[" then return nil, "invalid instance path separator" end
+				elseif char ~= "[" and not lookup(text, at) then return nil, "invalid instance path separator" end
 			end
 		end
 		return parts
 	end
 
-	local INSTANCE_LINKS = { Character = true, CurrentCamera = true, PrimaryPart = true }
+	-- Properties a script writes as if they were children. A child of that name wins.
+	local INSTANCE_LINKS = { LocalPlayer = true, Character = true, CurrentCamera = true, PrimaryPart = true, RootPart = true, Parent = true }
 
 	-- "Workspace.Folder.Part", "game.Players.Someone", "me.Character.Humanoid".
 	--
@@ -114,7 +131,7 @@ return function(env)
 			end
 		end
 
-		local walked = { node.Name }
+		local walked = { tostring(node.Name) }
 		for _, segment in ipairs(segments) do
 			local ambiguous = false
 			local okChild, child = pcall(function()

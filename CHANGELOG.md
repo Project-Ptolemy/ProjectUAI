@@ -123,6 +123,8 @@ SDK **1.1.0**, relay protocol `2`.
   words you typed, not only one with them side by side. In the vault, notes with the exact phrase still come first.
 - The agent is told which memory was removed when saving one more goes past the limit of 60.
 - An Infinite Yield or plugin download that hangs gives up after 45 or 30 seconds. It kept trying for five minutes.
+- Tools that take a path accept the ways a script writes one: `game.Players.LocalPlayer`, `game:GetService("Players")`,
+  `:WaitForChild("Name")` and `['Name']`. Nothing in a path is run.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models
