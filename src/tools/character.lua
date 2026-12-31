@@ -124,7 +124,7 @@ return function(env)
 
 				local limit = util.clamp(tonumber(args.timeout) or 8, 1, 20)
 				local start = clock.ms()
-				local waited, reason, asked = 0, "timeout", 0
+				local waited, reason, asked, under = 0, "timeout", 0, nil
 				while waited < limit do
 					if ctx and ctx.aborted and ctx.aborted() then
 						reason = "cancelled"
@@ -136,6 +136,17 @@ return function(env)
 					if (current - target).Magnitude < 4 then
 						return string.format("Arrived at %s after %.1fs", H.show(current), waited)
 					end
+					-- Walking cannot close a height difference. Standing under or over the
+					-- target for a second is as near as this gets.
+					local gap = target - current
+					if Vector3.new(gap.X, 0, gap.Z).Magnitude < 2 then
+						under = under or waited
+						if waited - under >= 1 then
+							return { ok = false, text = string.format("Reached the spot after %.1fs, but the target is %.1f studs %s. Walking cannot close that gap; use a route, a jump or character_teleport.",
+								waited, math.abs(gap.Y), gap.Y > 0 and "higher" or "lower"),
+								data = { status = "height", position = H.show(current), target = H.show(target), heightDifference = gap.Y, arrived = false } }
+						end
+					else under = nil end
 					-- The engine drops a MoveTo after eight seconds, so a longer walk asks again.
 					if waited - asked >= 6 then
 						asked = waited

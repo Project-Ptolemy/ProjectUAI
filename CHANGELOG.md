@@ -58,6 +58,8 @@ SDK **1.1.0**, relay protocol `2`.
   under its label.
 - In Settings the close button lines up with the search field, status values start with a
   capital letter, and Infinite Yield no longer repeats its mode.
+- Agents can set gradients, particle curves and image slices from plain text, and walking
+  to a point above or below reachable ground stops early and says how far off it is.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

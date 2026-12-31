@@ -190,6 +190,28 @@ return function(env)
 			if not list then return nil, "expected one or two numbers" end
 			return NumberRange.new(list[1], list[2] or list[1])
 		end
+		if wanted == "NumberSequence" then
+			local list = numbers(text, 1, 2)
+			if not list then return nil, "expected one number, or two for the start and the end" end
+			return NumberSequence.new(list[1], list[2] or list[1])
+		end
+		if wanted == "ColorSequence" then
+			-- '#ff0000, #0000ff' or '255, 0, 0; 0, 0, 255'. One colour fills the sequence.
+			local colours = {}
+			local pattern = text:find("#", 1, true) and "[^,;%s]+" or "[^;]+"
+			for piece in text:gmatch(pattern) do
+				local colour = M.coerce(piece, Color3.new(0, 0, 0))
+				if not colour then colours = {}; break end
+				colours[#colours + 1] = colour
+			end
+			if #colours < 1 or #colours > 2 then return nil, "expected one colour, or two as '#ff0000, #0000ff' or '255, 0, 0; 0, 0, 255'" end
+			return ColorSequence.new(colours[1], colours[2] or colours[1])
+		end
+		if wanted == "Rect" then
+			local list = numbers(text, 4)
+			if not list then return nil, "expected four numbers: left, top, right, bottom" end
+			return Rect.new(list[1], list[2], list[3], list[4])
+		end
 		if wanted == "EnumItem" then
 			local enumType = tostring(current.EnumType)
 			local wantedName = text:match("([%w_]+)$") or text

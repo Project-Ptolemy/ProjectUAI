@@ -152,7 +152,7 @@ return function(env)
 				properties = {
 					path = { type = "string" },
 					property = { type = "string" },
-					value = { type = "string", description = "Text form of the value. Numbers comma-separated; colours as 'r, g, b' or '#rrggbb'; enums by name." },
+					value = { type = "string", description = "Text form of the value. Numbers comma-separated; colours as 'r, g, b' or '#rrggbb'; enums by name; a sequence as one value or two (start, end)." },
 				},
 				required = { "path", "property", "value" },
 			},

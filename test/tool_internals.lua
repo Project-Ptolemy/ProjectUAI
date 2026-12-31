@@ -89,6 +89,27 @@ case("a value with a missing or unreadable part is refused, not zeroed", functio
 	f.close()
 end)
 
+case("gradients, particle curves and slices are set from text", function()
+	local f = F.new()
+	local legacy, S = f.env.require("runtime/legacy_values"), f.h.sandbox
+	local curve = legacy.coerce("1, 0", S.NumberSequence.new(0, 0))
+	check("two numbers are the start and the end", curve and curve.Keypoints[1].Value == 1 and curve.Keypoints[2].Value == 0)
+	local flat = legacy.coerce("0.5", S.NumberSequence.new(0, 0))
+	check("one number fills it", flat and flat.Keypoints[1].Value == 0.5 and flat.Keypoints[2].Value == 0.5)
+	check("a word is refused", legacy.coerce("fade", S.NumberSequence.new(0, 0)) == nil)
+	local current = S.ColorSequence.new(S.Color3.new(1, 1, 1))
+	for name, text in pairs({ hex = "#ff0000, #0000ff", rgb = "255, 0, 0; 0, 0, 255" }) do
+		local colours = legacy.coerce(text, current)
+		check(name .. " gives two colours", colours and colours.Keypoints[1].Value.R == 1 and colours.Keypoints[2].Value.B == 1 and colours.Keypoints[2].Value.R == 0)
+	end
+	local one = legacy.coerce("0, 255, 0", current)
+	check("one colour fills it", one and one.Keypoints[1].Value.G == 1 and one.Keypoints[2].Value.G == 1)
+	check("three colours are refused with the form to use", select(2, legacy.coerce("#ff0000, #00ff00, #0000ff", current)):find("two", 1, true) ~= nil)
+	local slice = legacy.coerce("4, 5, 6, 7", S.Rect.new(0, 0, 0, 0))
+	check("a slice takes four numbers", slice and slice.Min.X == 4 and slice.Max.Y == 7)
+	f.close()
+end)
+
 case("a long walk is asked for again and a cancelled one stops", function()
 	local f = F.new(); f.tools({ "character" })
 	local character = f.h.localPlayer.Character
@@ -113,6 +134,8 @@ case("a long walk is asked for again and a cancelled one stops", function()
 	f.h.sched.spawn(function() f.registry.dispatch({ id = "walk", name = "character_walk", arguments = '{"position":"500, 5, 0","timeout":20}' }, ctx) end)
 	f.h.sched.advance(1); stop = true; f.h.sched.advance(1)
 	check("stopping makes the character stand still", calls[#calls] == position)
+	local above = f.dispatch("character_walk", { position = string.format("%g, %g, %g", position.X, position.Y + 40, position.Z), timeout = 20 }, nil, 25)
+	check("a target overhead ends the wait early and says why", not above.ok and has(above.text, "40.0 studs higher") and above.data.status == "height")
 	f.close()
 end)
 
