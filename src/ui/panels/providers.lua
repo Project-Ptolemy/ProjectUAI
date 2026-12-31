@@ -64,7 +64,7 @@ return function(env)
 		end
 		local pool, active = keyData.entries(record), 0
 		for _, entry in ipairs(pool) do if not entry.paused then active = active + 1 end end
-		if active < #pool then return active == 0 and "All API keys are paused" or ("Rotate " .. active .. " active keys / " .. #pool .. " saved") end
+		if active < #pool then return active == 0 and "All API keys are paused" or ("Rotate " .. util.pluralise(active, "active key") .. "  ·  " .. #pool .. " saved") end
 		return "Rotate keys automatically"
 	end
 

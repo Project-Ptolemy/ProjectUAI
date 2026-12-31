@@ -73,6 +73,8 @@ SDK **1.1.0**, relay protocol `2`.
 - The conversation outline shows replies as plain text, without Markdown marks.
 - Every built-in tool step has its own wording in a conversation, such as "Edited a script
   tab" instead of "Used code edit".
+- Counts of one read correctly when clearing queued messages, deleting objects, rotating
+  keys and checking a draft.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

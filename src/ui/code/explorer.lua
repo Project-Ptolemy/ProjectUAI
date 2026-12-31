@@ -141,7 +141,7 @@ return function(env)
 				common.message(result); view.pages = {}; page(view.root); refresh(); refreshProperties(); return result.ok, result.text
 			end
 			if action == "delete" or action == "detach" then
-				overlay.confirm({ title = (action == "delete" and "Delete " or "Detach ") .. #ids .. " selected objects?", description = "These exact objects are bound to this action. Hierarchy operations are outside supported Undo.", danger = true, confirmText = action == "delete" and "Delete" or "Detach", onConfirm = function() apply({}) end })
+				overlay.confirm({ title = (action == "delete" and "Delete " or "Detach ") .. util.pluralise(#ids, "selected object") .. "?", description = "These exact objects are bound to this action. Hierarchy operations are outside supported Undo.", danger = true, confirmText = action == "delete" and "Delete" or "Detach", onConfirm = function() apply({}) end })
 			elseif action == "reparent" then forms.form("Move selected objects", { { key = "parentId", label = "Destination object reference", required = true, default = view.moveTarget } }, function(data) view.moveTarget = data.parentId; return apply(data) end, { key = "explorer-move", description = "Copy the destination object's reference from its More menu before moving." })
 			else apply({ parentIds = parents }) end
 		end

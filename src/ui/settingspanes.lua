@@ -1083,8 +1083,8 @@ return function(env)
 					local evidence = env.require("runtime/evidence")
 					local before = evidence.state(current)
 					evidence.clear(current)
-					overlay.toast(string.format("Cleared %d evidence record(s), %.1f KiB",
-						before.records or 0, (before.bytes or 0) / 1024), "good", 3)
+					overlay.toast(string.format("Cleared %s, %.1f KiB",
+						util.pluralise(before.records or 0, "evidence record"), (before.bytes or 0) / 1024), "good", 3)
 				end,
 			},
 			{
