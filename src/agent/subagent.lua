@@ -549,6 +549,9 @@ return function(env)
 				record.preview, record.request = nil, nil
 				announceChange()
 				announce("subagent:status", { text = tostring(event.message), bad = true })
+			elseif event.kind == "turn:end" then
+				-- The loop still returns prose when no provider answered or time ran out.
+				record.turnFailed = event.failed == true
 			elseif event.kind == "permission:ask" then
 				-- Nothing is subscribed to a headless session, so a prompt raised
 				-- inside a subagent has to surface on the parent's stream or it
@@ -570,7 +573,7 @@ return function(env)
 		record.status, record.startedAt = "queued", clock.ms()
 		record.ms, record.messages, record.turnsUsed, record.report = nil, nil, nil, nil
 		record.error, record.ok, record.aborted = nil, nil, nil
-		record.collectedRun = nil
+		record.collectedRun, record.turnFailed = nil, nil
 		record.preview, record.latestText, record.latestReasoning, record.request = nil, nil, nil, nil
 		record.textExcerpt, record.reasoningExcerpt = nil, nil
 		record.provider, record.model = nil, nil
@@ -677,11 +680,13 @@ return function(env)
 
 		local stats = child.ctx.stats()
 		local aborted = record.stopRequested == true or child.aborted() == true
+		local broken = not aborted and record.turnFailed == true
 		log.info("subagent", string.format("finished in %s over %d messages%s",
-			util.formatDuration(elapsed), stats.messages, aborted and " (stopped)" or ""))
+			util.formatDuration(elapsed), stats.messages, aborted and " (stopped)" or broken and " (failed)" or ""))
 
-		record.status = aborted and "stopped" or "done"
-		record.ok, record.aborted = not aborted, aborted
+		record.status = aborted and "stopped" or broken and "failed" or "done"
+		record.ok, record.aborted = not aborted and not broken, aborted
+		if broken then record.error = tostring(reply) end
 		record.ms = elapsed
 		record.messages = stats.messages
 		record.turnsUsed = stats.turns
@@ -697,7 +702,7 @@ return function(env)
 			ms = elapsed,
 			calls = (record.calls or 0) - record.runCallBase,
 			finishedCalls = (record.finishedCalls or 0) - record.runFinishedBase,
-			ok = not aborted,
+			ok = record.ok,
 			aborted = aborted,
 			messages = stats.messages,
 			turns = stats.turns,
@@ -712,6 +717,7 @@ return function(env)
 			messages = stats.messages,
 			turns = stats.turns,
 			aborted = aborted,
+			failed = broken,
 			resumable = record.session ~= nil,
 		}
 	end

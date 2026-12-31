@@ -108,6 +108,8 @@ SDK **1.1.0**, relay protocol `2`.
   fits. It used to save a smaller reply limit for every later turn.
 - With **Unlimited tool calls** on, a model stuck on one identical call is stopped after eight in a row.
   Each repeat was already refused, but the turn went on and kept spending tokens.
+- A subagent that never reached a provider, ran out of time or got no answer is marked **Failed**, with its
+  problem and a retry button. It was marked done, and the main agent read the error as its report.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

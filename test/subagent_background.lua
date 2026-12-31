@@ -45,6 +45,29 @@ case("background registration returns before child work and reports require coll
 	f.healthy(); f.close()
 end)
 
+case("a worker whose turn failed is not reported as done", function()
+	local f, agents, parent = setup()
+	local broken = true
+	f.loaded["agent/loop"] = { run = function(child)
+		local text = broken and "I could not reach a provider. HTTP 503" or "Found it."
+		child.emit("turn:end", { text = text, failed = broken or nil })
+		return text
+	end }
+	local record = assert(agents.start({ task = "look around", parent = parent }))
+	f.h.sched.advance(0.2)
+	check("the failure is its status", record.status == "failed" and record.ok == false and not record.aborted)
+	check("its reason is kept for the report", record.report == "I could not reach a provider. HTTP 503" and record.error == record.report)
+	check("the parent must still read it, and may continue it", #agents.pending(parent) == 1 and record.session ~= nil)
+	local direct = assert(agents.dispatch({ task = "look again", parent = parent }))
+	check("a waiting caller is told as well", direct.failed == true and not direct.aborted)
+	broken = false
+	agents.markCollected(record, parent, record.runs)
+	assert(agents.startFollowUp({ id = record.id, task = "try again", parent = parent }))
+	f.h.sched.advance(0.2)
+	check("a follow-up that works clears it", record.status == "done" and record.ok and record.error == nil)
+	f.healthy(); f.close()
+end)
+
 case("Stop and a new parent epoch before the first frame cannot revive queued work", function()
 	local f, agents, parent, started = setup()
 	local stopped = assert(agents.start({ task = "stop queued", parent = parent }))

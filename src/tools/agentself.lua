@@ -804,6 +804,11 @@ return function(env)
 					return string.format("Subagent %s stopped early (%s, %d messages). What it had:\n\n%s",
 						result.id, util.formatDuration(result.ms), result.messages, result.text)
 				end
+				if result.failed then
+					return H.fail(string.format("Subagent %s did not finish (%s, %d messages).%s\n\n%s",
+						result.id, util.formatDuration(result.ms), result.messages,
+						result.resumable and " It kept its context: agent_followup can continue it." or "", result.text))
+				end
 				return string.format(
 					"Subagent report from %s (%s, %d messages).%s\n\n%s",
 					result.id, util.formatDuration(result.ms), result.messages,
@@ -854,6 +859,10 @@ return function(env)
 				if result.aborted then
 					return string.format("Subagent %s stopped early (%s). What it had:\n\n%s",
 						result.id, util.formatDuration(result.ms), result.text)
+				end
+				if result.failed then
+					return H.fail(string.format("Subagent %s did not finish (%s).%s\n\n%s", result.id,
+						util.formatDuration(result.ms), result.resumable and " It is still open for another follow-up." or "", result.text))
 				end
 				return string.format("Subagent %s answered (%s, %d messages).%s\n\n%s",
 					result.id, util.formatDuration(result.ms), result.messages,
