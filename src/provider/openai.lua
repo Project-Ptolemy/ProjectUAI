@@ -346,6 +346,12 @@ return function(env)
 		[500] = "the provider had an internal error",
 		[502] = "the provider gateway is unavailable",
 		[503] = "the provider is overloaded",
+		[504] = "the provider took too long to answer",
+		[520] = "the provider's server returned an error",
+		[521] = "the provider's server is down",
+		[522] = "the provider's server could not be reached",
+		[523] = "the provider's server could not be reached",
+		[524] = "the provider took too long to answer",
 		[529] = "the provider is overloaded",
 	}
 
@@ -397,7 +403,12 @@ return function(env)
 		-- Checked before the status table, because the status is the least informative
 		-- thing about this class of failure.
 		local edge = edgeBlock(res)
-		if edge then
+		if edge and status >= 500 then
+			return string.format("%s (%d). A web page from %s arrived instead of an API reply. Wait a moment, then send again",
+				STATUS_TEXT[status] or "the provider had an internal error", status, edge)
+		elseif edge and status == 404 then
+			return string.format("this address is a web page, not an API (404, from %s). Check the provider's base URL", edge)
+		elseif edge then
 			return string.format(
 				"stopped before it reached the API (%d) by %s. It answered with an HTML page "
 				.. "rather than JSON, so the key, the model and the account are not implicated: "

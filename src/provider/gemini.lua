@@ -18,6 +18,8 @@ return function(env)
 		RECITATION = "content_filter", BLOCKLIST = "content_filter", PROHIBITED_CONTENT = "content_filter",
 		SPII = "content_filter", IMAGE_SAFETY = "content_filter", IMAGE_PROHIBITED_CONTENT = "content_filter" }
 
+	local BROKEN_CALL = "MALFORMED_FUNCTION_CALL"
+
 	local function modelId(record)
 		local id = util.trim(record.model):gsub("^models/", "")
 		if #id == 0 or #id > 160 or not id:match("^[%w_.%-]+$") then return nil, "Enter a Gemini model ID from this provider's model list" end
@@ -370,17 +372,32 @@ return function(env)
 			retry("Omitted unsupported temperature", response.status); response, err = fire()
 		end
 		if cancelled() then return nil, "aborted" end
+		local result, parseError
+		local function read()
+			result, parseError = nil, nil
+			if sse.looksStreamed(response.body) then
+				local parsed, value, note = pcall(M.parseStream, response.body)
+				result, parseError = parsed and value or nil, parsed and note or "Invalid Gemini stream"
+			else
+				local decoded = util.decode(response.body)
+				if type(decoded) == "table" and decoded.error then parseError = M.errorText(response)
+				else result, parseError = M.fromResponse(decoded) end
+			end
+		end
+		if response and response.ok then
+			read()
+			-- Gemini sometimes writes a tool call it cannot finish and returns nothing
+			-- else. No call ran and no text was shown, so asking once more is safe.
+			if not result and tostring(parseError):find(BROKEN_CALL, 1, true)
+				and not tostring(response.body):find('"text"%s*:%s*"[^"]') and not cancelled() then
+				retry("Gemini sent a broken tool call; asking again", response.status)
+				response, err = fire()
+				if cancelled() then return nil, "aborted" end
+				if response and response.ok then read() end
+			end
+		end
 		if not response or not response.ok then
 			local message = M.errorText(response, err); registry.markFail(record, message); return nil, message, response
-		end
-		local result, parseError
-		if sse.looksStreamed(response.body) then
-			local parsed, value, note = pcall(M.parseStream, response.body)
-			result, parseError = parsed and value or nil, parsed and note or "Invalid Gemini stream"
-		else
-			local decoded = util.decode(response.body)
-			if type(decoded) == "table" and decoded.error then parseError = M.errorText(response)
-			else result, parseError = M.fromResponse(decoded) end
 		end
 		if not result then
 			local message = sse.looksStreamed(response.body) and ("malformed_stream: " .. tostring(parseError)) or tostring(parseError)

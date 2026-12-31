@@ -63,6 +63,10 @@ SDK **1.1.0**, relay protocol `2`.
 - Quiz scores are listed highest first, and a started quiz or auto-reply names its limit
   in questions or replies instead of messages.
 - A chat agent's reply that is too long for one message ends on a whole word.
+- When Gemini returns a broken tool call and nothing else, the request is sent once more
+  instead of ending the turn.
+- When a provider's server is down or its address is wrong, the error says so instead of
+  suggesting that the client's identity was refused.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

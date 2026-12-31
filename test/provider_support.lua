@@ -14,6 +14,11 @@ suite.case("provider statuses, transport and streamed failures include one invit
 		local text = adapter.errorText(nil, failure)
 		suite.check("terminal classification survives support text", f.env.require("net/http").terminal(text) and text:find(support.invite, 1, true))
 	end
+	local page = { body = "<!DOCTYPE html><html><head><title>host</title></head></html>", headers = { Server = "cloudflare", ["CF-Ray"] = "fixture" } }
+	local function web(status) page.status = status; return adapter.errorText(page) end
+	suite.check("a down server is reported as down, not as a refused identity", web(521):find("server is down (521)", 1, true) and not web(502):find("identity", 1, true))
+	suite.check("a web page address points at the base URL", web(404):find("base URL", 1, true) and web(404):find("cloudflare", 1, true))
+	suite.check("a blocked request still explains the block", web(403):find("identity", 1, true))
 	suite.check("cancellation keeps its exact control signal", adapter.errorText(nil, "aborted") == "aborted" and support.error("aborted") == "aborted")
 	for _, field in ipairs({ "name", "code" }) do
 		local text = adapter.errorText({ status = 403, body = f.h.json.encode({ error = {

@@ -216,6 +216,28 @@ case("malformed and blocked responses cannot dispatch partial tool calls", funct
 	f.done()
 end)
 
+case("a broken tool call is asked for once more only when nothing was shown", function()
+	local f = fixture()
+	local requests, replies, notes = 0, {}, {}
+	f.h.http.handler = function()
+		requests = requests + 1
+		return { StatusCode = 200, Body = f.h.json.encode(replies[math.min(requests, #replies)]) }
+	end
+	local function ask(...)
+		requests, replies = 0, { ... }
+		return f.complete({ messages = { { role = "user", content = "Hello" } }, stream = false,
+			onRetry = function(info) notes[#notes + 1] = info.reason end })
+	end
+	local broken = { candidates = { { content = {}, finishReason = "MALFORMED_FUNCTION_CALL" } } }
+	local result = ask(broken, f.reply())
+	check("the second answer is used", result and result.content == "Gemini answer" and requests == 2 and has(notes[1], "broken tool call"))
+	local _, why = ask(broken, broken)
+	check("it is asked for once, then reported", requests == 2 and has(why, "MALFORMED_FUNCTION_CALL"))
+	result = ask(f.reply({ { text = "Partial" } }, "MALFORMED_FUNCTION_CALL"), f.reply())
+	check("text that was already shown is not asked for again", result == nil and requests == 1)
+	f.done()
+end)
+
 local function borrowed()
 	return { { role = "user", content = "Look" },
 		{ role = "assistant", content = "", toolCalls = {
