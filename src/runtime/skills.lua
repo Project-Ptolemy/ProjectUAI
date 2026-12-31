@@ -218,7 +218,10 @@ return function(env)
 		-- One line, or the rest would end up as broken header fields.
 		local descriptionText = util.trim(tostring(description or ""):gsub("%s+", " "))
 		if descriptionText ~= "" then
-			header = header .. "description: " .. util.ellipsis(descriptionText, 400) .. "\n"
+			descriptionText = util.ellipsis(descriptionText, 400)
+			-- Read back as YAML, a leading quote or block mark would not be part of the text.
+			if descriptionText:find("^[\"'>|]") then descriptionText = util.encode(descriptionText) end
+			header = header .. "description: " .. descriptionText .. "\n"
 		end
 		local file = "---\n" .. header .. "---\n\n" .. tostring(body or "")
 		local ok, writeErr = fsx.write(clean .. ".md", file, DIR)
@@ -305,7 +308,9 @@ return function(env)
 		if util.trim(content) == "" then return false, "the file was empty" end
 
 		local header, body = parseFrontmatter(content)
-		local skillName = util.trim(header.name or name or "skill")
+		-- A title may use characters that a filename cannot.
+		local skillName = util.trim((header.name or name or "skill"):gsub('[%c<>:"/\\|%?%*]+', " "):gsub("%s+", " "):gsub("[%. ]+$", ""))
+		if skillName == "" then skillName = name end
 		local description = header.description or ("Installed from " .. text)
 		-- A file that already had frontmatter keeps its body; one that did not
 		-- is saved whole, so nothing is thrown away on a headerless paste.

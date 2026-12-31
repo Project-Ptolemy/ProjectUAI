@@ -35,6 +35,21 @@ return function(env)
 		return keys
 	end
 
+	-- Keys as people paste them: a line of an .env file, a header value or a quoted
+	-- string. Only new text is read this way; a saved key is never rewritten.
+	local function pasted(text)
+		local out = {}
+		for token in tostring(text or ""):gmatch("[^\r\n,]+") do
+			local key = util.trim(token)
+			local name, value = key:gsub("^export%s+", ""):match("^(%u[%u%d_]*)%s*=%s*(.+)$")
+			if name and (name:find("KEY", 1, true) or name:find("TOKEN", 1, true)) then key = value end
+			key = key:match('^"(.*)"$') or key:match("^'(.*)'$") or key
+			key = key:gsub("^[Bb]earer%s+", "")
+			out[#out + 1] = key
+		end
+		return M.keys({ apiKey = table.concat(out, "\n") })
+	end
+
 	function M.keyId(record, index)
 		local ids = record and record.keyIds
 		return type(ids) == "table" and validId(ids[index]) and ids[index] or nil
@@ -200,7 +215,7 @@ return function(env)
 	function M.add(record, text)
 		local ok, err = M.validate(record)
 		if not ok then return false, err end
-		local incoming, keys = M.keys({ apiKey = text }), M.keys(record)
+		local incoming, keys = pasted(text), M.keys(record)
 		if #incoming == 0 then return false, "Enter at least one API key." end
 		local names, paused, seen, added = namesOf(record, #keys), M.pauseFlags(record), {}, 0
 		for _, key in ipairs(keys) do seen[key] = true end
@@ -220,7 +235,7 @@ return function(env)
 		if type(text) ~= "string" then return false, "API keys must be pasted as text." end
 		local valid, why = M.validate(record)
 		if not valid then return false, why end
-		local incoming, old, names, paused = M.keys({ apiKey = text }), {}, {}, {}
+		local incoming, old, names, paused = pasted(text), {}, {}, {}
 		local original = M.keys(record)
 		local selectedSecret = original[M.selected(record)]
 		for _, entry in ipairs(M.entries(record)) do old[entry.key] = entry end
@@ -238,7 +253,7 @@ return function(env)
 	function M.replace(record, index, text)
 		local ok, err = M.validate(record)
 		if not ok then return false, err end
-		local keys, incoming = M.keys(record), M.keys({ apiKey = text })
+		local keys, incoming = M.keys(record), pasted(text)
 		if not validIndex(index, #keys) then return false, "That API key no longer exists." end
 		if #incoming ~= 1 then return false, "Enter one replacement API key." end
 		for position, key in ipairs(keys) do

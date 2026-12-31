@@ -33,6 +33,15 @@ case("names survive replacement, removal and append without following old positi
 	f.healthy(); f.close()
 end)
 
+case("pasted keys lose the quotes, header words and names around them", function()
+	local f = F.new(); local keys = f.env.require("runtime/provider_keys")
+	local record = { apiKey = "" }
+	assert(keys.add(record, 'OPENAI_API_KEY="fixture-one"\nexport OTHER_TOKEN=fixture-two\n"fixture-three", Bearer fixture-four\nBASE64=='))
+	check("only the keys are kept", table.concat(keys.keys(record), "|") == "fixture-one|fixture-two|fixture-three|fixture-four|BASE64==")
+	assert(keys.replace(record, 1, "'fixture-five'"))
+	check("a replacement is cleaned too", keys.keys(record)[1] == "fixture-five")
+end)
+
 case("removing another entry preserves the pinned credential and removing it enables rotation", function()
 	local f = F.new(); local keys = f.env.require("runtime/provider_keys")
 	local record = { apiKey = "alpha\nbeta\ngamma\ndelta" }

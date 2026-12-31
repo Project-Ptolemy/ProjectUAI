@@ -75,6 +75,10 @@ SDK **1.1.0**, relay protocol `2`.
   tab" instead of "Used code edit".
 - Counts of one read correctly when clearing queued messages, deleting objects, rotating
   keys and checking a draft.
+- A skill whose title has a colon or a slash installs from GitHub, and a description that starts
+  with a quotation mark keeps it.
+- An API key pasted with quotes, `Bearer` or a name such as `OPENAI_API_KEY=` around it is
+  saved as the key alone.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models
