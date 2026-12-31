@@ -26,6 +26,7 @@ case("shortcuts respect focus, modifier collisions and application lifetime", fu
 	local shortcuts = f.env.require("runtime/shortcuts")
 	check("command shortcut", shortcuts.resolve("K", { control = true }) == "commands")
 	check("search shortcut", shortcuts.resolve("P", { control = true, shift = true }) == "search")
+	check("new conversation shortcut", shortcuts.resolve("N", { control = true, shift = true }) == "new" and shortcuts.resolve("N", { control = true }) == nil)
 	check("focus shortcut", shortcuts.resolve("L", { control = true }) == "focus")
 	check("settings shortcut", shortcuts.resolve("Comma", { control = true }) == "settings")
 	for _, state in ipairs({ { focused = true }, { overlay = true }, { processed = true }, { gated = true }, { disposed = true } }) do

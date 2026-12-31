@@ -128,7 +128,7 @@ return function(env)
 
 	function M.new(parent)
 		local panel = { view = "requests" }
-		local filter = ""
+		local filter, problemsOnly = "", false
 		local function inspect(entry, kind)
 			if panel.detail and not panel.detail.closed then panel.detail.close() end
 			local fields = kind == "requests" and requestDetails(entry) or logDetails(entry)
@@ -228,9 +228,18 @@ return function(env)
 		-- short of the right edge or overlapping them.
 		P.spacer(actions, { grow = true, size = UDim2.new(0, 0, 0, 1), layoutOrder = 2 })
 
+		local problemsButton
+		problemsButton = P.button(actions, { name = "ProblemsOnly", text = "Problems only", variant = "ghost", size = "sm", layoutOrder = 3,
+			onClick = function()
+				problemsOnly = not problemsOnly
+				problemsButton.setVariant(problemsOnly and "primary" or "ghost")
+				render()
+				scroll.instance.CanvasPosition = Vector2.new(0, 0)
+			end })
+		problemsButton.instance.LayoutOrder = 3
 		local reportButton = P.button(actions, { name = "ReportProblem", text = "Report a problem", variant = "secondary", size = "sm", layoutOrder = 3,
 			onClick = function() env.require("ui/report").open() end })
-		reportButton.instance.LayoutOrder = 3
+		reportButton.instance.LayoutOrder = 4
 		if caps.clipboard then
 			local copy = P.button(actions, {
 				name = "CopyDiagnostics",
@@ -249,7 +258,7 @@ return function(env)
 					end)
 				end,
 			})
-			copy.instance.LayoutOrder = 4
+			copy.instance.LayoutOrder = 5
 		end
 		local clear = P.button(actions, {
 			name = "ClearDiagnostics",
@@ -262,7 +271,7 @@ return function(env)
 				render()
 			end,
 		})
-		clear.instance.LayoutOrder = 5
+		clear.instance.LayoutOrder = 6
 
 		local listHolder = P.frame(column, { name = "LogListHolder", size = UDim2.new(1, 0, 0, 0),
 			flex = "Fill", layoutOrder = 2 })
@@ -428,15 +437,17 @@ return function(env)
 			local position = scroll.instance.CanvasPosition
 			scroll.clear()
 			if panel.view == "requests" then
-				local match, entries = search.compile(filter), {}
+				local match, entries, filtered = search.compile(filter), {}, filter ~= "" or problemsOnly
 				for index = #http.history, 1, -1 do
 					local entry = http.history[index]
-					if match(safeUrl(entry.url), entry.status, entry.tag, entry.method, entry.via, entry.error) then entries[#entries + 1] = entry end
+					local failed = entry.error or (tonumber(entry.status) or 0) >= 400 or entry.status == 0
+					if (failed or not problemsOnly) and match(safeUrl(entry.url), entry.status, entry.tag, entry.method, entry.via, entry.error) then entries[#entries + 1] = entry end
 				end
-				countLabel.Text = util.pluralise(#entries, "request") .. (filter ~= "" and (" matched / " .. #http.history .. " kept") or " kept")
+				countLabel.Text = util.pluralise(#entries, "request") .. (filtered and (" matched / " .. #http.history .. " kept") or " kept")
 				if #entries == 0 then
-					page.empty(scroll.instance, { icon = filter == "" and "globe" or nil, title = filter == "" and "No requests yet" or nil, text = filter ~= ""
-						and "No matching requests. Try fewer words, an HTTP status or a provider host."
+					page.empty(scroll.instance, { icon = not filtered and "globe" or nil, title = not filtered and "No requests yet" or nil, text = filter == "" and problemsOnly
+						and "No failed requests. Turn off Problems only to see the rest."
+						or filtered and "No matching requests. Try fewer words, an HTTP status or a provider host."
 						or "They appear here with their status and duration after you send a message.", layoutOrder = 1 })
 					return
 				end
@@ -445,11 +456,12 @@ return function(env)
 					list.row(function(host, order) requestRow(host, entry, order) end)
 				end
 			else
-				local entries = util.reverse(log.filter(nil, filter))
-				countLabel.Text = util.pluralise(#entries, "line") .. (filter ~= "" and (" matched / " .. #log.entries .. " kept") or " kept")
+				local entries, filtered = util.reverse(log.filter(problemsOnly and "warn" or nil, filter)), filter ~= "" or problemsOnly
+				countLabel.Text = util.pluralise(#entries, "line") .. (filtered and (" matched / " .. #log.entries .. " kept") or " kept")
 				if #entries == 0 then
-					page.empty(scroll.instance, { icon = filter == "" and "list" or nil, title = filter == "" and "No log entries yet" or nil, text = filter ~= ""
-						and "No matching log entries. Try a source, level or a word from the details."
+					page.empty(scroll.instance, { icon = not filtered and "list" or nil, title = not filtered and "No log entries yet" or nil, text = filter == "" and problemsOnly
+						and "No warnings or errors. Turn off Problems only to see the rest."
+						or filtered and "No matching log entries. Try a source, level or a word from the details."
 						or "Application events appear here as they occur.", layoutOrder = 1 })
 					return
 				end

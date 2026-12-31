@@ -6,6 +6,7 @@ return function(env)
 		-- the middle of the screen, where the launcher cannot be reached.
 		{ key = "U", id = "window", label = "Show or hide UAI", display = "Ctrl+Shift+U", shift = true, always = true },
 		{ key = "K", id = "commands", label = "Find a command", display = "Ctrl+K" },
+		{ key = "N", id = "new", label = "New conversation", display = "Ctrl+Shift+N", shift = true },
 		{ key = "P", id = "search", label = "Search conversations", display = "Ctrl+Shift+P", shift = true },
 		{ key = "Comma", id = "settings", label = "Open settings", display = "Ctrl+," },
 		{ key = "L", id = "focus", label = "Focus message", display = "Ctrl+L" },

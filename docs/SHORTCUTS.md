@@ -9,6 +9,7 @@ Search results do not run model inference.
 | --- | --- |
 | Ctrl+Shift+U | Show or hide the UAI window |
 | Ctrl+K | Find a command |
+| Ctrl+Shift+N | Start a new conversation |
 | Ctrl+Shift+P | Search conversation contents |
 | Ctrl+, | Open Settings |
 | Ctrl+L | Open Chat and focus the current message composer |
