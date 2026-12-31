@@ -16,10 +16,10 @@ function eligible(url, headers, body) {
   if (Object.keys(headers).some(name => /authorization|api[-_]?key|token|cookie|organization/i.test(name))) return false;
   try {
     const model = JSON.parse(body).model;
-    // Kilo's catalog marks anonymous free routes with a trailing "free" behind a
-    // separator: ":free" for most, "/free" for the auto and OpenRouter routers,
-    // "-free" for reflection/beam-free. The separator keeps unrelated ids out.
-    return typeof model === 'string' && /[:\/-]free$/.test(model);
+    // Not every free Kilo model has "free" in its name, and new ones keep arriving.
+    // The gateway decides: a paid model without credentials is refused before it runs,
+    // and only its explicit anonymous free-quota refusal ever reaches the tunnel.
+    return typeof model === 'string' && model.trim() !== '';
   } catch { return false; }
 }
 function quota(status, body) {

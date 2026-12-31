@@ -1,6 +1,6 @@
 # UAI Relay (Android companion)
 
-Version **4.3.6** (Android version code 11).
+Version **4.3.7** (Android version code 12).
 
 **Settings > Kilo tunnel** enables automatic anonymous Kilo quota recovery.
 Native Tor starts only after an explicit quota refusal, with one circuit retry
@@ -52,7 +52,7 @@ Install with `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
 
 For production signing, automatic updates and release packaging, follow
 [Android companion updates](UPDATES.md). The app checks official releases on
-startup and every 15 minutes while its process is alive, downloads compatible
+startup and every three hours while its process is alive, downloads compatible
 updates by default, and asks Android to install only after **Install update** is
 tapped. The first transition from a debug-signed APK to the production signing
 key requires uninstalling the debug app and pairing again; future updates keep

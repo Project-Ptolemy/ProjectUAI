@@ -22,7 +22,7 @@ interface UpdateFetcher {
 /** Public release traffic never carries provider keys or the local relay token. */
 class GitHubFetcher(version: String, private val client: OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
-    .callTimeout(5, TimeUnit.MINUTES).retryOnConnectionFailure(false)
+    .callTimeout(DOWNLOAD_MINUTES, TimeUnit.MINUTES).retryOnConnectionFailure(false)
     .followRedirects(false).followSslRedirects(false).build()) : UpdateFetcher {
     private val userAgent = "ProjectUAI-Relay/$version"
 
@@ -30,7 +30,7 @@ class GitHubFetcher(version: String, private val client: OkHttpClient = OkHttpCl
         require(maxBytes in 1..RelayUpdater.MAX_APK_BYTES)
         suspendCancellableCoroutine<Unit> { continuation ->
             val active = AtomicReference<Call?>()
-            val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(5)
+            val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(DOWNLOAD_MINUTES)
             continuation.invokeOnCancellation { active.get()?.cancel() }
             fun request(address: String, redirects: Int) {
                 if (!continuation.isActive) return
@@ -86,6 +86,10 @@ class GitHubFetcher(version: String, private val client: OkHttpClient = OkHttpCl
     }
 
     companion object {
+        // The read timeout ends a stalled download. This limit only has to outlast a
+        // slow mobile connection that is still making progress.
+        private const val DOWNLOAD_MINUTES = 60L
+
         fun trustedUrl(raw: String): HttpUrl {
             val url = raw.toHttpUrl()
             if (url.scheme != "https" || url.port != 443 || url.username.isNotEmpty() || url.password.isNotEmpty() || url.fragment != null ||

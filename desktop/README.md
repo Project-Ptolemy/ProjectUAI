@@ -188,7 +188,7 @@ keeps the same pairing token. The browser reconnects to the updated bridge.
 Refresh an open browser page to load changed web assets. **Copy script** on Home
 copies the short line that loads the current script. **Copy full script** copies
 the client embedded in the executable, for executors that cannot download it.
-Desktop 4.3.6 includes the reviewed client and bridge, including native Master Vault,
+Desktop 4.3.7 includes the reviewed client and bridge, including native Master Vault,
 micro-goals and local Obsidian support. Master Vault notes live in the executor
 workspace; connected Obsidian folders remain on the bridge computer. The Android
 companion ships in the same release with the same version.

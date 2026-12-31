@@ -53,7 +53,12 @@ class LivePreviewTest {
             "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n",
             "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
             "data: {\"candidates\":[{\"finishReason\":\"STOP\"}]}\n\n",
-            "data: {\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}\n\n").forEach { assertTrue(it, preview(it).finished) }
+            "data: {\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}\n\n",
+            "data: {\"type\":\"response.incomplete\",\"response\":{\"status\":\"incomplete\"}}\n\n",
+            "data: {\"type\":\"response.failed\",\"response\":{\"status\":\"failed\"}}\n\n",
+            "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\"}}\n\n",
+            "data: {\"error\":{\"message\":\"upstream failed\",\"code\":502}}\n\n").forEach { assertTrue(it, preview(it).finished) }
+        assertFalse(preview("data: {\"error\":null,\"choices\":[{\"delta\":{\"content\":\"a\"}}]}\n\n").finished)
         assertFalse(preview("data: {\"choices\":[{\"delta\":{\"content\":\"[DONE]\"},\"finish_reason\":null}]}\n\n").finished)
     }
 

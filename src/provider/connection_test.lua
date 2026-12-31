@@ -8,6 +8,8 @@ return function(env)
 	local M = {}
 	local alive, latest, active = true, {}, {}
 	local MAX_ACTIVE, MAX_HISTORY = 16, 128
+	-- Reasoning models spend part of this before they write their first word.
+	local TEST_TOKENS = 256
 	local function validId(id)
 		return type(id) == "string" and #id > 0 and #id <= 128 and id:match("^[%w_%-]+$") ~= nil
 	end
@@ -64,7 +66,7 @@ return function(env)
 	local function perform(test, record)
 		local called, result, problem = pcall(function()
 			return env.require("provider/chat").complete(record, {
-				messages = { { role = "user", content = "Reply with OK." } }, maxTokens = 12, attempts = 1,
+				messages = { { role = "user", content = "Reply with OK." } }, maxTokens = TEST_TOKENS, attempts = 1,
 				aborted = test.aborted,
 				onRetry = function(info)
 					if test.aborted() then return end
@@ -79,7 +81,9 @@ return function(env)
 		elseif not called then test.state, test.text = "failed", "Connection test could not complete"
 		elseif not result then test.state, test.text = "failed", bounded(problem or "Connection test failed")
 		else
-			test.state, test.text = "succeeded", bounded("Connected: " .. tostring(result.content or ""))
+			local reply = util.trim(result.content)
+			test.state = "succeeded"
+			test.text = reply ~= "" and bounded("Connected: " .. reply) or "Connected. The model answered without text in this short test."
 			test.ms = type(result.ms) == "number" and result.ms == result.ms and math.abs(result.ms) < math.huge
 				and math.max(0, result.ms) or math.max(0, test.finishedAt - test.startedAt)
 		end

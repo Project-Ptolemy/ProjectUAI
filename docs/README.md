@@ -39,7 +39,7 @@ Start with [Getting started](GETTING_STARTED.md). The root
   [embedding examples](../examples/embedding/README.md).
 - [Development workflow](DEVELOPMENT.md), [contract](../SPEC.md),
   [native host checks](CODE_WORKSPACE_TESTING.md), and [diagnostics](DIAGNOSTICS.md).
-- [4.3.6 release](RELEASE_4_3_6.md), [4.3.5 release](RELEASE_4_3_5.md), [4.3.0 release](RELEASE_4_3_0.md), [4.2.5 release](RELEASE_4_2_5.md), [4.2.2 release](RELEASE_4_2_2.md), [4.2.1 release](RELEASE_4_2_1.md), and [Changelog](../CHANGELOG.md).
+- [4.3.7 release](RELEASE_4_3_7.md), [4.3.6 release](RELEASE_4_3_6.md), [4.3.5 release](RELEASE_4_3_5.md), [4.3.0 release](RELEASE_4_3_0.md), [4.2.5 release](RELEASE_4_2_5.md), [4.2.2 release](RELEASE_4_2_2.md), [4.2.1 release](RELEASE_4_2_1.md), and [Changelog](../CHANGELOG.md).
 - [4.1.1 verification](TESTING_4.1.1.md).
 
 Files named `TESTING_*`, `AUDIT_*`, or `INVESTIGATION_*` record a particular

@@ -128,4 +128,32 @@ case("a timed-out catalog request retains native ownership until it completes", 
 	f.healthy(); f.close()
 end)
 
+case("free models are recognised from Kilo's own prices, whatever their name", function()
+	local f = fixture()
+	check("bundled zero prices label models without free in their name", f.models.isFree(f.record, "stealth/glyph-cluster")
+		and f.models.isFree(f.record, "reflection/beam-contributor") and not f.models.isFree(f.record, "vendor/brand-new"))
+	check("a price on Kilo says nothing about another host", not f.models.isFree({ baseUrl = "https://example.test/v1" }, "stealth/glyph-cluster"))
+	f.h.http.handler = function() return { StatusCode = 200, Body = f.h.json.encode({ data = {
+		{ id = "vendor/brand-new", isFree = true, pricing = { prompt = "0", completion = "0" } },
+		{ id = "vendor/zero", pricing = { prompt = "0.0000000", completion = "0" } },
+		{ id = "vendor/paid", isFree = false, pricing = { prompt = "0.000001", completion = "0.000002" } },
+		{ id = "stealth/glyph-cluster", isFree = false },
+	} }) } end
+	f.fetch()
+	check("a fetched catalog labels new free models", f.models.isFree(f.record, "vendor/brand-new") and f.models.isFree(f.record, "vendor/zero"))
+	check("a fetched catalog retires an ended offer", not f.models.isFree(f.record, "stealth/glyph-cluster") and not f.models.isFree(f.record, "vendor/paid"))
+	f.healthy(); f.close()
+end)
+
+case("an upstream refusal shows the provider's own explanation", function()
+	local f = fixture()
+	local errorText = f.env.require("provider/openai").errorText
+	local function reply(raw) return { status = 429, body = f.h.json.encode({ error = { code = 429, message = "Provider returned error", metadata = { raw = raw } } }) } end
+	check("plain detail is added", has(errorText(reply("vendor/model is temporarily rate-limited upstream.")), "Provider returned error: vendor/model is temporarily rate-limited upstream."))
+	check("nested JSON detail is read", has(errorText(reply(f.h.json.encode({ error = { message = "Queue is full" } }))), "Provider returned error: Queue is full"))
+	check("web pages and odd values add nothing", not has(errorText(reply("<html>private-body-marker</html>")), "private-body-marker")
+		and has(errorText(reply(7)), "Provider returned error"))
+	f.healthy(); f.close()
+end)
+
 suite.finish()

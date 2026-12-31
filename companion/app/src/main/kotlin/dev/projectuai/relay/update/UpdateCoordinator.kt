@@ -90,7 +90,11 @@ class UpdateCoordinator(
                 log.add("Saved update state needs another check")
             } finally { restored.complete(Unit) }
             check(manual = false)
-            while (isActive) { delay(CHECK_INTERVAL_MS); check(manual = false) }
+            while (isActive) {
+                delay(RETRY_INTERVAL_MS)
+                val recent = System.currentTimeMillis() - settings.lastUpdateCheckAt in 0 until CHECK_INTERVAL_MS
+                if (!recent || state.value.phase == "error") check(manual = false)
+            }
         }
     }
 
@@ -277,7 +281,9 @@ class UpdateCoordinator(
     }
 
     companion object {
-        private const val CHECK_INTERVAL_MS = 15 * 60 * 1000L
+        // The release list grows with every version, and this can run on mobile data.
+        private const val RETRY_INTERVAL_MS = 15 * 60 * 1000L
+        private const val CHECK_INTERVAL_MS = 3 * 60 * 60 * 1000L
         private fun interrupted() = InstallState("interrupted", "An installation attempt is pending. Resume relay cancels its Android session before accepting new requests; then you can try Install again.")
     }
 }

@@ -162,6 +162,20 @@ class JobEngineTest {
     }
 
     @Test
+    fun `keepalives after the final event cannot hold a finished reply`() {
+        val body = sse("Done") + "data: [DONE]\n\n"
+        upstream.enqueue(MockResponse().setHeader("Content-Type", "text/event-stream")
+            .setBody(body + ": keepalive\n\n".repeat(400)).throttleBody(body.length.toLong(), 100, TimeUnit.MILLISECONDS))
+        val engine = engine(JobEngine.Limits(drainMs = 400))
+        val started = System.nanoTime()
+        engine.submit(submitRequest())
+        val view = waitFor(engine, "inference_abcdef12")!!
+        assertEquals(view.error, JobState.COMPLETED, view.state)
+        assertTrue(view.body!!.startsWith(body))
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) < 3_000)
+    }
+
+    @Test
     fun `is idempotent for the same id and fingerprint`() {
         upstream.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
         val engine = engine()

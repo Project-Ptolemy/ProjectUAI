@@ -20,7 +20,7 @@ end
 local hostContext = ...
 local replacementConfig, replacementVault
 
-local VERSION = "4.3.6"
+local VERSION = "4.3.7"
 local FOLDER = "UAI"
 -- "stable" on main, "beta" on the beta branch. Only a stable build offers the other.
 local CHANNEL = "stable"

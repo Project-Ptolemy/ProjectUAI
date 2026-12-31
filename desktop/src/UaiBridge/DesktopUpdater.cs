@@ -7,11 +7,14 @@ namespace ProjectUai.Bridge;
 
 internal sealed class DesktopUpdater
 {
-    public const string CurrentVersion = "4.3.6";
+    public const string CurrentVersion = "4.3.7";
     private const string Repo = "Project-Ptolemy/ProjectUAI";
     private const string ManifestName = "desktop-release.json";
     private const string Executable = "UAI Bridge.exe";
     private const int MaxExecutable = 200 << 20;
+    // A hundred releases with their notes pass 2 MiB, so the list needs real headroom.
+    private const int MaxReleaseList = 16 << 20;
+    private const int MaxManifestAttempts = 3;
     public static string InstallationRoot { get; private set; } = Path.GetFullPath(AppContext.BaseDirectory);
     public static string InstallationExecutable { get; private set; } = Environment.ProcessPath ?? Path.Combine(InstallationRoot, Executable);
     private readonly string cache;
@@ -72,13 +75,27 @@ internal sealed class DesktopUpdater
             if (ReadyToRestart) return;
             AvailableVersion = null;
             Set("Checking", "Checking GitHub for an app update...");
-            using var releases = JsonDocument.Parse(await download(new Uri($"https://api.github.com/repos/{Repo}/releases?per_page=100"), 2 << 20, false, cancellationToken));
+            using var releases = JsonDocument.Parse(await download(new Uri($"https://api.github.com/repos/{Repo}/releases?per_page=100"), MaxReleaseList, false, cancellationToken));
             cancellationToken.ThrowIfCancellationRequested();
-            var candidate = SelectRelease(releases.RootElement, CurrentVersion);
-            if (candidate is null) { Set("Current", "You have the latest compatible app release."); return; }
-            var (version, manifestUri, archiveUri) = candidate.Value;
-            byte[] manifestBytes = await download(manifestUri, 64 << 10, false, cancellationToken);
-            var manifest = ParseManifest(manifestBytes, version);
+            var candidates = SelectReleases(releases.RootElement, CurrentVersion);
+            if (candidates.Count == 0) { Set("Current", "You have the latest compatible app release."); return; }
+            var (version, _, archiveUri) = candidates[0];
+            byte[] manifestBytes = [];
+            ReleaseManifest? readable = null;
+            Exception? problem = null;
+            // One damaged or future-format release must not hide an older usable one.
+            foreach (var candidate in candidates.Take(MaxManifestAttempts))
+            {
+                try
+                {
+                    manifestBytes = await download(candidate.Manifest, 64 << 10, false, cancellationToken);
+                    readable = ParseManifest(manifestBytes, candidate.Version);
+                    (version, _, archiveUri) = candidate;
+                    break;
+                }
+                catch (Exception error) when (Recoverable(error) && !cancellationToken.IsCancellationRequested) { problem ??= error; }
+            }
+            if (readable is not { } manifest) throw problem ?? new IOException("No readable desktop release manifest.");
             cancellationToken.ThrowIfCancellationRequested();
             string key = manifest.Version + "-" + manifest.Hash;
             AvailableVersion = version;
@@ -121,6 +138,12 @@ internal sealed class DesktopUpdater
 
     internal static (string Version, Uri Manifest, Uri Archive)? SelectRelease(JsonElement releases, string current)
     {
+        var found = SelectReleases(releases, current);
+        return found.Count == 0 ? null : found[0];
+    }
+
+    internal static List<(string Version, Uri Manifest, Uri Archive)> SelectReleases(JsonElement releases, string current)
+    {
         if (releases.ValueKind != JsonValueKind.Array) throw new IOException("Invalid release list.");
         if (!UpdateFiles.StableVersion(current, out var currentVersion)) throw new ArgumentException("Invalid current desktop version.", nameof(current));
         var candidates = new List<(string Version, Uri Manifest, Uri Archive)>();
@@ -145,8 +168,8 @@ internal sealed class DesktopUpdater
             var manifest = Asset(ManifestName); var archive = Asset($"UAI-Bridge-{version}-win-x64.exe");
             if (manifest is not null && archive is not null) candidates.Add((version, manifest, archive));
         }
-        return candidates.Count == 0 ? null : candidates.OrderByDescending(item => Version.Parse(item.Version))
-            .ThenBy(item => item.Manifest.AbsoluteUri, StringComparer.Ordinal).First();
+        return candidates.OrderByDescending(item => Version.Parse(item.Version))
+            .ThenBy(item => item.Manifest.AbsoluteUri, StringComparer.Ordinal).ToList();
     }
 
     internal sealed record ReleaseManifest(string Version, string Hash, long Bytes);

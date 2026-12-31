@@ -281,9 +281,16 @@ class JobEngine(
                     val type = response.header("content-type").orEmpty().lowercase()
                     val preview = if (response.isSuccessful && !type.contains("json")) LivePreview() else null
                     job.preview = preview
-                    var draining = false
+                    var drainUntil = 0L
                     var total = 0L
                     while (true) {
+                        if (drainUntil != 0L) {
+                            // Keepalives restart a read timeout, so one deadline covers the
+                            // whole wait for trailing usage after a finished answer.
+                            val left = drainUntil - System.nanoTime()
+                            if (left <= 0) break
+                            source.timeout().timeout(left, TimeUnit.NANOSECONDS)
+                        }
                         val read = try { source.read(buffer, 64L * 1024L) } catch (error: IOException) {
                             // Some gateways drop the socket after the final event, and
                             // others leave it open. The answer is already complete, so keep it.
@@ -296,11 +303,10 @@ class JobEngine(
                             val arrived = Buffer()
                             buffer.copyTo(arrived, total, read)
                             preview.feed(arrived.readByteArray())
-                            if (preview.finished && !draining) {
+                            if (preview.finished && drainUntil == 0L) {
                                 // Usage may still follow the last event. After that, a
                                 // connection left open must not hold the reply back.
-                                draining = true
-                                source.timeout().timeout(limits.drainMs, TimeUnit.MILLISECONDS)
+                                drainUntil = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(limits.drainMs)
                             }
                         }
                         total += read
@@ -334,6 +340,9 @@ class JobEngine(
             // Exception text may contain URLs or header values. Diagnostics and
             // client errors expose only a bounded category, never that raw text.
             finish(job, JobState.FAILED, error = "The companion could not prepare or read the provider request; it was not repeated.", errorCode = "relay_failure")
+        } catch (error: VirtualMachineError) {
+            // Too little memory for one reply must not close the app and every other request.
+            finish(job, JobState.FAILED, error = "This phone ran out of memory for the reply; the request was not repeated. Close other apps, then try again.", errorCode = "memory")
         } finally {
             job.call = null
         }

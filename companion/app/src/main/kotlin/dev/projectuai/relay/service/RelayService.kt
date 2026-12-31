@@ -380,7 +380,8 @@ class RelayService : Service() {
 
         /** Apply a settings change while preserving a Stop issued before delivery. */
         fun restart(context: Context) {
-            context.startService(Intent(context, RelayService::class.java).setAction(ACTION_RESTART))
+            try { context.startService(Intent(context, RelayService::class.java).setAction(ACTION_RESTART)) }
+            catch (_: IllegalStateException) { tryStart(context) }
         }
 
         fun scheduleWatchdog(context: Context, immediate: Boolean) {

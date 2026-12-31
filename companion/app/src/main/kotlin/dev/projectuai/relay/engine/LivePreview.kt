@@ -163,7 +163,11 @@ internal class LivePreview(private val maxTextChars: Int = 512 * 1024) {
             }
             "message_delta" -> if (!frame.obj("delta")?.text("stop_reason").isNullOrEmpty()) finished = true
             "message_stop" -> finished = true
+            // A refusal or cut-off is final too: keep the provider's own explanation
+            // instead of reporting a dropped connection.
+            "response.incomplete", "response.failed", "response.cancelled", "error" -> finished = true
         }
+        if (frame["error"] is JsonObject || !frame.text("error").isNullOrEmpty()) finished = true
         frame.list("choices")?.forEach { choice -> if (choice is JsonObject) readChoice(choice) }
     }
 

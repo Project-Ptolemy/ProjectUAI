@@ -1,6 +1,6 @@
 # Android companion updates
 
-Current companion: **4.3.6 (Android version code 11)**. Installed 4.3.5 apps update
+Current companion: **4.3.7 (Android version code 12)**. Installed 4.3.5 and 4.3.6 apps update
 to it in the usual way. A Kilo tunnel that stops working falls back to the direct
 connection, as long as the request has not been sent, and a complete reply is kept
 when the provider closes the connection untidily after it or leaves it open. Provider connections can
@@ -13,7 +13,7 @@ recovery. The APK retains the existing production signing identity and applicati
 ID.
 
 The companion checks the official `Project-Ptolemy/ProjectUAI` GitHub releases at
-startup and every 15 minutes while its app or relay process is alive. Compatible
+startup and every three hours while its app or relay process is alive. Compatible
 updates download automatically by default. Turning off **Download updates
 automatically** leaves metadata checks enabled; **Check now** or **Download
 update** performs an explicit download. A verified download survives an app

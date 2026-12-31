@@ -1,6 +1,6 @@
 # Project UAI — contract
 
-Release: **Project UAI 4.3.6 — December 30, 2026**.
+Release: **Project UAI 4.3.7 — December 31, 2026**.
 The Roblox client, Cowork bridge and web interface, Windows launcher and Android
 companion share one version and one visual identity: warm charcoal surfaces,
 off-white text, a coral accent and the same asterisk mark. A release bumps all
@@ -32,13 +32,15 @@ the UAI adaptation of Ponytail's smallest-complete-change workflow.
 Persistent Master Vault knowledge, micro-goals, full-access mods, delegation,
 explicit questions, Obsidian and automatic desktop discovery remain supported.
 The embedding SDK is **1.1.0** and standalone **UI LIB is 1.7.1**.
-The Android companion is **4.3.6 (version code 11)**. It can try another provider
+The Android companion is **4.3.7 (version code 12)**. It can try another provider
 address after a failed connection without replaying a sent inference request.
 Its existing protocol and Kilo quota recovery remain compatible.
 
 Bridge/web 3.8.1 added the November 2 OpenCode API-key transport fix, retained in
-4.3.6. The bridge and Windows launcher use verified automatic GitHub updates.
-Bridge worker replacement waits for idle work and retains its session token;
+4.3.7. The bridge and Windows launcher use verified automatic GitHub updates.
+Bridge worker replacement waits for idle work and retains its session token; a
+crashed worker restarts with that token at most three times in ten minutes, and its
+interrupted requests are never repeated;
 desktop app updates stage for restart with a retained fallback. Desktop detects
 Node.js 18+ or downloads a verified LTS runtime per user instead of bundling Node.
 The Windows distribution is one independent executable. Bridge, browser, client
@@ -47,8 +49,10 @@ users do not extract a ZIP or maintain an adjacent support folder.
 
 Kilo free quota recovery is enabled by default in both local apps and starts
 only on a complete anonymous `PROMOTION_MODEL_LIMIT_REACHED` refusal. Its scope
-is exact HTTPS Kilo inference routes with free models and no credential headers
-or URL credentials/query. One tunnel attempt and one circuit retry retain the
+is exact HTTPS Kilo inference routes with no credential headers or URL
+credentials/query, whatever the model is called. The client labels a Kilo model free
+from the fetched catalog's `isFree` or zero prices, then the bundled prices, or a
+"free" name. One tunnel attempt and one circuit retry retain the
 original payload and deadline; uncertain outcomes and partial streams are never
 replayed. The apps advertise optional `capabilities.kilo` schema 1 with enabled,
 available, state and a bounded display message. Disconnect clears client state.
@@ -2614,7 +2618,7 @@ then starts minimized, starts the bridge and opens no browser. An app update sta
 with the bridge on turns it on again in the new version. Both facts travel to the
 new process in environment variables, which it clears on arrival. Disabling
 automatic desktop downloads keeps manual update checks and previously verified
-staged updates available. Desktop 4.3.6 embeds the matching reviewed client and
+staged updates available. Desktop 4.3.7 embeds the matching reviewed client and
 bridge, including all native/browser Obsidian payload modules.
 The launcher owns a bridge supervisor and its attached worker in
 `--desktop` mode on `127.0.0.1:28791`. Start opens Cowork after a structured ready
@@ -2752,7 +2756,7 @@ Kilo quota refusals retain their separately bounded recovery policy. A Kilo tunn
 failure before the request is sent retires that tunnel and uses the direct route;
 after sending, it is reported and never replayed. A reply whose terminal event has
 arrived is complete even if the connection then closes without a clean ending, or
-stays open and quiet for five more seconds.
+stays open five seconds later, even when it still sends keepalives.
 The companion parses a provider event stream only to show it: at most 512 Ki
 characters wait for the client, a cursor confirms and frees everything before it, and
 an event above 1 MiB ends that preview. The final body is always the original bytes.
@@ -2763,7 +2767,7 @@ Roblox disappears. Lease expiry is terminal `client_disconnected` and cannot
 authorize replay; normal polling can keep an unlimited job alive indefinitely.
 
 The Android app checks official stable `Project-Ptolemy/ProjectUAI` releases on
-startup and every 15 minutes while its process is alive. Automatic downloads are
+startup and every three hours while its process is alive, and sooner after a failed check. Automatic downloads are
 enabled by default. An update must have the expected package ID, compatible SDK,
 newer version name/code, matching size/hash and the same installed signing
 certificate. Checking and downloading never stop inference. Installation requires

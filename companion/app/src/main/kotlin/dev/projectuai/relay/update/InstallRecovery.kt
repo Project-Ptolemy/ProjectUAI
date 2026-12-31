@@ -14,7 +14,7 @@ internal class InstallRecovery(
             settings.updateInstallSessionId = -1
             release()
             true
-        } catch (_: RuntimeException) {
+        } catch (_: Exception) {
             false
         }
     }

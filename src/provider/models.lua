@@ -62,6 +62,26 @@ return function(env)
 		return "Kilo model discovery could not complete the host's HTTP request. Check Requests for the transport diagnostic, or enter an exact model ID."
 	end
 
+	-- Kilo's public catalog states which models are free. The latest reading wins over
+	-- the bundled prices, so a new free model needs no client update to be recognised.
+	local kiloFree = {}
+	local function zeroPrice(value) return tonumber(value) == 0 end
+	local function observeKilo(rows)
+		local facts, seen = {}, 0
+		for index, row in ipairs(rows) do
+			if index > 10000 then break end
+			local id = type(row) == "table" and modelId.parse(row.id) or nil
+			if id then
+				local pricing = type(row.pricing) == "table" and row.pricing or nil
+				if type(row.isFree) == "boolean" then facts[id:lower()] = row.isFree; seen = seen + 1
+				elseif pricing and pricing.prompt ~= nil and pricing.completion ~= nil then
+					facts[id:lower()] = zeroPrice(pricing.prompt) and zeroPrice(pricing.completion); seen = seen + 1
+				end
+			end
+		end
+		if seen > 0 then kiloFree = facts end
+	end
+
 	local M = {
 		cache = setmetatable({}, { __mode = "k" }),
 		changed = signal.new("models"),
@@ -112,6 +132,17 @@ return function(env)
 		return M.cached(record) or {}
 	end
 
+	-- Whether Kilo's own catalog prices an exact model at zero, whatever its name.
+	function M.kiloFree(record, id)
+		local info = env.require("provider/model_info")
+		if info.provider(record) ~= "kilo" then return false end
+		local listed = kiloFree[util.trim(id):lower()]
+		if listed ~= nil then return listed end
+		local row = info.lookup(id, record)
+		local price = row and row.price
+		return price ~= nil and price.input == 0 and price.output == 0
+	end
+
 	-- Zen prices come from its official catalog, independently of public auth.
 	-- Other providers retain their existing name labels, without auth implications.
 	function M.isFree(record, id)
@@ -122,7 +153,7 @@ return function(env)
 			return info ~= nil and info.free == true
 		end
 		local name = tostring(id or ""):lower()
-		return name:find("%f[%a]free%f[%A]") ~= nil
+		return name:find("%f[%a]free%f[%A]") ~= nil or M.kiloFree(record, id)
 	end
 
 	-- Manual entry. The id is stored on the record, so it survives a restart and is
@@ -348,6 +379,7 @@ return function(env)
 		-- with a bare array, and Ollama answers with { models = { { name = ... } } }.
 		local rows = decoded.data or decoded.models or decoded
 		if not cli then env.require("provider/opencode_public").observe(record, url, decoded) end
+		if kilo and type(rows) == "table" then observeKilo(rows) end
 		local found, seen, excluded, invalid = {}, {}, 0, 0
 		local owner = env.require("provider/model_info").provider(record)
 		local vendor = owner == "google" and env.require("provider/gemini_models")

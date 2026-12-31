@@ -7,9 +7,9 @@ return function(env)
 	local registry = env.require("provider/registry")
 	local M = { preset = "kilo", label = "Kilo Code", model = "kilo-auto/free" }
 
-	local function free(model)
-		model = util.trim(model):lower()
-		return model:find("[:/%-]free$") ~= nil
+	local function free(record)
+		local model = util.trim(record.model):lower()
+		return model:find("[:/%-]free$") ~= nil or env.require("provider/models").kiloFree(record, model)
 	end
 
 	-- The saved connection to the official gateway, if there is one. A copy pointed at
@@ -41,7 +41,7 @@ return function(env)
 				end
 			end
 			-- Without a key only the free models answer. A keyed connection keeps its own.
-			if util.trim(record.apiKey) == "" and not free(record.model) then
+			if util.trim(record.apiKey) == "" and not free(record) then
 				local ok, why = registry.setModel(record.id, M.model)
 				if not ok then return false, why end
 			end

@@ -81,10 +81,11 @@ VPN, global proxy settings or another provider's connection.
 
 ## Scope and replay rules
 
-Only HTTPS port 443 on `api.kilo.ai` or `ai-gateway.kilo.ai`, known gateway
-inference paths, and models whose id ends in `free` behind a separator — `:free`,
-`/free` (for example `kilo-auto/free`, `openrouter/free`) or `-free`
-(`reflection/beam-free`) — qualify. URL credentials,
+Only HTTPS port 443 on `api.kilo.ai` or `ai-gateway.kilo.ai` and known gateway
+inference paths qualify. The model name does not matter, because
+several free models have no "free" in their name: Kilo refuses a paid model without
+credentials before it runs, and only its explicit anonymous free-quota refusal starts
+the tunnel. URL credentials,
 query strings, authorization, API-key, token, cookie or organization headers
 exclude the request. Signed-in requests remain direct. To use a Kilo account in
 the client, select **Bearer** and enter the Kilo key; the no-key preset's

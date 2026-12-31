@@ -13,16 +13,17 @@ const RELEASE = require('./release');
 class Supervisor extends EventEmitter {
   constructor({ entry = path.join(__dirname, 'server.js'), args = process.argv.slice(2), updater = new Updater(),
     enabled = process.env.UAI_BRIDGE_TEST_NO_UPDATES !== '1', initialDelayMs = 30000, intervalMs = 15 * 60 * 1000,
-    idleRetryMs = 5000, readyTimeoutMs = 15000, stdout = process.stdout, stderr = process.stderr, onExit = () => {} } = {}) {
+    idleRetryMs = 5000, readyTimeoutMs = 15000, crashLimit = 3, crashWindowMs = 10 * 60 * 1000, stdout = process.stdout, stderr = process.stderr, onExit = () => {} } = {}) {
     super();
     this.base = { entry: path.resolve(entry), version: RELEASE.version };
     this.args = args; this.updater = updater; this.enabled = enabled;
     this.initialDelayMs = initialDelayMs; this.intervalMs = intervalMs; this.idleRetryMs = idleRetryMs; this.readyTimeoutMs = readyTimeoutMs;
+    this.crashLimit = crashLimit; this.crashWindowMs = crashWindowMs;
     this.stdout = stdout; this.stderr = stderr; this.onExit = onExit;
     this.token = crypto.randomBytes(32).toString('hex'); this.current = this.base;
     this.status = { state: 'current', currentVersion: this.base.version };
     this.stopped = false; this.transition = false; this.checking = false; this.staged = null;
-    this.controller = new AbortController(); this.failedKeys = new Set();
+    this.controller = new AbortController(); this.failedKeys = new Set(); this.crashes = [];
   }
   setStatus(state, error) {
     this.status = { state, currentVersion: this.current.version,
@@ -60,7 +61,7 @@ class Supervisor extends EventEmitter {
       worker.idleReply?.(false);
       this.emit('worker-exit', { pid: child.pid, code, signal });
       if (!worker.expectedExit && !this.transition && !this.stopped) {
-        this.stop().finally(() => this.onExit(code || 1));
+        this.recover(worker, code).catch(() => this.stop().finally(() => this.onExit(code || 1)));
       }
     });
     worker.ready = new Promise((resolve, reject) => {
@@ -85,6 +86,27 @@ class Supervisor extends EventEmitter {
       });
     });
     return worker;
+  }
+  // An unexpected crash restarts the same release with the same token, so an open
+  // browser and the game reconnect by themselves. Requests that were running are
+  // never sent again: the new worker has its own instance ID and refuses them.
+  // A deliberate exit, or repeated crashes, still end the bridge.
+  async recover(worker, code) {
+    const now = Date.now();
+    this.crashes = this.crashes.filter(at => now - at < this.crashWindowMs);
+    if (code === 0 || this.crashes.length >= this.crashLimit) throw Error('Bridge worker stopped');
+    this.crashes.push(now);
+    this.transition = true;
+    try {
+      await worker.exited;
+      if (this.stopped) return;
+      const replacement = this.spawn(this.current);
+      try { await replacement.ready; }
+      catch (error) { await this.stopWorker(replacement); throw error; }
+    } finally { this.transition = false; }
+    if (this.stopped) { await this.stopWorker(this.worker); return; }
+    if (this.staged) { clearTimeout(this.idleTimer); this.idleTimer = setTimeout(() => this.applyStaged(), this.idleRetryMs); }
+    this.emit('recovered');
   }
   async stopWorker(worker) {
     if (!worker) return;

@@ -124,6 +124,18 @@ test('the shipped 3.1 updater accepts the new release without additional root fi
   updater.activate(staged); assert.equal(updater.active('3.1.0').key, staged.key);
 });
 
+test('a damaged newest release does not hide an older usable update', async t => {
+  const good = fixture(), newest = `${major}.${minor + 2}.0`, broken = fixture(newest);
+  const updater = new Updater({ cacheDir: path.join(temporary(t), 'cache'), fetchBytes: async (url, limit, signal) => {
+    if (url === RELEASES_URL) return json([broken.release, good.release]);
+    if (url.includes(newest)) return url.endsWith(MANIFEST_NAME) ? json({ schema: 9 }) : broken.archive;
+    return good.fetchBytes(url, limit, signal);
+  } });
+  assert.equal((await updater.check(CURRENT)).version, NEXT);
+  const only = new Updater({ cacheDir: path.join(temporary(t), 'cache'), fetchBytes: async url => url === RELEASES_URL ? json([broken.release]) : json({}) });
+  await assert.rejects(only.check(CURRENT), 'an unreadable release is not reported as up to date');
+});
+
 test('verified cache activation is isolated, detects corruption and repairs from a valid download', async t => {
   const data = fixture(), root = temporary(t), sourceBefore = fs.readFileSync(path.join(source, 'server.js'));
   const updater = new Updater({ cacheDir: path.join(root, 'cache'), fetchBytes: data.fetchBytes });
@@ -392,4 +404,19 @@ test('hard killing a CLI supervisor leaves no listening worker', async t => {
   });
   const exit = once(supervisor, 'exit'); supervisor.kill('SIGKILL'); await exit;
   await until(async () => { try { await fetch(`http://127.0.0.1:${number}/api/hello`); return false; } catch { return true; } }, 'orphan worker releases its port');
+});
+
+test('a crashed worker restarts with the same token, and repeated crashes end the bridge', async t => {
+  let exited;
+  const live = await running(t, fixture(), { crashLimit: 1, onExit: code => { exited = code; } });
+  const first = live.supervisor.worker.child, token = live.supervisor.token;
+  const { instance } = await (await live.call('/api/hello')).json();
+  const recovered = once(live.supervisor, 'recovered');
+  first.kill('SIGKILL'); await recovered;
+  assert.notEqual(live.supervisor.worker.child.pid, first.pid); assert.equal(live.supervisor.token, token);
+  const hello = await (await live.call('/api/hello')).json();
+  assert.notEqual(hello.instance, instance, 'an interrupted request cannot be repeated by the new worker');
+  live.supervisor.worker.child.kill('SIGKILL');
+  await until(() => exited !== undefined, 'a second crash inside the window ends the bridge');
+  assert.equal(live.supervisor.stopped, true);
 });

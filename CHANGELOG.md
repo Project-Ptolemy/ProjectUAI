@@ -1,5 +1,51 @@
 # Changelog
 
+## 4.3.7 - Built to last
+
+December 31, 2026. Roblox client, Cowork bridge, Windows desktop app and Android
+companion: **4.3.7** (Android version code 12). UI LIB is **1.7.1**, embedding
+SDK **1.1.0**, relay protocol `2`.
+
+### Roblox client
+
+- The interface can be read in 14 more languages. The first start asks which one, and
+  Settings changes it. Text without a translation stays in English.
+- The message box grows one line at a time, keeps Send in view and goes back to one line.
+- A failed interface rebuild is tried again, and the launcher reopens a window that
+  could not be shown.
+- `run_luau` refuses a hook whose original is still nil when the hook runs.
+
+### Kilo free models
+
+- Free models are recognised from Kilo's own prices, so `reflection/beam-contributor`,
+  `stealth/glyph-cluster` and future models are labelled Free without an update.
+- The free tunnel in the bridge and in UAI Relay no longer depends on a model's name.
+- The connection test leaves room for thinking and no longer shows an empty result.
+- An error from the model's host shows that host's explanation, not only "Provider
+  returned error".
+
+### Updates in both apps
+
+- Downloads end only when nothing arrives any more, so slow connections finish.
+- The release list may grow to 16 MiB. The old 2 MiB limit would have stopped updates
+  after about a hundred releases.
+- A damaged newest release no longer hides an older usable one.
+- UAI Relay checks every three hours instead of every 15 minutes to save mobile data.
+
+### UAI Bridge
+
+- A crashed bridge worker starts again with the same connection, up to three times in
+  ten minutes. A request that was running is never sent twice.
+- **Get desktop app** in Cowork opens the newest release.
+
+### UAI Relay for Android
+
+- A finished reply is delivered on time when the provider only sends keepalives after it.
+- When a stream ends with a provider error, Roblox shows that error instead of a dropped
+  connection.
+- A reply that does not fit in memory fails alone instead of closing the app.
+- A start that Android refuses in the background is tried again later.
+
 ## 4.3.6 - Both apps, redesigned
 
 December 30, 2026. Roblox client, Cowork bridge, Windows desktop app and Android

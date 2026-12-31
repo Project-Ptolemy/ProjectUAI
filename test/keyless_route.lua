@@ -17,6 +17,9 @@ case("the first use adds a keyless connection and later uses keep it", function(
 	local again, same = route.use()
 	check("a second use reuses it, turned on, with the chosen free model", again and same.id == record.id
 		and registry.count() == before + 1 and same.enabled and same.model == "recursive/flint-v1.1:free")
+	registry.setModel(record.id, "stealth/glyph-cluster")
+	route.use()
+	check("a free model without free in its name is kept", registry.get(record.id).model == "stealth/glyph-cluster")
 	registry.setModel(record.id, "anthropic/claude-haiku-4.5")
 	route.use()
 	check("a paid model without a key returns to a free one", registry.get(record.id).model == "kilo-auto/free")

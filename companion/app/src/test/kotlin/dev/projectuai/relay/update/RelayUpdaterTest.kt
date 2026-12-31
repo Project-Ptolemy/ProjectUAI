@@ -152,6 +152,24 @@ class RelayUpdaterTest {
         assertFalse(fetcher.calls.contains(newer.apkUrl))
     }
 
+    @Test fun `a damaged newest release does not hide an older usable update`() = runBlocking {
+        val broken = RelayUpdater.candidates(JsonArray(listOf(release("1.3.0"))).toString(), "1.1.0").single()
+        for (reply in listOf("{\"schema\":2}".toByteArray(), null)) {
+            val fetcher = fixture()
+            fetcher.responses[RelayUpdater.RELEASES_URL] = JsonArray(listOf(release("1.3.0"), release())).toString().toByteArray()
+            reply?.let { fetcher.responses[broken.manifestUrl] = it }
+            val updater = RelayUpdater(temporary.newFolder(), "1.1.0", 2, 36, { _, _ -> }, fetcher)
+            assertTrue(updater.check())
+            assertEquals("ready", updater.state.value.phase)
+            assertEquals("1.2.0", updater.state.value.version)
+        }
+        val fetcher = fixture()
+        fetcher.responses[RelayUpdater.RELEASES_URL] = JsonArray(listOf(release("1.3.0"))).toString().toByteArray()
+        val updater = RelayUpdater(temporary.newFolder(), "1.1.0", 2, 36, { _, _ -> }, fetcher)
+        updater.check()
+        assertEquals("an unreadable release is not reported as up to date", "error", updater.state.value.phase)
+    }
+
     @Test fun `cancelled downloads leave no installable partial`() = runBlocking {
         val dir = temporary.newFolder(); val fetcher = fixture().also { it.cancelApk = true }
         val updater = RelayUpdater(dir, "1.1.0", 2, 36, { _, _ -> fail("partial APK inspected") }, fetcher)

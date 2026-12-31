@@ -94,16 +94,26 @@ class RelayUpdater(
             var partial: File? = null
             var listed = false
             try {
-                val catalog = fetchText(RELEASES_URL, 2L * 1024 * 1024)
+                val catalog = fetchText(RELEASES_URL, MAX_CATALOG_BYTES)
                 var selected: Pair<Candidate, RelayManifest>? = null
+                var problem: Exception? = null
+                var failures = 0
                 for (candidate in candidates(catalog, currentVersion)) {
-                    val manifest = parseManifest(fetchText(candidate.manifestUrl, 64L * 1024), candidate.version)
+                    // One damaged or future-format release must not hide an older usable one.
+                    val manifest = try { parseManifest(fetchText(candidate.manifestUrl, 64L * 1024), candidate.version) }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (error: Exception) {
+                        if (problem == null) problem = error
+                        if (++failures >= MAX_MANIFEST_FAILURES) break
+                        continue
+                    }
                     if (manifest.versionCode <= maxOf(currentVersionCode, held?.versionCode ?: 0L) || manifest.minSdk > sdkInt) continue
                     selected = candidate to manifest
                     break
                 }
                 listed = true
                 if (selected == null) {
+                    problem?.let { throw it }
                     if (held == null) mutableState.value = UpdateState("idle", "You have the latest version.")
                     return@withLock true
                 }
@@ -221,6 +231,9 @@ class RelayUpdater(
     companion object {
         const val REPOSITORY = "Project-Ptolemy/ProjectUAI"
         const val RELEASES_URL = "https://api.github.com/repos/$REPOSITORY/releases?per_page=100"
+        // A hundred releases with their notes pass 2 MiB, so the list needs real headroom.
+        const val MAX_CATALOG_BYTES = 16L * 1024 * 1024
+        private const val MAX_MANIFEST_FAILURES = 3
         const val MAX_APK_BYTES = 150L * 1024 * 1024
         private val codec = Json { ignoreUnknownKeys = true }
         data class Candidate(val version: String, val manifestUrl: String, val apkUrl: String)
@@ -245,7 +258,7 @@ class RelayUpdater(
             for (item in releases.take(100)) {
                 val release = item as? JsonObject ?: continue
                 if (release["draft"] != JsonPrimitive(false) || release["prerelease"] != JsonPrimitive(false)) continue
-                val tag = release["tag_name"]?.jsonPrimitive?.content ?: continue
+                val tag = (release["tag_name"] as? JsonPrimitive)?.content ?: continue
                 val version = Regex("(?:relay-)?v([0-9]+\\.[0-9]+\\.[0-9]+)").matchEntire(tag)?.groupValues?.get(1) ?: continue
                 if (runCatching { compareVersions(version, currentVersion) > 0 }.getOrDefault(false).not()) continue
                 val assets = release["assets"] as? JsonArray ?: continue

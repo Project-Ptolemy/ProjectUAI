@@ -19,6 +19,35 @@ return function(env)
 	local CATEGORY_ORDER = { "added", "improved", "fixed" }
 	local ENTRIES = {
 		{
+			version = "4.3.7",
+			revision = "2026-12-31-built-to-last",
+			date = "December 31, 2026",
+			title = "Built to last",
+			highlights = "The client speaks 14 more languages, the message box grows as you write, new free Kilo models are recognised by themselves, and both apps update more reliably and recover from crashes.",
+			sections = {
+				{ category = "added", label = "Your language", items = {
+					"The first start asks which language you want: Portuguese, Spanish, Indonesian, Chinese, Vietnamese, Thai, French, German, Russian, Turkish, Polish, Japanese, Korean, Filipino or English. You can change it in Settings.",
+				} },
+				{ category = "improved", label = "Free Kilo models", items = {
+					"Free models are recognised from Kilo's own prices, whatever their name. New ones get the Free label without an update.",
+					"With UAI Bridge or UAI Relay, every free Kilo model can use the tunnel when the free limit runs out.",
+					"The connection test no longer shows an empty result for models that think first.",
+					"When a model's host is busy, the error says so instead of only Provider returned error.",
+				} },
+				{ category = "improved", label = "UAI Bridge and UAI Relay", items = {
+					"Updates finish on slow connections, and one broken release no longer blocks them.",
+					"If the bridge crashes, it starts again by itself and keeps its connection. A request is never sent twice.",
+					"UAI Relay checks for updates less often to save mobile data. A reply too large for the phone no longer closes the app.",
+					"UAI Relay 4.3.5 and 4.3.6 update themselves. From 3.7.2 or older, uninstall it first, then install UAI-Relay-4.3.7.apk and pair again.",
+				} },
+				{ category = "fixed", label = "Chat and window", items = {
+					"The message box grows one line at a time, keeps Send in view, and goes back to one line when you delete the rest.",
+					"If the window fails to rebuild, it is tried again, and the launcher can open it without rejoining.",
+					"The agent's scripts can no longer install a hook that breaks the game's own scripts by calling itself too early.",
+				} },
+			},
+		},
+		{
 			version = "4.3.6",
 			revision = "2026-12-30-both-apps",
 			date = "December 30, 2026",

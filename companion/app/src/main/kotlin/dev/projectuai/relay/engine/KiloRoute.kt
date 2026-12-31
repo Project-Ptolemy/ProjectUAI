@@ -135,9 +135,10 @@ class KiloRoute(private val connection: KiloConnection, private val clock: () ->
             if (request.headers.names().any { Regex("authorization|api[-_]?key|token|cookie|organization", RegexOption.IGNORE_CASE).containsMatchIn(it) }) return false
             return runCatching {
                 val model = Json.parseToJsonElement(body).jsonObject["model"]?.jsonPrimitive?.content.orEmpty()
-                // Mirror the bridge rule: a trailing "free" behind a separator
-                // (":free", "/free", "-free") marks Kilo's anonymous free routes.
-                listOf(":free", "/free", "-free").any { model.endsWith(it) }
+                // Mirror the bridge rule. Not every free Kilo model has "free" in its name.
+                // The gateway refuses a paid model without credentials before it runs, and
+                // only its explicit anonymous free-quota refusal ever reaches the tunnel.
+                model.isNotBlank() && model != "null"
             }.getOrDefault(false)
         }
         fun quota(body: String): Boolean = runCatching {

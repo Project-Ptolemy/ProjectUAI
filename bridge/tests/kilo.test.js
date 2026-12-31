@@ -57,13 +57,10 @@ test('only exact anonymous Kilo free routes qualify', () => {
     'https://api.kilo.ai/api/gateway/chat/completions?key=private', 'https://api.kilo.ai:444/api/gateway/chat/completions',
     'https://api.kilo.ai/api/gateway/models', 'https://example.com/api/gateway/chat/completions']) assert.equal(eligible(new URL(other), {}, body), false);
   assert.equal(eligible(url, {}, '{broken'), false);
-  assert.equal(eligible(url, {}, JSON.stringify({ model: 'paid-model' })), false);
-  // Kilo spells free routes ":free", "/free" and "-free" (October 25 catalog:
-  // reflection/beam-free is the only dash-spelled free route; openrouter/free
-  // and kilo-auto/free use the slash).
-  for (const model of ['reflection/beam-free', 'openrouter/free', 'kilo-auto/free'])
+  // Some free models carry no "free" in their name; the gateway decides.
+  for (const model of ['reflection/beam-free', 'openrouter/free', 'stealth/glyph-cluster', 'reflection/beam-contributor'])
     assert.equal(eligible(url, {}, JSON.stringify({ model })), true);
-  for (const model of ['paid-model', 'free', 'carefree', 'kilo-auto/free-tier'])
+  for (const model of ['', ' ', null, 7, undefined, ['kilo-auto/free']])
     assert.equal(eligible(url, {}, JSON.stringify({ model })), false);
 });
 test('a confirmed quota refusal retries through the tunnel with the same payload', async t => {

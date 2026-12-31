@@ -183,7 +183,15 @@ internal static class UpdateFiles
     internal static async Task<byte[]> DownloadAsync(Uri uri, int limit, bool node, CancellationToken cancellationToken, Action<int>? report = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromMinutes(4));
+        // Only silence ends a download. A slow connection that still makes progress
+        // may take as long as it needs, up to the overall limit.
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        void Progressed()
+        {
+            if (started.Elapsed > TimeSpan.FromMinutes(60)) throw new IOException("The update download took too long.");
+            timeout.CancelAfter(TimeSpan.FromSeconds(45));
+        }
+        Progressed();
         using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
         client.Timeout = Timeout.InfiniteTimeSpan;
         for (int redirect = 0; redirect <= 4; redirect++)
@@ -200,6 +208,7 @@ internal static class UpdateFiles
                 continue;
             }
             response.EnsureSuccessStatusCode();
+            Progressed();
             if (response.Content.Headers.ContentLength > limit) throw new IOException("Update download is too large.");
             await using var source = await response.Content.ReadAsStreamAsync(timeout.Token);
             long expected = response.Content.Headers.ContentLength ?? 0;
@@ -208,6 +217,7 @@ internal static class UpdateFiles
             byte[] buffer = new byte[65536];
             for (int count; (count = await source.ReadAsync(buffer, timeout.Token)) != 0;)
             {
+                Progressed();
                 if (output.Length + count > limit) throw new IOException("Update download is too large.");
                 output.Write(buffer, 0, count);
                 int percent = expected > 0 ? (int)Math.Min(100, output.Length * 100 / expected) : -1;

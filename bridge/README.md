@@ -145,7 +145,9 @@ The bridge checks official stable GitHub releases after startup and every 15
 minutes, downloads compatible releases and verifies the package and file SHA-256
 hashes. It activates updates only when inference, commands, agents and retained
 receipts/pictures are idle. Pairing tokens survive automatic worker restarts.
-Failed downloads or startup keep a working version. Git checkouts and executor
+Failed downloads or startup keep a working version. A worker that crashes is
+started again with the same token, up to three times in ten minutes; requests it
+was running are never repeated. Git checkouts and executor
 download packages are never overwritten; updates live in a per-install user cache.
 The desktop app can also trigger one immediate supervised check through the
 authenticated `POST /api/desktop/update-check`; the supervisor answers with its
@@ -153,8 +155,8 @@ update state before any restart it causes. The cache keeps the active version
 and recent entries, and prunes stale predecessors and quarantine folders.
 
 Publish `dist/bridge-release.json` and `dist/uai-bridge-package.json` on the same
-official `v4.3.6` GitHub release. Bridge-only releases may use a matching
-`bridge-v<version>` tag. The 4.3.6 Windows launcher and earlier compatible
+official `v4.3.7` GitHub release. Bridge-only releases may use a matching
+`bridge-v<version>` tag. The 4.3.7 Windows launcher and earlier compatible
 launchers install the updated bridge independently. Generate the bundles with
 `node tools/build_bridge.js` after reviewing final bridge/web inputs, inspect
 the outputs, then run `node tools/build_bridge.js --check` and focused tests.
@@ -168,6 +170,7 @@ Existing compatible installs receive bridge and web updates while idle.
 Refresh an open browser page to load changed web assets. The desktop's **Copy
 client script** uses the client bundled inside the installed executable. Use
 the published script for the current client. See the
+[4.3.7 release guide](../docs/RELEASE_4_3_7.md),
 [4.3.6 release guide](../docs/RELEASE_4_3_6.md),
 [4.3.5 release guide](../docs/RELEASE_4_3_5.md),
 [4.2.5 release guide](../docs/RELEASE_4_2_5.md),

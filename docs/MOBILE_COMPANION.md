@@ -30,7 +30,11 @@ use the [desktop guide](../desktop/README.md) for current connection setup.
 Relay has used a new signing key since 4.3.5: uninstall 3.7.2 or older, install the new
 APK and pair again, once. Version 4.3.5 updates to later versions by itself.
 
-Companion **4.3.6 (version code 11)** shows replies in Roblox while the provider writes
+Companion **4.3.7 (version code 12)** keeps slow update downloads going, reports a
+provider's own error when a stream ends with one, ends a finished reply on time when
+only keepalives follow, and survives a reply that does not fit in memory.
+
+Companion 4.3.6 (version code 11) shows replies in Roblox while the provider writes
 them and has a new design with Home, Activity and Settings. The live text is a preview;
 the finished reply is still the provider's original bytes. A reply also finishes when
 the provider sends its last event and leaves the connection open. See

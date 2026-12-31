@@ -24,6 +24,20 @@ local function fixture()
 	return f
 end
 
+case("a reasoning model that writes no text still reports a clear success", function()
+	local f = fixture()
+	f.h.http.handler = function(entry)
+		local body = f.h.json.decode(entry.body)
+		check("the test leaves room for thinking", (body.max_tokens or body.max_completion_tokens) >= 256)
+		return { StatusCode = 200, Body = f.h.json.encode({ choices = { { message = { role = "assistant", content = "", reasoning_content = "Thinking" }, finish_reason = "length" } } }) }
+	end
+	f.commands.run({ type = "provider:test", id = f.record.id, testId = "test-blank" })
+	f.h.sched.advance(0.3)
+	local finished = f.tests.state(f.record.id)
+	check("the result is not an empty label", finished.state == "succeeded" and finished.text == "Connected. The model answered without text in this short test.")
+	f.finish()
+end)
+
 case("asynchronous tests publish bounded detached state and leave chat alone", function()
 	local f = fixture()
 	local reply = f.h.http.handler

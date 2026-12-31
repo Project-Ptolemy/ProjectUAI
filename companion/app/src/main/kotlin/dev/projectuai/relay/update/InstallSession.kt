@@ -16,7 +16,7 @@ internal class InstallSession(
         return try {
             action()
             Result.LAUNCHED
-        } catch (_: RuntimeException) {
+        } catch (_: Exception) {
             if (abort()) finish()
             Result.FAILED
         }

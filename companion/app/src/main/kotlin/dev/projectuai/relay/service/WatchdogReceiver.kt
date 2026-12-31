@@ -17,7 +17,8 @@ class WatchdogReceiver : BroadcastReceiver() {
         if (RelayService.state.value is RelayState.Running) {
             RelayService.scheduleWatchdog(context, immediate = false)
         } else {
-            RelayService.tryStart(context)
+            // Android can refuse one background start; try again at the next interval.
+            if (!RelayService.tryStart(context)) RelayService.scheduleWatchdog(context, immediate = false)
         }
     }
 }

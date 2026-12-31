@@ -230,6 +230,14 @@ internal static class DesktopSelfTest
             Check("An explicit check can retry a rejected release without losing cached integrity", cachedDownloads == 4 && retryUpdater.ReadyToRestart &&
                 !File.Exists(Path.Combine(downloadedCache, "failed.json")) && File.Exists(Path.Combine(downloadedCache, "pending.json")));
 
+            byte[] twoReleases = JsonSerializer.SerializeToUtf8Bytes(new[] { Release(updateVersion), Release(laterVersion) });
+            var fallbackUpdater = new DesktopUpdater(original, (uri, limit, node, token) => Task.FromResult(
+                uri.Host == "api.github.com" ? twoReleases : uri.AbsolutePath.Contains(laterVersion, StringComparison.Ordinal)
+                    ? Encoding.UTF8.GetBytes("{\"schema\":2}") : uri.AbsolutePath.EndsWith("desktop-release.json", StringComparison.Ordinal) ? manifest : binary),
+                Path.Combine(root, "fallback-release"));
+            await fallbackUpdater.CheckAsync();
+            Check("A damaged newest release does not hide an older usable update", fallbackUpdater.ReadyToRestart && fallbackUpdater.AvailableVersion == updateVersion);
+
             using var canceled = new CancellationTokenSource();
             int canceledDownloads = 0;
             var canceledUpdater = new DesktopUpdater(original, (uri, limit, node, token) =>

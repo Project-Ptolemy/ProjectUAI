@@ -376,6 +376,21 @@ return function(env)
 		return #bits > 0 and table.concat(bits, ", ") or "an edge in front of the API"
 	end
 
+	-- Kilo and OpenRouter answer "Provider returned error" and keep the upstream
+	-- provider's own explanation in metadata.
+	local function upstreamDetail(failure)
+		local metadata = type(failure.metadata) == "table" and failure.metadata or nil
+		local raw = metadata and metadata.raw
+		if type(raw) == "string" then raw = util.decode(raw) or raw end
+		if type(raw) == "table" then
+			local inner = type(raw.error) == "table" and raw.error or raw
+			raw = type(inner.message) == "string" and inner.message or type(raw.error) == "string" and raw.error or nil
+		end
+		raw = type(raw) == "string" and util.trim(raw) or ""
+		if raw == "" or raw:sub(1, 1) == "<" then return nil end
+		return util.ellipsis(raw, 400)
+	end
+
 	local function errorText(res, err)
 		if err and not res then return tostring(err) end
 		local status = res and res.status or 0
@@ -413,6 +428,10 @@ return function(env)
 						.. "; the model does not answer on this route"
 				else
 					message = decoded.error.message or decoded.error.type or decoded.error.code
+					local detail = upstreamDetail(decoded.error)
+					if detail and not tostring(message or ""):find(detail, 1, true) then
+						message = message and (tostring(message) .. ": " .. detail) or detail
+					end
 				end
 			elseif type(decoded.error) == "string" then
 				message = decoded.error

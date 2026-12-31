@@ -12,6 +12,9 @@ const RELEASE = require('./release');
 
 const REPO = 'Project-Ptolemy/ProjectUAI';
 const RELEASES_URL = `https://api.github.com/repos/${REPO}/releases?per_page=100`;
+// A hundred releases with their notes pass 2 MiB, so the list needs real headroom.
+const MAX_RELEASE_LIST = 16 << 20;
+const MAX_ATTEMPTS = 3;
 const MANIFEST_NAME = 'bridge-release.json';
 const PACKAGE_NAME = 'uai-bridge-package.json';
 const MAX_PACKAGE = 32 * 1024 * 1024;
@@ -102,8 +105,11 @@ function trustedUrl(value) {
       !['api.github.com', 'github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'].includes(url.hostname)) throw Error('Untrusted bridge release download URL');
   return url;
 }
+// A slow connection may need minutes for a package. Only silence, or an hour in
+// total, ends a download that is still making progress.
+const DOWNLOAD_IDLE_MS = 30000, DOWNLOAD_TOTAL_MS = 60 * 60 * 1000;
 function download(url, maxBytes, signal) {
-  const deadline = Date.now() + 20000;
+  const deadline = Date.now() + DOWNLOAD_TOTAL_MS;
   function request(address, redirects) {
     return new Promise((resolve, reject) => {
       let parsed;
@@ -129,8 +135,10 @@ function download(url, maxBytes, signal) {
           chunks.push(chunk);
         });
         res.on('error', reject);
+        res.on('close', () => { if (!res.complete) reject(Error('Bridge update download was interrupted')); });
         res.on('end', () => resolve(Buffer.concat(chunks)));
       });
+      req.setTimeout(DOWNLOAD_IDLE_MS, () => req.destroy(Error('Bridge update download timed out')));
       const timer = setTimeout(() => req.destroy(Error('Bridge update download timed out')), remaining);
       req.on('error', reject); req.on('close', () => clearTimeout(timer));
     });
@@ -169,14 +177,20 @@ class Updater {
     this.cacheDir = path.resolve(cacheDir); this.fetchBytes = fetchBytes;
   }
   async check(currentVersion, signal) {
-    const releases = JSON.parse((await this.fetchBytes(RELEASES_URL, 2 << 20, signal)).toString('utf8'));
-    const candidate = releaseCandidates(releases, currentVersion)[0];
-    if (!candidate) return null;
-    const manifest = checkManifest(JSON.parse((await this.fetchBytes(candidate.assets[MANIFEST_NAME], 64 << 10, signal)).toString('utf8')), candidate.version);
-    const bytes = await this.fetchBytes(candidate.assets[PACKAGE_NAME], MAX_PACKAGE, signal);
-    if (signal?.aborted) throw Error('Bridge update stopped');
-    const files = checkPackage(bytes, manifest);
-    return this.stage(manifest, files);
+    const releases = JSON.parse((await this.fetchBytes(RELEASES_URL, MAX_RELEASE_LIST, signal)).toString('utf8'));
+    // One damaged or incompatible release must not hide an older usable update.
+    let problem;
+    for (const candidate of releaseCandidates(releases, currentVersion).slice(0, MAX_ATTEMPTS)) {
+      if (signal?.aborted) throw Error('Bridge update stopped');
+      try {
+        const manifest = checkManifest(JSON.parse((await this.fetchBytes(candidate.assets[MANIFEST_NAME], 64 << 10, signal)).toString('utf8')), candidate.version);
+        const bytes = await this.fetchBytes(candidate.assets[PACKAGE_NAME], MAX_PACKAGE, signal);
+        if (signal?.aborted) throw Error('Bridge update stopped');
+        return this.stage(manifest, checkPackage(bytes, manifest));
+      } catch (error) { problem ||= error; }
+    }
+    if (problem) throw problem;
+    return null;
   }
   stage(manifest, files) {
     const key = manifest.version + '-' + manifest.package.sha256;
