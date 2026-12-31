@@ -138,8 +138,8 @@ return function(env)
 			end
 		end
 		table.sort(out, function(a, b)
-			if a.name:lower() == b.name:lower() then return a.file < b.file end
-			return a.name:lower() < b.name:lower()
+			if util.lower(a.name) == util.lower(b.name) then return a.file < b.file end
+			return util.lower(a.name) < util.lower(b.name)
 		end)
 		return out
 	end
@@ -149,16 +149,16 @@ return function(env)
 	end
 
 	function M.find(name)
-		local wanted = util.trim(tostring(name or "")):lower()
+		local wanted = util.lower(util.trim(tostring(name or "")))
 		if wanted == "" then return nil end
 		local byFile = wanted:sub(-3) == ".md" and wanted or (wanted .. ".md")
-		local byName = util.trim(tostring(name)):lower()
+		local byName = util.lower(util.trim(tostring(name)))
 		local list = M.list()
 		for _, skill in ipairs(list) do
-			if skill.file:lower() == byFile then return skill end
+			if util.lower(skill.file) == byFile then return skill end
 		end
 		for _, skill in ipairs(list) do
-			if skill.name:lower() == byName then return skill end
+			if util.lower(skill.name) == byName then return skill end
 		end
 		return nil
 	end

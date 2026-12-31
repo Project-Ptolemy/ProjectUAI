@@ -44,11 +44,11 @@ return function(env)
 	-- Every word must appear in the prompt or its reply, ignoring case.
 	function M.filter(entries, query)
 		local words = {}
-		for word in tostring(query or ""):lower():gmatch("%S+") do words[#words + 1] = word end
+		for word in util.lower(tostring(query or "")):gmatch("%S+") do words[#words + 1] = word end
 		if #words == 0 then return entries end
 		local out = {}
 		for _, entry in ipairs(entries) do
-			local body, matched = (entry.text .. " " .. entry.reply):lower(), true
+			local body, matched = util.lower(entry.text .. " " .. entry.reply), true
 			for _, word in ipairs(words) do if not body:find(word, 1, true) then matched = false; break end end
 			if matched then out[#out + 1] = entry end
 		end

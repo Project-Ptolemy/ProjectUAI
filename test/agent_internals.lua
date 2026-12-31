@@ -451,6 +451,8 @@ case("search ignores case in the languages of the interface", function()
 	check("find in code matches either case", found.total == 1 and found.items[1].first == 12 and found.items[1].last == 23)
 	local first, last = search.locate("The НАСТРОЙКИ page", "настройки")
 	check("the place in the text is exact", first == 5 and last == 22)
+	check("the message outline filters the same way",
+		#f.env.require("runtime/conversation_outline").filter({ { text = "Сделай ДВЕРЬ", reply = "" }, { text = "Other", reply = "" } }, "дверь") == 1)
 	check("curly quotation marks make a phrase", search.compile("“door key”")("the door key") ~= nil and search.compile("“door key”")("key to the door") == nil)
 	f.close()
 end)
