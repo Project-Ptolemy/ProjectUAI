@@ -80,6 +80,19 @@ case("key management follows the live storage preference and distinguishes reque
 	f.healthy(); f.host:Destroy(); f.close()
 end)
 
+case("importing a file cannot store a setting of the wrong kind", function()
+	local f = fixture(true)
+	f.env.require("ui/settingspanes").render("import_export", f.host); f.h.settle(0.3)
+	assert(f.env.require("runtime/fsx").writeJson("exports/odd.json", { settings = {
+		ui = { density = "compact", window = "wide", fontScale = "large" }, agent = { maxTurns = 25, retries = true } } }))
+	f.env.require("ui/overlay").prompt = function(props) props.onConfirm("exports/odd.json") end
+	click(f, "ImportFile")
+	check("usable values are applied", f.config.get("ui.density") == "compact" and f.config.get("agent.maxTurns") == 25)
+	check("unusable ones keep a working value", type(f.config.data.ui.window) == "table" and f.config.get("ui.fontScale") == 1 and f.config.get("agent.retries") == 6)
+	check("the import leaves providers alone", #f.config.data.providers.list > 0)
+	f.healthy(); f.host:Destroy(); f.close()
+end)
+
 case("ordinary and diagnostic copies omit credentials while private copy requires its own action", function()
 	local f = fixture(true)
 	f.env.require("ui/settingspanes").render("import_export", f.host)

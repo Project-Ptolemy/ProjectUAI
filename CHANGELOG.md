@@ -140,6 +140,8 @@ SDK **1.1.0**, relay protocol `2`.
 - A settings file with a value of the wrong kind, such as text in the provider list, no longer stops startup. Only that
   value returns to its default. Damaged permissions return to asking first.
 - A saved conversation with unusable values in it can be opened and continued. It opened before, but every message failed.
+- **Import from a file** in Settings uses the default for a value of the wrong kind, and a damaged list of kept tool
+  results no longer stops that conversation from keeping new ones.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

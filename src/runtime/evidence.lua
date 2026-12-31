@@ -73,10 +73,17 @@ return function(env)
 		if not id then return nil end
 		if not loaded[id] then
 			local value = fs.readJson(indexPath(id), {})
-			indexes[id] = type(value) == "table" and value or {}
+			-- A row that names no record cannot be read or removed through the index.
+			indexes[id] = {}
+			for _, entry in ipairs(type(value) == "table" and value or {}) do
+				if type(entry) == "table" and clean(entry.id) then
+					entry.bytes = type(entry.bytes) == "number" and entry.bytes >= 0 and entry.bytes < math.huge and entry.bytes or 0
+					table.insert(indexes[id], entry)
+				end
+			end
 			hashes[id], totals[id] = {}, 0
 			for _, entry in ipairs(indexes[id]) do
-				totals[id] = totals[id] + (entry.bytes or 0)
+				totals[id] = totals[id] + entry.bytes
 				if type(entry.preview) == "string" and #entry.preview > 200 then
 					entry.preview = util.ellipsis(entry.preview, 200)
 				end

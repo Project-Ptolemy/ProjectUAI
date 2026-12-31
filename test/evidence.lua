@@ -126,4 +126,21 @@ case("a fast burst is bounded in memory instead of writing between every call", 
 	f.healthy(); f.close()
 end)
 
+case("a damaged index keeps the records it still names", function()
+	local f, ctx = setup()
+	f.dispatch("fixture_evidence", { text = "kept text" }, ctx)
+	f.env.require("runtime/evidence").flush()
+	local path
+	for name in pairs(f.h.files) do if name:find("s-evidence/index.json", 1, true) then path = name end end
+	local index = f.h.json.decode(f.h.files[path])
+	index[1].bytes = "many"
+	table.insert(index, 1, 5); table.insert(index, { preview = "no id" }); table.insert(index, { id = "../x" })
+	f.h.files[path] = f.h.json.encode(index)
+	f.loaded["runtime/evidence"] = nil
+	local evidence = f.env.require("runtime/evidence")
+	local rows = evidence.list(ctx.session, {})
+	check("only readable rows are listed", rows and rows.total == 1 and rows.items[1].id == index[2].id)
+	check("a new result can still be recorded", evidence.record(ctx.session, "fixture_evidence", "next", nil, { ok = true }) ~= nil)
+	f.close()
+end)
 suite.finish()

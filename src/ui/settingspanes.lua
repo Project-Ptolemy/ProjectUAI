@@ -942,10 +942,16 @@ return function(env)
 							importResult.Text = "Nothing readable at " .. tostring(path)
 							return
 						end
-						local applied = 0
-						for _, section in ipairs({ "ui", "agent", "logs", "identity" }) do
+						local applied, sections = 0, { "ui", "agent", "logs", "identity" }
+						local merged = util.deepCopy(config.data)
+						for _, section in ipairs(sections) do
+							if type(incoming[section]) == "table" then merged[section] = util.merge(merged[section], incoming[section]) end
+						end
+						-- A value of the wrong kind gets its default, as in a damaged settings file.
+						env.require("runtime/config_repair").apply(merged, config.defaults)
+						for _, section in ipairs(sections) do
 							if type(incoming[section]) == "table" then
-								config.set(section, util.merge(config.get(section, {}), incoming[section]))
+								config.set(section, merged[section])
 								applied = applied + 1
 							end
 						end
