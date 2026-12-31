@@ -83,14 +83,14 @@ return function(env)
 	-- Lower case for searching. string.lower only knows A to Z, so names and translated
 	-- labels with accented Latin or Cyrillic letters would match one case only. The
 	-- result has the length of the text, which keeps positions found in it valid.
-	local LOWER = {}
+	local LOWER, UPPER = {}, {}
 	do
 		local function put(code, to)
 			local function char(value)
 				if value < 0x800 then return string.char(192 + math.floor(value / 64), 128 + value % 64) end
 				return string.char(224 + math.floor(value / 4096), 128 + math.floor(value / 64) % 64, 128 + value % 64)
 			end
-			LOWER[char(code)] = char(to)
+			LOWER[char(code)], UPPER[char(to)] = char(to), char(code)
 		end
 		for code = 0xC0, 0xDE do if code ~= 0xD7 then put(code, code + 32) end end
 		-- Upper and lower case alternate here. The gaps are letters without a pair.
@@ -105,6 +105,9 @@ return function(env)
 		text = text:lower()
 		if not text:find("[\195-\225]") then return text end
 		return (text:gsub("[\195-\209][\128-\191]", LOWER):gsub("\225[\184-\187][\128-\191]", LOWER))
+	end
+	function M.upper(text)
+		return (text:upper():gsub("[\195-\209][\128-\191]", UPPER):gsub("\225[\184-\187][\128-\191]", UPPER))
 	end
 
 	-- Whether a search finds this text: the phrase as typed, or each of its words

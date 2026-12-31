@@ -1,8 +1,8 @@
 {
   "format": "project-uai-ui",
   "version": "1.7.1",
-  "sha256": "88a758d7da0ae70e267724b1099c9d054396c02d7af1d2a2462585c35bed0dcf",
-  "bytes": 248329,
+  "sha256": "13d2b65e27cb8824a79d7026fda3a6b8f89f8bbb03abaf000624eedc599d22ea",
+  "bytes": 249685,
   "loaderSha256": "9b442518b403da2e3ab09d4f9c841fbb8c8700b1b84bd1d5aaca4456671a1f99",
   "modules": [
     {
@@ -22,8 +22,8 @@
     },
     {
       "id": "choice",
-      "bytes": 20685,
-      "sha256": "fc297b1fe459ea09bff2b02952f09fbefe605e1e90d5b23c246aad6abb533737"
+      "bytes": 20670,
+      "sha256": "504589556926ba61094423eb505c1e5eb238b412f3fdbf248e0f88abf5611081"
     },
     {
       "id": "color",
@@ -47,13 +47,13 @@
     },
     {
       "id": "controls",
-      "bytes": 33685,
-      "sha256": "fd8a37ad629be609e91c25f86437a386f656033ee4bfe97103da34542ed78de1"
+      "bytes": 33675,
+      "sha256": "8837bf9bb8c5d5989febbf4c7abb722e997310c34487bb5cf2c29f878da4c289"
     },
     {
       "id": "core",
-      "bytes": 22950,
-      "sha256": "e1764dbc50cc66c596cb082808ff8caa8bdfc4c6ec1e01f46a395dec5af03b3d"
+      "bytes": 24341,
+      "sha256": "cae8ce068744439776b410a2819405f7eb0ec805636b8f56dc5b23ae01dbc9c8"
     },
     {
       "id": "density",
@@ -68,7 +68,7 @@
     {
       "id": "itemlist",
       "bytes": 8923,
-      "sha256": "5551f48899c5398b91be0bfe47915269e459684d8df36265f37e954039f3c59d"
+      "sha256": "5a8e95f6bba4b4a534d414a6a66283e84ddf5a5b008b02cd2983c82ac1929f02"
     },
     {
       "id": "keyvalue",
@@ -152,8 +152,8 @@
     },
     {
       "id": "window",
-      "bytes": 49712,
-      "sha256": "8ae1733d0d19219f30babdf098351f1f561eb1b9aa0d60d27be507fad6eb5638"
+      "bytes": 49702,
+      "sha256": "543e0a68c7d9ea4c7f593aa1bffcbbd82a9bba81fc9d34965fb0b08a1d8ce63f"
     }
   ]
 }

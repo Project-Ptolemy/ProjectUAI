@@ -44,7 +44,7 @@ return function(env)
 	-- rbxthumb:// headshot scheme and any uploaded image URL both work.
 	local function initialFor(text)
 		local first = tostring(text):match("^[%z\1-\127\194-\244][\128-\191]*")
-		return first and string.upper(first) or "?"
+		return first and C.upper(first) or "?"
 	end
 	local function avatar(owner, parent, diameter, order)
 		local frame = C.node(owner, "Frame", parent, {
@@ -225,9 +225,9 @@ return function(env)
 			end
 			paintMenu = function()
 				if panel.Closed then return end
-				local count, query = 0, string.lower(search.Text)
+				local count, query = 0, C.lower(search.Text)
 				for _, item in ipairs(rows) do
-					item.row.Visible = query == "" or string.lower(item.option.Label):find(query, 1, true) ~= nil
+					item.row.Visible = query == "" or C.lower(item.option.Label):find(query, 1, true) ~= nil
 					if item.row.Visible then count = count + 1 end
 					local selected = self.Multi and has(self._value, item.option.Value) or (not self.Multi and self._value == item.option.Value)
 					item.check.Visible = selected

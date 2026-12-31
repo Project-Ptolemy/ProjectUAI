@@ -443,7 +443,7 @@ case("search ignores case in the languages of the interface", function()
 	local f = F.new(); local util, search = f.env.require("runtime/util"), f.env.require("runtime/search")
 	for upper, lower in pairs({ ["НАСТРОЙКИ Ё"] = "настройки ё", ["ÜBERBLICK ÇÉ"] = "überblick çé", ["ŁÓDŹ ŻŚĆ"] = "łódź żść",
 		["ĐĂNG KÝ ƯỚC ẤN"] = "đăng ký ước ấn", ["ŞĞ"] = "şğ", ["ABC 123"] = "abc 123", ["設定 ㄱ × ÷ ß 😀"] = "設定 ㄱ × ÷ ß 😀" }) do
-		check(upper .. " and " .. lower .. " are the same", util.lower(upper) == lower and util.lower(lower) == lower and #lower == #upper)
+		check(upper .. " and " .. lower .. " are the same", util.lower(upper) == lower and util.lower(lower) == lower and util.lower(util.upper(upper)) == lower and #lower == #upper)
 		check(lower .. " is found", util.matches(upper, lower) and search.compile(lower)(upper) ~= nil)
 	end
 	local first, last = search.locate("The НАСТРОЙКИ page", "настройки")

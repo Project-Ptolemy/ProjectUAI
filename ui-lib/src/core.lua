@@ -4,6 +4,35 @@ return function(env)
 	local unpackValues = table.unpack or unpack
 	local nodeOwners = setmetatable({}, { __mode = "kv" })
 
+	-- string.lower and string.upper only know A to Z. These also cover accented Latin
+	-- and Cyrillic letters, and keep the length of the text.
+	local LOWER, UPPER = {}, {}
+	do
+		local function put(code, to)
+			local function char(value)
+				if value < 0x800 then return string.char(192 + math.floor(value / 64), 128 + value % 64) end
+				return string.char(224 + math.floor(value / 4096), 128 + math.floor(value / 64) % 64, 128 + value % 64)
+			end
+			LOWER[char(code)], UPPER[char(to)] = char(to), char(code)
+		end
+		for code = 0xC0, 0xDE do if code ~= 0xD7 then put(code, code + 32) end end
+		-- Upper and lower case alternate here. The gaps are letters without a pair.
+		for _, range in ipairs({ { 0x100, 0x12E }, { 0x132, 0x136 }, { 0x139, 0x147 }, { 0x14A, 0x176 }, { 0x179, 0x17D },
+			{ 0x1A0, 0x1A0 }, { 0x1AF, 0x1AF }, { 0x1E00, 0x1E94 }, { 0x1EA0, 0x1EFE } }) do
+			for code = range[1], range[2], 2 do put(code, code + 1) end
+		end
+		for code = 0x400, 0x40F do put(code, code + 80) end
+		for code = 0x410, 0x42F do put(code, code + 32) end
+	end
+	function M.lower(text)
+		text = text:lower()
+		if not text:find("[\195-\225]") then return text end
+		return (text:gsub("[\195-\209][\128-\191]", LOWER):gsub("\225[\184-\187][\128-\191]", LOWER))
+	end
+	function M.upper(text)
+		return (text:upper():gsub("[\195-\209][\128-\191]", UPPER):gsub("\225[\184-\187][\128-\191]", UPPER))
+	end
+
 	-- Thread identity -----------------------------------------------------------
 	-- The window lives under gethui/CoreGui, where writes need the Plugin
 	-- capability. Engine signals (Heartbeat, RemoteEvents, input) and some

@@ -80,7 +80,7 @@ return function(env)
 		self._render = function()
 			matches = {}
 			for _, item in ipairs(items) do
-				if query == "" or (item.Text .. " " .. item.Description):lower():find(query:lower(), 1, true) then matches[#matches + 1] = item end
+				if query == "" or C.lower(item.Text .. " " .. item.Description):find(C.lower(query), 1, true) then matches[#matches + 1] = item end
 			end
 			pages = math.max(1, math.ceil(#matches / pageSize)); page = math.min(page, pages)
 			if rowsScope then rowsScope:Destroy() end

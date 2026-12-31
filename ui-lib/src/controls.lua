@@ -71,7 +71,7 @@ return function(env)
 	function Control:SetText(text)
 		assert(self.Alive, "Control is destroyed")
 		self.Text = tostring(text)
-		self._label.Text = self.Kind == "Divider" and string.upper(self.Text) or self.Text
+		self._label.Text = self.Kind == "Divider" and C.upper(self.Text) or self.Text
 		self._layout()
 		self._window:_Filter()
 		return self
@@ -575,7 +575,7 @@ return function(env)
 	end
 	function M.Divider(section, options)
 		local self = M.base(section, "Divider", options, "content")
-		self._label.Text = string.upper(self.Text)
+		self._label.Text = C.upper(self.Text)
 		return self
 	end
 	function M.Badge(section, options)

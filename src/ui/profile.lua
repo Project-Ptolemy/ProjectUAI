@@ -25,7 +25,7 @@ return function(env)
 			image = headshot and headshot.userId == userId and headshot.expires > clock.ms() and headshot.url
 				or string.format("rbxthumb://type=AvatarHeadShot&id=%.0f&w=150&h=150", userId)
 		end
-		return { name = name, username = username, initial = initial:upper(), image = image, userId = image and userId or nil }
+		return { name = name, username = username, initial = util.upper(initial), image = image, userId = image and userId or nil }
 	end
 
 	function M.providerLabel()

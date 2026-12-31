@@ -237,7 +237,7 @@ return function(env)
 	-- rbxthumb:// headshot scheme and any uploaded image URL both work.
 	local function initialFor(text)
 		local first = tostring(text):match("^[%z\1-\127\194-\244][\128-\191]*")
-		return first and string.upper(first) or "?"
+		return first and C.upper(first) or "?"
 	end
 	local function avatar(owner, parent, diameter, order)
 		local frame = C.node(owner, "Frame", parent, {
@@ -418,9 +418,9 @@ return function(env)
 			end
 			paintMenu = function()
 				if panel.Closed then return end
-				local count, query = 0, string.lower(search.Text)
+				local count, query = 0, C.lower(search.Text)
 				for _, item in ipairs(rows) do
-					item.row.Visible = query == "" or string.lower(item.option.Label):find(query, 1, true) ~= nil
+					item.row.Visible = query == "" or C.lower(item.option.Label):find(query, 1, true) ~= nil
 					if item.row.Visible then count = count + 1 end
 					local selected = self.Multi and has(self._value, item.option.Value) or (not self.Multi and self._value == item.option.Value)
 					item.check.Visible = selected
@@ -1268,7 +1268,7 @@ return function(env)
 	function Control:SetText(text)
 		assert(self.Alive, "Control is destroyed")
 		self.Text = tostring(text)
-		self._label.Text = self.Kind == "Divider" and string.upper(self.Text) or self.Text
+		self._label.Text = self.Kind == "Divider" and C.upper(self.Text) or self.Text
 		self._layout()
 		self._window:_Filter()
 		return self
@@ -1772,7 +1772,7 @@ return function(env)
 	end
 	function M.Divider(section, options)
 		local self = M.base(section, "Divider", options, "content")
-		self._label.Text = string.upper(self.Text)
+		self._label.Text = C.upper(self.Text)
 		return self
 	end
 	function M.Badge(section, options)
@@ -1861,6 +1861,35 @@ return function(env)
 	local M = { services = env.services, tokens = tokens }
 	local unpackValues = table.unpack or unpack
 	local nodeOwners = setmetatable({}, { __mode = "kv" })
+
+	-- string.lower and string.upper only know A to Z. These also cover accented Latin
+	-- and Cyrillic letters, and keep the length of the text.
+	local LOWER, UPPER = {}, {}
+	do
+		local function put(code, to)
+			local function char(value)
+				if value < 0x800 then return string.char(192 + math.floor(value / 64), 128 + value % 64) end
+				return string.char(224 + math.floor(value / 4096), 128 + math.floor(value / 64) % 64, 128 + value % 64)
+			end
+			LOWER[char(code)], UPPER[char(to)] = char(to), char(code)
+		end
+		for code = 0xC0, 0xDE do if code ~= 0xD7 then put(code, code + 32) end end
+		-- Upper and lower case alternate here. The gaps are letters without a pair.
+		for _, range in ipairs({ { 0x100, 0x12E }, { 0x132, 0x136 }, { 0x139, 0x147 }, { 0x14A, 0x176 }, { 0x179, 0x17D },
+			{ 0x1A0, 0x1A0 }, { 0x1AF, 0x1AF }, { 0x1E00, 0x1E94 }, { 0x1EA0, 0x1EFE } }) do
+			for code = range[1], range[2], 2 do put(code, code + 1) end
+		end
+		for code = 0x400, 0x40F do put(code, code + 80) end
+		for code = 0x410, 0x42F do put(code, code + 32) end
+	end
+	function M.lower(text)
+		text = text:lower()
+		if not text:find("[\195-\225]") then return text end
+		return (text:gsub("[\195-\209][\128-\191]", LOWER):gsub("\225[\184-\187][\128-\191]", LOWER))
+	end
+	function M.upper(text)
+		return (text:upper():gsub("[\195-\209][\128-\191]", UPPER):gsub("\225[\184-\187][\128-\191]", UPPER))
+	end
 
 	-- Thread identity -----------------------------------------------------------
 	-- The window lives under gethui/CoreGui, where writes need the Plugin
@@ -2642,7 +2671,7 @@ return function(env)
 		self._render = function()
 			matches = {}
 			for _, item in ipairs(items) do
-				if query == "" or (item.Text .. " " .. item.Description):lower():find(query:lower(), 1, true) then matches[#matches + 1] = item end
+				if query == "" or C.lower(item.Text .. " " .. item.Description):find(C.lower(query), 1, true) then matches[#matches + 1] = item end
 			end
 			pages = math.max(1, math.ceil(#matches / pageSize)); page = math.min(page, pages)
 			if rowsScope then rowsScope:Destroy() end
@@ -4179,14 +4208,14 @@ return function(env)
 		if x ~= nav.CanvasPosition.X then nav.CanvasPosition = Vector2.new(x, nav.CanvasPosition.Y) end
 	end
 	function Window:_Filter()
-		local query = string.lower(self._query)
+		local query = C.lower(self._query)
 		local count = 0
 		for _, tab in ipairs(self.Tabs) do
 			local tabCount, sectionCount = 0, 0
 			for _, section in ipairs(tab.Sections) do
 				local matches = 0
 				for _, control in ipairs(section.Controls) do
-					local haystack = string.lower(control.Text .. " " .. control.Description .. " " .. section.Title)
+					local haystack = C.lower(control.Text .. " " .. control.Description .. " " .. section.Title)
 					local visible = control.Visible and (query == "" or haystack:find(query, 1, true) ~= nil)
 					control.Frame.Visible = visible
 					if visible then matches = matches + 1 end

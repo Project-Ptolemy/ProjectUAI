@@ -279,14 +279,14 @@ return function(env)
 		if x ~= nav.CanvasPosition.X then nav.CanvasPosition = Vector2.new(x, nav.CanvasPosition.Y) end
 	end
 	function Window:_Filter()
-		local query = string.lower(self._query)
+		local query = C.lower(self._query)
 		local count = 0
 		for _, tab in ipairs(self.Tabs) do
 			local tabCount, sectionCount = 0, 0
 			for _, section in ipairs(tab.Sections) do
 				local matches = 0
 				for _, control in ipairs(section.Controls) do
-					local haystack = string.lower(control.Text .. " " .. control.Description .. " " .. section.Title)
+					local haystack = C.lower(control.Text .. " " .. control.Description .. " " .. section.Title)
 					local visible = control.Visible and (query == "" or haystack:find(query, 1, true) ~= nil)
 					control.Frame.Visible = visible
 					if visible then matches = matches + 1 end
