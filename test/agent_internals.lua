@@ -291,6 +291,8 @@ case("limits and figures are read without surprises", function()
 	check("a single group is read too", openai.ceilingFromMessage("this model allows 64,000 tokens", 128000) == 64000)
 	check("millions do not print as thousands", util.formatCompact(999960) == "1M" and util.formatCompact(999940) == "999.9K")
 	check("a minute does not print as sixty seconds", util.formatDuration(59999) == "1m 0s" and util.formatDuration(59900) == "59.9s")
+	check("long times use hours and days", util.formatDuration(3599999) == "59m 59s" and util.formatDuration(3600000) == "1h 0m"
+		and util.formatDuration(87192000) == "1d 0h" and util.formatDuration(9000000) == "2h 30m")
 	check("impossible figures do not raise", util.formatNumber(0 / 0) == "0" and util.formatDuration(math.huge) == "0ms" and util.formatCompact(math.huge) == "0")
 	f.healthy(); f.close()
 end)

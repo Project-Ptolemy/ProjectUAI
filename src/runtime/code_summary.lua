@@ -1,6 +1,7 @@
 -- Document facts shared by status bars, lists and tool output.
 return function(env)
 	local selection = env.require("runtime/code_selection")
+	local util = env.require("runtime/util")
 	local M = {}
 	function M.describe(source, cursor, anchor)
 		local _, newlines = source:gsub("\n", "")
@@ -12,8 +13,8 @@ return function(env)
 	end
 	function M.label(source, cursor, anchor)
 		local data = M.describe(source, cursor, anchor)
-		return data.lines .. " lines · " .. data.bytes .. " bytes · " .. data.lineEnding
-			.. (data.selectionBytes > 0 and (" · " .. data.selectionBytes .. " selected bytes") or "")
+		return util.pluralise(data.lines, "line") .. " · " .. util.pluralise(data.bytes, "byte") .. " · " .. data.lineEnding
+			.. (data.selectionBytes > 0 and (" · " .. util.pluralise(data.selectionBytes, "selected byte")) or "")
 	end
 	return M
 end

@@ -609,6 +609,8 @@ return function(env)
 		if ms < 1000 then return string.format("%dms", math.floor(ms)) end
 		if ms < 59950 then return string.format("%.1fs", ms / 1000) end
 		ms = math.max(ms, 60000)
+		if ms >= 86400000 then return string.format("%dd %dh", math.floor(ms / 86400000), math.floor((ms % 86400000) / 3600000)) end
+		if ms >= 3600000 then return string.format("%dh %dm", math.floor(ms / 3600000), math.floor((ms % 3600000) / 60000)) end
 		return string.format("%dm %ds", math.floor(ms / 60000), math.floor((ms % 60000) / 1000))
 	end
 

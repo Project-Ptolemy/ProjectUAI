@@ -736,7 +736,7 @@ return function(env)
 					end
 				end
 				if #lines == 0 then return "No memories match that query." end
-				return H.readSlice("Saved memories (" .. #lines .. " matches)", table.concat(lines, "\n"), args, 4000)
+				return H.readSlice("Saved memories (" .. (#lines == 1 and "1 match" or #lines .. " matches") .. ")", table.concat(lines, "\n"), args, 4000)
 			end,
 		},
 		{
