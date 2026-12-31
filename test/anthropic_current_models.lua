@@ -151,4 +151,14 @@ case("Claude 5.6 native models enforce adaptive thinking and auto/none tool choi
 	end
 end)
 
+case("a blank text block is not sent back", function()
+	local f, _, adapter = fixture("claude-opus-5-6")
+	local wired = adapter.wireMessages({ { role = "user", content = "Look" }, { role = "assistant", content = "",
+		raw = { { type = "text", text = "\n\n" }, { type = "tool_use", id = "t1", name = "fixture_inspect", input = {} } },
+		toolCalls = { { id = "t1", ["function"] = { name = "fixture_inspect", arguments = "{}" } } } },
+		{ role = "tool", tool_call_id = "t1", content = "ok" } })
+	check("only the call is replayed", #wired == 3 and #wired[2].content == 1 and wired[2].content[1].type == "tool_use")
+	f.healthy(); f.close()
+end)
+
 suite.finish()

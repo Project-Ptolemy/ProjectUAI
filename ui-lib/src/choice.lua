@@ -109,6 +109,12 @@ return function(env)
 			elseif find(parsed, self._value) then nextValue = self._value end
 			self:_CancelInteraction()
 			self.Options = parsed
+			-- Reset must keep working once an option it returned to is gone.
+			if self.Multi then
+				local default = {}
+				for _, option in ipairs(parsed) do if has(self._default, option.Value) then default[#default + 1] = option.Value end end
+				self._default = default
+			elseif self._default ~= nil and not find(parsed, self._default) then self._default = nil end
 			self:Set(nextValue, silent)
 			if self.Alive and self._rebuild then self._rebuild() end
 			return self

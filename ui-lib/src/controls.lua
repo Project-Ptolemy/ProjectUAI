@@ -387,7 +387,10 @@ return function(env)
 		self._scope:Connect(hit.InputBegan, function(input)
 			if not self:_Interactive() or env.services.UserInputService:GetFocusedTextBox() then return end
 			local key, nextValue = input.KeyCode, nil
-			if key == Enum.KeyCode.Left or key == Enum.KeyCode.Down or key == Enum.KeyCode.DPadLeft then nextValue = self._value - step end
+			if key == Enum.KeyCode.Left or key == Enum.KeyCode.Down or key == Enum.KeyCode.DPadLeft then
+				-- A maximum between two steps goes down to the step below it, not past it.
+				nextValue = minimum + (math.ceil((self._value - minimum) / step - 1e-9) - 1) * step
+			end
 			if key == Enum.KeyCode.Right or key == Enum.KeyCode.Up or key == Enum.KeyCode.DPadRight then nextValue = self._value + step end
 			if key == Enum.KeyCode.Home then nextValue = minimum end
 			if key == Enum.KeyCode.End then nextValue = maximum end

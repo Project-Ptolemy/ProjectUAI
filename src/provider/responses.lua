@@ -494,6 +494,9 @@ return function(env)
 					for _, part in ipairs(type(item.content) == "table" and item.content or {}) do
 						if type(part) == "table" and part.type == "output_text" and type(part.text) == "string" and part.text ~= "" then
 							content[#content + 1] = part.text
+						-- A refusal is still what the model said, in a field of its own.
+						elseif type(part) == "table" and part.type == "refusal" and type(part.refusal) == "string" and part.refusal ~= "" then
+							content[#content + 1] = part.refusal
 						end
 					end
 				elseif item.type == "function_call" and not limited then
@@ -590,7 +593,7 @@ return function(env)
 				return true
 			end
 			if limited then return true end
-			if kind == "response.output_text.delta" and type(decoded.delta) == "string" then
+			if (kind == "response.output_text.delta" or kind == "response.refusal.delta") and type(decoded.delta) == "string" then
 				content[#content + 1] = decoded.delta
 			elseif (kind == "response.reasoning_summary_text.delta" or kind == "response.reasoning_text.delta")
 				and type(decoded.delta) == "string" then

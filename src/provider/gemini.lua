@@ -331,7 +331,7 @@ return function(env)
 		local ok, body = pcall(M.buildBody, record, request)
 		if not ok then return nil, "Unable to prepare Gemini request: " .. tostring(body) end
 		local scope, started = registry.compatibilityKey(record), clock.ms()
-		local timeout = request.timeout or config.get("agent.requestTimeout", 86400)
+		local timeout = request.timeout or config.get("agent.requestUnlimited", false) and 86400 or config.get("agent.requestTimeout", 86400)
 		local relayUnlimited = transport.unlimited(request)
 		local deadline = registry.inferenceDeadline(request, timeout, started, relayUnlimited)
 		local pool, key = registry.requestKeys(record), registry.nextKey(record, request)

@@ -302,6 +302,12 @@ return function(env)
 			elseif find(parsed, self._value) then nextValue = self._value end
 			self:_CancelInteraction()
 			self.Options = parsed
+			-- Reset must keep working once an option it returned to is gone.
+			if self.Multi then
+				local default = {}
+				for _, option in ipairs(parsed) do if has(self._default, option.Value) then default[#default + 1] = option.Value end end
+				self._default = default
+			elseif self._default ~= nil and not find(parsed, self._default) then self._default = nil end
 			self:Set(nextValue, silent)
 			if self.Alive and self._rebuild then self._rebuild() end
 			return self
@@ -1574,7 +1580,10 @@ return function(env)
 		self._scope:Connect(hit.InputBegan, function(input)
 			if not self:_Interactive() or env.services.UserInputService:GetFocusedTextBox() then return end
 			local key, nextValue = input.KeyCode, nil
-			if key == Enum.KeyCode.Left or key == Enum.KeyCode.Down or key == Enum.KeyCode.DPadLeft then nextValue = self._value - step end
+			if key == Enum.KeyCode.Left or key == Enum.KeyCode.Down or key == Enum.KeyCode.DPadLeft then
+				-- A maximum between two steps goes down to the step below it, not past it.
+				nextValue = minimum + (math.ceil((self._value - minimum) / step - 1e-9) - 1) * step
+			end
 			if key == Enum.KeyCode.Right or key == Enum.KeyCode.Up or key == Enum.KeyCode.DPadRight then nextValue = self._value + step end
 			if key == Enum.KeyCode.Home then nextValue = minimum end
 			if key == Enum.KeyCode.End then nextValue = maximum end
@@ -3013,6 +3022,9 @@ return function(env)
 			if not self:_Interactive() then return false end
 			local ok, value = self:_readDraft()
 			if not ok then self:_showValidation(value); return false, value end
+			-- A maximum between two steps goes down to the step below it, not past it.
+			local base = options.Min or 0
+			if count < 0 and value == options.Max then value = base + math.ceil((value - base) / step - 1e-9) * step end
 			ok, value = readValue(value + count * step)
 			if not ok then self:_showValidation(value); return false, value end
 			self:Set(value)

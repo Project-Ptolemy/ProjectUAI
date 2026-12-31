@@ -284,6 +284,11 @@ return function(env)
 				end
 			end
 
+			-- OpenAI puts a refusal in its own field. It is still what the model said.
+			if type(part.refusal) == "string" and part.refusal ~= "" and (part.content == nil or part.content == "") then
+				self.content[#self.content + 1] = part.refusal
+			end
+
 			local reasoning = part.reasoning_content or part.reasoning or part.thinking
 				or (choice and (choice.reasoning_content or choice.reasoning))
 			if type(reasoning) == "string" and reasoning ~= "" then

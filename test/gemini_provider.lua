@@ -387,4 +387,15 @@ case("only models that can chat are listed", function()
 	f.done()
 end)
 
+case("the maximum wait setting also covers Gemini", function()
+	local f = fixture(); local sent
+	f.config.set("agent.requestTimeout", 5); f.config.set("agent.requestUnlimited", true)
+	local http = f.env.require("net/http"); local send = http.send
+	http.send = function(options) sent = options; return send(options) end
+	f.h.http.handler = function() return { StatusCode = 200, Body = f.h.json.encode(f.reply()) } end
+	f.complete(); http.send = send
+	check("the short timeout does not apply", sent and sent.timeout == 86400)
+	f.done()
+end)
+
 suite.finish()

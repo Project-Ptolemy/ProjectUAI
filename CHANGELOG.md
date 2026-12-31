@@ -87,6 +87,11 @@ SDK **1.1.0**, relay protocol `2`.
   no longer holds up saving.
 - Sent messages sit in a closer bubble: less space around the words, and none left over when a
   short message was measured wider than it is drawn.
+- When an OpenAI model declines in writing, its words are shown instead of "empty completion".
+- **Maximum request wait** now covers Gemini, and a blank text block in an earlier Claude reply no
+  longer makes the next request fail.
+- UI library: `Reset` keeps working after `SetOptions` removes a control's default, and stepping
+  down from a maximum between two steps no longer skips one.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

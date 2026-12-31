@@ -431,4 +431,19 @@ case("in-flight route changes and missing hashing prevent mis-scoped replay", fu
 	missing.done()
 end)
 
+case("a written refusal is shown as the reply", function()
+	local f = fixture()
+	local refusal = { type = "message", id = "msg-r", role = "assistant", status = "completed",
+		content = { { type = "refusal", refusal = "I can't help with that." } } }
+	f.handler(function() return f.reply({ refusal }) end)
+	local result, err = f.direct({ stream = false })
+	check("a Responses refusal is the reply text", result and result.content == "I can't help with that." and err == nil)
+	local sse = f.env.require("net/sse")
+	local plain = sse.fromResponse({ choices = { { finish_reason = "stop", message = { role = "assistant", refusal = "No, sorry." } } } })
+	check("a Chat refusal is the reply text", plain.content == "No, sorry.")
+	local both = sse.fromResponse({ choices = { { finish_reason = "stop", message = { role = "assistant", content = "No.", refusal = "No." } } } })
+	check("it is not repeated beside the same text", both.content == "No.")
+	f.done()
+end)
+
 suite.finish()

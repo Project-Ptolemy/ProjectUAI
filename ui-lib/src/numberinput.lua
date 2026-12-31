@@ -80,6 +80,9 @@ return function(env)
 			if not self:_Interactive() then return false end
 			local ok, value = self:_readDraft()
 			if not ok then self:_showValidation(value); return false, value end
+			-- A maximum between two steps goes down to the step below it, not past it.
+			local base = options.Min or 0
+			if count < 0 and value == options.Max then value = base + math.ceil((value - base) / step - 1e-9) * step end
 			ok, value = readValue(value + count * step)
 			if not ok then self:_showValidation(value); return false, value end
 			self:Set(value)

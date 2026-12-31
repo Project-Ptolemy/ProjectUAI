@@ -32,4 +32,9 @@ check("custom validation sees the quantized value", even:Commit(true) and even:G
 local stepped, message = even:StepBy(1)
 check("rejected step preserves value and reports the validator message", not stepped and message == "Choose two or four."
 	and even:Get() == 4 and even:GetError() == message)
+local uneven = section:NumberInput({ Text = "Uneven", Min = 0, Max = 10, Step = 3, Default = 10 })
+uneven:StepBy(-1)
+check("a maximum between steps goes down to the nearest one", uneven:Get() == 9)
+uneven:StepBy(1)
+check("and back up to the maximum", uneven:Get() == 10)
 done()

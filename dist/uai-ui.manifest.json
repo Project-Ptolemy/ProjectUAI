@@ -1,8 +1,8 @@
 {
   "format": "project-uai-ui",
   "version": "1.7.1",
-  "sha256": "e349ade4fb43588d37fbdfd3bd2aab8d6319922deb99c1e3527c5dc1fdd8d63d",
-  "bytes": 247052,
+  "sha256": "8a67c3dcb1751fdef949db3bc1c0d39f5ae0e64aa72957428d27b22132fe7bdb",
+  "bytes": 247779,
   "loaderSha256": "9b442518b403da2e3ab09d4f9c841fbb8c8700b1b84bd1d5aaca4456671a1f99",
   "modules": [
     {
@@ -22,8 +22,8 @@
     },
     {
       "id": "choice",
-      "bytes": 20171,
-      "sha256": "d5c5746eb377cd09f1666bf0f631d242f4f25e892b709ae7e4bb81164913e8fc"
+      "bytes": 20534,
+      "sha256": "aa7b057f260e3e2aea6db2a158c492933bfdb194d65a2be1f9923a57dfc2b381"
     },
     {
       "id": "color",
@@ -47,8 +47,8 @@
     },
     {
       "id": "controls",
-      "bytes": 33545,
-      "sha256": "6f3fd007ceb323ebe9ffa9427e517394d236e3d8eeade0540cdfbadc571a1091"
+      "bytes": 33685,
+      "sha256": "fd8a37ad629be609e91c25f86437a386f656033ee4bfe97103da34542ed78de1"
     },
     {
       "id": "core",
@@ -87,8 +87,8 @@
     },
     {
       "id": "numberinput",
-      "bytes": 4441,
-      "sha256": "c8aff16a5afaf4fd952399df14218489bbcd13c7a78d111c130e0570f67958e5"
+      "bytes": 4665,
+      "sha256": "d9877d54a53ac85719a81af537a97f23d882c4e3bf76cdbf85f3f47a645e89a5"
     },
     {
       "id": "overlays",

@@ -90,6 +90,11 @@ return function(env)
 		return type(block) == "table" and (block.type == "thinking" or block.type == "redacted_thinking")
 	end
 
+	-- The API can write a blank text block but refuses to take one back.
+	local function isBlank(block)
+		return type(block) == "table" and block.type == "text" and util.trim(tostring(block.text or "")) == ""
+	end
+
 	-- Anthropic stop reasons mapped onto the finish reasons the loop already reads,
 	-- so nothing downstream has to learn a second vocabulary.
 	local FINISH = {
@@ -173,7 +178,7 @@ return function(env)
 								block = util.copy(block); block.input = util.emptyObject()
 							end
 							blocks[#blocks + 1] = block
-						elseif signed or not isThinking(block) then
+						elseif (signed or not isThinking(block)) and not isBlank(block) then
 							blocks[#blocks + 1] = block
 						end
 					end

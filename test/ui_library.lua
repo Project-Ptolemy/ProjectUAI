@@ -195,6 +195,12 @@ dropdown:SetOptions({})
 menu = dropdown:Open()
 check("empty dropdown has a clear state", node("EmptyOptions", menu.Root).Visible and dropdown:Get() == nil)
 menu:Close()
+do
+	local pick = dropdown._section:Dropdown({ Text = "Reset pick", Options = { "One", "Two" }, Default = "One" })
+	pick:SetOptions({ "Two", "Three" })
+	check("reset works after its default was removed", pcall(function() pick:Reset() end) and pick:Get() == nil and pick:IsDefault())
+	pick:Destroy()
+end
 segmented:Set("Quiet")
 check("segmented control updates selection", segmented:Get() == "Quiet")
 
