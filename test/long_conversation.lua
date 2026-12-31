@@ -193,8 +193,11 @@ case("the outline lists, filters and jumps", function()
 	local last = entries[#entries]
 	check("a turn records its outcome", last.text == "Broken request" and last.status == "error" and last.failures == 1 and last.tools == 1)
 	check("every word must match", #outline.filter(entries, "question 7") >= 1 and #outline.filter(entries, "question absent") == 0)
+	session.emit("user", { text = "Styled" }); session.emit("assistant:text", { text = "It uses **Touched** in `Opener`.", final = true })
+	f.h.settle(1)
 	local modal = view.openOutline(); f.h.settle(1)
 	local list = named(modal.content, "OutlineList")[1]
+	check("a reply is shown without its Markdown marks", named(list, "PromptReply")[1].Text == "It uses Touched in Opener.")
 	local function count() local n = 0; for _, child in ipairs(list:GetChildren()) do if child:IsA("GuiObject") then n = n + 1 end end; return n end
 	check("newest prompts come first in pages", count() == 30)
 	local target = view.prompts[20]
