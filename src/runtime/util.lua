@@ -30,7 +30,7 @@ return function(env)
 	-- A Lua pattern for text that was lowercased first. Lowering the whole pattern
 	-- would turn a class into its opposite: "%S" into "%s".
 	function M.lowerPattern(pattern)
-		return (tostring(pattern):gsub("(%%?)(.)", function(escape, char)
+		return (tostring(pattern):gsub("[\195-\225][\128-\191]+", M.lower):gsub("(%%?)(.)", function(escape, char)
 			if escape == "" then return char:lower() end
 			return escape .. (char == "u" and "a" or char == "U" and "A" or char)
 		end))

@@ -62,9 +62,12 @@ return function(env)
 			local out, wanted = {}, util.lower(query)
 			local function full() return #out >= LIMIT end
 			local function children(parent, path, part)
+				-- Objects that share a name also share the path, so one row covers them.
+				local seen = {}
 				for index, child in ipairs(parent:GetChildren()) do
 					if full() or index > SCAN then return end
-					if child.Name ~= "" and util.lower(child.Name):sub(1, #part) == part then
+					if child.Name ~= "" and not seen[child.Name] and util.lower(child.Name):sub(1, #part) == part then
+						seen[child.Name] = true
 						out[#out + 1] = { label = child.Name, detail = child.ClassName .. " in " .. path, icon = "code", text = join(path, child.Name) }
 					end
 				end
@@ -206,7 +209,7 @@ return function(env)
 		local function mention(text)
 			local caret = composer.field.instance.CursorPosition
 			for _, last in ipairs({ type(caret) == "number" and caret > 0 and caret - 1 or #text, #text }) do
-				local before, word = text:sub(1, last):match("^(.*)@([%w_%.%-]*)$")
+				local before, word = text:sub(1, last):match("^(.*)@([%w_%.%-\128-\255]*)$")
 				if before and (before == "" or before:match("%s$")) then
 					return { before = before, after = text:sub(last + 1) }, word
 				end

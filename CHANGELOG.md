@@ -147,6 +147,7 @@ SDK **1.1.0**, relay protocol `2`.
 - Search finds a name in either case in every interface language, so `настройки` finds **Настройки**. Curly quotation marks
   from a phone keyboard work for exact phrases. Chat quizzes and auto-replies compare answers the same way.
 - UI LIB: dropdown, list and window searches ignore case in those languages too, and a divider writes `Größe` as `GRÖßE`.
+- `@` in the message field lists objects that share a name once, and works with names in other alphabets.
 - Chat tools accept the channel names `all`, `general` and `team` in any case.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 

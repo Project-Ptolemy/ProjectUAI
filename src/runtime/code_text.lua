@@ -75,7 +75,8 @@ return function(env)
 		if type(query) ~= "string" or query == "" then return { items = {}, total = 0, complete = true } end
 		local haystack, needle = text, query
 		if options.caseSensitive == false then
-			haystack, needle = text:lower(), options.pattern and env.require("runtime/util").lowerPattern(query) or query:lower()
+			local util = env.require("runtime/util")
+			haystack, needle = util.lower(text), options.pattern and util.lowerPattern(query) or util.lower(query)
 		end
 		if options.pattern and not env.require("runtime/util").validPattern(needle) then return nil, "Invalid Lua pattern" end
 		local result, at = { items = {}, total = 0, complete = true }, 1

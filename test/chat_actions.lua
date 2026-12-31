@@ -78,6 +78,13 @@ check("the arrow keys scroll to the last command", list.CanvasPosition.Y > 0)
 input.InputBegan:Fire({ KeyCode = h.sandbox.Enum.KeyCode.Down }, true)
 check("wrapping returns to the first command", list.CanvasPosition.Y == 0)
 input.GetFocusedTextBox = focusedBox
+for _, name in ipairs({ "Crate", "Crate", "Crate", "Ящик" }) do local part = h.sandbox.Instance.new("Part"); part.Name = name; part.Parent = h.sandbox.workspace end
+composer.field.set("@cra"); composer.suggest.update("@cra")
+local crates = 0
+for _, row in ipairs(h.byName("SuggestionList", root):GetChildren()) do if row.Name == "Suggestion" then crates = crates + 1 end end
+check("objects with one name share a row", crates == 1)
+composer.field.set("@ящ"); composer.suggest.update("@ящ")
+check("a name in another alphabet is suggested", composer.suggest.isOpen())
 composer.suggest.update("plain text")
 check("ordinary text closes the list", not composer.suggest.isOpen())
 
