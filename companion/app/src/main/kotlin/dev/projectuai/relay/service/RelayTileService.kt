@@ -1,5 +1,6 @@
 package dev.projectuai.relay.service
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.app.StatusBarManager
 import android.content.ComponentName
@@ -60,6 +61,8 @@ class RelayTileService : TileService() {
         tile.updateTile()
     }
 
+    // The Intent overload is only reached before Android 14, where it still works.
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openApp() {
         val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
