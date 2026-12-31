@@ -37,7 +37,9 @@ for _, size in ipairs({ { 1000, 800 }, { 320, 568 }, { 844, 220 } }) do
 			theme.rebuild()
 			local modal = assert(surface.open(f))
 			local padding = modal.scroll.instance:FindFirstChildOfClass("UIPadding")
-			check("body content has breathing room above and below", padding.PaddingTop.Offset >= theme.space.md
+			local heading = modal.card:FindFirstChild("Header")
+			local above = padding.PaddingTop.Offset + (heading.Visible and heading:FindFirstChildOfClass("UIPadding").PaddingBottom.Offset or 0)
+			check("body content has breathing room above and below", above >= theme.space.md
 				and padding.PaddingBottom.Offset >= theme.space.md)
 			check("body content aligns to inset header edges", padding.PaddingLeft.Offset >= theme.space.lg
 				and padding.PaddingRight.Offset >= theme.space.lg)

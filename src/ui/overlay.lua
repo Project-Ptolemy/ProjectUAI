@@ -704,7 +704,7 @@ return function(env)
 				position = UDim2.new(0, 0, 0, headerTotal),
 				size = UDim2.new(1, 0, 1, -(headerTotal + footerTotal)),
 				gap = theme.space.sm,
-				padding = { x = pad, y = bodyPad },
+				padding = { x = pad, top = bare and bodyPad or theme.space.xxs, bottom = bodyPad },
 			})
 			handle.scroll.instance.CanvasPosition = Vector2.new(0, 0)
 			handle.content = P.column(handle.scroll.instance, {
@@ -802,7 +802,10 @@ return function(env)
 				if hasFooter then footerTotal = footerHeight + footerInset * 2 end
 				local wantedHeader = bare and 0 or math.max(closeDiameter, titleHeight) + chromePad * 2
 				local bodyInset = tight and theme.space.xs or bodyPad
-				local bodyPadding = bodyHeight > 0 and bodyInset * 2 or 0
+				-- The heading already ends in its own space; a second full inset under it
+				-- left a blank band above every dialog's first control.
+				local bodyTop = bare and bodyInset or math.min(bodyInset, theme.space.xxs)
+				local bodyPadding = bodyHeight > 0 and bodyTop + bodyInset or 0
 				local naturalHeight = wantedHeader + footerTotal + bodyHeight + bodyPadding
 				local preferred = props.height or (props.scroll == true and theme.size.modalTall or naturalHeight)
 				if props.fitContent == true then preferred = math.min(naturalHeight, props.height or roomNow) end
@@ -843,7 +846,7 @@ return function(env)
 				setLayout(footerPadding, "PaddingLeft", UDim.new(0, inlineFooter and 0 or pad))
 				setLayout(footerPadding, "PaddingRight", UDim.new(0, inlineFooter and 0 or pad))
 				if bodyScrollPadding then
-					setLayout(bodyScrollPadding, "PaddingTop", UDim.new(0, bodyInset))
+					setLayout(bodyScrollPadding, "PaddingTop", UDim.new(0, bodyTop))
 					setLayout(bodyScrollPadding, "PaddingBottom", UDim.new(0, bodyInset))
 				end
 				setLayout(footerPadding, "PaddingTop", UDim.new(0, footerInset))

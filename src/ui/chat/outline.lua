@@ -74,10 +74,9 @@ return function(env)
 			keys.set(rows, reading)
 			status.Text = #matches == 0 and (#entries == 0 and "No prompts yet." or "No prompts match this filter.")
 				or string.format("Showing %d of %s", count, util.pluralise(#matches, "prompt"))
-			older.setEnabled(#matches > count)
+			older.instance.Visible = #matches > count
 		end
-		P.button(modal.footer, { text = "Close", variant = "ghost", size = "sm", layoutOrder = 1, onClick = modal.close })
-		older = P.button(modal.footer, { name = "OlderPrompts", text = "Show older", variant = "secondary", size = "sm", layoutOrder = 2,
+		older = P.button(modal.content, { name = "OlderPrompts", text = "Show older", variant = "secondary", size = "sm", layoutOrder = 4,
 			onClick = function() limit = limit + M.pageSize; draw() end })
 		local later, cancel = clock.debounce(draw, 0.12)
 		modal.scrim.Destroying:Connect(cancel)

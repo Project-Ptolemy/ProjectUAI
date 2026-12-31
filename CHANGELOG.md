@@ -95,8 +95,9 @@ SDK **1.1.0**, relay protocol `2`.
 - On a phone, a long tab name such as **Commands** is no longer cut while its neighbours have room,
   **New** in the code workspace becomes a plus instead of half a word, and the model name beside
   Send gets the space of the context percentage when it does not fit.
-- **Find in conversation** gives the space of its bottom bar to the results; **Search older** now sits
-  under them, and only while there is older history to search. On **Infinite Yield**, the load button
+- Dialogs no longer leave a blank band between their heading and first control. **Find in conversation**
+  and **Conversation outline** give the space of their bottom bar to the results; **Search older** and
+  **Show older** now sit under them, and only while there is more. On **Infinite Yield**, the load button
   sits beside the state, which leaves more of a phone screen for the commands.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
