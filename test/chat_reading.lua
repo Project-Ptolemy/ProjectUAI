@@ -255,6 +255,22 @@ case("a question nobody answered is not shown as done", function()
 	f.healthy(); view.destroy(); f.close()
 end)
 
+case("a sent message is as wide as the engine draws it", function()
+	local f, session, view = setup()
+	local host = f.h.Instance.new("Frame"); host.Size = f.h.sandbox.UDim2.fromOffset(700, 400);host.Parent = f.host
+	local sent = f.env.require("ui/chat/message").user(host, "Can you find out why?", 1)
+	f.h.settle(0.2)
+	local bubble = f.h.byName("Bubble", sent.root)
+	local before, vector = bubble.Size.X.Offset, f.h.sandbox.Vector2.new
+	check("the measured width comes first", before > 0)
+	sent.label.TextBounds = vector(90, 40); f.h.settle(0.1)
+	check("wrapped text keeps its room", bubble.Size.X.Offset == before)
+	sent.label.TextBounds = vector(90, 20); f.h.settle(0.1)
+	local tight = bubble.Size.X.Offset
+	check("one drawn line closes the bubble around it", tight < before and tight >= 90 and tight <= 90 + 40)
+	f.healthy(); view.destroy(); f.close()
+end)
+
 case("completed call and child activity replay retains their original rows", function()
 	local f, session, view = setup()
 	session.busy = true

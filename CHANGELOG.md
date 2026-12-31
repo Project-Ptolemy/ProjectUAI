@@ -83,6 +83,10 @@ SDK **1.1.0**, relay protocol `2`.
   without scrolling sideways.
 - Ctrl+Shift+N starts a new conversation, and Logs has **Problems only** for failed requests,
   warnings and errors.
+- Conversations and messages from long ago show their year, and setting the device's clock back
+  no longer holds up saving.
+- Sent messages sit in a closer bubble: less space around the words, and none left over when a
+  short message was measured wider than it is drawn.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

@@ -9,13 +9,14 @@ return function(env)
 	M.line = line
 	-- A prompt sent with files is named by its question, not by the file contents.
 	function M.prompt(text) return line(promptText.title(text)) end
-	-- When a prompt was sent: the time alone today, with its date otherwise.
+	-- When a prompt was sent: the time alone today, with its date otherwise, and the year for an old one.
 	function M.when(at)
 		if not tonumber(at) or at <= 0 then return nil end
 		local ok, value = pcall(function()
 			local seconds = math.floor(at / 1000)
 			local today = os.date("%Y-%m-%d", seconds) == os.date("%Y-%m-%d")
-			return os.date(today and "%I:%M %p" or "%b %d, %I:%M %p", seconds)
+			local old = os.time() - seconds >= env.require("runtime/clock").YEAR_AFTER_DAYS * 86400
+			return os.date(today and "%I:%M %p" or old and "%b %d, %Y" or "%b %d, %I:%M %p", seconds)
 		end)
 		return ok and type(value) == "string" and value or nil
 	end

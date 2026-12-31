@@ -688,6 +688,9 @@ return function(env)
 
 	-- A sent prompt is a bubble at the right edge, as wide as its text needs.
 	local BUBBLE = 0.86
+	-- It holds a few words, not an article: a closer fit and line than a reply has.
+	local function bubblePad() return theme.space.md, theme.space.xs end
+	local BUBBLE_LINE = theme.line.snug
 	-- A sent message is shown whole. Longer ones travel as a file, so only an old or
 	-- imported message can pass this; it folds after its beginning, never in the middle.
 	local SHOWN = env.require("runtime/attachments").INLINE_LIMIT
@@ -700,7 +703,10 @@ return function(env)
 		if props and props.viewport and not props.mounted then
 			local options = util.copy(props); options.mounted, options.messageState = true, {}
 			return props.viewport.add(parent, { name = "User", order = order, fallback = tostring(text), enter = props.enter,
-				estimate = function(width) return env.require("ui/chat/viewport").estimate(folded(promptText.title(text)), width * BUBBLE - theme.space.lg * 2, theme.space.sm * 2) end,
+				estimate = function(width)
+					local x, y = bubblePad()
+					return env.require("ui/chat/viewport").estimate(folded(promptText.title(text)), width * BUBBLE - x * 2, y * 2)
+				end,
 				build = function(into) return M.user(into, text, 1, options) end })
 		end
 		local state = props and props.messageState or {}
@@ -715,10 +721,11 @@ return function(env)
 		})
 		local line = P.row(holder, { name = "BubbleLine", size = UDim2.new(1, 0, 0, 0), auto = "Y",
 			gap = theme.space.xs, alignX = "Right", alignY = "Bottom" })
+		local padX, padY = bubblePad()
 		local body = P.column(line, {
 			name = "Bubble", size = UDim2.new(BUBBLE, 0, 0, 0), auto = "Y",
 			bg = theme.color.bubbleUser, radius = theme.radius.xl,
-			padding = { x = theme.space.lg, y = theme.space.sm }, gap = theme.space.xxs, layoutOrder = 2,
+			padding = { x = padX, y = padY }, gap = theme.space.xxs, layoutOrder = 2,
 		})
 		local question, files = promptText.parse(text)
 		promptMeta(holder, line, props and props.sentAt, props and props.actions, props and props.eventId, question)
@@ -740,20 +747,31 @@ return function(env)
 		local label = P.text(body, {
 			visible = #files == 0 or util.trim(question) ~= "",
 			text = state.expanded and tostring(text) or folded(text), raw = true,
-			role = "body",
+			role = "body", line = BUBBLE_LINE,
 			layoutOrder = 2,
 			wrap = true,
 			auto = "Y",
 		})
 		label.Size = UDim2.new(1, 0, 0, 0)
-		-- The engine cannot size a wrapping label to its longest line, so measure it.
 		local fitted
+		-- The measurement can be wider than the font draws. Once the engine reports one
+		-- line in full, close the bubble around it, and drop any second line reserved.
+		local function tighten()
+			local drawn = label.TextBounds
+			if #files > 0 or not fitted or not drawn or drawn.X <= 0 or label.TextFits == false
+				or drawn.Y >= label.TextSize * 1.9 or drawn.X > fitted - padX * 2 then return end
+			local width = math.ceil(drawn.X + theme.space.xs) + padX * 2
+			if width > body.Size.X.Offset then return end
+			label.TextXAlignment = Enum.TextXAlignment.Center
+			body.Size, label.Size = UDim2.new(0, width, 0, 0), UDim2.new(1, 0, 0, 0)
+		end
+		-- The engine cannot size a wrapping label to its longest line, so measure it.
 		local function fit(changed)
 			local room = math.floor(holder.AbsoluteSize.X * BUBBLE)
 			if room <= 0 or (fitted == room and changed ~= true) then return end
 			fitted = room
-			local inner = room - theme.space.lg * 2
-			local measured = P.measureText(label.Text, { role = "body", width = inner })
+			local inner = room - padX * 2
+			local measured = P.measureText(label.Text, { role = "body", width = inner, line = BUBBLE_LINE })
 			local wanted = measured.X
 			local strip = 0
 			for _, file in ipairs(files) do
@@ -763,15 +781,17 @@ return function(env)
 			-- Shrinking around text that wraps can wrap it again, so it keeps the full width.
 			if P.measureText(label.Text, { role = "body" }).X > inner then wanted = inner end
 			-- One spare step, so rounding can never wrap the last word.
-			local single = measured.Y <= theme.text.body.height * 1.5
+			local single = measured.Y <= label.TextSize * BUBBLE_LINE * 1.5
 			-- The measurement runs a little wide; centring one line splits what is left over.
 			label.TextXAlignment = single and #files == 0 and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
-			body.Size = UDim2.new(0, math.ceil(math.min(inner, math.max(wanted, strip) + theme.space.xs)) + theme.space.lg * 2, 0, 0)
+			body.Size = UDim2.new(0, math.ceil(math.min(inner, math.max(wanted, strip) + theme.space.xs)) + padX * 2, 0, 0)
 			-- Automatic height can stay at one line after the width changes, and a label
 			-- does not draw wrapped lines that do not fit. Reserve the measured height.
 			label.Size = UDim2.new(1, 0, 0, single and 0 or measured.Y)
+			tighten()
 		end
 		holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fit() end)
+		label:GetPropertyChangedSignal("TextBounds"):Connect(tighten)
 		fit()
 		if #tostring(text) > SHOWN then
 			P.button(body, {

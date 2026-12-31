@@ -60,6 +60,24 @@ scenario("debounce handlers can yield and schedule their next call", function()
 	check("no pending workers or failures remain", h.sched.pending() == 0 and #h.sched.errors == 0)
 end)
 
+scenario("setting the device clock back does not hold delayed work, and old dates have a year", function()
+	local h, env = fixture()
+	local clock = env.require("runtime/clock")
+	local real, back, runs = clock.ms, 0, 0
+	clock.ms = function() return real() - back end
+	local later = clock.debounce(function() runs = runs + 1 end, 0.1)
+	local often = clock.throttle(function() runs = runs + 1 end, 5)
+	later(); back = 3600 * 1000
+	h.sched.advance(0.3)
+	check("the debounced call still ran", runs == 1 and h.sched.pending() == 0)
+	back = 0; often(); often(); back = 3600 * 1000; often()
+	check("a throttle is not held either", runs == 3)
+	clock.ms = real
+	local now = clock.daysFromCivil(2027, 1, 1) * 86400000 + 43200000
+	check("a recent date is short", clock.describeAge(now - 20 * 86400000, now) == "12 Dec")
+	check("an old one names its year", clock.describeAge(now - 700 * 86400000, now) == "31 Jan 2025")
+end)
+
 scenario("UTF-8 fast paths retain exact validation and repair behavior", function()
 	local _, env = fixture()
 	local util = env.require("runtime/util")

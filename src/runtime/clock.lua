@@ -188,6 +188,9 @@ return function(env)
 		return head .. " " .. tostring(year)
 	end
 
+	-- From this age a date is written with its year.
+	M.YEAR_AFTER_DAYS = 300
+
 	-- "now", "12m", "5h", "3d", then the date: how long ago, short enough for a list row.
 	function M.describeAge(ms, now)
 		ms, now = tonumber(ms), tonumber(now) or M.ms()
@@ -197,8 +200,9 @@ return function(env)
 		if minutes < 60 then return minutes .. "m" end
 		if minutes < 1440 then return math.floor(minutes / 60) .. "h" end
 		if minutes < 10080 then return math.floor(minutes / 1440) .. "d" end
-		local _, month, day = M.civilFromDays(M.dayNumber(ms))
-		return day .. " " .. MONTHS[month]
+		local year, month, day = M.civilFromDays(M.dayNumber(ms))
+		-- Last month's date is clear on its own; an old one could be from any year.
+		return day .. " " .. MONTHS[month] .. (minutes >= M.YEAR_AFTER_DAYS * 1440 and " " .. year or "")
 	end
 
 	-- 12-hour clock with a meridiem, which is how a "peak hour" reads.
@@ -257,7 +261,12 @@ return function(env)
 		wake = scheduled(function()
 			if not args then pending = false; return end
 			local remaining = due - M.ms()
-			if remaining > 0 then task.delay(remaining / 1000, wake); return end
+			-- The device's clock can be set back; the wait never outgrows its own window.
+			if remaining > 0 then
+				due = math.min(due, M.ms() + seconds * 1000)
+				task.delay(math.min(remaining / 1000, seconds), wake)
+				return
+			end
 			local ready = args
 			-- Release ownership before calling a handler that may yield or reschedule.
 			pending, args = false, nil
@@ -277,7 +286,7 @@ return function(env)
 		local lastRun = -math.huge
 		return function(...)
 			local now = M.ms()
-			if now - lastRun < seconds * 1000 then return end
+			if now >= lastRun and now - lastRun < seconds * 1000 then return end
 			lastRun = now
 			return fn(...)
 		end
