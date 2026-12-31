@@ -73,6 +73,16 @@ scenario("quiz accepts the first answer and ignores self, duplicates, and other 
 	check("no asynchronous errors", #h.errors() == 0)
 end)
 
+scenario("quiz answers and channel names ignore case in other alphabets", function()
+	local h, app, chat, loops = boot()
+	check("quiz starts", start(app, "quiz_bot", { interval = 10, channel = "team", questions = { { question = "Столица Франции?", answer = "Париж" } } }).ok)
+	check("a lowercase channel alias works", loops.list()[1].channel == "RBXTeam")
+	h.settle(1)
+	chat.receive("ПАРИЖ!", 2, "Alice", "RBXTeam")
+	h.settle(6)
+	check("the answer counts", loops.list()[1].scores["2"].points == 1)
+end)
+
 scenario("auto-reply is bounded and does not respond to itself or the system", function()
 	local h, app, chat, loops = boot()
 	check("reply starts", start(app, "auto_reply", { interval = 5, count = 2, rules = { { trigger = "hello", response = "Welcome!", exact = true } } }).ok)

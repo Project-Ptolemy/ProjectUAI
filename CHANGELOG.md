@@ -144,6 +144,9 @@ SDK **1.1.0**, relay protocol `2`.
   results no longer stops that conversation from keeping new ones.
 - A skill whose description runs over several lines keeps all of it, also without the `>` mark.
 - An attached file with a long name keeps the start of its name and its type. It was renamed `pasted-input.txt`.
+- Search finds a name in either case in every interface language, so `настройки` finds **Настройки**. Curly quotation marks
+  from a phone keyboard work for exact phrases. Chat quizzes and auto-replies compare answers the same way.
+- Chat tools accept the channel names `all`, `general` and `team` in any case.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

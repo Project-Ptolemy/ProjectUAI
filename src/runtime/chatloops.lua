@@ -14,7 +14,7 @@ return function(env)
 	local cursor = 0
 	local TOOL = { auto = "auto_chat", quiz = "quiz_bot", reply = "auto_reply", agent = "chat_agent" }
 	local function normal(text)
-		local clean = util.trim(tostring(text)):lower():gsub("%s+", " "):gsub("[%p]+$", "")
+		local clean = util.lower(util.trim(tostring(text))):gsub("%s+", " "):gsub("[%p]+$", "")
 		return util.trim(clean)
 	end
 	local function publish(job)

@@ -7,12 +7,12 @@ return function(env)
 	-- display name, because a model working from chat has usually seen the display
 	-- name and the two are frequently different.
 	local function findPlayer(query)
-		local needle = util.trim(query):lower()
+		local needle = util.lower(util.trim(query))
 		if needle == "" then return nil, "give a player name" end
 		local matches, exact = {}, {}
 		for _, player in ipairs(env.players:GetPlayers()) do
-			local name = tostring(player.Name):lower()
-			local display = tostring(player.DisplayName or ""):lower()
+			local name = util.lower(tostring(player.Name))
+			local display = util.lower(tostring(player.DisplayName or ""))
 			if name == needle then return player end
 			if display == needle then exact[#exact + 1] = player end
 			if name:find(needle, 1, true) or display:find(needle, 1, true) then
@@ -59,11 +59,11 @@ return function(env)
 			},
 			run = function(args)
 				local players = {}
-				local needle = util.trim(args.name):lower()
+				local needle = util.lower(util.trim(args.name))
 				local mine = rootOf(env.plr)
 				local origin = mine and mine.Position
 				for _, player in ipairs(env.players:GetPlayers()) do
-					if needle == "" or player.Name:lower():find(needle, 1, true) or tostring(player.DisplayName):lower():find(needle, 1, true) then
+					if needle == "" or util.lower(player.Name):find(needle, 1, true) or util.lower(tostring(player.DisplayName)):find(needle, 1, true) then
 						local root = rootOf(player)
 						players[#players + 1] = { player = player, distance = origin and root and (root.Position - origin).Magnitude or nil }
 					end

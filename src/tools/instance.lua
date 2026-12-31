@@ -91,7 +91,7 @@ return function(env)
 				required = {},
 			},
 			run = function(args, ctx)
-				local needle = util.trim(args.name):lower()
+				local needle = util.lower(util.trim(args.name))
 				local class = util.trim(args.class)
 				if needle == "" and class == "" then
 					return H.fail("give a name, a class, or both")
@@ -103,7 +103,7 @@ return function(env)
 				local hits, nextOffset = {}, nil
 				local stats = scan.descendants(root, ctx, function(node, index)
 					local matches = true
-					if needle ~= "" and not tostring(node.Name):lower():find(needle, 1, true) then matches = false end
+					if needle ~= "" and not util.lower(tostring(node.Name)):find(needle, 1, true) then matches = false end
 					if matches and class ~= "" then
 						local okA, isA = pcall(function() return node:IsA(class) end)
 						matches = okA and isA

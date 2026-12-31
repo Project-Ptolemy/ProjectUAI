@@ -439,4 +439,16 @@ case("a damaged tool call cannot spoil the rest of a conversation", function()
 	check("an older saved conversation is repaired on the way out", old[1].tool_calls[1]["function"].arguments == "{}")
 	f.close()
 end)
+case("search ignores case in the languages of the interface", function()
+	local f = F.new(); local util, search = f.env.require("runtime/util"), f.env.require("runtime/search")
+	for upper, lower in pairs({ ["НАСТРОЙКИ Ё"] = "настройки ё", ["ÜBERBLICK ÇÉ"] = "überblick çé", ["ŁÓDŹ ŻŚĆ"] = "łódź żść",
+		["ĐĂNG KÝ ƯỚC ẤN"] = "đăng ký ước ấn", ["ŞĞ"] = "şğ", ["ABC 123"] = "abc 123", ["設定 ㄱ × ÷ ß 😀"] = "設定 ㄱ × ÷ ß 😀" }) do
+		check(upper .. " and " .. lower .. " are the same", util.lower(upper) == lower and util.lower(lower) == lower and #lower == #upper)
+		check(lower .. " is found", util.matches(upper, lower) and search.compile(lower)(upper) ~= nil)
+	end
+	local first, last = search.locate("The НАСТРОЙКИ page", "настройки")
+	check("the place in the text is exact", first == 5 and last == 22)
+	check("curly quotation marks make a phrase", search.compile("“door key”")("the door key") ~= nil and search.compile("“door key”")("key to the door") == nil)
+	f.close()
+end)
 suite.finish()

@@ -9,8 +9,9 @@ return function(env)
 
 	function M.channel(name)
 		name = util.trim(tostring(name or ""))
-		if name == "" or name == "All" or name == "General" then return "RBXGeneral" end
-		if name == "Team" then return "RBXTeam" end
+		local alias = name:lower()
+		if alias == "" or alias == "all" or alias == "general" then return "RBXGeneral" end
+		if alias == "team" then return "RBXTeam" end
 		return name
 	end
 

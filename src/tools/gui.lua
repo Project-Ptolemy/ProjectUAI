@@ -162,7 +162,7 @@ return function(env)
 				local limit, offset = H.limit(args.limit, 50, 120), H.limit(args.offset, 1, 20001)
 				local budget, used = H.resultBudget() - 500, 0
 				if budget < 128 then return H.fail("increase the result budget to at least 628 bytes") end
-				local needle = tostring(args.text or ""):lower()
+				local needle = util.lower(tostring(args.text or ""))
 				local function inspect(node, index)
 					-- UAI's own chat is what the agent already has, and would fill the page.
 					-- The hidden container is a target itself, so it is not read twice.
@@ -172,7 +172,7 @@ return function(env)
 						if not (node:IsA("TextLabel") or node:IsA("TextButton") or node:IsA("TextBox")) then return nil end
 						-- Compare the text first: the ancestor walk is the slow part.
 						local text = node.Text
-						if type(text) ~= "string" or not text:find("%S") or not text:lower():find(needle, 1, true) then return nil end
+						if type(text) ~= "string" or not text:find("%S") or not util.lower(text):find(needle, 1, true) then return nil end
 						local ancestor, depth = node, 0
 						while ancestor and depth < 128 do
 							if (ancestor:IsA("GuiObject") and not ancestor.Visible) or (ancestor:IsA("LayerCollector") and not ancestor.Enabled) then return text, false end

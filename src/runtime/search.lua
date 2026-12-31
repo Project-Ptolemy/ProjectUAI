@@ -3,10 +3,11 @@ return function(env)
 	local util = env.require("runtime/util")
 	local M = { hint = 'Use words, "exact phrases", or -exclude.' }
 	local function fold(value, limit)
-		return util.sanitise(tostring(value or ""):sub(1, limit)):lower():gsub("[_%-]+", " "):gsub("%s+", " ")
+		return util.lower(util.sanitise(tostring(value or ""):sub(1, limit))):gsub("[_%-]+", " "):gsub("%s+", " ")
 	end
 	function M.terms(query)
-		local text = util.sanitise(tostring(query or ""):sub(1, 256))
+		-- Phone keyboards write curly quotation marks.
+		local text = util.sanitise(tostring(query or ""):sub(1, 256)):gsub("\226\128[\156-\159]", '"')
 		local terms, seen, at = {}, {}, 1
 		while at <= #text and #terms < 16 do
 			local first = text:find("%S", at); if not first then break end
@@ -29,7 +30,7 @@ return function(env)
 		local words = {}
 		for word in value:gmatch("%S+") do words[#words + 1] = util.escapePattern(word) end
 		if #words == 0 then return nil end
-		return text:lower():find(table.concat(words, "[%s_%-]+"))
+		return util.lower(text):find(table.concat(words, "[%s_%-]+"))
 	end
 	function M.compile(query)
 		local terms, positive = M.terms(query), {}

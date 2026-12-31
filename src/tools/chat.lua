@@ -33,14 +33,14 @@ return function(env)
 			}, required = {} },
 			run = function(args)
 				local lines, oldest, more, bytes = {}, nil, false, 0
-				local sender = util.trim(args.sender or ""):lower()
+				local sender = util.lower(util.trim(args.sender or ""))
 				local channel = args.channel and chat.channel(args.channel)
 				local limit = H.limit(args.limit, 20, 50)
 				local budget = H.resultBudget() - 320
 				for index = #chat.history, 1, -1 do
 					local entry = chat.history[index]
 					if (not args.before_sequence or entry.sequence < args.before_sequence) and (not channel or entry.channel == channel)
-						and (sender == "" or entry.sender:lower():find(sender, 1, true)) then
+						and (sender == "" or util.lower(entry.sender):find(sender, 1, true)) then
 						local line = string.format("[%s] <%s>: %s", entry.channel, entry.sender, entry.text)
 						if #lines >= limit or bytes + #line + 1 > budget then
 							if #lines == 0 then return H.fail("one chat message exceeds the result budget; increase it before reading this page") end

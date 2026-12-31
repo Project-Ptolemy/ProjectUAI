@@ -32,7 +32,7 @@ return function(env)
 		return item
 	end
 	local function querySignature(args)
-		return util.encode({ args.rootId or refs.id(game), args.pattern and tostring(args.name or "") or tostring(args.name or ""):lower(), args.class or "", args.tag or "", args.pattern == true, args.kind or "" })
+		return util.encode({ args.rootId or refs.id(game), args.pattern and tostring(args.name or "") or util.lower(tostring(args.name or "")), args.class or "", args.tag or "", args.pattern == true, args.kind or "" })
 	end
 	local function prune(map, max)
 		local list = {}; for key, item in pairs(map) do
@@ -161,7 +161,7 @@ return function(env)
 				-- Skip internal artifacts like FilteredSelection if at game root
 				if not (isGameRoot and (name == "FilteredSelection" or class == "FilteredSelection" or name == "")) then
 					local key = refs.id(object, true)
-					sortable[#sortable + 1] = { object = object, name = name, class = class, id = key, folded = tostring(name or ""):lower() }
+					sortable[#sortable + 1] = { object = object, name = name, class = class, id = key, folded = util.lower(tostring(name or "")) }
 					signature = util.checksum(key .. ":" .. class .. ":" .. name, signature)
 				else filtered = filtered + 1 end
 			else unreadable = unreadable + 1 end
@@ -213,13 +213,13 @@ return function(env)
 			if not query or page.at + 300000 < clock.ms() or query.signature ~= signature then return nil, "stale_cursor: start a new query with the same filters" end
 		else
 			local root, why = refs.resolve(args.rootId or refs.id(game)); if not root then return nil, why end
-			local needle, class, tag = tostring(args.name or ""):lower(), tostring(args.class or ""), args.tag
+			local needle, class, tag = util.lower(tostring(args.name or "")), tostring(args.class or ""), args.tag
 			if args.pattern then needle = util.lowerPattern(args.name or ""); if not util.validPattern(needle) then return nil, "Invalid name pattern" end end
 			query = { id = token("query"), at = clock.ms(), items = {}, signature = signature, seen = {}, generation = args.generation }; queries[query.id] = query; at = 1
 			query.stats = scan.descendants(root, { aborted = function() return not alive or query.cancelled or (ctx and ctx.aborted and ctx.aborted()) end }, function(object)
 				local ok, matches = pcall(function()
 					local remote = object.ClassName == "RemoteEvent" or object.ClassName == "RemoteFunction" or object.ClassName == "UnreliableRemoteEvent"
-					return (args.kind ~= "remote" or remote) and (needle == "" or object.Name:lower():find(needle, 1, not args.pattern)) and (class == "" or object:IsA(class)) and (not tag or object:HasTag(tag))
+					return (args.kind ~= "remote" or remote) and (needle == "" or util.lower(object.Name):find(needle, 1, not args.pattern)) and (class == "" or object:IsA(class)) and (not tag or object:HasTag(tag))
 				end)
 				if ok and matches then
 					local key = refs.id(object, true)

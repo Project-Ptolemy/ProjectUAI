@@ -54,12 +54,12 @@ return function(env)
 		if not root then return H.fail(err) end
 		local cap = math.min(6000, H.resultBudget())
 		if cap < 512 then return H.fail("instance_query needs a result budget of at least 512 bytes") end
-		local needle, class = util.trim(args.name):lower(), util.trim(args.class)
+		local needle, class = util.lower(util.trim(args.name)), util.trim(args.class)
 		local limit, remaining = args.limit or 20, cap - 300
 		local items, nextOffset, tooLarge, unreadable = {}, nil, false, 0
 		local stats = scan.descendants(root, ctx, function(node, index)
 			local ok, matches = pcall(function()
-				if needle ~= "" and not node.Name:lower():find(needle, 1, true) then return false end
+				if needle ~= "" and not util.lower(node.Name):find(needle, 1, true) then return false end
 				if class ~= "" and not node:IsA(class) then return false end
 				if args.tag then
 					local found = false

@@ -151,13 +151,13 @@ return function(env)
 		args = args or {}
 		local before = tonumber(args.before_sequence) or M.sequence + 1
 		if not values.finite(before) or before < 1 or before ~= math.floor(before) then return nil, "Invalid sequence offset" end
-		local filter, limit = tostring(args.name or ""):lower(), math.max(1, math.min(tonumber(args.limit) or 100, 100))
+		local filter, limit = util.lower(tostring(args.name or "")), math.max(1, math.min(tonumber(args.limit) or 100, 100))
 		local reverse = {}
 		local result = { items = {}, generation = M.generation, oldest = records[first] and records[first].sequence }
 		for i = last, first, -1 do
 			local record = records[i]
 			if record.sequence < before and (not args.session_id or record.sessionId == args.session_id)
-				and (filter == "" or (record.name or ""):lower():find(filter, 1, true))
+				and (filter == "" or util.lower(record.name or ""):find(filter, 1, true))
 				and (not args.direction or record.direction == args.direction) and (not args.method or record.method == args.method)
 				and (not args.origin or record.origin == args.origin) and (not args.outcome or record.outcome == args.outcome)
 				and (not args.remote_id or record.remoteId == args.remote_id) then
@@ -173,7 +173,7 @@ return function(env)
 	function M.page(args)
 		args = args or {}; local after = tonumber(args.after_sequence) or 0
 		if not values.finite(after) or after < 0 or after ~= math.floor(after) then return nil, "Invalid sequence offset" end
-		local filter = tostring(args.name or ""):lower(); local session = args.session_id
+		local filter = util.lower(tostring(args.name or "")); local session = args.session_id
 		local signature = util.encode({ filter, session or "", args.direction or "", args.method or "", args.origin or "", args.outcome or "", args.remote_id or "" })
 		if args.cursor then
 			local cursor = cursors[args.cursor]
@@ -185,7 +185,7 @@ return function(env)
 		local limit = math.max(1, math.min(tonumber(args.limit) or 25, 100)); local lastSequence
 		for i = first, last do
 			local record = records[i]
-			if record.sequence > after and (not session or record.sessionId == session) and (filter == "" or (record.name or ""):lower():find(filter, 1, true))
+			if record.sequence > after and (not session or record.sessionId == session) and (filter == "" or util.lower(record.name or ""):find(filter, 1, true))
 				and (not args.direction or record.direction == args.direction) and (not args.method or record.method == args.method)
 				and (not args.origin or record.origin == args.origin) and (not args.outcome or record.outcome == args.outcome)
 				and (not args.remote_id or record.remoteId == args.remote_id) then

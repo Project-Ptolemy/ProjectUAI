@@ -204,7 +204,7 @@ return function(env)
 	-- Search in bounded passes without copying each conversation's message list.
 	-- Executor reads return whole files, so one final paste may cross the budget.
 	local function searchConversations(args, ctx)
-		local needle = util.trim(tostring(args.query or "")):lower()
+		local needle = util.lower(util.trim(tostring(args.query or "")))
 		if needle == "" then return H.fail("a query is required") end
 		local limit = util.clamp(tonumber(args.limit) or 5, 1, 12)
 		local scope = args.scope or "all"
@@ -229,7 +229,7 @@ return function(env)
 						local body = fsx.read(entry.path, { scope = "pastes" })
 						if body then
 							bytes = bytes + #body
-							local at = body:lower():find(needle, 1, true)
+							local at = util.lower(body):find(needle, 1, true)
 							if at then
 								local path = "pastes/" .. entry.path
 								local text = snippet(body, at)
@@ -249,7 +249,7 @@ return function(env)
 				if events % 128 == 0 then clock.wait() end
 				if aborted(ctx) or events > SEARCH_EVENTS or messageBytes >= SEARCH_BYTES then limited = true; return true end
 				messageBytes = messageBytes + #text
-				local at = text:lower():find(needle, 1, true)
+				local at = util.lower(text):find(needle, 1, true)
 				if not at then return false end
 				local found = snippet(text, at)
 				matches[#matches + 1] = { id = session.id, title = session.title, role = role, text = found }
@@ -374,7 +374,7 @@ return function(env)
 			run = function(args, ctx)
 				local sessions = env.require("agent/session")
 				local current = ctx and ctx.session or nil
-				local needle = util.trim(tostring(args.query or "")):lower()
+				local needle = util.lower(util.trim(tostring(args.query or "")))
 				local all = {}
 				for _, session in ipairs(sessions.list()) do
 					if not session.headless and not private(session, ctx) then
@@ -492,7 +492,7 @@ return function(env)
 						#archive, #archive == 1 and "" or "s", table.concat(lines, "\n")),
 						data = { segments = rows, trimmed = session.ctx.archiveTrimmed or 0 } }
 				elseif args.action == "search" then
-					local needle = util.trim(tostring(args.query or "")):lower()
+					local needle = util.lower(util.trim(tostring(args.query or "")))
 					if needle == "" then return H.fail("query is required for search") end
 					-- `limit` counts bytes and belongs to read.
 					local limit, more = 12, false
@@ -500,7 +500,7 @@ return function(env)
 					local matches, lines = {}, {}
 					for _, segment in ipairs(archive) do
 						if more then break end
-						local from, lowered = 1, segment.text:lower()
+						local from, lowered = 1, util.lower(segment.text)
 						while true do
 							local at = lowered:find(needle, from, true)
 							if not at then break end
@@ -720,7 +720,7 @@ return function(env)
 				required = {},
 			},
 			run = function(args)
-				local key, query = state.resolveMemoryKey(args.key or ""), util.trim(args.query or ""):lower()
+				local key, query = state.resolveMemoryKey(args.key or ""), util.lower(util.trim(args.query or ""))
 				if key ~= "" and query ~= "" then return H.fail("use key or query, not both") end
 				if key ~= "" then
 					local value = state.recall(key)

@@ -382,10 +382,10 @@ return function(env)
 			local result, why = explorer.properties(selectedCopy, view.section)
 			if not result then propertyList.set({ { label = plain(why), inert = true } }); return end
 			detailSnapshot = result.snapshotId
-			local items, needle = {}, (view.propertyQuery or ""):lower()
+			local items, needle = {}, util.lower(view.propertyQuery or "")
 			for _, row in ipairs(result.items) do
 				row.valueText = (row.mixed and "Mixed values" or values.format(row.observations[1].value)) .. (row.writable and "" or "  · read only")
-				if needle == "" or row.key:lower():find(needle, 1, true) or row.valueText:lower():find(needle, 1, true) then
+				if needle == "" or util.lower(row.key):find(needle, 1, true) or util.lower(row.valueText):find(needle, 1, true) then
 					row.id = row.kind .. ":" .. row.key
 					items[#items + 1] = row
 				end

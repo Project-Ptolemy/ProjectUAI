@@ -40,7 +40,7 @@ return function(env)
 	local BUDGET_SECONDS = 120
 
 	local function key(text)
-		return util.trim(tostring(text or ""):lower():gsub("%s+", " "):gsub("[%p]+$", ""))
+		return util.trim(util.lower(tostring(text or "")):gsub("%s+", " "):gsub("[%p]+$", ""))
 	end
 
 	local function body(text, prefix)

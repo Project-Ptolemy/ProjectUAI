@@ -1,6 +1,7 @@
 -- Search public setting names only. Current values, drafts and credentials never
 -- enter this catalog, including when a query names a private field.
 return function(env)
+	local util = env.require("runtime/util")
 	local M = {}
 	local groups = {
 		{ "general", "General", "appearance text notifications conversation", {
@@ -82,15 +83,15 @@ return function(env)
 
 	-- `translate` also finds a setting by the name the interface shows for it.
 	function M.search(query, limit, translate)
-		query = type(query) == "string" and query:sub(1, 160):lower():match("^%s*(.-)%s*$") or ""
+		query = type(query) == "string" and util.lower(query:sub(1, 160)):match("^%s*(.-)%s*$") or ""
 		limit = math.max(1, math.min(50, math.floor(tonumber(limit) or 30)))
 		local found = {}
 		if query == "" then return found, 0 end
 		local function add(group, path, label, keywords)
-			local haystack = (label .. " " .. (translate and translate(label) .. " " .. translate(group[2]) .. " " or "") .. (path or "") .. " " .. group[2] .. " " .. group[3] .. " " .. keywords):lower()
+			local haystack = util.lower(label .. " " .. (translate and translate(label) .. " " .. translate(group[2]) .. " " or "") .. (path or "") .. " " .. group[2] .. " " .. group[3] .. " " .. keywords)
 			for word in query:gmatch("%S+") do if not haystack:find(word, 1, true) then return end end
 			found[#found + 1] = { category = group[1], categoryLabel = group[2], path = path, label = label,
-				score = label:lower() == query and 0 or (label:lower():find(query, 1, true) and 1 or 2) }
+				score = util.lower(label) == query and 0 or (util.lower(label):find(query, 1, true) and 1 or 2) }
 		end
 		for _, group in ipairs(groups) do
 			add(group, nil, group[2], group[3])

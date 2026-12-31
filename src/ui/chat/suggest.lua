@@ -59,12 +59,12 @@ return function(env)
 		end
 
 		local function findMentions(query)
-			local out, wanted = {}, query:lower()
+			local out, wanted = {}, util.lower(query)
 			local function full() return #out >= LIMIT end
 			local function children(parent, path, part)
 				for index, child in ipairs(parent:GetChildren()) do
 					if full() or index > SCAN then return end
-					if child.Name ~= "" and child.Name:lower():sub(1, #part) == part then
+					if child.Name ~= "" and util.lower(child.Name):sub(1, #part) == part then
 						out[#out + 1] = { label = child.Name, detail = child.ClassName .. " in " .. path, icon = "code", text = join(path, child.Name) }
 					end
 				end
@@ -82,12 +82,12 @@ return function(env)
 					else node, path = node:FindFirstChild(name), join(path, name) end
 					if not node then return out end
 				end
-				if node then children(node, path, part:lower()) end
+				if node then children(node, path, util.lower(part)) end
 				return out
 			end
 			for _, player in ipairs(env.players:GetPlayers()) do
 				if full() then break end
-				if player.Name:lower():sub(1, #wanted) == wanted or tostring(player.DisplayName):lower():sub(1, #wanted) == wanted then
+				if util.lower(player.Name):sub(1, #wanted) == wanted or util.lower(tostring(player.DisplayName)):sub(1, #wanted) == wanted then
 					out[#out + 1] = { label = player.Name, detail = player == env.plr and "You" or "Player", icon = "eye", text = join("game.Players", player.Name) }
 				end
 			end
@@ -95,7 +95,7 @@ return function(env)
 				local count = 0
 				for _, file in ipairs(fsx.list("", { scope = "files" }) or {}) do
 					if full() or count >= 3 then break end
-					if not file.isDir and file.name:lower():find(wanted, 1, true) then
+					if not file.isDir and util.lower(file.name):find(wanted, 1, true) then
 						count = count + 1
 						out[#out + 1] = { label = file.name, detail = "Attach this file", icon = "document", attach = function() composer.attachFile(file.path) end }
 					end
@@ -104,7 +104,7 @@ return function(env)
 			local notes = 0
 			for _, note in ipairs(env.require("agent/state").memoryList()) do
 				if full() or notes >= 2 then break end
-				if note.key:lower():find(wanted, 1, true) then
+				if util.lower(note.key):find(wanted, 1, true) then
 					notes = notes + 1
 					out[#out + 1] = { label = note.key, detail = "Attach this saved note", icon = "book", attach = function() composer.attachMemory(note.key) end }
 				end

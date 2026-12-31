@@ -167,9 +167,9 @@ return function(env)
 		if needle == "" then return nil end
 		local exact = M.get(needle)
 		if exact then return exact end
-		local lowered = needle:lower()
+		local lowered = util.lower(needle)
 		for _, record in ipairs(M.records) do
-			if tostring(record.label):lower():find(lowered, 1, true) then return record end
+			if util.lower(tostring(record.label)):find(lowered, 1, true) then return record end
 		end
 		return nil
 	end

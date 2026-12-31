@@ -31,6 +31,7 @@ return function(env)
 		if data.version ~= 1 then return nil, "saved folders use an unsupported format" end
 		if not integer(data.revision) or not integer(data.serial) or type(data.folders) ~= "table"
 			or not util.isArray(data.folders) or #data.folders > LIMIT then return nil end
+		-- Plain lower() here: older files may hold two names that only util.lower joins.
 		local indexed, names = {}, {}
 		for _, folder in ipairs(data.folders) do
 			if type(folder) ~= "table" or type(folder.id) ~= "string" then return nil end
@@ -66,7 +67,7 @@ return function(env)
 		local out = {}
 		for _, folder in pairs(source) do out[#out + 1] = util.copy(folder) end
 		table.sort(out, function(a, b)
-			if a.label:lower() ~= b.label:lower() then return a.label:lower() < b.label:lower() end
+			if util.lower(a.label) ~= util.lower(b.label) then return util.lower(a.label) < util.lower(b.label) end
 			return a.id < b.id
 		end)
 		return out
@@ -96,7 +97,7 @@ return function(env)
 		local clean, why = cleanName(name)
 		if not clean then return nil, why end
 		for id, folder in pairs(folders) do
-			if id ~= except and folder.label:lower() == clean:lower() then return nil, "a folder with that name already exists" end
+			if id ~= except and util.lower(folder.label) == util.lower(clean) then return nil, "a folder with that name already exists" end
 		end
 		return clean
 	end

@@ -145,7 +145,7 @@ return function(env)
 		local out = util.copy(options)
 		if out.query ~= nil and (type(out.query) ~= "string" or #out.query > 256 or not util.validUtf8(out.query)
 			or out.query:find("[%z\1-\31\127]")) then return nil, "Search must be one line of at most 256 UTF-8 bytes" end
-		out.query = util.trim(out.query or ""):lower()
+		out.query = util.lower(util.trim(out.query or ""))
 		out.scope = out.scope or "all"
 		if out.scope ~= "all" and out.scope ~= "relevant" and out.scope ~= "global" and out.scope ~= "game" and out.scope ~= "project" then return nil, "Unknown vault search scope" end
 		out.origin = out.origin or "all"
@@ -181,12 +181,12 @@ return function(env)
 		if options.kind and document.kind ~= options.kind or options.status and document.status ~= options.status then return nil end
 		local query, score = options.query, relevant and document.scope ~= "global" and 20 or 0
 		if query == "" then return score end
-		local title = document.title:lower()
+		local title = util.lower(document.title)
 		if title == query then return score + 1000 end
 		if title:find(query, 1, true) then return score + 100 end
-		if table.concat(document.tags, " "):lower():find(query, 1, true) then return score + 50 end
-		if document.description:lower():find(query, 1, true) then return score + 20 end
-		if document.content:lower():find(query, 1, true) then return score + 1 end
+		if util.lower(table.concat(document.tags, " ")):find(query, 1, true) then return score + 50 end
+		if util.lower(document.description):find(query, 1, true) then return score + 20 end
+		if util.lower(document.content):find(query, 1, true) then return score + 1 end
 		-- The words apart rank below every note that holds the phrase.
 		if query:find("%s") and util.matches(table.concat({ document.title, table.concat(document.tags, " "),
 			document.description, document.content }, "\n"), query) then return score end
@@ -226,7 +226,7 @@ return function(env)
 		if stopped(opts) then return nil, "Vault search stopped" end
 		table.sort(candidates, function(a, b)
 			if a.score ~= b.score then return a.score > b.score end
-			local first, second = a.document.title:lower(), b.document.title:lower()
+			local first, second = util.lower(a.document.title), util.lower(b.document.title)
 			return first == second and a.document.id < b.document.id or first < second
 		end)
 		if opts.offset > #candidates + 1 then return nil, "offset is past the end of this vault listing" end
