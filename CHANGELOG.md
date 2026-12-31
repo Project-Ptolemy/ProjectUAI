@@ -37,6 +37,15 @@ SDK **1.1.0**, relay protocol `2`.
   could not be shown.
 - `run_luau` refuses a hook whose original is still nil when the hook runs.
 
+### Fixes since the first 4.3.7 build
+
+- Conversation search shows the matching words in its preview when the message joins
+  them with a hyphen, an underscore or several spaces.
+- A problem report also removes a display name in any script or with symbols, and the
+  whole Windows account folder when its name has a space.
+- The log no longer rewrites words such as `task-manager` or `disk-usage` as if they
+  held an API key.
+
 ### Kilo free models
 
 - Free models are recognised from Kilo's own prices, so `reflection/beam-contributor`,

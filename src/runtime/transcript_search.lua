@@ -7,7 +7,7 @@ return function(env)
 	function M.excerpt(body, query)
 		local at = 1
 		for _, term in ipairs(search.terms(query)) do
-			if not term.excluded then at = body:lower():find(term.value, 1, true) or at; break end
+			if not term.excluded then at = search.locate(body, term.value) or at; break end
 		end
 		local first = math.max(1, at - 48)
 		while first > 1 and (body:byte(first) or 0) >= 128 and (body:byte(first) or 0) < 192 do first = first - 1 end

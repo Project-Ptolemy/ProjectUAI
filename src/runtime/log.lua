@@ -72,8 +72,11 @@ return function(env)
 			local known = SCHEMES[scheme:lower()] and scheme:lower() ~= "bearer"
 			return open .. scheme .. gap .. (known and masked(value) or value)
 		end)
-		text = text:gsub("(sk%-[%w%-_]*)([%w%-_][%w%-_][%w%-_][%w%-_])", function(_, tail)
-			return "sk-..." .. tail
+		-- "task-", "risk-" and "disk-" end the same way, so inside a word only a run as
+		-- long as a key counts.
+		text = text:gsub("%f[%a](%a*)(sk%-[%w%-_]+)", function(before, value)
+			if #value < 7 or before ~= "" and #value < 24 then return before .. value end
+			return before .. "sk-..." .. value:sub(-4)
 		end)
 		for _, prefix in ipairs({ "oc_sk_", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "xox[baprs]%-", "AKIA" }) do
 			text = text:gsub(prefix .. "[%w_%-]+", function(value) return masked(value) end)

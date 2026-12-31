@@ -23,6 +23,14 @@ return function(env)
 		end
 		return terms
 	end
+	-- Where a term's value begins in unfolded text: the same words may be joined there
+	-- by underscores, hyphens or several spaces.
+	function M.locate(text, value)
+		local words = {}
+		for word in value:gmatch("%S+") do words[#words + 1] = util.escapePattern(word) end
+		if #words == 0 then return nil end
+		return text:lower():find(table.concat(words, "[%s_%-]+"))
+	end
 	function M.compile(query)
 		local terms, positive = M.terms(query), {}
 		for _, term in ipairs(terms) do if not term.excluded then positive[#positive + 1] = term.value end end

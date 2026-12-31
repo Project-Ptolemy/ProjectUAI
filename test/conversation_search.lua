@@ -16,6 +16,11 @@ case("context fallback never presents system or tool data as a reply", function(
 	session.log = { { kind = "user", text = string.rep("\228\189\160", 19) .. "needle" } }
 	local match = sessions.search("needle")[1]
 	check("snippet begins on a UTF-8 boundary", match and util.validUtf8(match.snippet))
+	session.log = { { kind = "user", text = string.rep("filler ", 40) .. "fix the Wall_Climb  speed" } }
+	for _, query in ipairs({ "wall-climb", "wall_climb", '"wall climb speed"' }) do
+		local hit = sessions.search(query)[1]
+		check("the snippet shows the match for " .. query, hit and hit.snippet:find("Wall_Climb", 1, true) ~= nil)
+	end
 	f.healthy(); f.close()
 end)
 

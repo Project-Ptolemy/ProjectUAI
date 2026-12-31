@@ -48,6 +48,22 @@ case("the report explains the failure without private data", function()
 	f.healthy(); f.close()
 end)
 
+case("names in any script and Windows account folders are removed", function()
+	local f = setup()
+	local bundles = f.env.require("runtime/support_bundle")
+	for _, name in ipairs({ "\208\157\208\190\208\178\208\176", "*Nova*", "Nova\226\152\133" }) do
+		f.env.plr.DisplayName = name
+		local shown = bundles.scrubber()("player " .. name .. " joined, then " .. name)
+		check("the display name is gone: " .. name, not has(shown, name) and has(shown, "<player> joined"))
+	end
+	f.env.plr.DisplayName = "Ann"
+	local clean = bundles.scrubber()
+	check("part of an ordinary word is kept", clean("Annotation by Ann") == "Annotation by <player>")
+	check("the whole account folder is removed", clean([[C:\Users\Ada Lovelace\AppData\x.lua]]) == [[C:\Users\<user>\AppData\x.lua]])
+	check("text after a path is kept", clean("open /Users/ada and retry") == "open /Users/<user> and retry")
+	f.healthy(); f.close()
+end)
+
 case("a successful reply's body never enters the report", function()
 	local f = setup()
 	local http = f.env.require("net/http")

@@ -89,7 +89,12 @@ return function(env)
 		local secrets, names = secretValues(), {}
 		local function word(value, least)
 			value = value ~= nil and tostring(value) or ""
-			if #value >= least then names[#names + 1] = "%f[%w_]" .. value:gsub("%p", "%%%0") .. "%f[^%w_]" end
+			if #value < least then return end
+			-- A boundary only exists next to a Latin letter, a digit or an underscore. A
+			-- name in another script, or one that starts with a symbol, has none there.
+			local before = value:find("^[%w_]") and "%f[%w_]" or ""
+			local after = value:find("[%w_]$") and "%f[^%w_]" or ""
+			names[#names + 1] = before .. value:gsub("%p", "%%%0") .. after
 		end
 		safely(function() word(env.plr.Name, 3) end)
 		safely(function() word(env.plr.DisplayName, 3) end)
@@ -104,7 +109,9 @@ return function(env)
 				end
 			end
 			for _, name in ipairs(names) do text = text:gsub(name, "<player>") end
-			-- A desktop path names the person who owns the computer.
+			-- A desktop path names the person who owns the computer. A Windows account can
+			-- have spaces in it, and then the whole folder name goes.
+			text = text:gsub("(\\[Uu]sers\\+)[^\\/:%c\"'<>|]+(\\)", "%1<user>%2")
 			text = text:gsub("([\\/][Uu]sers[\\/]+)[^\\/%s\"']+", "%1<user>"):gsub("(/home/)[^/%s\"']+", "%1<user>")
 			return text
 		end

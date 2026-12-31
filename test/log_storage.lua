@@ -31,7 +31,9 @@ suite.case("credentials are redacted under every vendor's own name", function()
 			and not shown:find("Zml4dHVyZTpz", 1, true))
 	end
 	check("the scheme stays readable", log.redact("Authorization: Basic Zml4dHVyZTpzZWNyZXQ="):find("Basic ...", 1, true) ~= nil)
-	for _, line in ipairs({ "max_tokens: 4096", "model xai-grok-4 answered", "loaded hf_transfer", "keyword: value" }) do
+	check("a key glued to a word is still masked", not log.redact("tokensk-fixtureFixtureFixture0QQQQ"):find("ixture", 1, true))
+	for _, line in ipairs({ "max_tokens: 4096", "model xai-grok-4 answered", "loaded hf_transfer", "keyword: value",
+		"task-manager started", "risk-free, disk-usage and desk-lamp-holder" }) do
 		check("ordinary words are left alone: " .. line, log.redact(line) == line)
 	end
 	f.healthy(); f.close()
