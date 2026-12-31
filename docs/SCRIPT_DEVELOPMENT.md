@@ -71,7 +71,8 @@ The normal deadline is 10 seconds; 1–60 seconds is supported when needed.
 Choose `environment_model` or `capabilities_and_permissions` for unfamiliar host
 behavior, `native_workflows` for Explorer/Remotes, `shared_state_and_concurrency`
 for multiple actors, and `executor_apis` for conditional executor functions.
-Choose `inspection` for unknown game behavior, `ui_scripts` for an interface,
+Choose `reliable_scripts` before any script that loops, automates or has switches,
+`inspection` for unknown game behavior, `ui_scripts` for an interface,
 `execution_and_cleanup` for callbacks or persistent effects, `debugging` for a
 failure, `editor_and_actions` for a live Code draft, or `projects` for multiple
 modules. Follow a selected section's `nextOffset` with `offset` until `eof`.
@@ -650,6 +651,301 @@ return { path = marker:GetFullName(), anchored = marker.Anchored, localEffect = 
 Adapt the position/name only to the request. Do not use an example as permission
 to add an unrelated marker. `check_luau` cannot establish whether an object exists,
 whether the host permits an API or whether a local change will replicate.
+
+## Reliable scripts
+
+Read this before writing anything that loops, moves the character, calls remotes
+or has switches the user turns on and off. Most scripts that "sometimes work" fail
+for the reasons listed here, and nearly all of them compile without a complaint.
+
+### Order of work
+
+1. **Write down what success looks like in the game**, as something you can read:
+   a health value falling, a count rising, an item appearing in the Backpack.
+   "The script runs" is not a success condition.
+2. **Probe every fact the script will depend on.** Read the exact path, class and
+   parent of each object, the real attribute and value names, the fields a module
+   returns, and the arguments a remote was seen carrying. Read two or three
+   examples, not one: names, levels and folders often differ between them. Never
+   fill a gap from memory of the game or from how similar games work.
+3. **Prove the core action once, by hand.** One short run that performs a single
+   attack, purchase or pickup and returns the value before and after. When nothing
+   changes, find out why now. Automation multiplies whatever this step does.
+4. **Build one feature on the skeleton below** and watch it for several cycles.
+5. **Add the next feature**, and watch both together. Two features that each work
+   alone still fight over the character, the target or the equipped tool.
+6. **Review the source against the checklist**, then prove it (last part below).
+
+Do not write six features and then start debugging. When a script the user brought
+is broken in many places, list its faults first; when its structure is the fault,
+rebuild it on the skeleton and carry over the facts it got right.
+
+A one-off change needs none of the structure below: one short run, a returned value,
+done. Use the structure when the script repeats something or has a switch.
+
+### Choosing a method
+
+Work down each list and stop at the first one that a probe shows working here.
+
+| Need | Prefer, in this order |
+| --- | --- |
+| Know a value | An attribute or value object; the module or table the game reads itself; the reply of a remote; text on the screen, parsed in one place |
+| Know when it changes | `GetPropertyChangedSignal`, `GetAttributeChangedSignal`, `ChildAdded`, `Died`; a CollectionService tag signal; a slow check in a job |
+| Find objects | The one folder that holds them; a CollectionService tag; a single wide scan whose result you keep up to date with signals. Never a wide scan in a loop |
+| Do an action | The Roblox call made for it (`Tool:Activate`, `Humanoid:EquipTool`, `Humanoid:MoveTo`); `fireproximityprompt` or `fireclickdetector` where the host has it; the game's own client function; its remote with observed arguments; simulated input last |
+| Reach a place | Walking or a path when it is near; a tween at a believable speed; setting the CFrame, when a probe shows the server accepts it |
+| Aim or follow each frame | `RenderStepped`, doing only that one calculation on objects found elsewhere |
+| Remember between runs | One small JSON file, checked when read; defaults when it is missing or damaged |
+
+The first method in a list that works is also the one that breaks least when the game
+updates. Say in a comment which fact the choice rests on. When the game rejects or
+undoes an action, stop and find out what the server checks (distance, cooldown,
+equipped tool, order of calls) instead of sending it faster.
+
+Past roughly 500 lines, or with three or more features, use `project_scaffold` and
+give each feature a module that receives the shared state and returns its jobs.
+
+### The shape
+
+```
+observe  ->  decide  ->  act once  ->  confirm  ->  show
+```
+
+| Part | Rule |
+| --- | --- |
+| Settings | The controls own them. Read `control:Get()` where the value is used. A second `CONFIG` copy drifts, and then a switch does nothing. |
+| State | One `state` table holds what the script has learned: target, counters, last problem. No other place stores the same fact. |
+| Readers | Small functions that look something up fresh and return it, or `nil` and a reason. They change nothing. |
+| Actions | One function per effect. Only one function moves the character; only one fires a given remote. |
+| Jobs | Named steps with an interval, a condition and a busy flag. One scheduler runs them all. |
+| Owner | The window. Closing it, or running the script again, stops every job and releases every resource. |
+
+`run_luau` waits for tasks started with `task.spawn` and stops them at its deadline.
+A `while true do ... task.wait() end` loop therefore looks fine for ten seconds and
+then dies without an error. Drive lasting work from an owned `Heartbeat` connection:
+it keeps running after the script has returned, and the window ends it.
+
+### Skeleton
+
+A complete script, using only standard Roblox APIs. Replace the folder and the
+attack with what you observed in the game, and keep the structure.
+
+```lua
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local player = assert(Players.LocalPlayer, "Run this on the client")
+local enemies = assert(Workspace:FindFirstChild("Enemies"), "Workspace.Enemies is missing")
+
+local UI = loadstring(game:HttpGet(
+	"https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua"
+))()
+local window = UI:CreateWindow({ Id = "enemy-farm", Title = "Enemy farm" })
+local main = window:Tab({ Id = "main", Title = "Main" })
+local setup = main:Section({ Title = "Farm" })
+local farm = setup:Toggle({ Id = "farm", Text = "Fight enemies", Default = false })
+local range = setup:Slider({ Id = "range", Text = "Search range", Min = 50, Max = 1000, Step = 50, Default = 300 })
+local status = main:Section({ Title = "Status" }):KeyValue({ Id = "status", Items = {
+	{ Key = "Doing", Value = "Off" }, { Key = "Target", Value = "None" },
+	{ Key = "Defeated", Value = 0 }, { Key = "Problem", Value = "None" },
+} })
+
+-- What the script has learned. Settings are not repeated here.
+local state = { doing = "Off", problem = "None", defeated = 0,
+	target = nil, lowest = 0, progressAt = 0, skip = setmetatable({}, { __mode = "k" }) }
+
+-- Readers: a value, or nil and the reason. Nothing is kept between calls,
+-- because respawning and streaming replace these objects.
+local function body(model)
+	local humanoid = model and model.Parent and model:FindFirstChildOfClass("Humanoid")
+	local root = model and model:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or humanoid.Health <= 0 then return nil, "not ready" end
+	return root, humanoid
+end
+local function nearest(from, reach)
+	local best, bestDistance
+	for _, model in ipairs(enemies:GetChildren()) do
+		local root = body(model)
+		local distance = root and (root.Position - from.Position).Magnitude
+		if distance and distance <= reach and (state.skip[model] or 0) <= os.clock()
+			and (not bestDistance or distance < bestDistance) then
+			best, bestDistance = model, distance
+		end
+	end
+	return best
+end
+
+-- Actions: one place for each effect.
+local function moveTo(root, goal)
+	root.CFrame = goal
+	root.AssemblyLinearVelocity = Vector3.zero
+end
+local function attack(character, humanoid)
+	local tool = character:FindFirstChildOfClass("Tool")
+	if tool then tool:Activate(); return true end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	local stored = backpack and backpack:FindFirstChildOfClass("Tool")
+	if not stored then return false, "No tool to attack with" end
+	humanoid:EquipTool(stored) -- The next step sees it equipped, or tries again.
+	return true
+end
+
+-- One step of the farm. It never loops or waits: the scheduler calls it again.
+local function fight()
+	local root, humanoid = body(player.Character)
+	if not root then state.doing = "Waiting for your character"; return end
+	local target = state.target
+	local targetRoot, targetHumanoid = body(target)
+	if target and not targetRoot then
+		-- Counted once, because the target is cleared in the same step.
+		local ended = target:FindFirstChildOfClass("Humanoid")
+		if ended and ended.Health <= 0 then state.defeated = state.defeated + 1 end
+		state.target = nil
+	end
+	if not targetRoot then
+		target = nearest(root, range:Get())
+		if not target then state.doing = "Looking for an enemy"; return end
+		targetRoot, targetHumanoid = body(target)
+		state.target, state.lowest, state.progressAt = target, targetHumanoid.Health, os.clock()
+	end
+	-- Confirm by the effect. An enemy that takes no damage is left for a while.
+	if targetHumanoid.Health < state.lowest then
+		state.lowest, state.progressAt = targetHumanoid.Health, os.clock()
+	elseif os.clock() - state.progressAt > 10 then
+		state.skip[target], state.target = os.clock() + 30, nil
+		state.doing = "Skipped an enemy that took no damage"
+		return
+	end
+	state.doing = "Fighting"
+	moveTo(root, targetRoot.CFrame * CFrame.new(0, 0, 4))
+	local ok, why = attack(player.Character, humanoid)
+	if not ok then error(why, 0) end
+end
+
+local function show()
+	if not farm:Get() then state.doing, state.target = "Off", nil end
+	status:SetValue("Doing", state.doing)
+	status:SetValue("Target", state.target and state.target.Name or "None")
+	status:SetValue("Defeated", state.defeated)
+	status:SetValue("Problem", state.problem)
+end
+
+-- One scheduler. A job never overlaps itself, a failing job slows down and says
+-- why, and a job that is switched off costs one comparison.
+local jobs = {
+	{ name = "Fight", every = 0.15, enabled = function() return farm:Get() end, run = fight },
+	{ name = "Status", every = 0.5, enabled = function() return true end, run = show },
+}
+local function runJob(job)
+	job.busy = true
+	local ok, problem = pcall(job.run)
+	job.busy = false
+	job.failures = ok and 0 or (job.failures or 0) + 1
+	job.nextAt = os.clock() + (ok and job.every or math.min(30, job.every * 2 ^ job.failures))
+	if not ok then
+		state.problem = job.name .. ": " .. tostring(problem)
+		if job.failures == 1 then warn(state.problem) end
+	elseif state.problem:sub(1, #job.name + 1) == job.name .. ":" then
+		state.problem = "None"
+	end
+end
+window:Give(RunService.Heartbeat:Connect(function()
+	for _, job in ipairs(jobs) do
+		if not job.busy and os.clock() >= (job.nextAt or 0) and job.enabled() then
+			task.spawn(runJob, job)
+		end
+	end
+end))
+return { ready = window.Alive, enemies = #enemies:GetChildren() }
+```
+
+To add a feature, add a reader, an action and a job. Do not add a second loop, a
+second `Heartbeat` connection or a second function that sets the root's CFrame.
+When two features want the character, decide in one step which of them has it.
+
+A job may wait, for example on a `RemoteFunction`. After every wait, check
+`window.Alive`, its own switch and its target again before acting: all three can
+change while it slept.
+
+### Faults to look for
+
+| Written | What happens | Write instead |
+| --- | --- | --- |
+| `local c = signal:Connect(function() c:Disconnect() end)` | Inside the function `c` is a global and nil, because the local starts after the statement | `local c` on its own line, then `c = signal:Connect(...)` |
+| A field set on a connection or an Instance, such as `connection.last = 0` | An error on every call | Keep it in a local or in `state` |
+| A local function called above its definition | Calls a nil global, only when that line is reached | Define helpers first; forward-declare only for real mutual recursion |
+| `local tick = ...`, `local task = ...`, `local type = ...` | Later code calls your value in place of the built-in | Use names of your own |
+| `return text:gsub(a, b)` or `f(text:gsub(a, b))` | Passes a second value, the count | Wrap it: `(text:gsub(a, b))` |
+| `x = on and value or default` | Gives the default when `value` is false | An `if` |
+| `if a or true then`, a test left in the code | The condition does nothing | Remove it before you finish |
+| `player.Data.Level.Value` | An error while the data loads or after a rename | Look up each step, return nil and a reason |
+| `character` or `humanoid` stored at the top of the script | Refers to a dead body after the first respawn | Read it inside the step that uses it |
+| `for i, v in ipairs(list) do table.remove(list, i) end` | Skips every other entry | Go from the end to the start |
+| `pcall(function() ... end)` with the result unused | The feature stops and nobody knows | Let the job fail; the scheduler shows it |
+| `FindFirstChild("Boss", true)` | Returns the first match anywhere, often a sign or a quest giver | Search the observed folder and check class, Humanoid and health |
+| Remote, UI search or `require` on every frame | Lag, throttling, a kick | A job with an interval; cache a module once |
+| `task.spawn(sweep)` from a timer | A slow sweep starts again on top of itself | A busy flag, as in the scheduler |
+| A dropdown callback that changes another setting | Settings change by themselves | A callback changes its own setting; decide the rest in the step |
+| `kills = kills + 1` after sending an attack | Counts attempts | Count when the health you watched reached zero |
+| Teleporting to the target in one feature and to the drops in another | The character jumps between two places | One step decides where it goes |
+| A feature on by default | Acts before the user has chosen anything | `Default = false` |
+
+### Common parts
+
+- **Remotes.** Capture the game's own call and copy the order, types and count of
+  its arguments. Send one, then read what changed. `FireServer` returning says
+  nothing about acceptance. Keep to the pace the game itself uses.
+- **Spending points, buying, redeeming.** Read the balance, act only when it
+  covers the cost, then wait for the balance to change before the next one. Stop
+  after two attempts with no change and say so. Never repeat a purchase whose
+  outcome is unknown.
+- **Tools.** Look in the character first, then in the Backpack. Choose by the
+  observed name or attribute. Equip in one step and use it in the next.
+- **Quests.** Read progress from the value the game keeps, not from a label, where
+  there is one. When only a label exists, parse it in one function that returns
+  nil for text it does not recognise.
+- **Drops.** Listen to `ChildAdded` on the drop folder and keep a queue; check that
+  each item still exists before going to it. Limit the time spent on one.
+- **Moving.** Validate the destination first: a valid part, a finite position, in
+  range. For long distances move in steps or let the area stream in, and check
+  that the character arrived.
+- **Marks on players or enemies.** One table from object to its marker, filled by
+  `ChildAdded` and emptied by `ChildRemoving`. Put markers in one owned folder.
+- **Changed properties.** Save the original before the first change, and restore it
+  in `window:OnDestroy` if the object still exists. Walk speed and similar values
+  need setting again after a respawn.
+- **Hooks.** Prefer reading and calling. When a hook is needed, install it once,
+  pass through every call that is not yours unchanged, and make it inert on close.
+
+### Finding the cause of a fault
+
+State the symptom as an observation: what was expected, what was read. Then cut the
+chain in half. Did the job run? Did the reader find its object? Did the action
+happen? Did the game accept it? Return those four answers from one short probe, and
+change only the part that gave the wrong one. Change one thing per attempt. When two
+attempts at the same place failed, the assumption underneath is wrong: read the live
+object again rather than editing the same line a third time. Remove probes when done.
+
+### Prove it before you report
+
+Have the script, or a short second run, return numbers. Then go through these in the
+game, leaving out only what the user did not allow:
+
+1. Setup returns promptly, with everything off and nothing moving.
+2. Each switch, turned on by itself, produces its effect within a few cycles, and
+   the counter agrees with the value in the game.
+3. Turned off, the effect ends within one cycle.
+4. Target gone, tool missing, no enemy in range: the status says so and the script
+   recovers by itself.
+5. After a respawn it carries on with the new character.
+6. Run a second time, there is one window and one set of jobs. Closed, nothing of it
+   is left.
+
+Read the source once more from top to bottom before the first run, as someone
+looking for a mistake: every name defined above its use, every path one you have
+seen, every wait followed by a check, every resource given to the window, every
+switch read where it matters, no leftover debugging. Report what you exercised, and
+name what you could not.
 
 ## Executor APIs
 

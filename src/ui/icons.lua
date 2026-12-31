@@ -16,9 +16,8 @@ return function(env)
 
 	local M = {}
 	local brand = env.require("ui/brand")
-	M.brandColor = brand.color
 
-	-- Brand identity keeps its own coral tint; functional icons follow UI state.
+	-- Brand identity keeps its own tint; functional icons follow UI state.
 	function M.brand(parent, size)
 		return brand.draw(parent, size)
 	end
@@ -71,7 +70,8 @@ return function(env)
 		windowRestore = "copy", pin = "circleHollow", chart = "sliders", pencil = "document", download = "document", refresh = "worktree", list = "bars", newline = "arrowLeft",
 		infinity = "terminal", play = "arrowRight", store = "folder", puzzle = "branch", calendar = "bars", user = "circleHollow",
 		star = false, snowflake = false, ghost = false, leaf = false, feather = false, burst = false,
-		rainbow = false, tree = false, moon = false,
+		rainbow = false, tree = false, moon = false, pumpkin = false, bat = false, bell = false, lantern = false,
+		clover = false, egg = false, lamp = false, blossom = false, sun = false, maple = false,
 	}
 	for name in pairs(DRAWN) do LUCIDE_MAP[name] = LUCIDE_MAP[name] or name end
 

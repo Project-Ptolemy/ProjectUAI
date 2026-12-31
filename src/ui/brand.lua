@@ -1,8 +1,10 @@
 -- An original, code-drawn asterisk. Each ray has its own angle and proportion;
 -- the open gaps and softly cut ends stay legible at small interface sizes.
--- No backing tile, external assets, theme tint or animation is required.
+-- No backing tile, external assets or animation is required. `coral` is the mark's own
+-- colour; `color` is what is drawn, which only a black and white theme changes.
 return function(env)
-	local M = { color = Color3.fromRGB(220, 126, 91) }
+	local CORAL = Color3.fromRGB(220, 126, 91)
+	local M = { coral = CORAL, color = CORAL }
 	local RAYS = {
 		{ -8, 0.440, 0.086 }, { 24, 0.365, 0.105 }, { 58, 0.425, 0.080 },
 		{ 91, 0.390, 0.096 }, { 126, 0.445, 0.078 }, { 158, 0.380, 0.106 },

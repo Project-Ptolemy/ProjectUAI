@@ -10,6 +10,20 @@ SDK **1.1.0**, relay protocol `2`.
 
 - The interface can be read in 14 more languages. The first start asks which one, and
   Settings changes it. Text without a translation stays in English.
+- The Subagents page and its details window are rebuilt. Running and finished work are
+  listed apart, a whole row opens its details, reports keep their formatting, and a
+  failed task can be tried again from there.
+- Any number of subagents can run at once. The old limit of 12 is gone; Settings can
+  still set one.
+- Agents follow a stricter method for scripts: check the game first, prove one action,
+  then build on a tested skeleton with one scheduler, visible errors and full cleanup.
+  `scripting_docs` has a new `reliable_scripts` section.
+- New theme: Pitch, pure black and white.
+- Eight new seasonal themes: Lunar New Year, St Patrick's Day, Easter, Diwali, Spring,
+  Summer, Autumn and Winter. All fifteen now have a landscape, a hanging string on the
+  home page, richer colours and livelier weather.
+- Tool calls in the chat show their target in code type, how long they took, and a quiet
+  highlight while they run.
 - The message box grows one line at a time, keeps Send in view and goes back to one line.
 - A failed interface rebuild is tried again, and the launcher reopens a window that
   could not be shown.

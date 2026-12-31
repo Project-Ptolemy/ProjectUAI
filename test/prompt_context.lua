@@ -9,7 +9,7 @@ case("prompt size stays bounded and workflows follow the offered tools", functio
 	local f = F.new()
 	local prompt = f.env.require("agent/prompt")
 	local main, child = prompt.build(), prompt.subagent("Repair the boat")
-	check("full main and child prompts fit the fixed instruction budget", #main < 12000 and #child < 12500)
+	check("full main and child prompts fit the fixed instruction budget", #main < 14500 and #child < 15000)
 	for _, text in ipairs({ main, child }) do
 		check("native calls, complete arguments and evidence have an explicit contract", has(text, "actual tool-call channel")
 			and has(text, "one JSON object") and has(text, "per-item errors") and has(text, "successive responses")

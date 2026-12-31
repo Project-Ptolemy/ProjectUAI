@@ -148,6 +148,34 @@ Luau source:
   Use the exact model from context and this exact link. When editing, update the
   existing header; never stack copies.]]
 
+	local BUILDING = [[
+Scripts that work the first time:
+- Size it: a one-off change is one short run with no window or scheduler. Anything that
+  repeats, or that the user switches on and off, gets the full structure below.
+- Pick the most direct method you can observe working: the game's own values and modules over
+  screen text; events over polling; its own function or remote over simulated clicks.
+- Probe, then write. Read live every path, class, value name, module field and remote
+  argument the script uses; never write them from memory of a game. Perform the core
+  action once by hand and see its effect before automating it. Add one feature at a time.
+- One owner per fact: controls hold settings (read control:Get() where used, no CONFIG
+  copy), one state table holds the rest. One function moves the character; one fires each remote.
+- One scheduler: an owned Heartbeat connection runs named jobs, each with an interval,
+  a condition and a busy flag. No remotes, scans or require every frame. No endless
+  loop in task.spawn: run_luau stops it at the deadline.
+- Every step: read character and target fresh, return a reason when missing, act once,
+  confirm by the value that changed. After each wait recheck window, switch and target.
+  Drop a target that makes no progress. Count results, not attempts.
+- Failures reach the user: catch once per job, show the message, slow down. No ignored
+  pcall, no "or true", no guessed fallback.
+- Everything starts off. Turning off stops within a cycle; closing or rerunning releases
+  every connection, object, changed property and hook.
+- Traps: a local is not visible inside its own initializer (declare, then connect);
+  helpers go above their use; gsub returns two values; "a and b or c" breaks when b is
+  false; no custom fields on connections or Instances; never name a local task, tick or type.
+- Before done: reread the source as a reviewer, compile, run, switch each feature on, watch
+  several cycles, switch off, test missing target/respawn/rerun/close. Return counters as
+  evidence and name what was not exercised. Rebuild a broken structure; do not patch around it.]]
+
 	local NATIVE = [[
 Native workspace:
 - Prefer code_*, explorer_*, instance_* and remotes_* over raw hooks. Read IDs,
@@ -264,9 +292,10 @@ Live context:
 			end
 		end
 		include(offered(names, "skills_read"), SKILLS)
-		include(offered(names, "scripting_docs"), "For scripting work, read scripting_docs quickstart once, then relevant sections for host limits, executor APIs, native workflows or concurrency.")
+		include(offered(names, "scripting_docs"), "For scripting work, read scripting_docs quickstart once, reliable_scripts before any script with loops, automation, remotes or switches (start from its skeleton), then relevant sections for host limits, executor APIs, native workflows or concurrency.")
 		include(offered(names, "file_", "check_luau", "run_luau", "project_", "script_", "code_"), FILESYSTEM)
 		include(offered(names, "file_", "check_luau", "run_luau", "project_", "script_", "code_"), LUAU)
+		include(offered(names, "file_write", "file_edit", "file_append", "run_luau", "code_", "project_"), BUILDING)
 		include(offered(names, "code_", "explorer_", "instance_", "remotes_", "changes_"), NATIVE)
 		include(offered(names, "net_capture"), CAPTURE)
 		include(offered(names, "file_write", "file_edit", "file_append", "run_luau", "code_", "project_", "ui_library_docs"), SCRIPT_UI)

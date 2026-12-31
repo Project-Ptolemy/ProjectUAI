@@ -110,7 +110,7 @@ scenario("each season has its own effect, and settings can stop it", function()
 		return found
 	end
 	check("Standard has no effect", #weather() == 0)
-	for _, name in ipairs({ "christmas", "halloween", "newyear", "valentine", "earthday", "pride", "peace" }) do
+	for _, name in ipairs(theme.SEASONS) do
 		config.set("ui.theme", name, { transient = true }); h.settle(1)
 		local layers = weather()
 		check(name .. " fills the sidebar and the page", #layers == 2)
@@ -119,6 +119,10 @@ scenario("each season has its own effect, and settings can stop it", function()
 			check(name .. " runs, stays bounded and takes no input", layer.Visible and pieces > 0 and pieces <= 40 and not layer.Active)
 		end
 		check(name .. " has its own signs", #theme.seasonIcons > 0 and h.byName("SeasonSign", app.window.root) ~= nil)
+		local scene = h.byName("SeasonScene", app.window.root)
+		local still = scene ~= nil and scene.ClipsDescendants and #scene:GetDescendants() < 160
+		for _, node in ipairs(scene and scene:GetDescendants() or {}) do still = still and not node:IsA("GuiButton") and not node.Active end
+		check(name .. " has a bounded landscape that takes no input", still)
 		check(name .. " outlines the rounded window", app.window.outline:FindFirstChildOfClass("UIGradient") ~= nil)
 	end
 	app.hide(); h.settle(0.3)

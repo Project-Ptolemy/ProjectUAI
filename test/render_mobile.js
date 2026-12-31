@@ -106,6 +106,11 @@ function render(node, parentLayout = null, parentProps = {}) {
     const text = p.RichText ? String(p.Text).replace(/<[^>]+>/g, '').replace(/&(quot|apos|lt|gt|amp);/g,
       (_, name) => ({ quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' })[name]) : p.Text;
     style.color = color(p.TextColor3, p.TextTransparency || 0);
+    // A gradient on a text object colours its letters, not its box.
+    if (gradient?.Color?.keypoints) {
+      style.background = 'linear-gradient(90deg,' + gradient.Color.keypoints.map(point => color(point.value ?? point.color ?? interpolate(gradient.Color, point.time, [1, 1, 1])) + ' ' + point.time * 100 + '%').join(',') + ')';
+      style.WebkitBackgroundClip = 'text'; style.color = 'transparent';
+    }
     style.fontFamily = /Code|Mono|UbuntuMono/.test(p.Font || '') ? "'JetBrains Mono', Consolas, monospace"
       : /Merriweather/.test(p.Font || '') ? "Georgia, 'DejaVu Serif', serif" : "Inter, Arial, sans-serif";
     style.fontWeight = /Bold|Semibold|Medium/.test(p.Font || '') ? '600' : '400';

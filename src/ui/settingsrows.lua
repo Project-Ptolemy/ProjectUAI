@@ -241,7 +241,7 @@ return function(env)
 	function R.choice(parent, label, hint, path, values, labels)
 		local index, stored = 1, tostring(config.get(path, values[1]))
 		for position, value in ipairs(values) do
-			if value == stored then index = position end
+			if tostring(value) == stored then index = position end
 		end
 		local stops = {}
 		for position = 1, #values do stops[position] = position end

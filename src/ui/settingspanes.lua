@@ -120,13 +120,22 @@ return function(env)
 			hint = "A seasonal theme you pick stays on all year.",
 			options = {
 				{ value = "default", label = "Standard" },
+				{ value = "pitch", label = "Pitch", detail = "Pure black and white." },
 				{ value = "newyear", label = "New Year", detail = "Automatic December 31–January 2." },
+				{ value = "lunar", label = "Lunar New Year", detail = "Automatic for its first three days." },
 				{ value = "valentine", label = "Valentine's Day", detail = "Automatic February 14." },
+				{ value = "patrick", label = "St Patrick's Day", detail = "Automatic March 17." },
+				{ value = "easter", label = "Easter", detail = "Automatic on Easter Sunday." },
 				{ value = "earthday", label = "Earth Day", detail = "Automatic April 22." },
+				{ value = "spring", label = "Spring", detail = "Blossom. Only when you pick it." },
 				{ value = "pride", label = "Pride", detail = "Automatic June 1–30." },
+				{ value = "summer", label = "Summer", detail = "Sun and sea. Only when you pick it." },
 				{ value = "peace", label = "Peace Day", detail = "International Peace Day, September 21." },
+				{ value = "autumn", label = "Autumn", detail = "Falling leaves. Only when you pick it." },
 				{ value = "halloween", label = "Halloween", detail = "Automatic October 30–November 2." },
+				{ value = "diwali", label = "Diwali", detail = "Automatic on the day." },
 				{ value = "christmas", label = "Christmas", detail = "Automatic December 20–26." },
+				{ value = "winter", label = "Winter", detail = "Peaks and snow. Only when you pick it." },
 			},
 		})
 		R.toggle(appearance, {
@@ -1277,9 +1286,10 @@ return function(env)
 			hint = "Ignore the subagent budget and step limit. The repeat breaker, tool timeouts, the limits below and Stop still apply, and ending the parent turn stops unfinished subagents.",
 			path = "agent.subagentUnlimited",
 		})
-		R.number(delegation, "Parallel subagents",
-			"Most subagents running at once, including those started by other subagents. The rest wait for a slot.",
-			"agent.subagentConcurrency", 1, 12, 1)
+		R.choice(delegation, "Parallel subagents",
+			"Most subagents running at once, including those started by other subagents. With a limit, the rest wait for a slot.",
+			"agent.subagentConcurrency", { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 24, 0 },
+			{ "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "16", "24", "No limit" })
 		-- Two ceilings that had no control anywhere: the only way to change either was
 		-- to edit config.json, which for the depth cap means the only switch that can
 		-- turn delegation off entirely was unreachable.

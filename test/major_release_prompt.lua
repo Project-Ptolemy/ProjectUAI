@@ -85,7 +85,7 @@ case("durable focused context is bounded, quoted and absent without its reader",
 	local without = prompt.build({ session = session, tools = {} })
 	check("available readers get resumable current state", has(with, "Current focused objective (planning data)") and has(with, value.id) and has(with, "revision 1"))
 	check("unavailable readers get no unusable board reference", not has(without, "Current focused objective") and not has(without, value.id))
-	check("default standing instructions keep the existing byte budgets", #prompt.build() < 12000 and #prompt.subagent("Inspect the source") < 12500)
+	check("default standing instructions keep their byte budgets", #prompt.build() < 14500 and #prompt.subagent("Inspect the source") < 15000)
 	f.healthy(); f.close()
 end)
 suite.finish()

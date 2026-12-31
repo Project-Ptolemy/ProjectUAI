@@ -147,7 +147,7 @@ case("a line counts failures beside running and finished calls", function()
 		and #f.env.require("ui/overlay").open == 0)
 	run.set("Working")
 	local third = run.call({ id = "ok", name = "file_read", arguments = '{"path":"notes.txt"}' })
-	check("a running call names its target beside the count", has(label.Text, "Reading a file") and has(label.Text, "notes.txt")
+	check("a running call names its target beside the count", label.Text == "Reading a file" and f.h.byName("RunTarget", run.root).Text == "notes.txt"
 		and failures.Text == "2 failed")
 	local fourth = run.call({ id = "ok-too", name = "file_read", arguments = "{}" })
 	check("parallel calls say how many run", has(state.Text, "2 running"))

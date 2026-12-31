@@ -37,6 +37,7 @@ return function(env)
 			out.state, out.stateColor = outcome[1], outcome[2]
 			out.note, out.noteColor = outcome[3] or util.ellipsis(step.result.text, 160), outcome[2]
 		elseif answer then out.note = "You answered: " .. util.ellipsis(answer, 160) end
+		if not out.state and step.result and (step.result.ms or 0) >= 1000 then out.state = activity.duration(step.result.ms) end
 		if step.agent then out.note, out.noteColor = activity.progress(step.agent), nil end
 		-- A list whose rows have no page of their own says what came back, and how fast.
 		out.note, out.state = out.note or step.brief, out.state or step.took
@@ -107,12 +108,13 @@ return function(env)
 			note.TextColor3 = theme.color[shown.noteColor or "textTertiary"]
 			setText(state, shown.state or "")
 			state.TextColor3 = theme.color[shown.stateColor or "textTertiary"]
-			if icon ~= shown.icon then
-				icon = shown.icon
+			local tint = shown.stateColor == "danger" and "danger" or shown.icon == "working" and "accent" or "textSecondary"
+			if icon ~= shown.icon .. tint then
+				icon = shown.icon .. tint
 				for _, child in ipairs(lead:GetChildren()) do child:Destroy() end
 				local holder = centred(lead)
-				if icon == "working" then C.workingMark(holder, { diameter = size })
-				else icons.draw(icon, holder, size, theme.color.textSecondary) end
+				if shown.icon == "working" then C.workingMark(holder, { diameter = size })
+				else icons.draw(shown.icon, holder, size, theme.color[tint]) end
 			end
 		end
 		return handle

@@ -2036,7 +2036,7 @@ scenario("the new agent switches are reachable from Settings", function()
 	check("the subagent switch ships on too", config.get("agent.subagentUnlimited"), true)
 	config.set("agent.subagentUnlimited", false)
 	check("the switch persists", config.get("agent.subagentUnlimited"), false)
-	check("the ceiling defaults to its ceiling", config.get("agent.subagentConcurrency"), 12)
+	check("subagents ship without a limit on how many run", config.get("agent.subagentConcurrency"), 0)
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
 	check("nothing was warned", #harness.console.warnings, 0,
@@ -4871,8 +4871,8 @@ scenario("a dispatch is registered, watched and stopped", function()
 	truthy("the panel is built", panel ~= nil)
 	local shown = harness.textOf(panel)
 	contains("the task is on screen", shown, "sweep the place")
-	contains("with the capacity in use", shown, "1 of ")
-	contains("and what it is allowed to touch", shown, "read tools")
+	contains("with how many are running", shown, "1 subagent running")
+	contains("and what it is allowed to touch", shown, "Read only")
 	-- The ceilings are stated where the dispatches are, and changed in one place: two
 	-- sets of sliders for one key can disagree, and one of them is always stale.
 	contains("the limits in force are stated", shown, "of delegation")
@@ -4905,7 +4905,7 @@ scenario("a dispatch is registered, watched and stopped", function()
 
 	handle.app.show("agents")
 	harness.settle(2)
-	contains("the panel keeps it afterwards", harness.textOf(harness.byName("Agents")), "stopped")
+	contains("the panel keeps it afterwards", harness.textOf(harness.byName("Agents")):lower(), "stopped")
 	check("no thread errors", #harness.errors(), 0,
 		harness.errors()[1] and harness.errors()[1].traceback or nil)
 end)

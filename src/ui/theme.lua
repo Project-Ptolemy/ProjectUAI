@@ -78,31 +78,76 @@ return function(env)
 
 	-- Seasonal themes. Each one is the same interface in a different light:
 	-- `hue` and `tint` colour the dark surfaces and leave the text almost white, the
-	-- accent stays as strong as a standard one. `ui/season` draws the outline, signs and
-	-- home scene; `second` tints your own messages beside the accent.
+	-- accent stays as strong as a standard one. `ui/season` draws the outline, signs,
+	-- landscape and home scene for `motif`; `second` tints your own messages beside it.
 	local SEASONAL = {
-		valentine = { hue = 336, tint = 0.34, motif = "heart", greeting = "Happy Valentine's Day", icons = { "heart" }, second = rgb(255, 140, 120),
-			accent = { base = rgb(255, 104, 142), hot = rgb(255, 150, 178) },
-			ribbon = { rgb(255, 72, 118), rgb(255, 140, 190), rgb(255, 186, 140), rgb(255, 72, 118) } },
-		earthday = { hue = 176, tint = 0.40, motif = "leaf", greeting = "Happy Earth Day", icons = { "leaf", "globe", "tree" }, second = rgb(72, 180, 230),
+		newyear = { hue = 232, tint = 0.52, motif = "burst", greeting = "Happy New Year", icons = { "burst", "star", "bell" }, second = rgb(156, 180, 255),
+			accent = { base = rgb(255, 210, 98), hot = rgb(255, 228, 154) },
+			ribbon = { rgb(255, 196, 64), rgb(255, 244, 206), rgb(150, 176, 255), rgb(196, 156, 255), rgb(255, 196, 64) } },
+		lunar = { hue = 4, tint = 0.46, motif = "lantern", greeting = "Happy Lunar New Year", icons = { "lantern", "blossom", "star" }, second = rgb(255, 194, 74),
+			accent = { base = rgb(255, 106, 77), hot = rgb(255, 154, 128) },
+			ribbon = { rgb(232, 50, 46), rgb(255, 194, 74), rgb(255, 122, 74), rgb(255, 224, 138), rgb(232, 50, 46) } },
+		valentine = { hue = 338, tint = 0.44, motif = "heart", greeting = "Happy Valentine's Day", icons = { "heart", "blossom" }, second = rgb(255, 154, 122),
+			accent = { base = rgb(255, 104, 142), hot = rgb(255, 156, 182) },
+			ribbon = { rgb(255, 72, 118), rgb(255, 140, 190), rgb(255, 186, 140), rgb(255, 214, 226), rgb(255, 72, 118) } },
+		patrick = { hue = 146, tint = 0.48, motif = "clover", greeting = "Happy St Patrick's Day", icons = { "clover", "rainbow", "star" }, second = rgb(255, 200, 90),
+			accent = { base = rgb(79, 217, 138), hot = rgb(140, 235, 178) },
+			ribbon = { rgb(47, 185, 108), rgb(166, 238, 140), rgb(255, 211, 106), rgb(70, 214, 154), rgb(47, 185, 108) } },
+		easter = { hue = 256, tint = 0.34, motif = "egg", greeting = "Happy Easter", icons = { "egg", "blossom", "bell" }, second = rgb(255, 217, 138),
+			accent = { base = rgb(200, 168, 255), hot = rgb(220, 200, 255) },
+			ribbon = { rgb(255, 180, 204), rgb(255, 227, 154), rgb(168, 232, 180), rgb(156, 203, 255), rgb(205, 176, 255) } },
+		earthday = { hue = 178, tint = 0.46, motif = "leaf", greeting = "Happy Earth Day", icons = { "leaf", "globe", "tree" }, second = rgb(72, 180, 230),
 			accent = { base = rgb(126, 226, 112), hot = rgb(166, 240, 154) },
 			ribbon = { rgb(64, 190, 108), rgb(170, 236, 104), rgb(72, 200, 220), rgb(64, 128, 240) } },
-		pride = { hue = 268, tint = 0.44, motif = "rainbow", greeting = "Happy Pride", icons = { "rainbow", "heart", "star" }, second = rgb(84, 156, 255),
+		spring = { hue = 318, tint = 0.36, motif = "blossom", greeting = "Spring is here", icons = { "blossom", "leaf", "heart" }, second = rgb(142, 224, 160),
+			accent = { base = rgb(255, 159, 208), hot = rgb(255, 194, 226) },
+			ribbon = { rgb(255, 143, 196), rgb(255, 208, 230), rgb(184, 240, 176), rgb(255, 230, 166), rgb(255, 143, 196) } },
+		pride = { hue = 270, tint = 0.48, motif = "rainbow", greeting = "Happy Pride", icons = { "rainbow", "heart", "star" }, second = rgb(84, 156, 255),
 			accent = { base = rgb(236, 134, 255), hot = rgb(244, 176, 255) },
 			ribbon = { rgb(255, 84, 92), rgb(255, 160, 64), rgb(255, 226, 84), rgb(84, 214, 120), rgb(84, 156, 255), rgb(188, 108, 255) } },
-		peace = { hue = 206, tint = 0.50, motif = "feather", greeting = "Happy Peace Day", icons = { "feather", "leaf" }, second = rgb(150, 160, 255),
+		summer = { hue = 196, tint = 0.52, motif = "sun", greeting = "Hello, summer", icons = { "sun", "star", "leaf" }, second = rgb(47, 196, 216),
+			accent = { base = rgb(255, 200, 69), hot = rgb(255, 220, 134) },
+			ribbon = { rgb(255, 181, 46), rgb(255, 127, 92), rgb(255, 224, 138), rgb(53, 208, 216), rgb(47, 156, 240) } },
+		peace = { hue = 212, tint = 0.54, motif = "feather", greeting = "Happy Peace Day", icons = { "feather", "leaf" }, second = rgb(150, 160, 255),
 			accent = { base = rgb(122, 204, 255), hot = rgb(168, 224, 255) },
 			ribbon = { rgb(84, 164, 255), rgb(168, 224, 255), rgb(250, 252, 255), rgb(168, 224, 255) } },
-		halloween = { hue = 276, tint = 0.40, motif = "ghost", greeting = "Happy Halloween", icons = { "ghost", "moon", "star" }, second = rgb(176, 88, 255),
+		autumn = { hue = 22, tint = 0.46, motif = "maple", greeting = "Autumn is here", icons = { "maple", "leaf", "tree" }, second = rgb(217, 72, 58),
+			accent = { base = rgb(255, 138, 60), hot = rgb(255, 176, 122) },
+			ribbon = { rgb(224, 82, 46), rgb(255, 154, 60), rgb(255, 201, 92), rgb(184, 84, 46), rgb(224, 82, 46) } },
+		halloween = { hue = 280, tint = 0.48, motif = "ghost", greeting = "Happy Halloween", icons = { "ghost", "pumpkin", "bat" }, second = rgb(176, 88, 255),
 			accent = { base = rgb(255, 146, 48), hot = rgb(255, 180, 104) },
-			ribbon = { rgb(255, 128, 32), rgb(255, 186, 72), rgb(176, 88, 255), rgb(255, 128, 32) } },
-		christmas = { hue = 158, tint = 0.40, motif = "snow", greeting = "Merry Christmas", icons = { "snowflake", "tree", "gift" }, second = rgb(64, 200, 116),
+			ribbon = { rgb(255, 128, 32), rgb(255, 186, 72), rgb(176, 88, 255), rgb(124, 224, 90), rgb(255, 128, 32) } },
+		diwali = { hue = 300, tint = 0.46, motif = "lamp", greeting = "Happy Diwali", icons = { "lamp", "burst", "blossom" }, second = rgb(255, 92, 168),
+			accent = { base = rgb(255, 176, 46), hot = rgb(255, 203, 116) },
+			ribbon = { rgb(255, 164, 28), rgb(255, 92, 168), rgb(255, 224, 122), rgb(166, 108, 255), rgb(255, 164, 28) } },
+		christmas = { hue = 156, tint = 0.46, motif = "snow", greeting = "Merry Christmas", icons = { "tree", "bell", "gift" }, second = rgb(64, 200, 116),
 			accent = { base = rgb(255, 98, 98), hot = rgb(255, 146, 142) },
-			ribbon = { rgb(240, 60, 72), rgb(255, 250, 244), rgb(48, 184, 104), rgb(255, 250, 244), rgb(240, 60, 72) } },
-		newyear = { hue = 230, tint = 0.46, motif = "burst", greeting = "Happy New Year", icons = { "burst", "star", "spark" }, second = rgb(150, 176, 255),
-			accent = { base = rgb(255, 210, 98), hot = rgb(255, 226, 148) },
-			ribbon = { rgb(255, 196, 64), rgb(255, 244, 206), rgb(150, 176, 255), rgb(255, 196, 64) } },
+			ribbon = { rgb(240, 60, 72), rgb(255, 250, 244), rgb(48, 184, 104), rgb(255, 211, 106), rgb(240, 60, 72) } },
+		winter = { hue = 220, tint = 0.50, motif = "frost", greeting = "Winter is here", icons = { "snowflake", "star", "tree" }, second = rgb(127, 180, 255),
+			accent = { base = rgb(166, 227, 245), hot = rgb(200, 240, 250) },
+			ribbon = { rgb(127, 196, 255), rgb(232, 248, 255), rgb(166, 227, 245), rgb(184, 180, 255), rgb(127, 196, 255) } },
 	}
+
+	-- The seasons in the order of the year.
+	M.SEASONS = {}
+	for _, name in ipairs(seasonal.names) do
+		if SEASONAL[name] then M.SEASONS[#M.SEASONS + 1] = name end
+	end
+
+	-- Pitch: black ground, white type, grey in between. Unlike the seasons it has a ramp
+	-- of its own, because the standard one is held off black on purpose. Red is the one
+	-- colour left, so a failure or a Stop never has to be read to be noticed.
+	local PITCH = {
+		neutral = { [0] = rgb(0, 0, 0), rgb(0, 0, 0), rgb(12, 12, 12), rgb(19, 19, 19), rgb(29, 29, 29), rgb(44, 44, 44),
+			rgb(60, 60, 60), rgb(84, 84, 84), rgb(112, 112, 112), rgb(158, 158, 158), rgb(196, 196, 196), rgb(255, 255, 255) },
+		accent = { base = rgb(255, 255, 255), hot = rgb(255, 255, 255) },
+		status = { success = rgb(236, 236, 236), warn = rgb(205, 205, 205), info = rgb(176, 176, 176),
+			contextSystem = rgb(236, 236, 236), contextMessages = rgb(168, 168, 168), contextSummary = rgb(112, 112, 112) },
+		code = { keyword = rgb(255, 255, 255), string = rgb(186, 186, 186), number = rgb(214, 214, 214), call = rgb(232, 232, 232),
+			text = rgb(204, 204, 204), comment = rgb(130, 130, 130), addSurface = rgb(34, 34, 34), addText = rgb(255, 255, 255) },
+	}
+	local STATUS = { success = rgb(94, 200, 124), warn = rgb(226, 170, 78), danger = rgb(240, 132, 124), info = rgb(120, 162, 226),
+		contextSystem = rgb(180, 157, 232), contextMessages = rgb(120, 162, 226), contextSummary = rgb(226, 170, 78) }
 
 	local function hsv(hue, saturation, value)
 		local sector = (hue % 360) / 60
@@ -539,8 +584,14 @@ return function(env)
 		local accent = ACCENTS[accentName] or ACCENTS.claude
 		M.themeName = seasonal.resolve(preference("theme", "default"), config.get("ui.seasonalThemes", true))
 		local holiday = SEASONAL[M.themeName]
-		local neutral = holiday and holiday.neutral or NEUTRAL
-		if holiday then accent = holiday.accent end
+		local pitch = M.themeName == "pitch" and PITCH or nil
+		local palette = holiday or pitch
+		local neutral = palette and palette.neutral or NEUTRAL
+		if palette then accent = palette.accent end
+		local status = pitch and setmetatable(pitch.status, { __index = STATUS }) or STATUS
+		-- The mark is drawn in the brand's coral everywhere but on a black and white page.
+		local brand = env.require("ui/brand")
+		brand.color = pitch and neutral[11] or brand.coral
 		local density = preference("density", "comfortable")
 		local compact = density == "compact"
 		local textScale = util.clamp(tonumber(preference("fontScale", 1)) or 1, 0.85, 1.4)
@@ -609,11 +660,12 @@ return function(env)
 		local codeThemeName = preference("codeTheme", "dark")
 		local code = CODE_THEMES[codeThemeName] or CODE_THEMES.dark
 		M.codeThemeName = CODE_THEMES[codeThemeName] and codeThemeName or "dark"
-		if holiday and M.codeThemeName == "dark" then
+		if palette and M.codeThemeName == "dark" then
 			local copy = {}
 			for key, value in pairs(code) do copy[key] = value end
 			copy.surface, copy.border, copy.bar = neutral[0], neutral[4], neutral[2]
 			copy.text, copy.gutter, copy.comment = neutral[11], neutral[9], neutral[9]
+			for key, value in pairs(pitch and pitch.code or {}) do copy[key] = value end
 			code = copy
 		end
 		M.code = code
@@ -680,20 +732,20 @@ return function(env)
 			-- Status. Saturated enough to read at caption size against a warm dark
 			-- ramp, and pulled away from the coral in hue so a danger row and an
 			-- accented row are not the same colour with a different label on it.
-			success = rgb(94, 200, 124),
-			successSurface = M.mix(neutral[3], rgb(94, 200, 124), 0.13),
-			warn = rgb(226, 170, 78),
-			warnSurface = M.mix(neutral[3], rgb(226, 170, 78), 0.13),
-			danger = rgb(240, 132, 124),
-			dangerSurface = M.mix(neutral[3], rgb(240, 132, 124), 0.13),
-			dangerBorder = M.mix(neutral[5], rgb(240, 132, 124), 0.45),
-			info = rgb(120, 162, 226),
-			infoSurface = M.mix(neutral[3], rgb(120, 162, 226), 0.13),
+			success = status.success,
+			successSurface = M.mix(neutral[3], status.success, 0.13),
+			warn = status.warn,
+			warnSurface = M.mix(neutral[3], status.warn, 0.13),
+			danger = status.danger,
+			dangerSurface = M.mix(neutral[3], status.danger, 0.13),
+			dangerBorder = M.mix(neutral[5], status.danger, 0.45),
+			info = status.info,
+			infoSurface = M.mix(neutral[3], status.info, 0.13),
 
 			-- Context categories keep their colors independently of pressure/status.
-			contextSystem = rgb(180, 157, 232),
-			contextMessages = rgb(120, 162, 226),
-			contextSummary = rgb(226, 170, 78),
+			contextSystem = status.contextSystem,
+			contextMessages = status.contextMessages,
+			contextSummary = status.contextSummary,
 			contextUnused = neutral[6],
 
 			-- The one message surface. The agent's turn is the canvas itself -- a reply

@@ -271,10 +271,12 @@ return function(env)
 	-- and the depth cap above is no substitute for it.
 	M.live = 0
 
+	-- The user decides whether there is one. 0 means none, reported as math.huge so
+	-- every comparison below holds without a special case.
 	function M.concurrencyLimit()
-		local limit = tonumber(config.get("agent.subagentConcurrency", 12))
-		if not limit or limit ~= limit then limit = 12 end
-		return math.max(1, math.min(12, math.floor(limit)))
+		local limit = tonumber(config.get("agent.subagentConcurrency", 0))
+		if not limit or limit ~= limit or limit <= 0 then return math.huge end
+		return math.max(1, math.floor(limit))
 	end
 
 	-- A dispatch over the ceiling waits for a slot instead of failing: the model has
@@ -344,7 +346,7 @@ return function(env)
 	end
 
 	function M.backgroundLimit()
-		return math.min(24, M.concurrencyLimit() * 2)
+		return M.concurrencyLimit() * 2
 	end
 
 	-- The monitor keeps bounded display data, never another copy of the child's

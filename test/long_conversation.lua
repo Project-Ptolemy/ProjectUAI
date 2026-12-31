@@ -212,7 +212,7 @@ case("each season has its own accent and greeting, and Standard keeps the coral 
 	local stroke = f.h.sandbox.Instance.new("UIStroke"); stroke.Parent = f.host
 	check("the standard look has no decoration", theme.greeting == nil and season.motif(f.host) == nil and season.outline(stroke, stroke.Color) == nil)
 	local accents = {}
-	for _, name in ipairs({ "halloween", "christmas", "newyear", "valentine", "earthday", "pride", "peace" }) do
+	for _, name in ipairs(theme.SEASONS) do
 		config.set("ui.theme", name, { transient = true })
 		check(name .. " has its own accent and greeting", theme.greeting ~= nil and accents[tostring(theme.color.accent)] == nil)
 		accents[tostring(theme.color.accent)] = true

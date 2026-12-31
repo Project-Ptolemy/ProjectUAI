@@ -457,7 +457,8 @@ clearing/removing a conversation cancels only its own child agents and clearing
 starts a fresh context. Subagent follow-ups clear old stop state, register as queued
 before waiting, reject duplicate dispatch and remain cancellable while queued.
 Stopped or failed workers clear their pending Stop label on completion.
-The concurrency setting is honored up to its displayed maximum of 12. Unlimited
+Any number of subagents may run at once; `agent.subagentConcurrency` sets a limit when
+it is above 0. Unlimited
 subagents have no execution budget; their queue still has a 45-second ceiling.
 Limited runs also charge queue time against their own budget.
 Native HTTP and sockets

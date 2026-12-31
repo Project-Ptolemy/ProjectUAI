@@ -370,7 +370,7 @@ return function(env)
 			P.text(line, { name = "SeasonGreeting", text = theme.greeting, role = "label", color = theme.color.accent,
 				auto = "X", size = UDim2.fromOffset(0, theme.text.label.height), layoutOrder = 2 })
 		end
-		P.text(greeting, {
+		local title = P.text(greeting, {
 			name = "GreetingText",
 			text = language.format("What will we create, %s?", name),
 			role = "display",
@@ -380,6 +380,7 @@ return function(env)
 			auto = "Y",
 			layoutOrder = 2,
 		})
+		env.require("ui/season").shine(title)
 		if props.dock then
 			-- The page places the message box right under this, so its height is worked out
 			-- here instead of read back after the engine has laid it out.

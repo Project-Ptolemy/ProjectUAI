@@ -1,7 +1,7 @@
 -- Export UI instances from the shipped bundle under LuaJIT or Lune for offline image QA.
 -- This is a layout preview, not a substitute for Roblox's native text renderer.
--- luajit test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|composer|languages|conversations|failure|tutorial|work|major-release]
--- lune run test/lune_runner.luau test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|composer|languages|conversations|failure|tutorial|work|major-release]
+-- luajit test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|composer|languages|conversations|failure|tutorial|work|subagents|seasons|major-release]
+-- lune run test/lune_runner.luau test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|composer|languages|conversations|failure|tutorial|work|subagents|seasons|major-release]
 package.path = "test/?.lua;test/mock/?.lua;" .. package.path
 local envMock = require("env")
 -- The embedded icon files, as a host with getcustomasset shows them. Without it every
@@ -10,6 +10,11 @@ local function newHost()
 	local h = envMock.new()
 	h.sandbox.getcustomasset = function(path) return "rbxasset://" .. path end
 	return h
+end
+-- UAI_SNAPSHOT_THEME=pitch draws the work and subagents scenes in that theme.
+local function dress(app)
+	local name = os.getenv("UAI_SNAPSHOT_THEME")
+	if name then app.config.set("ui.theme", name, { quiet = true }); app.env.require("ui/theme").rebuild() end
 end
 local bundle, directory = arg[1] or "dist/uai.lua", arg[2] or "refer/mobile-20260921/current"
 local engine = type(jit) == "table" and "LuaJIT" or (_VERSION == "Luau" and "Lune" or (_VERSION or "Lua"))
@@ -27,6 +32,11 @@ local function serialize(value)
 	if type(value) == "number" and (value == math.huge or value == -math.huge) then return value > 0 and 1000000 or -1000000 end
 	if type(value) ~= "table" then return value end
 	if value.EnumType then return value.Name end
+	if value.Keypoints then
+		local points = {}
+		for index, point in ipairs(value.Keypoints) do points[index] = { time = point.Time, value = serialize(point.Value) } end
+		return { keypoints = points }
+	end
 	if value.R then return { value.R, value.G, value.B } end
 	if value.X and type(value.X) == "table" then
 		return { value.X.Scale, value.X.Offset, value.Y.Scale, value.Y.Offset }
@@ -228,6 +238,7 @@ if arg[3] == "work" then
 		input.TouchEnabled, input.MouseEnabled, input.KeyboardEnabled = touch, not touch, not touch
 		h.services.GuiService.GetGuiInset = function() return h.dt.Vector2.new(0, 48), h.dt.Vector2.new(0, 0) end
 		local app = assert(h.boot(bundle))
+		dress(app)
 		app.config.set("ui.tutorial.seen", true, { quiet = true })
 		app.config.set("ui.changelogAutoShownVersion", app.env.require("runtime/changelog").latest().version, { quiet = true })
 		require("password_fixture")(h, app)
@@ -303,9 +314,91 @@ if arg[3] == "work" then
 		child.emit("tool:progress", { id = "3", text = "Reading ReplicatedStorage.DoorService" })
 		app.app.show("agents"); h.settle(0.5); capture("agents")
 		h.click(h.byName("Open", h.byName("Agents"))); h.settle(0.3)
-		h.click(h.byName("AgentTab_tools")); h.settle(0.3); capture("agent-tools")
+		h.click(h.byName("Segment_steps")); h.settle(0.3); capture("agent-tools")
 		waiting = false; h.settle(0.3)
 		overlay.open[#overlay.open].close(); app.destroy()
+	end
+	return
+end
+
+-- The Subagents page and its dialog, with work in every state.
+if arg[3] == "subagents" then
+	for _, size in ipairs({ { 390, 844 }, { 1280, 720 } }) do
+		local width, height = size[1], size[2]
+		local h = newHost(); h.setViewport(width, height)
+		local input, touch = h.services.UserInputService, width < 900
+		input.TouchEnabled, input.MouseEnabled, input.KeyboardEnabled = touch, not touch, not touch
+		local app = assert(h.boot(bundle))
+		dress(app)
+		app.config.set("ui.tutorial.seen", true, { quiet = true })
+		app.config.set("ui.changelogAutoShownVersion", app.env.require("runtime/changelog").latest().version, { quiet = true })
+		require("password_fixture")(h, app); h.settle(1)
+		local tag, overlay = "-" .. width .. "x" .. height, app.env.require("ui/overlay")
+		local function capture(name, reveal) write(h, app, "subagents-" .. name .. tag, width, height, 0, reveal) end
+		app.app.show("agents"); h.settle(0.5); capture("empty")
+		local agents, release = app.env.require("agent/subagent"), {}
+		app.env.require("agent/loop").run = function(child, text)
+			while not release[text] and not child.aborted() do h.sched.wait(0.05) end
+			if release[text] == "fail" then error("the provider closed the connection (599)", 0) end
+			return release[text] or "Stopped early."
+		end
+		local function start(task, preset)
+			local record = assert(agents.start({ task = task, preset = preset, parent = app.sessions.current() }))
+			h.settle(0.3)
+			record.parentTitle = "Shop door does not open"
+			return record
+		end
+		start("List every remote the shop uses", "read"); release["List every remote the shop uses"] = "Found **3 remotes** under `ReplicatedStorage.Shop`:\n\n- `Buy` takes an item name and a count\n- `Sell` takes a slot number\n- `Refresh` takes nothing"
+		start("Read the pet hatching module", "game"); release["Read the pet hatching module"] = "fail"
+		h.settle(8)
+		local record = start("Find what unlocks the shop door", "read")
+		local child = record.session
+		child.emit("request:start", { provider = "Kilo Code", model = "intellect-4" })
+		child.emit("assistant:text", { text = "The door has a `Locked` attribute. I am reading the script that writes it." })
+		child.emit("tool:call", { id = "1", name = "script_list" })
+		child.emit("tool:result", { id = "1", name = "script_list", ok = true, text = "14 scripts in ReplicatedStorage", ms = 1300 })
+		child.emit("tool:call", { id = "2", name = "file_read" })
+		child.emit("tool:error", { id = "2", name = "file_read", ok = false, text = "No file at scripts/door.lua", ms = 4 })
+		child.emit("tool:call", { id = "3", name = "script_source" })
+		child.emit("tool:progress", { id = "3", text = "Reading ReplicatedStorage.DoorService" })
+		start("Write a teleport helper for the four shop islands and check that it compiles", "full")
+		h.settle(3); capture("list")
+		local function open(id)
+			h.click(h.byName("Open", h.byName("Agent_" .. id))); h.settle(0.5)
+			return overlay.open[#overlay.open]
+		end
+		local modal = open(record.id); capture("live")
+		h.click(h.byName("Segment_steps", modal.card)); h.settle(0.3); capture("activity")
+		h.click(h.byName("Segment_brief", modal.card)); h.settle(0.3); capture("task")
+		modal.close(); h.settle(0.3)
+		for _, item in ipairs(agents.records) do
+			if item.status == "done" or item.status == "failed" then
+				modal = open(item.id); capture(item.status); modal.close(); h.settle(0.3)
+			end
+		end
+		app.destroy()
+	end
+	return
+end
+
+if arg[3] == "seasons" then
+	for _, size in ipairs({ { 390, 844 }, { 1280, 720 } }) do
+		local width, height = size[1], size[2]
+		local h = newHost(); h.setViewport(width, height)
+		h.services.UserInputService.TouchEnabled = width < 900
+		local app = assert(h.boot(bundle))
+		app.config.set("ui.tutorial.seen", true, { quiet = true })
+		app.config.set("ui.changelogAutoShownVersion", app.env.require("runtime/changelog").latest().version, { quiet = true })
+		require("password_fixture")(h, app); h.settle(1); app.app.show("chat"); h.settle(1)
+		for _, name in ipairs(app.env.require("runtime/seasonal_theme").names) do
+			app.config.set("ui.theme", name, { transient = true }); h.settle(1)
+			-- Mock tweens finish at once; put each falling piece back in the air.
+			for index, node in ipairs(h.find(app.app.screen, function(node) return node.Parent and node.Parent.Name == "SeasonWeather" end)) do
+				if node.Name ~= "Spark" then node.Position = h.dt.UDim2.fromScale((index * 0.618) % 1, (index * 0.382 + 0.1) % 1) end
+			end
+			write(h, app, "season-" .. name .. "-" .. width .. "x" .. height, width, height)
+		end
+		app.destroy()
 	end
 	return
 end

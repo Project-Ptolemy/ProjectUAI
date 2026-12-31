@@ -3,7 +3,8 @@ package.path = "test/?.lua;test/mock/?.lua;" .. package.path
 local F = require("coding_fixture")
 local suite = F.suite("Seasonal themes")
 local case, check = suite.case, suite.check
-local THEMES = { "halloween", "christmas", "newyear", "valentine", "earthday", "pride", "peace" }
+local THEMES = { "halloween", "christmas", "newyear", "valentine", "earthday", "pride", "peace",
+	"lunar", "patrick", "easter", "diwali", "spring", "summer", "autumn", "winter" }
 
 local function calendar(f, date)
 	local original = f.h.sandbox.DateTime.now
@@ -40,9 +41,21 @@ case("annual windows include their last day and use current local calendar", fun
 		date.year = year
 		for _, entry in ipairs(boundaries) do
 			date.month, date.day = entry[1], entry[2]
-			check("local " .. year .. "/" .. entry[1] .. "/" .. entry[2], schedule.current() == entry[3])
+			check("local " .. year .. "/" .. entry[1] .. "/" .. entry[2], schedule.current() == (year == 2027 and entry[1] == 10 and entry[2] == 29 and "diwali" or entry[3]))
 		end
 	end
+	for _, entry in ipairs({
+		{ 2026, 2, 16 }, { 2026, 2, 17, "lunar" }, { 2026, 2, 19, "lunar" }, { 2026, 2, 20 }, { 2033, 2, 2, "lunar" }, { 2033, 2, 3 },
+		{ 2029, 2, 13, "lunar" }, { 2029, 2, 14, "valentine" }, { 2026, 3, 16 }, { 2026, 3, 17, "patrick" }, { 2026, 3, 18 },
+		{ 2024, 3, 31, "easter" }, { 2025, 4, 20, "easter" }, { 2026, 4, 5, "easter" }, { 2026, 4, 6 }, { 2027, 3, 28, "easter" },
+		{ 2038, 4, 25, "easter" }, { 2026, 11, 8, "diwali" }, { 2026, 11, 9 }, { 2032, 11, 2, "diwali" },
+		{ 2050, 2, 17 }, { 2026, 7, 10 }, { 2026, 10, 10 },
+	}) do
+		date.year, date.month, date.day = entry[1], entry[2], entry[3]
+		check("moving date " .. table.concat({ entry[1], entry[2], entry[3] }, "/"), schedule.current() == entry[4])
+	end
+	check("a date without its year skips the moving ones", schedule.forDate(4, 5) == nil and schedule.forDate(3, 17) == "patrick")
+	check("every theme but the plain two is drawn and offered", #schedule.names == #THEMES + 2)
 	check("malformed dates cannot activate a holiday", schedule.forDate(10, 0) == nil and schedule.forDate(11, 1.5) == nil
 		and schedule.forDate(0 / 0, 31) == nil and schedule.forDate("10", 31) == nil and schedule.forDate(6, 31) == nil)
 	f.close()
@@ -123,6 +136,12 @@ case("every seasonal palette keeps text and code readable with distinct surfaces
 			{ c.codeText, c.codeSurface }, { c.codeGutter, c.codeBar }, { c.codeAddText, c.codeAddSurface },
 			{ c.codeRemoveText, c.codeRemoveSurface },
 		}) do check(name .. " readable text pair", ratio(pair[1], pair[2]) >= 4.5) end
+		local season = f.env.require("ui/season")
+		for index = 1, #theme.ribbon do
+			local ground = theme.mix(c.canvas, theme.ribbon[index], season.GROUND[#season.GROUND])
+			check(name .. " small text reads over the landscape", ratio(c.textTertiary, ground) >= 4.5)
+			check(name .. " greeting reads in the season's colours", ratio(theme.mix(c.text, theme.ribbon[index], 0.42), c.canvas) >= 4.5)
+		end
 		check(name .. " hairlines remain visible", ratio(c.borderSubtle, c.surfaceRaised) >= 1.25)
 		check(name .. " retains semantic status colors", c.success == standard.success and c.warn == standard.warn
 			and c.danger == standard.danger and c.info == standard.info)
@@ -155,6 +174,40 @@ case("every seasonal palette keeps text and code readable with distinct surfaces
 	f.healthy(); f.close()
 end)
 
+case("Pitch is pure black and white, stays chosen and keeps failures red", function()
+	local f = F.new()
+	calendar(f, { year = 2026, month = 12, day = 25 })
+	local theme, config, brand = f.env.require("ui/theme"), f.env.require("runtime/config"), f.env.require("ui/brand")
+	config.set("ui.accent", "aurora", { transient = true })
+	config.set("ui.theme", "pitch", { transient = true })
+	local c = theme.color
+	check("a holiday does not replace it", theme.themeName == "pitch" and theme.motif == nil and theme.greeting == nil)
+	check("the page is black and the type is white", ratio(c.text, c.canvas) == 21 and c.canvas.R == 0 and c.sidebar.R == 0)
+	local tinted = { danger = true, dangerSurface = true, dangerBorder = true, codeRemoveText = true, codeRemoveSurface = true, codeRemove = true }
+	for key, value in pairs(c) do
+		if type(value) == "table" and value.R and not tinted[key] then
+			check(key .. " has no colour", math.abs(value.R - value.G) < 0.004 and math.abs(value.G - value.B) < 0.004)
+		end
+	end
+	check("a failure is still red", c.danger.R > c.danger.G + 0.2)
+	for _, pair in ipairs({
+		{ c.text, c.canvas }, { c.textSecondary, c.canvas }, { c.textTertiary, c.surfaceOverlay }, { c.accentHot, c.canvas },
+		{ c.textOnAccent, c.accent }, { c.onSolid, c.solid }, { c.text, c.bubbleUser }, { c.codeText, c.codeSurface },
+		{ c.codeGutter, c.codeBar }, { c.codeAddText, c.codeAddSurface }, { c.codeRemoveText, c.codeRemoveSurface }, { c.danger, c.dangerSurface },
+	}) do check("Pitch readable text pair", ratio(pair[1], pair[2]) >= 4.5) end
+	check("Pitch hairlines remain visible", ratio(c.borderSubtle, c.surfaceRaised) >= 1.25)
+	check("the mark is white", brand.color == c.text)
+	config.set("ui.codeTheme", "light", { transient = true })
+	check("an explicit light code palette is kept", theme.code == theme.CODE_THEMES.light)
+	config.set("ui.codeTheme", "dark", { transient = true })
+	local transfer, util = f.env.require("runtime/config_transfer"), f.env.require("runtime/util")
+	local saved = util.deepCopy(config.defaults); saved.ui.theme = "pitch"
+	check("the choice survives configuration transfer", assert(transfer.validate(saved)).ui.theme == "pitch")
+	config.set("ui.theme", "halloween", { transient = true })
+	check("leaving it restores the mark", brand.color == brand.coral)
+	f.healthy(); f.close()
+end)
+
 case("native Appearance exposes manual themes and the automatic toggle on a narrow screen", function()
 	local f = F.ui(320, 568)
 	local catalog = f.env.require("runtime/settings_catalog")
@@ -175,7 +228,8 @@ case("native Appearance exposes manual themes and the automatic toggle on a narr
 	local picker = assert(f.h.byName("Select_Theme", f.env.root))
 	check("theme picker has a usable width", picker.AbsoluteSize.X > 0 and picker.AbsoluteSize.X <= f.host.AbsoluteSize.X)
 	local config = f.env.require("runtime/config")
-	for _, name in ipairs(THEMES) do
+	check("Pitch is searchable", catalog.search("pitch")[1].path == "ui.theme")
+	for _, name in ipairs({ "pitch", unpack(THEMES) }) do
 		f.h.click(picker); f.h.settle(0.2)
 		f.h.click(assert(f.h.byName("Option_" .. name, f.env.root))); f.h.settle(0.2)
 		check(name .. " manual option writes the shared preference", config.get("ui.theme") == name)

@@ -6,7 +6,7 @@ return function(env)
 		kinds = { "visual", "script" }, metrics = { "tokens", "context", "goals", "tools", "requests" },
 		actions = { "chat", "code", "vault", "agents", "providers", "tools", "settings", "logs", "micro_goals", "commands" },
 		enums = {
-			theme = { "default", "newyear", "valentine", "earthday", "pride", "peace", "halloween", "christmas" },
+			theme = env.require("runtime/seasonal_theme").names,
 			accent = { "claude", "aurora", "indigo", "amber", "rose" }, density = { "comfortable", "compact" },
 			interfaceFont = { "montserrat", "builder", "arimo", "roboto", "nunito", "titillium", "ubuntu", "source", "gotham" },
 			codeFont = { "code", "roboto" }, codeTheme = { "dark", "light" }, transcriptWidth = { "narrow", "medium", "wide" },

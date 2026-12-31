@@ -75,8 +75,8 @@ case("open details show delivered output and parallel call progress without rebu
 	child.emit("tool:result", { id = "first", name = "file_read", text = "Read complete", ms = 40 })
 	check("completed tools cannot remain current", record.currentTool == nil)
 	finish()
-	check("an open monitor receives the final report", find("AgentReport").Visible and find("Report").Text == "Finished fixture report"
-		and not find("StopAgent").Visible and find("FollowUp").Text:find("Open for a follow-up", 1, true) ~= nil)
+	check("an open monitor receives the final report", find("AgentReport").Visible and f.h.textOf(find("Report")):find("Finished fixture report", 1, true) ~= nil
+		and not find("StopAgent").Visible and find("FollowupHint").Text:find("still remembers", 1, true) ~= nil)
 	f.healthy(); panel.scroll.instance:Destroy(); f.close()
 end)
 
@@ -189,11 +189,11 @@ case("preview tabs preserve a follow-up draft during activity and resume retaine
 	record.session.emit("assistant:preview", { text = "An updated live preview" }); settle(f.h, 0.2)
 	check("live updates retain the focused follow-up field and selection", box:IsFocused() and box.Text == "Check this next" and box.CursorPosition == 8 and box.SelectionStart == 3)
 	check("a running subagent cannot receive another run", not find("SendAgentFollowup").Active)
-	f.h.click(find("AgentTab_tools")); settle(f.h, 0.1)
-	check("Tools tab exposes activity without replacing the draft", find("AgentActivity").Visible and not find("AgentMessages").Visible and box.Text == "Check this next")
-	f.h.click(find("AgentTab_task")); settle(f.h, 0.1)
+	f.h.click(find("Segment_steps")); settle(f.h, 0.1)
+	check("Steps tab exposes activity without replacing the draft", find("AgentActivity").Visible and not find("AgentMessages").Visible and box.Text == "Check this next")
+	f.h.click(find("Segment_brief")); settle(f.h, 0.1)
 	check("task and granted tools have their own view", find("AgentTaskDetails").Visible and not find("AgentActivity").Visible)
-	f.h.click(find("AgentTab_overview")); finish()
+	f.h.click(find("Segment_overview")); finish()
 	check("the completed context enables the drafted follow-up", find("SendAgentFollowup").Active and find("AgentReport").Visible)
 	f.h.click(find("SendAgentFollowup")); settle(f.h, 0.2)
 	check("follow-up reuses the same record and clears only admitted input", agents.get(record.id) == record and record.runs == 2 and record.currentTask == "Check this next" and box.Text == "")

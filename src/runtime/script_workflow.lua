@@ -5,10 +5,10 @@ return function(env)
 	local M = {}
 	M.stages = {
 		{ id = "define", label = "Define the goal", hint = "State the result, acceptance criteria and required lifetime." },
-		{ id = "inspect", label = "Inspect the environment", hint = "Read relevant source, API capabilities and existing interfaces." },
-		{ id = "plan", label = "Plan the script", hint = "Choose modules, UI LIB controls, ownership and cleanup." },
+		{ id = "inspect", label = "Inspect the environment", hint = "Read every path, value and remote argument the script needs live, then perform the core action once by hand." },
+		{ id = "plan", label = "Plan the script", hint = "Settle one state owner, the jobs and their intervals, UI LIB controls and cleanup." },
 		{ id = "build", label = "Build and review", hint = "Write focused changes and manually review source before checks." },
-		{ id = "validate", label = "Validate behavior", hint = "Compile, inspect generated output, run applicable checks and inspect effects." },
+		{ id = "validate", label = "Validate behavior", hint = "Compile and run, then watch each feature on, off, after a respawn, on a rerun and on close." },
 		{ id = "review", label = "Review the result", hint = "Check every acceptance criterion; report evidence and remaining limits." },
 	}
 	local function text(value, maximum)

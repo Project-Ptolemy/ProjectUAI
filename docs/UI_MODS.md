@@ -127,7 +127,7 @@ across the whole mod.
 
 | Visual field | Supported values |
 | --- | --- |
-| `theme` | `default`, `newyear`, `valentine`, `earthday`, `pride`, `peace`, `halloween`, `christmas` |
+| `theme` | `default`, `pitch`, `newyear`, `lunar`, `valentine`, `patrick`, `easter`, `earthday`, `spring`, `pride`, `summer`, `peace`, `autumn`, `halloween`, `diwali`, `christmas`, `winter` |
 | `accent` | `claude`, `aurora`, `indigo`, `amber`, `rose` |
 | `density` | `comfortable`, `compact` |
 | `fontScale` | A finite number from `0.85` to `1.4` |

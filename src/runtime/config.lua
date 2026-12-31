@@ -152,8 +152,8 @@ return function(env)
 			-- so it is what caps a parallel dispatch from the main conversation; this
 			-- caps the whole tree, which nothing else did. Depth alone does not: a
 			-- subagent's own batch is bounded separately, and two levels of that
-			-- multiply rather than add.
-			subagentConcurrency = 12,
+			-- multiply rather than add. 0 is no limit.
+			subagentConcurrency = 0,
 			-- Seconds one subagent may run for. The tool that dispatches it derives its
 			-- own timeout from this, so the two cannot drift apart -- when they did, the
 			-- generic 25s tool timeout fired first and every finished report was thrown
@@ -423,6 +423,9 @@ return function(env)
 			M.data = util.deepCopy(DEFAULTS)
 		end
 		retirePreferences(M.data)
+		-- 12 was both the default and the most the old slider allowed. Settings no
+		-- longer offers it, so a stored 12 means nobody asked for less.
+		if type(M.data.agent) == "table" and M.data.agent.subagentConcurrency == 12 then M.data.agent.subagentConcurrency = 0 end
 		M.loaded = true
 		if type(stored) == "table" and handoff == nil and fsx.enabled then M.saveNow(true, loading) end
 		return M.data

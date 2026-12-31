@@ -4,10 +4,10 @@ return function(env)
 	local M = {}
 	local groups = {
 		{ "general", "General", "appearance text notifications conversation", {
-			{ "ui.theme", "Theme", "standard Halloween Christmas New Year Valentine's Day Earth Day Pride Peace palette colors" },
+			{ "ui.theme", "Theme", "standard pitch black white dark monochrome Lunar New Year St Patrick's Day Easter Spring Summer Autumn Fall Diwali Winter Halloween Christmas New Year Valentine's Day Earth Day Pride Peace palette colors" },
 			{ "ui.seasonalThemes", "Automatic seasonal themes",
 				"Halloween October 30 November 2 Christmas December 20 26 New Year December 31 January 2 "
-					.. "Valentine's Day February 14 Earth Day April 22 Pride June 1 30 Peace September 21 local date schedule holiday" },
+					.. "Valentine's Day February 14 Earth Day April 22 Pride June 1 30 Peace September 21 St Patrick's Day March 17 Easter Lunar New Year Diwali local date schedule holiday" },
 			{ "ui.seasonalEffects", "Seasonal effects", "snow falling hearts leaves confetti fireworks ghosts animation motion theme" },
 			{ "ui.squareWindow", "Square window", "phone tablet mobile 1:1 ratio small compact size" },
 			{ "ui.language", "Language", "translation locale english portuguese spanish indonesian chinese vietnamese thai french german russian turkish polish japanese korean filipino idioma bahasa langue sprache" },

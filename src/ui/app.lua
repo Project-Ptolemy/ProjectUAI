@@ -1073,6 +1073,7 @@ return function(env)
 		})
 
 		-- Behind every panel. A panel that fills itself, such as Code, simply covers it.
+		env.require("ui/season").backdrop(M.body, theme.color.canvas)
 		M.weather[#M.weather + 1] = env.require("ui/season").weather(M.body, theme.color.canvas)
 
 		M.panels = {}

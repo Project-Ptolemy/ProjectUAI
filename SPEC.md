@@ -1936,20 +1936,24 @@ in shorter windows.
 together, for every accent and every code palette, and fails the build under 4.5:1
 for text, so a token cannot be retuned into something unreadable.
 
-Seasonal appearance adds `ui.theme` (`default`, `halloween`, `christmas`,
-`newyear`, `valentine`, `earthday`, `pride`, or `peace`) and `ui.seasonalThemes`
-(true by default). The default theme follows
+`ui.theme` accepts the names in `runtime/seasonal_theme`: `default`, `pitch` and fifteen
+seasons. `pitch` is black and white on its own ramp: status colours other than danger,
+the dark code palette and the brand mark lose their hue, and nothing is decorated.
+`ui.seasonalThemes` (true by default) lets the default theme follow
 an inclusive schedule on the player's local date: Valentine February 14, Earth
 Day April 22, Pride June 1–30, Peace September 21, Halloween October 30–November
-2, Christmas December 20–26 and New Year December 31–January 2; a named theme applies
-year-round. Each season is a hue and tint applied to the standard ramp at equal
+2, Christmas December 20–26, New Year December 31–January 2, St Patrick March 17, Easter
+Sunday (computed), Lunar New Year (three days) and Diwali (one day), the last two from a
+table through 2035. Spring, Summer, Autumn and Winter are never automatic, because they
+differ between hemispheres. A named theme applies year-round. Each season is a hue and tint applied to the standard ramp at equal
 brightness, plus an accent, a second colour, a colour sequence, a greeting and a set
-of icons. `ui/season` draws the window outline, sidebar tint, home scene
-and weather as input-free decoration, and nothing outside a season. Weather sits
+of icons. `ui/season` draws the window outline, sidebar tint, the landscape behind a
+page, the home scene and its hanging string, and weather as input-free decoration, and nothing outside a season. Weather sits
 behind the sidebar and panel content; each piece is one engine tween, the count is
 fixed (at most 40 per layer, half on handhelds), and `setRunning(false)` cancels all
 of it while the window is hidden. `ui.seasonalEffects` (true by default) and reduced
-motion both remove it. The
+motion both remove it. The landscape is static, bounded and faint enough that small
+text over it keeps 4.5:1 (`M.GROUND`). The
 saved accent remains available when the ordinary theme returns. Automatic
 changes use the existing theme-change presentation lifecycle, preserving
 conversation state and drafts. The date watcher is owned by the mounted app

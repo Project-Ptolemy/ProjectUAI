@@ -85,19 +85,23 @@ return function(env)
 		end
 		function A.target(step) return step.target or target(step) end
 
-		-- Words in the transcript, flush with the reply around them. It has no box: an
-		-- outline around "Ran a script" outweighed the answer after it.
+		-- Words in the transcript, flush with the reply around them. Finished work has no
+		-- box: an outline around "Ran a script" outweighed the answer after it. Work in
+		-- progress, and a line under the pointer, sit on a quiet fill that reaches a
+		-- little past the text on both sides, so nothing moves when it comes and goes.
 		local function line(parent, props)
-			local height = math.max(theme.text.small.height + theme.space.xs, responsive.minTarget())
+			local height = math.max(theme.text.small.height + theme.space.sm, responsive.minTarget())
 			local holder = P.frame(parent, { name = props.name, size = UDim2.new(1, 0, 0, height), layoutOrder = props.order })
 			local button = Instance.new("TextButton", holder)
 			button.Name, button.Text, button.AutoButtonColor = props.button, "", false
 			button.BackgroundTransparency, button.BorderSizePixel = 1, 0
-			button.Size = UDim2.fromScale(1, 1)
+			button.BackgroundColor3 = theme.color.surfaceRaised
+			local reach = theme.space.sm
+			button.Position, button.Size = UDim2.fromOffset(-reach, 0), UDim2.new(1, reach * 2, 1, 0)
 			P.corner(button, theme.radius.md)
 			local outline = P.stroke(button, theme.color.accent)
 			outline.Transparency = 1
-			local row = P.row(button, { name = props.row or "Line", size = UDim2.fromScale(1, 1), gap = theme.space.sm })
+			local row = P.row(button, { name = props.row or "Line", size = UDim2.fromScale(1, 1), gap = theme.space.sm, padding = { x = reach } })
 			local size = theme.size.icon
 			local slot = P.frame(row, { name = "Lead", size = UDim2.fromOffset(size, size), visible = false, layoutOrder = 1 })
 			local function label(name, order, role, color, flex)
@@ -107,14 +111,22 @@ return function(env)
 			local head = { root = holder, button = button,
 				-- A long target gives way; what follows it never loses its last word.
 				label = label("RunSummary", 2, "small", theme.color.textSecondary, "Shrink"),
-				state = label("RunState", 3, "caption", theme.color.textTertiary),
-				failures = label("RunFailures", 4, "caption", theme.color.danger) }
-			head.state.Visible, head.failures.Visible = false, false
-			local caret = P.frame(row, { name = "Caret", size = UDim2.fromOffset(size, size), visible = false, layoutOrder = 5 })
+				target = label("RunTarget", 3, "monoSmall", theme.color.textTertiary, "Shrink"),
+				state = label("RunState", 4, "caption", theme.color.textTertiary),
+				failures = label("RunFailures", 5, "caption", theme.color.danger) }
+			head.target.Visible, head.state.Visible, head.failures.Visible = false, false, false
+			local caret = P.frame(row, { name = "Caret", size = UDim2.fromOffset(size, size), visible = false, layoutOrder = 6 })
 			icons.chevron(caret, size, theme.color.textTertiary, "right")
-			local hovered, open = false, false
+			local hovered, open, live = false, false, false
 			local function paint()
-				P.animate(head.label, "hover", { TextColor3 = open and hovered and theme.color.text or theme.color.textSecondary })
+				local lit = open and hovered
+				P.animate(head.label, "hover", { TextColor3 = (lit or live) and theme.color.text or theme.color.textSecondary })
+				P.animate(button, "hover", { BackgroundColor3 = lit and theme.color.surfaceHover or theme.color.surfaceRaised,
+					BackgroundTransparency = (lit or live) and 0 or 1 })
+			end
+			function head.setLive(value)
+				if live == value then return end
+				live = value; paint()
 			end
 			button.MouseEnter:Connect(function() hovered = true; paint() end)
 			button.MouseLeave:Connect(function() hovered = false; paint() end)
@@ -138,9 +150,13 @@ return function(env)
 			end
 			-- An empty word leaves the row, or its gap would push the arrow away.
 			function head.set(property, value)
-				value = language.text(value)
+				if property ~= "target" then value = language.text(value) end
 				if head[property].Text ~= value then head[property].Text = value end
 				head[property].Visible = value ~= ""
+				-- Beside a target the verb keeps its full width; alone, it is what gives way.
+				if property == "target" then
+					head.label:FindFirstChildOfClass("UIFlexItem").FlexMode = value ~= "" and Enum.UIFlexMode.None or Enum.UIFlexMode.Shrink
+				end
 			end
 			head.setOpenable(false)
 			return head
@@ -168,11 +184,10 @@ return function(env)
 			end
 			local function paint()
 				local live = run.isLive()
-				local current, detail = live and active[#active], ""
+				local current, detail, works = live and active[#active], "", ""
 				local title, icon = run.title()
 				if current then
-					local works = A.target(current)
-					title = current.words.active .. (works ~= "" and SEPARATOR .. works or "")
+					title, works = current.words.active, (A.target(current):gsub("%s+", " "))
 					if #active > 1 then detail = #active .. " running" end
 				elseif live and next(groups) then detail = status
 				elseif live then title = status end
@@ -180,7 +195,10 @@ return function(env)
 					local elapsed = clock.ms() - started
 					if elapsed >= 1000 then detail = detail .. (detail ~= "" and SEPARATOR or "") .. ticking(elapsed) end
 				end
-				head.set("label", title); head.set("state", detail)
+				-- Settled work says how long it took, when that was long enough to notice.
+				if finished and next(groups) and finished - started >= 1000 then detail = M.duration(finished - started) end
+				head.set("label", title); head.set("target", works); head.set("state", detail)
+				head.setLive(live and not paused)
 				head.set("failures", run.failures > 0 and run.failures .. " failed" or "")
 				head.lead(live and not paused and "working" or icon)
 				if live and not paused then stop = stop or clock.interval(1, paint)
@@ -353,6 +371,7 @@ return function(env)
 		function A.tasks(parent, order, onOpen)
 			local head = line(parent, { name = "RunningTasks", button = "OpenTasks", order = order, onClick = onOpen })
 			head.setOpenable(onOpen ~= nil)
+			head.lead("bot")
 			return { root = head.root, set = function(count) head.set("label", util.pluralise(count, "running task")) end }
 		end
 

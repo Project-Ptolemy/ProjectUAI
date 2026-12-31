@@ -20,11 +20,24 @@ return function(env)
 	local ENTRIES = {
 		{
 			version = "4.3.7",
-			revision = "2026-12-31-built-to-last",
+			revision = "2026-12-31-seasons-and-subagents",
 			date = "December 31, 2026",
 			title = "Built to last",
 			highlights = "The client speaks 14 more languages, the message box grows as you write, new free Kilo models are recognised by themselves, and both apps update more reliably and recover from crashes.",
 			sections = {
+				{ category = "added", label = "Themes", items = {
+					"Pitch: pure black and white.",
+					"Eight new seasonal themes: Lunar New Year, St Patrick's Day, Easter, Diwali, Spring, Summer, Autumn and Winter.",
+					"Every seasonal theme now has its own landscape, decorations on the home page, richer colours and livelier weather.",
+				} },
+				{ category = "improved", label = "Subagents", items = {
+					"The Subagents page and its details window are rebuilt: running and finished work apart, formatted reports, and Try again for a failed task.",
+					"Any number of subagents can run at once. Settings can still set a limit.",
+				} },
+				{ category = "improved", label = "Scripts and tool calls", items = {
+					"Agents check the game first, prove one action, then build on a tested skeleton, so scripts break less often.",
+					"Tool calls in the chat show what they work on and how long they took.",
+				} },
 				{ category = "added", label = "Your language", items = {
 					"The first start asks which language you want: Portuguese, Spanish, Indonesian, Chinese, Vietnamese, Thai, French, German, Russian, Turkish, Polish, Japanese, Korean, Filipino or English. You can change it in Settings.",
 				} },
