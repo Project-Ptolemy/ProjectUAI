@@ -254,6 +254,14 @@ env.moduleTotal = 0
 for _ in pairs(MODULES) do env.moduleTotal = env.moduleTotal + 1 end
 env.moduleCount = 0
 
+-- The ids under one folder, sorted, for modules that are found rather than listed.
+function env.modulesIn(prefix)
+	local ids = {}
+	for id in pairs(MODULES) do if id:sub(1, #prefix) == prefix then ids[#ids + 1] = id end end
+	table.sort(ids)
+	return ids
+end
+
 function env.require(id)
 	local cached = loaded[id]
 	if cached ~= nil then return cached end

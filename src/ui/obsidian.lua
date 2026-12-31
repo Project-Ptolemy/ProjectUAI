@@ -39,7 +39,7 @@ return function(env)
 			for index, entry in ipairs(value.vaults) do
 				local row = P.column(connections, { name = "ObsidianVault_" .. entry.id, size = UDim2.new(1, 0, 0, 0),
 					auto = "Y", gap = theme.space.hair, layoutOrder = index })
-				P.text(row, { text = entry.name, role = "small", size = UDim2.new(1, 0, 0, 0), wrap = true, auto = "Y", layoutOrder = 1 })
+				P.text(row, { text = entry.name, raw = true, role = "small", size = UDim2.new(1, 0, 0, 0), wrap = true, auto = "Y", layoutOrder = 1 })
 				R.paragraph(row, entry.available and ((entry.obsidian and "Obsidian vault" or "Markdown folder")
 					.. " · " .. (entry.readOnly and "Read-only" or "Editing enabled")) or "Folder unavailable. Reconnect or remove it.",
 					{ color = entry.available and theme.color.textTertiary or theme.color.warn, layoutOrder = 2 })

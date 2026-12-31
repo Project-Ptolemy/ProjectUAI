@@ -45,7 +45,7 @@ return function(env)
 			results.Visible = searching
 			if clear then clear.instance.Visible = query ~= "" end
 			if props.onQuery then props.onQuery(searching) end
-			local matches, total = catalog.search(handle.query)
+			local matches, total = catalog.search(handle.query, nil, env.require("ui/language").text)
 			handle.matches = matches
 			local rows = {}
 			if not searching then if keys then keys.set(rows) end; return end

@@ -5,6 +5,7 @@ return function(env)
 	local config = env.require("runtime/config")
 	local clock = env.require("runtime/clock")
 	local theme = env.require("ui/theme")
+	local language = env.require("ui/language")
 	local P = env.require("ui/primitives")
 	local overlay = env.require("ui/overlay")
 	local icons = env.require("ui/icons")
@@ -272,7 +273,7 @@ return function(env)
 		end
 
 		paintDots(tour)
-		tour.step.Text = string.format("Step %d of %d", index, #PAGES)
+		tour.step.Text = language.format("Step %d of %d", index, #PAGES)
 		tour.back.setEnabled(index > 1)
 		tour.next.setText(index == #PAGES and "Finish" or "Next")
 	end

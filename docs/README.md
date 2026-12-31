@@ -14,6 +14,7 @@ Start with [Getting started](GETTING_STARTED.md). The root
 | [UI mods](UI_MODS.md) | Create, review, version, export and import native visual or unrestricted scripted mods. |
 | [Shortcuts](SHORTCUTS.md) | Command search, keyboard focus and touch alternatives. |
 | [Startup](STARTUP.md) | Loading stages, slow startup and failure recovery. |
+| [Interface languages](LANGUAGES.md) | Choose a language, translate or add one. |
 | [Settings and accessibility](SETTINGS_AND_ACCESSIBILITY.md) | Exact setting search, keyboard controls and focus. |
 | [Configuration](CONFIGURATION.md) | Passwords, private transfers, backups and saved settings. |
 | [Troubleshooting](TROUBLESHOOTING.md) | Diagnose setup, transport, storage and tool failures. |

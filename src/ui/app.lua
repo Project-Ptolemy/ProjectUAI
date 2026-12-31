@@ -12,6 +12,7 @@ return function(env)
 	local log = env.require("runtime/log")
 	local place = env.require("runtime/place")
 	local theme = env.require("ui/theme")
+	local language = env.require("ui/language")
 	local responsive = env.require("ui/responsive")
 	local icons = env.require("ui/icons")
 	local dispose = env.require("runtime/dispose")
@@ -47,14 +48,24 @@ return function(env)
 		local vault = config.vaultStatus()
 		return vault.required == true and vault.ready ~= true
 	end
+	-- The language comes before the password, so that screen is already in it. A client
+	-- that was started hidden asks when it is first shown.
+	local picker = env.require("ui/language_picker")
+	local function languageRequired() return picker.needed() and (credentialAccessRequired() or not M.suppressInitialShow) end
+	local function accessRequired() return credentialAccessRequired() or languageRequired() end
+	local function languageChosen()
+		credentialGate = nil
+		if M.flushAppearance then M.flushAppearance() end
+		M.syncCredentialAccess()
+	end
 
 	-- Recheck at every public entry point as well as the runtime notification.
 	-- The hidden window and launcher cannot be exposed by closing the gate.
 	function M.syncCredentialAccess()
-		if M.disposed or dispose.draining or not M.screen or not M.screen.Parent then return not credentialAccessRequired() end
-		if accessSyncing then return not credentialAccessRequired() end
+		if M.disposed or dispose.draining or not M.screen or not M.screen.Parent then return not accessRequired() end
+		if accessSyncing then return not accessRequired() end
 		accessSyncing = true
-		if credentialAccessRequired() then
+		if accessRequired() then
 			local entering = not M.credentialsGated
 			M.credentialsGated = true
 			if M.window then M.window.hide(); M.window.root.Visible = false end
@@ -66,7 +77,11 @@ return function(env)
 				if field and M.window and field:IsDescendantOf(M.window.root) then field:ReleaseFocus() end
 			end)
 			if entering then overlay.closeAll() end
-			credentialGate = env.require("ui/credentialvault").open("required", { onClose = M.syncCredentialAccess })
+			if languageRequired() then
+				credentialGate = picker.open({ onChoose = languageChosen })
+			else
+				credentialGate = env.require("ui/credentialvault").open("required", { onClose = M.syncCredentialAccess })
+			end
 			accessSyncing = false
 			return false
 		end
@@ -348,7 +363,7 @@ return function(env)
 				if oldest.toast then oldest.toast.close(true) end
 			end
 			M.setLauncherBadge(#M.notifications)
-			if config.get("ui.notifications", true) ~= false and not credentialAccessRequired() and not M.suppressInitialShow then
+			if config.get("ui.notifications", true) ~= false and not accessRequired() and not M.suppressInitialShow then
 				local heading = ({ turn = "Reply ready", error = "Task failed", stop = "Task stopped" })[kind] or "Project UAI"
 				entry.toast = overlay.toast(text, tone, 6, {
 					title = heading .. (session and session.title and ("  ·  " .. session.title) or ""),
@@ -430,7 +445,7 @@ return function(env)
 
 		local button = Instance.new("TextButton", M.screen)
 		button.Name = "Launcher"
-		button.Visible = not credentialAccessRequired() and not M.suppressInitialShow
+		button.Visible = not accessRequired() and not M.suppressInitialShow
 		button.Text = ""
 		button.AutoButtonColor = false
 		button.BackgroundColor3 = theme.color.surfaceRaised
@@ -757,7 +772,7 @@ return function(env)
 		-- the user was at the bottom when they minimized, so they are at the
 		-- bottom when they come back.
 		M.window.onShow = function()
-			if credentialAccessRequired() then M.syncCredentialAccess(); return end
+			if accessRequired() then M.syncCredentialAccess(); return end
 			for _, layer in ipairs(M.weather or {}) do layer.setRunning(true) end
 			local panel = M.panels and M.panels[M.panel]; if panel and panel.setVisible then panel.setVisible(true) end
 			if responsive.isMobile() and M.launcher then M.launcher.Visible = false end
@@ -772,7 +787,7 @@ return function(env)
 			local panel = M.panels and M.panels[M.panel]; if panel and panel.setVisible then panel.setVisible(false) end
 			if responsive.isMobile() then
 				if M.launcher then
-					M.launcher.Visible = not credentialAccessRequired() and not M.suppressInitialShow
+					M.launcher.Visible = not accessRequired() and not M.suppressInitialShow
 					if M.launcher.Visible then P.pop(M.launcher) end
 				end
 				pcall(function()
@@ -1431,7 +1446,7 @@ return function(env)
 				parts[#parts + 1] = model ~= "" and (record.label .. "  " .. model) or record.label
 			end
 		else
-			parts[#parts + 1] = "no provider"
+			parts[#parts + 1] = language.text("no provider")
 		end
 		-- More than one conversation running is the fact this header was missing:
 		-- with the transcript showing one of them, nothing else on screen said the
@@ -1448,9 +1463,9 @@ return function(env)
 		M.syncRequestCount()
 		if M.titleLabel then
 			if M.panel == "chat" then
-				M.titleLabel.Text = session.title
+				M.titleLabel.Text = session.title == "New chat" and language.text("New chat") or session.title
 			else
-				M.titleLabel.Text = M.panelLabel(M.panel)
+				M.titleLabel.Text = language.text(M.panelLabel(M.panel))
 			end
 		end
 		M.syncSubtitle()
@@ -1464,7 +1479,7 @@ return function(env)
 		if M.panel ~= "chat" then return end
 		local used = sessions.conversationUsage(sessions.current())
 		local count = util.formatNumber(used.requests)
-		local full, short = count .. (used.requests == 1 and " request" or " requests"), count .. " req."
+		local full, short = language.format(used.requests == 1 and "%s request" or "%s requests", count), language.format("%s req.", count)
 		local share, dot = env.require("runtime/request_accounting").cacheShare(used), " \194\183"
 		-- Widest first. A narrow header shortens "requests" before it drops the share.
 		local labels = { full .. dot, short }

@@ -3,6 +3,7 @@ return function(env)
 	local util = env.require("runtime/util")
 	local config = env.require("runtime/config")
 	local theme = env.require("ui/theme")
+	local language = env.require("ui/language")
 	local responsive = env.require("ui/responsive")
 	local overlay = env.require("ui/overlay")
 	local P = env.require("ui/primitives")
@@ -62,7 +63,7 @@ return function(env)
 			size = UDim2.new(0, 0, 0, theme.text.caption.height), flex = "Fill", truncate = true, layoutOrder = 2 })
 		local searchTop = providerHeight + selectionHeight + theme.space.md
 		local filterWidth = math.max(theme.size.metaColumnWide,
-			math.ceil(P.measureText("Free only", { role = "small" }).X) + theme.space.md * 2 + theme.space.sm)
+			math.ceil(P.measureText(language.text("Free only"), { role = "small" }).X) + theme.space.md * 2 + theme.space.sm)
 		local searchRow = P.frame(root, { name = "FilterRow", position = UDim2.fromOffset(0, searchTop),
 			size = UDim2.new(1, 0, 0, control) })
 		local search = P.field(searchRow, { name = "ModelFilter", placeholder = "Search models…", role = "small",
@@ -277,7 +278,7 @@ return function(env)
 		render = function()
 			if modal.closed then return end
 			local record = providers.active()
-			providerLabel.Text = record and record.label or "Add a provider"
+			providerLabel.Text = record and record.label or language.text("Add a provider")
 			local providerInfo = providerPicker.describe(record)
 			providerStatus.Text, providerStatus.TextColor3 = providerInfo.detail, providerInfo.tone
 			selectionLabel.Text = record and util.trim(record.model) ~= "" and record.model or "Choose a model below"

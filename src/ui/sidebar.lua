@@ -527,7 +527,7 @@ return function(env)
 					if session.ephemeral then titleText = titleText .. "  (not saved)" end
 					row.label(titleText, 2,
 						selected and theme.color.text or (session.metadata.failures > 0 and theme.color.warn or theme.color.textSecondary),
-						selected and STRONG_ROLE or ROW_ROLE)
+						selected and STRONG_ROLE or ROW_ROLE, session.title ~= "New chat")
 					local detail = metadata.waiting(session.metadata, theme.handheld)
 					if detail ~= "" then
 						local badge = P.text(row.row, { name = "SessionWaiting", text = detail, role = ROW_ROLE,
@@ -637,7 +637,7 @@ return function(env)
 		})
 		P.text(profileText, {
 			name = "ProfileName",
-			text = identity.name,
+			text = identity.name, raw = true,
 			role = STRONG_ROLE,
 			size = UDim2.new(1, 0, 0, theme.text[STRONG_ROLE].height),
 			alignY = "Bottom",

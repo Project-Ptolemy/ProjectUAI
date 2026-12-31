@@ -158,7 +158,7 @@ return function(env)
 			end
 			status.Text, dot.BackgroundColor3, stateRow.Visible = stateText, theme.toneColor(tone), stateText ~= ""
 			-- The window header already names this page; only a mod or safe mode adds a title.
-			title.Visible = title.Text ~= "Mod workspace"
+			title.Visible = title.Text ~= env.require("ui/language").text("Mod workspace")
 			description.Visible = description.Text ~= ""
 			-- With nothing running the page says so in the middle, over the one way forward.
 			idle.Visible = not safeMode and record == nil and run.status ~= "starting"

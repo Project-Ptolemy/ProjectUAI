@@ -51,10 +51,10 @@ return function(env)
 			P.text(head, { name = "PromptFacts", text = facts(entry), role = "caption", truncate = true, align = "Right",
 				color = entry.failures > 0 and theme.color.warn or theme.color.textTertiary,
 				size = UDim2.new(0, 0, 1, 0), flex = "Fill", layoutOrder = 2 })
-			P.text(row.row, { name = "PromptBody", text = entry.text, role = "label", wrap = true, auto = "Y",
+			P.text(row.row, { name = "PromptBody", text = entry.text, raw = true, role = "label", wrap = true, auto = "Y",
 				size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
 			local state = STATUS[entry.status]
-			P.text(row.row, { name = "PromptReply", text = state and state[1] or util.ellipsis(entry.reply, 160), role = "small",
+			P.text(row.row, { name = "PromptReply", text = state and state[1] or util.ellipsis(entry.reply, 160), raw = state == nil, role = "small",
 				truncate = true, color = theme.color[state and state[2] or "textSecondary"],
 				size = UDim2.new(1, 0, 0, theme.text.small.height), layoutOrder = 3 })
 			return row

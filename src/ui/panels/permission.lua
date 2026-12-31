@@ -13,6 +13,7 @@
 return function(env)
 	local util = env.require("runtime/util")
 	local theme = env.require("ui/theme")
+	local language = env.require("ui/language")
 	local P = env.require("ui/primitives")
 	local C = env.require("ui/controls")
 	local overlay = env.require("ui/overlay")
@@ -113,7 +114,7 @@ return function(env)
 		local waiting = P.text(badgeRow, { name = "PermissionQueue", text = "", role = "caption", color = theme.color.textTertiary,
 			auto = "XY", size = UDim2.fromOffset(0, 0), visible = false, layoutOrder = 3 })
 		M.sync = function()
-			waiting.Text = string.format("%d more waiting", #M.queue)
+			waiting.Text = language.format("%d more waiting", #M.queue)
 			waiting.Visible = #M.queue > 0
 		end
 		M.sync()

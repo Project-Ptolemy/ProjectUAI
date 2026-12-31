@@ -274,6 +274,9 @@ end
 -- src -> loadable Lua 5.1 chunk. Returns nil plus a message when the source
 -- breaks an authoring rule or fails to parse.
 function M.load(src, chunkName, opts)
+	-- Suites start after the first question of a new start. test/language_start.lua, which
+	-- is about that question, sets askLanguage.
+	if not M.askLanguage and type(src) == "string" then src = src:gsub("languageAsked = false,", "languageAsked = true,", 1) end
 	local violations = M.lint(src, opts)
 	if #violations > 0 then
 		return nil, violations, nil

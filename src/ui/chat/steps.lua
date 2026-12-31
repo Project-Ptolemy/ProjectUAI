@@ -44,7 +44,7 @@ return function(env)
 	end
 
 	local function text(parent, name, value, order, role, color)
-		return P.text(parent, { name = name, text = tostring(value or ""), role = role or "small",
+		return P.text(parent, { name = name, text = tostring(value or ""), raw = true, role = role or "small",
 			color = theme.color[color or "textSecondary"], wrap = true, size = UDim2.new(1, 0, 0, 0), auto = "Y", layoutOrder = order })
 	end
 	local function column(parent, name, order, gap)

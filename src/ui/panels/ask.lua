@@ -80,7 +80,7 @@ return function(env)
 		end
 		-- The question is what the dialog is for, so it is set as text to read rather
 		-- than as the title's small print, and scrolls with the answers when it is long.
-		P.text(modal.content, { name = "AskQuestion", text = tostring(request.question or ""), role = "body",
+		P.text(modal.content, { name = "AskQuestion", text = tostring(request.question or ""), raw = true, role = "body",
 			line = theme.line.reading, wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2,
 			padding = { bottom = theme.space.xs } })
 		-- The concrete options, each a full-width row rather than a menu item: a menu
@@ -101,7 +101,7 @@ return function(env)
 				layoutOrder = index + 2,
 				onClick = function() reply(option) end,
 			})
-			P.text(choice.row, { name = "Label", text = option, role = "small",
+			P.text(choice.row, { name = "Label", text = option, raw = true, role = "small",
 				size = UDim2.new(1, 0, 0, 0), auto = "Y", wrap = true, layoutOrder = 1 })
 		end
 

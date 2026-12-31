@@ -7,6 +7,7 @@ return function(env)
 	local util = env.require("runtime/util")
 	local clock = env.require("runtime/clock")
 	local theme = env.require("ui/theme")
+	local language = env.require("ui/language")
 	local responsive = env.require("ui/responsive")
 	local P = env.require("ui/primitives")
 	local C = env.require("ui/controls")
@@ -137,6 +138,7 @@ return function(env)
 			end
 			-- An empty word leaves the row, or its gap would push the arrow away.
 			function head.set(property, value)
+				value = language.text(value)
 				if head[property].Text ~= value then head[property].Text = value end
 				head[property].Visible = value ~= ""
 			end
@@ -161,8 +163,8 @@ return function(env)
 				local thought = false
 				for _, step in ipairs(run.steps) do if step.kind == "thought" then thought = true; break end end
 				local ms = (finished or clock.ms()) - started
-				return (stopped and "Stopped after " or thought and "Thought for " or "Worked for ")
-					.. (ms >= 1000 and M.duration(ms) or "a moment"), thought and "spark" or nil
+				return language.format(stopped and "Stopped after %s" or thought and "Thought for %s" or "Worked for %s",
+					ms >= 1000 and M.duration(ms) or language.text("a moment")), thought and "spark" or nil
 			end
 			local function paint()
 				local live = run.isLive()

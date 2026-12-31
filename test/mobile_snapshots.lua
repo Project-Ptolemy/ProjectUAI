@@ -1,7 +1,7 @@
 -- Export UI instances from the shipped bundle under LuaJIT or Lune for offline image QA.
 -- This is a layout preview, not a substitute for Roblox's native text renderer.
--- luajit test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|composer|conversations|failure|tutorial|work|major-release]
--- lune run test/lune_runner.luau test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|composer|conversations|failure|tutorial|work|major-release]
+-- luajit test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|composer|languages|conversations|failure|tutorial|work|major-release]
+-- lune run test/lune_runner.luau test/mobile_snapshots.lua [bundle] [output directory] [boot|changelog|composer|languages|conversations|failure|tutorial|work|major-release]
 package.path = "test/?.lua;test/mock/?.lua;" .. package.path
 local envMock = require("env")
 -- The embedded icon files, as a host with getcustomasset shows them. Without it every
@@ -112,6 +112,52 @@ if arg[3] == "composer" then
 			write(h, app, string.format("composer-%dx%d-%02d", width, height, lines), width, height)
 		end
 		app.destroy()
+	end
+	return
+end
+
+-- The whole first start in every language, or in the ones named by arg[4]: the language
+-- question, the password setup, the welcome tour and the home page.
+if arg[3] == "languages" then
+	require("luau").askLanguage = true
+	local locales = { en = "en-us", pt = "pt-br", es = "es-es", id = "id-id", vi = "vi-vn", fil = "fil-ph", fr = "fr-fr", de = "de-de",
+		ru = "ru-ru", tr = "tr-tr", pl = "pl-pl", th = "th-th", zh = "zh-cn", ja = "ja-jp", ko = "ko-kr" }
+	for id, locale in pairs(locales) do
+		if not arg[4] or (" " .. arg[4] .. " "):find(" " .. id .. " ", 1, true) then
+			local width, height = 1100, 760
+			local h = newHost(); h.setViewport(width, height)
+			local input = h.services.UserInputService
+			input.TouchEnabled, input.MouseEnabled, input.KeyboardEnabled = false, true, true
+			h.services.LocalizationService.RobloxLocaleId = locale
+			local app = assert(h.boot(bundle)); h.settle(1)
+			-- The offline engine does not measure text, so a dialog is told its height.
+			local function measured(name, tall)
+				for _, node in ipairs(app.app.screen:GetDescendants()) do
+					if node.Name == name then node.Parent:FindFirstChildOfClass("UIListLayout").AbsoluteContentSize = h.dt.Vector2.new(440, tall) end
+				end
+				h.settle(0.5)
+			end
+			local function capture(screen) write(h, app, string.format("language-%s-%s", id, screen), width, height) end
+			measured("LanguageIntro", 470); capture("1-question")
+			for _, node in ipairs(app.app.screen:GetDescendants()) do
+				if node.Name == "Language_" .. id then node.Activated:Fire(); break end
+			end
+			h.settle(1)
+			assert(app.config.get("ui.language") == id, "the question was not answered")
+			measured("VaultIntro", 900); capture("2-password")
+			require("password_fixture")(h, app)
+			app.config.set("ui.changelogAutoShownVersion", app.env.require("runtime/changelog").latest().version, { quiet = true })
+			app.config.set("ui.tutorial.seen", true, { quiet = true })
+			h.settle(1)
+			app.env.require("ui/tutorial").open(); h.settle(1)
+			capture("3-welcome")
+			app.env.require("ui/overlay").closeAll(); h.settle(1)
+			local record = app.providers.blank("custom")
+			record.label, record.baseUrl, record.apiKey, record.model = "Preview", "https://preview.fixture/v1", "fixture-key", "preview-model"
+			assert(app.providers.save(record, { force = true })); app.app.show("chat"); h.settle(1)
+			capture("4-home")
+			app.destroy()
+		end
 	end
 	return
 end

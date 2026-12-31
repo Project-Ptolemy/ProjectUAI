@@ -154,6 +154,11 @@ spans isolated global environments in the same Roblox client. An environment
 that cannot reach the existing handle declines to launch. Ownership releases
 after clean teardown and stays reserved if cleanup fails.
 
+A new start first asks for the interface language, once per saved configuration, with
+Roblox's own language suggested. The window, launcher and password entry wait for the
+answer (`ui.languageAsked`), and a client started with `context.ui = false` asks when it
+is first shown.
+
 The full client initially requires password setup or the explicit red
 Continue without encryption choice. An enabled vault requires unlock on every
 execution, including `context.ui = false`, same-build reuse and changed-build
@@ -2431,6 +2436,18 @@ and provider improvements ship in 1.8.0. [NATIVE_CLIENT.md](docs/NATIVE_CLIENT.m
 native feature and limitation reference. Native input, touch/gamepad,
 executor forwarding/coexistence and performance need the client scenarios in
 `docs/CODE_WORKSPACE_TESTING.md`. Historical files in `archive/` are references only.
+
+### Interface language
+
+The client's code is written in English, and the English text is the translation key.
+`ui/language` resolves `ui.language` (`auto`, `en`, or a file in `src/ui/languages`)
+when the theme is built; changing it rebuilds the interface. `P.text`, `P.button` and
+`P.field` placeholders translate fixed text, `language.format` translates a template
+before its values go in, and code that assigns `.Text` itself calls `language.text`.
+Anything a person, a model or the game wrote is passed with `raw = true` or `rich = true`
+and is never translated. A missing text stays in English. `env.modulesIn(prefix)` lists
+bundled modules, so a new language file needs no other change. See
+[docs/LANGUAGES.md](docs/LANGUAGES.md).
 
 ## 8. Build and verification
 

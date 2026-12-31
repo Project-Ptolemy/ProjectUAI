@@ -5,6 +5,7 @@
 return function(env)
 	local util = env.require("runtime/util")
 	local theme = env.require("ui/theme")
+	local language = env.require("ui/language")
 	local responsive = env.require("ui/responsive")
 	local dispose = env.require("runtime/dispose")
 	local clock = env.require("runtime/clock")
@@ -467,7 +468,7 @@ return function(env)
 	local function segmentedWidth(options)
 		local widest = 0
 		for _, option in ipairs(options or {}) do
-			local text = tostring(option.label or option.value or option)
+			local text = language.text(tostring(option.label or option.value or option))
 			widest = math.max(widest, SEGMENT_MIN, math.ceil(P.measureText(text, { role = "label" }).X) + theme.space.md * 2)
 		end
 		-- Fill gives each segment an equal share, so reserve the widest label in every

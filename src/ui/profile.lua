@@ -31,7 +31,7 @@ return function(env)
 	function M.providerLabel()
 		local record = providers.active()
 		local label = record and util.trim(tostring(record.label or "")) or ""
-		return label ~= "" and label or "No provider selected"
+		return label ~= "" and label or env.require("ui/language").text("No provider selected")
 	end
 
 	function M.avatar(parent, identity, diameter, order)

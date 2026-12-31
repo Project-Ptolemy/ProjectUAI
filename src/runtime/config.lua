@@ -32,6 +32,10 @@ return function(env)
 			squareWindow = false,
 			panel = "chat",
 			fontScale = 1,
+			-- "auto" follows Roblox; otherwise "en" or a file in ui/languages.
+			language = "auto",
+			-- Everyone is asked for it once; see ui/language_picker.
+			languageAsked = false,
 			showReasoning = true,
 			-- Whether a tool call's page shows the code it was handed. On by default:
 			-- the listing is the most useful thing an agent that writes and executes
@@ -806,6 +810,7 @@ return function(env)
 		if rateProblem then return false, rateProblem end
 		if operation or writing or loading or M.accessProblem() then return false, "Unlock this device's credential vault and finish its current save before importing settings." end
 		local nextData = util.merge(DEFAULTS, credentials.restore(credentials.withoutVault(snapshot)))
+		nextData.ui.languageAsked = M.get("ui.languageAsked", false)
 		nextData.security.rememberCredentials = M.get("security.rememberCredentials", true)
 		nextData.security.credentialProtection = M.get("security.credentialProtection", "password")
 		if M.data.credentialVault ~= nil then
@@ -849,11 +854,14 @@ return function(env)
 			local capture = env.loadedModules and env.loadedModules["runtime/remote_capture"]
 			if capture then capture.stop("settings reset") end
 		end
+		local asked = M.get("ui.languageAsked", false)
 		if section then
 			util.set(M.data, section, util.deepCopy(util.get(DEFAULTS, section)))
 		else
 			M.data = util.deepCopy(DEFAULTS)
 		end
+		-- Resetting settings is not a first start.
+		if type(M.data.ui) == "table" then M.data.ui.languageAsked = asked end
 		M.changed:fire(section, nil)
 		M.save()
 	end

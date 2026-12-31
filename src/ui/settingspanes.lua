@@ -111,6 +111,11 @@ return function(env)
 		local appearance = build.section("Appearance")
 
 		R.select(appearance, {
+			name = "Language", label = "Language", path = "ui.language",
+			hint = "The language of menus, buttons and settings. Longer explanations and Code stay in English.",
+			options = env.require("ui/language").options(),
+		})
+		R.select(appearance, {
 			name = "Theme", label = "Theme", path = "ui.theme",
 			hint = "A seasonal theme you pick stays on all year.",
 			options = {

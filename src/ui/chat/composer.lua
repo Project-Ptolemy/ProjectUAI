@@ -21,6 +21,7 @@ return function(env)
 	local attachments = env.require("runtime/attachments")
 	local place = env.require("runtime/place")
 	local theme = env.require("ui/theme")
+	local language = env.require("ui/language")
 	local responsive = env.require("ui/responsive")
 	local icons = env.require("ui/icons")
 	local overlay = env.require("ui/overlay")
@@ -117,7 +118,7 @@ return function(env)
 		})
 		local providerAction = P.button(providerNotice, {
 			name = "OpenProviderSetup", text = "Open Providers", variant = "primary", size = "sm",
-			width = math.ceil(P.measureText("Open Providers", { role = "small" }).X) + theme.space.md * 2 + theme.space.xxs,
+			width = math.ceil(P.measureText(language.text("Open Providers"), { role = "small" }).X) + theme.space.md * 2 + theme.space.xxs,
 			onClick = function() env.require("ui/app").show("providers") end,
 		})
 		local function fitProviderNotice()
@@ -673,6 +674,7 @@ return function(env)
 			if providers.admissionProblem() then full, short = "Set up a provider before sending…", "Set up a provider…"
 			elseif composer.busy then full, short = "Queue a follow-up…", "Follow up…"
 			else full, short = props.placeholder or "Message UAI…", props.shortPlaceholder or "Message UAI…" end
+			full, short = language.text(full), language.text(short)
 			if not composer.expanded and width and width > 0 and P.measureText(full, { role = "body" }).X > width then return short end
 			return full
 		end
@@ -1044,7 +1046,7 @@ return function(env)
 		function composer.syncContext()
 			if not alive() then return end
 			local shortModes = { ask = "Ask first", auto = "Auto", full = "Allow everything" }
-			permissionLabel.Text = shortModes[permissions.mode()] or permissions.MODE_LABELS[permissions.mode()] or permissions.mode()
+			permissionLabel.Text = language.text(shortModes[permissions.mode()] or permissions.MODE_LABELS[permissions.mode()] or permissions.mode())
 			permissionLabel.TextColor3 = permissions.mode() == "full"
 				and theme.color.warn or theme.color.textSecondary
 			permissionShown.Text = permissionLabel.Text
@@ -1058,20 +1060,20 @@ return function(env)
 			local record = providers.active()
 			local problem = providers.admissionProblem()
 			providerNotice.Visible = problem ~= nil
-			providerTitle.Text = providers.count() == 0 and "Set up a provider to start chatting"
+			providerTitle.Text = language.text(providers.count() == 0 and "Set up a provider to start chatting"
 				or (problem and util.startsWith(problem, "Select") and "Select a provider to start chatting"
-					or "Enable a provider to start chatting")
+					or "Enable a provider to start chatting"))
 			-- The title already says to set one up; the line under it says how.
-			providerDescription.Text = problem and ("Sending is disabled. "
+			providerDescription.Text = problem and language.text("Sending is disabled. "
 				.. problem:gsub("^Set up a provider before sending messages%.%s*", "")) or ""
 			if not record then
-				modelLabel.Text = "Choose provider"
+				modelLabel.Text = language.text("Choose provider")
 				modelLabel.TextColor3 = theme.color.warn
 				effortLabel.Text = ""
 			else
 				local model = util.trim(tostring(record.model or ""))
 				if model == "" then
-					modelLabel.Text = "Choose model"
+					modelLabel.Text = language.text("Choose model")
 					modelLabel.TextColor3 = theme.color.warn
 				else
 					modelLabel.Text = model
@@ -1089,7 +1091,7 @@ return function(env)
 				if levels == nil and model ~= "" and not traits.thinkingStyle(model) then
 					effortLabel.Text = ""
 				else
-					effortLabel.Text = traits.effortLabel(sending, true)
+					effortLabel.Text = language.text(traits.effortLabel(sending, true))
 				end
 			end
 
@@ -1200,10 +1202,10 @@ return function(env)
 			local pending = session and session.queueSnapshot()
 			local count = pending and pending.count or 0
 			pendingButton.instance.Visible = count > 0
-			pendingButton.setText(tostring(count) .. (pending and pending.held and " waiting \194\183 Review or resume" or " queued \194\183 Review"))
+			pendingButton.setText(language.format(pending and pending.held and "%d waiting \194\183 Review or resume" or "%d queued \194\183 Review", count))
 			pendingDot.BackgroundColor3 = pending and pending.held and theme.color.warn or theme.color.accent
 			local first = pending and pending.items and pending.items[1]
-			pendingPreview.Text = first and ((first.state == "preparing" and "Preparing: " or "Up next: ")
+			pendingPreview.Text = first and (language.text(first.state == "preparing" and "Preparing: " or "Up next: ")
 				.. util.ellipsis((first.text or "Attached input"):gsub("%s+", " "), 220)) or ""
 			pendingPreview.TextColor3 = pending and pending.held and theme.color.warn or theme.color.textSecondary
 			resizeComposer()

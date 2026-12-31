@@ -526,6 +526,8 @@ return function(env)
 
 	-- Recomputed whenever density, accent or text scale changes.
 	function M.rebuild()
+		-- Everything drawn after this is drawn in the chosen language.
+		env.require("ui/language").refresh()
 		local overrides = modAppearance()
 		modSignature = signature(overrides)
 		local function preference(key, fallback)
@@ -869,6 +871,7 @@ return function(env)
 		["ui.seasonalEffects"] = true,
 		["ui.density"] = true,
 		["ui.fontScale"] = true,
+		["ui.language"] = true,
 		["ui.interfaceFont"] = true,
 		["ui.codeFont"] = true,
 		["ui.codeTheme"] = true,

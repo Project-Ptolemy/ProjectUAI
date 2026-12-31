@@ -10,6 +10,7 @@ return function(env)
 					.. "Valentine's Day February 14 Earth Day April 22 Pride June 1 30 Peace September 21 local date schedule holiday" },
 			{ "ui.seasonalEffects", "Seasonal effects", "snow falling hearts leaves confetti fireworks ghosts animation motion theme" },
 			{ "ui.squareWindow", "Square window", "phone tablet mobile 1:1 ratio small compact size" },
+			{ "ui.language", "Language", "translation locale english portuguese spanish indonesian chinese vietnamese thai french german russian turkish polish japanese korean filipino idioma bahasa langue sprache" },
 			{ "ui.fontScale", "Text scale", "size accessibility zoom" },
 			{ "ui.showReasoning", "Show reasoning", "thinking" },
 			{ "ui.showToolCode", "Show the code a tool was given", "scripts" },
@@ -79,13 +80,14 @@ return function(env)
 		{ "plugins", "Plugins", "extensions install", {} },
 	}
 
-	function M.search(query, limit)
+	-- `translate` also finds a setting by the name the interface shows for it.
+	function M.search(query, limit, translate)
 		query = type(query) == "string" and query:sub(1, 160):lower():match("^%s*(.-)%s*$") or ""
 		limit = math.max(1, math.min(50, math.floor(tonumber(limit) or 30)))
 		local found = {}
 		if query == "" then return found, 0 end
 		local function add(group, path, label, keywords)
-			local haystack = (label .. " " .. (path or "") .. " " .. group[2] .. " " .. group[3] .. " " .. keywords):lower()
+			local haystack = (label .. " " .. (translate and translate(label) .. " " .. translate(group[2]) .. " " or "") .. (path or "") .. " " .. group[2] .. " " .. group[3] .. " " .. keywords):lower()
 			for word in query:gmatch("%S+") do if not haystack:find(word, 1, true) then return end end
 			found[#found + 1] = { category = group[1], categoryLabel = group[2], path = path, label = label,
 				score = label:lower() == query and 0 or (label:lower():find(query, 1, true) and 1 or 2) }

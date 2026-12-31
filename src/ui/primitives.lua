@@ -9,6 +9,7 @@
 return function(env)
 	local util = env.require("runtime/util")
 	local theme = env.require("ui/theme")
+	local language = env.require("ui/language")
 	local responsive = env.require("ui/responsive")
 
 	local P = {}
@@ -382,7 +383,9 @@ return function(env)
 		local role = theme.textRole(props.role or "body")
 		local label = Instance.new("TextLabel", parent)
 		base(label, props)
-		label.Text = tostring(props.text or "")
+		-- Rich text is content, never a label of the interface.
+		local shown = tostring(props.text or "")
+		label.Text = (props.raw or props.rich) and shown or language.text(shown)
 		label.TextColor3 = props.color or theme.color.text
 		applyFont(label, role, props)
 		label.TextSize = props.textSize or role.size
@@ -598,7 +601,7 @@ return function(env)
 			-- label alone, pinning the icon to the edge even in a centred button.
 			-- Shrink still lets bounded buttons truncate when the pair cannot fit.
 			label = P.text(content, {
-				text = props.text,
+				text = props.text, raw = props.raw,
 				role = props.role or (props.size == "sm" and "small" or variant.font),
 				color = variant.text,
 				align = props.align or "Center",
@@ -710,7 +713,7 @@ return function(env)
 		end
 
 		function handle.setText(text)
-			if label then label.Text = tostring(text) end
+			if label then label.Text = props.raw and tostring(text) or language.text(tostring(text)) end
 		end
 
 		function handle.setIcon(name, colour)
@@ -881,10 +884,10 @@ return function(env)
 			return slot
 		end
 
-		function handle.label(text, order, colour, role)
+		function handle.label(text, order, colour, role, raw)
 			return P.text(row, {
 				name = "Label",
-				text = text,
+				text = text, raw = raw,
 				role = role or "caption",
 				color = colour or theme.color.textSecondary,
 				size = UDim2.new(0, 0, 0, theme.textRole(role or "caption").height),
@@ -946,7 +949,7 @@ return function(env)
 		box.BorderSizePixel = 0
 		box.Size = UDim2.new(1, 0, 1, 0)
 		box.Text = tostring(props.text or "")
-		box.PlaceholderText = tostring(props.placeholder or "")
+		box.PlaceholderText = language.text(tostring(props.placeholder or ""))
 		box.PlaceholderColor3 = theme.color.textTertiary
 		box.TextColor3 = theme.color.text
 		box.Font = role.font

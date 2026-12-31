@@ -62,7 +62,7 @@ return function(env)
 			hits = page.items
 			local shown = {}
 			for index, hit in ipairs(hits) do
-				shown[index] = results.row(rows, { name = "SearchResult_" .. tostring(hit.id), icon = ICONS[hit.kind] or "message",
+				shown[index] = results.row(rows, { name = "SearchResult_" .. tostring(hit.id), raw = true, icon = ICONS[hit.kind] or "message",
 					iconColor = hit.kind == "error" and theme.color.danger or nil,
 					label = hit.label, snippet = hit.snippet, fact = outline.when(hit.at), layoutOrder = index, onClick = function() open(hit) end })
 			end

@@ -13,6 +13,7 @@ return function(env)
 	local util = env.require("runtime/util")
 	local config = env.require("runtime/config")
 	local theme = env.require("ui/theme")
+	local language = env.require("ui/language")
 	local responsive = env.require("ui/responsive")
 	local P = env.require("ui/primitives")
 	local C = env.require("ui/controls")
@@ -198,7 +199,7 @@ return function(env)
 			return (step and step < 1) and string.format("%.2f", number) or formatCount(number)
 		end
 		local slot, row = R.setting(parent, { label = label, hint = hint, path = path })
-		local track, value = scale(slot, { display(min), display(max), "0000", unless and "None" or "" })
+		local track, value = scale(slot, { display(min), display(max), "0000", unless and language.text("None") or "" })
 		value.Text = display(tonumber(config.get(path, min)) or min)
 		local slider = C.slider(track, {
 			-- Named after the setting it writes, so the tree says which slider is
@@ -221,7 +222,7 @@ return function(env)
 			local function sync()
 				local lifted = config.get(unless, false) == true
 				slider.setEnabled(not lifted)
-				value.Text = lifted and "None" or display(slider.value)
+				value.Text = lifted and language.text("None") or display(slider.value)
 				value.TextColor3 = lifted and theme.color.textTertiary or theme.color.textSecondary
 			end
 			sync()
@@ -246,18 +247,20 @@ return function(env)
 		for position = 1, #values do stops[position] = position end
 
 		local slot, row = R.setting(parent, { label = label, hint = hint, path = path })
-		local track, value = scale(slot, labels)
-		value.Text = labels[index]
+		local shown = {}
+		for position, text in ipairs(labels) do shown[position] = language.text(text) end
+		local track, value = scale(slot, shown)
+		value.Text = language.text(labels[index])
 		C.slider(track, {
 			name = "Slider_" .. tostring(path),
 			stops = stops,
 			value = index,
 			onChange = function(number)
-				value.Text = labels[math.floor(number)] or value.Text
+				value.Text = language.text(labels[math.floor(number)] or value.Text)
 			end,
 			onCommit = function(number)
 				local position = math.max(math.min(math.floor(number), #values), 1)
-				value.Text = labels[position]
+				value.Text = language.text(labels[position])
 				config.set(path, values[position])
 			end,
 		})
@@ -395,7 +398,7 @@ return function(env)
 					searchPlaceholder = props.searchPlaceholder,
 					onSelect = function(value)
 						current = value
-						control.text.Text = labelFor(value)
+						control.text.Text = language.text(labelFor(value))
 						if props.path then config.set(props.path, value) end
 						if props.onChange then pcall(props.onChange, value) end
 					end,
@@ -407,7 +410,7 @@ return function(env)
 			local disconnect = config.changed:connect(function(path)
 				if path == nil or path == props.path or util.startsWith(props.path, tostring(path) .. ".") then
 					current = config.get(props.path, options[1] and options[1].value)
-					control.text.Text = labelFor(current)
+					control.text.Text = language.text(labelFor(current))
 				end
 			end)
 			control.instance.Destroying:Connect(disconnect)

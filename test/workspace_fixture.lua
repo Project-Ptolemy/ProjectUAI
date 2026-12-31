@@ -16,6 +16,11 @@ function M.new(options)
 		local chunk = assert(luau.load(text, id)); setfenv(chunk, h.sandbox)
 		loaded[id] = chunk()(env); loading[id] = nil; return loaded[id]
 	end
+	function env.modulesIn(prefix)
+		local ids, pipe = {}, io.popen('ls "src/' .. prefix .. '"')
+		for line in pipe:lines() do ids[#ids + 1] = prefix .. line:gsub("%.lua$", "") end
+		pipe:close(); return ids
+	end
 	local f = { h = h, env = env, loaded = loaded }
 	function f.run(fn, seconds)
 		local done, result

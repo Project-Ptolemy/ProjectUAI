@@ -10,6 +10,7 @@ return function(env)
 	local clock = env.require("runtime/clock")
 	local config = env.require("runtime/config")
 	local theme = env.require("ui/theme")
+	local language = env.require("ui/language")
 	local responsive = env.require("ui/responsive")
 	local icons = env.require("ui/icons")
 	local overlay = env.require("ui/overlay")
@@ -371,7 +372,7 @@ return function(env)
 		end
 		P.text(greeting, {
 			name = "GreetingText",
-			text = string.format("What will we create, %s?", name),
+			text = language.format("What will we create, %s?", name),
 			role = "display",
 			color = theme.color.text,
 			align = "Center",
@@ -382,7 +383,7 @@ return function(env)
 		if props.dock then
 			-- The page places the message box right under this, so its height is worked out
 			-- here instead of read back after the engine has laid it out.
-			local line = string.format("What will we create, %s?", name)
+			local line = language.format("What will we create, %s?", name)
 			local function fitGreeting()
 				local width = holder.AbsoluteSize.X > 0 and holder.AbsoluteSize.X or parent.AbsoluteSize.X
 				local height = hero.Size.Y.Offset + theme.space.sm

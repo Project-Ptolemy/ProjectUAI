@@ -81,7 +81,7 @@ return function(env)
 				.. (total > #matches and " · refine to see more" or "")
 			local rows = {}
 			for index, entry in ipairs(matches) do
-				rows[index] = results.row(list, { name = "Command_" .. entry.kind .. "_" .. entry.id, icon = entry.icon,
+				rows[index] = results.row(list, { name = "Command_" .. entry.kind .. "_" .. entry.id, raw = entry.kind == "conversation", icon = entry.icon,
 					label = entry.label, detail = entry.detail, fact = KINDS[entry.kind], layoutOrder = index,
 					onClick = function() choose(index) end })
 			end

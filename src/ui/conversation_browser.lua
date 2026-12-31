@@ -72,7 +72,7 @@ return function(env)
 						if fact ~= "" then detail[#detail + 1] = fact end
 					end
 					shown[count] = session
-					drawn[count] = results.row(rows, { name = "Conversation_" .. session.id, icon = meta.pinned and "pin" or "message",
+					drawn[count] = results.row(rows, { name = "Conversation_" .. session.id, raw = true, icon = meta.pinned and "pin" or "message",
 						iconColor = meta.failures > 0 and theme.color.warn or meta.unread > 0 and theme.color.accent or nil,
 						label = session.title, detail = table.concat(detail, "  ·  "), snippet = entry.snippet,
 						fact = outline.when(session.updatedAt), layoutOrder = count, onClick = function() open(session) end })

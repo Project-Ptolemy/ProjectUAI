@@ -8,6 +8,7 @@ return function(env)
 	local util = env.require("runtime/util")
 	local clock = env.require("runtime/clock")
 	local theme = env.require("ui/theme")
+	local language = env.require("ui/language")
 	local responsive = env.require("ui/responsive")
 	local dispose = env.require("runtime/dispose")
 	local caps = env.require("runtime/caps")
@@ -775,7 +776,7 @@ return function(env)
 				-- is a row the list above could have had.
 				if actions == 1 and dismissable then
 					for _, label in ipairs(only:GetDescendants()) do
-						if label:IsA("TextLabel") and label.Text == "Close" then hasFooter = false; break end
+						if label:IsA("TextLabel") and label.Text == language.text("Close") then hasFooter = false; break end
 					end
 				end
 				local dropped = actions > 0 and not hasFooter
@@ -1240,10 +1241,10 @@ return function(env)
 		-- text size, while a heading, which can be any length, is cut to fit instead.
 		for _, option in ipairs(props.options or {}) do
 			if not (props.width and option.isHeader) then
-				local labelWidth = P.measureText(option.label or option.title or option.value or "", {
+				local labelWidth = P.measureText(language.text(option.label or option.title or option.value or ""), {
 					role = option.isHeader and "bodyStrong" or "small",
 				}).X
-				local detailWidth = P.measureText(option.detail or option.subtitle or "", { role = "caption" }).X
+				local detailWidth = P.measureText(language.text(option.detail or option.subtitle or ""), { role = "caption" }).X
 				local trailing = option.chevron and (theme.size.icon + theme.space.xs) or 0
 				if option.shortcut then trailing = P.measureText(option.shortcut, { role = "caption" }).X + theme.space.lg end
 				width = math.max(width, math.max(labelWidth, detailWidth) + trailing + theme.space.sm * 2
@@ -1513,7 +1514,7 @@ return function(env)
 						local room = card.Size.X.Offset - theme.space.xs * 2 - theme.space.sm * 2 - theme.size.scrollbar
 							- (hasIcon and (theme.size.icon + theme.space.xs) or 0)
 						local labelRoom = math.min(theme.size.menuMin,
-							P.measureText(option.label or option.value or "", { role = "small" }).X)
+							P.measureText(language.text(option.label or option.value or ""), { role = "small" }).X)
 						keycap.Visible = room >= shortcutWidth + theme.space.xs + labelRoom
 					end
 					card:GetPropertyChangedSignal("Size"):Connect(fitShortcut)
@@ -1626,6 +1627,7 @@ return function(env)
 				for _, entry in ipairs(searchableRows) do
 					local option = entry.option
 					local visible = option.searchable == false or matches(option.label or option.value, option.detail) ~= nil
+						or matches(language.text(option.label or option.value), option.detail) ~= nil
 					if option.divider then visible = util.trim(text) == ""
 					elseif visible and option.searchable ~= false then count = count + 1 end
 					entry.instance.Visible = visible

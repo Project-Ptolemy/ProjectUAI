@@ -20,7 +20,7 @@ return function(env)
 			gap = theme.space.hair, layoutOrder = 2 })
 		local function line(name, text, role, color, order)
 			if not text or text == "" then return end
-			P.text(lines, { name = name, text = text, role = role, color = color, wrap = true, auto = "Y",
+			P.text(lines, { name = name, text = text, raw = props.raw, role = role, color = color, wrap = true, auto = "Y",
 				size = UDim2.new(1, 0, 0, 0), layoutOrder = order })
 		end
 		line("ResultLabel", props.label, "small", theme.color.text, 1)

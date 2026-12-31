@@ -14,6 +14,7 @@ return function(env)
 	local config = env.require("runtime/config")
 	local clock = env.require("runtime/clock")
 	local theme = env.require("ui/theme")
+	local language = env.require("ui/language")
 	local responsive = env.require("ui/responsive")
 	local dispose = env.require("runtime/dispose")
 	local P = env.require("ui/primitives")
@@ -314,10 +315,10 @@ return function(env)
 		M.providerSetupButton.instance.Visible = problem ~= nil
 		M.hint.TextColor3 = problem and theme.color.textSecondary or theme.color.textTertiary
 		M.hint.Visible = true
-		M.hint.Text = problem and ("Sending is disabled. " .. problem) or (record
-			and (responsive.isMobile() and string.format("%s  ·  Tap Send to send", tostring(record.label))
-				or string.format(M.field.instance.MultiLine and "%s  ·  Ctrl+Enter to send  ·  Esc to close"
-					or "%s  ·  Enter to send  ·  Shift+Enter for a new line  ·  Esc to close", tostring(record.label)))
+		M.hint.Text = problem and language.text("Sending is disabled. " .. problem) or (record
+			and language.format(responsive.isMobile() and "%s  ·  Tap Send to send"
+				or M.field.instance.MultiLine and "%s  ·  Ctrl+Enter to send  ·  Esc to close"
+				or "%s  ·  Enter to send  ·  Shift+Enter for a new line  ·  Esc to close", tostring(record.label))
 			or "")
 	end
 

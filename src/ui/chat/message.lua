@@ -642,7 +642,7 @@ return function(env)
 		end)
 		if not ok then
 			staged:Destroy()
-			staged = P.text(column, { name = "PlainTextFallback", text = util.sanitise(tostring(text or "")),
+			staged = P.text(column, { name = "PlainTextFallback", text = util.sanitise(tostring(text or "")), raw = true,
 				role = "body", wrap = true, auto = "Y", visible = false })
 			env.require("runtime/log").warn("ui", "Markdown displayed as plain text", err)
 		end
@@ -731,7 +731,7 @@ return function(env)
 					padding = { x = theme.space.xs }, layoutOrder = index })
 				icons.draw("document", P.frame(chip, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 1 }),
 					theme.size.icon, theme.color.textTertiary)
-				P.text(chip, { text = util.ellipsis(file.name, 40), role = "caption", color = theme.color.textSecondary,
+				P.text(chip, { text = util.ellipsis(file.name, 40), raw = true, role = "caption", color = theme.color.textSecondary,
 					auto = "X", size = UDim2.new(0, 0, 1, 0), layoutOrder = 2 })
 			end
 		end
@@ -739,7 +739,7 @@ return function(env)
 		text = question
 		local label = P.text(body, {
 			visible = #files == 0 or util.trim(question) ~= "",
-			text = state.expanded and tostring(text) or folded(text),
+			text = state.expanded and tostring(text) or folded(text), raw = true,
 			role = "body",
 			layoutOrder = 2,
 			wrap = true,

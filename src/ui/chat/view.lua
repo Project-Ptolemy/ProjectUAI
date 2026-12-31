@@ -667,7 +667,7 @@ return function(env)
 				wrap = true, gap = theme.space.xs, layoutOrder = view.order + 1 })
 			view.suggestions = row
 			for index, option in ipairs(options) do
-				local chip = P.button(row, { name = "SuggestedReply", text = option.label, variant = "secondary", size = "sm",
+				local chip = P.button(row, { name = "SuggestedReply", text = option.label, raw = true, variant = "secondary", size = "sm",
 					radius = theme.radius.pill, layoutOrder = index,
 					onClick = function() if actions.send(option.send) then clearSuggestions() end end })
 				if not view.replaying then P.pop(chip.instance) end

@@ -5,6 +5,7 @@ return function(env)
 	local config = env.require("runtime/config")
 	local util = env.require("runtime/util")
 	local theme = env.require("ui/theme")
+	local language = env.require("ui/language")
 	local responsive = env.require("ui/responsive")
 	local overlay = env.require("ui/overlay")
 	local P = env.require("ui/primitives")
@@ -24,6 +25,7 @@ return function(env)
 			size = UDim2.fromOffset(0, theme.text.small.height), layoutOrder = 1 })
 		local field = P.field(column, { name = name, placeholder = "", layoutOrder = 2, onSubmit = submit })
 		local box, shown = field.instance, false
+		placeholder = language.text(placeholder)
 		local cursor, selection = 1, -1
 		local function rememberSelection()
 			if box.CursorPosition >= 1 then cursor, selection = box.CursorPosition, box.SelectionStart end
@@ -151,7 +153,7 @@ return function(env)
 		end
 		local function fail(message)
 			if not alive() then return end
-			status.Text, status.TextColor3 = tostring(message), theme.color.warn
+			status.Text, status.TextColor3 = language.text(tostring(message)), theme.color.warn
 			revealStatus()
 		end
 		local function cancelOperation()
@@ -174,11 +176,11 @@ return function(env)
 			local title = titles[currentMode]
 			local height = math.max(theme.size.controlSmall, responsive.minTarget(), theme.text.bodyStrong.height)
 			local numberWidth = math.ceil(P.measureText("100%", { role = "bodyStrong" }).X)
-			local cancelWidth = math.max(responsive.minTarget(), math.ceil(P.measureText("Cancel", { role = "small" }).X) + theme.space.md * 2)
-			local exitWidth = math.max(responsive.minTarget(), math.ceil(P.measureText("Exit", { role = "small" }).X) + theme.space.md * 2)
+			local cancelWidth = math.max(responsive.minTarget(), math.ceil(P.measureText(language.text("Cancel"), { role = "small" }).X) + theme.space.md * 2)
+			local exitWidth = math.max(responsive.minTarget(), math.ceil(P.measureText(language.text("Exit"), { role = "small" }).X) + theme.space.md * 2)
 			local wanted = numberWidth + cancelWidth + theme.space.sm + theme.space.md * 2
 			if required then wanted = wanted + exitWidth + theme.space.sm end
-			wanted = math.max(wanted, math.ceil(P.measureText(title, { role = "small" }).X) + theme.space.md * 2)
+			wanted = math.max(wanted, math.ceil(P.measureText(language.text(title), { role = "small" }).X) + theme.space.md * 2)
 			local panelHeight = height + theme.text.small.height + theme.space.xs * 3
 			progressPanel = P.column(overlay.layer, { name = "VaultProgress", auto = "Y",
 				size = UDim2.fromOffset(wanted, panelHeight), anchor = Vector2.new(1, 1),
@@ -223,7 +225,7 @@ return function(env)
 			setBusy(true)
 			cancelled = false
 			clearFields()
-			status.Text, status.TextColor3 = working, theme.color.textSecondary
+			status.Text, status.TextColor3 = language.text(working), theme.color.textSecondary
 			if password ~= nil then showProgress() else revealStatus() end
 			task.spawn(function()
 				local options = {
