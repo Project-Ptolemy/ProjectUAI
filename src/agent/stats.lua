@@ -28,9 +28,12 @@ return function(env)
 	-- says "all" and that is what all means.
 	local DAY_LIMIT = 400
 	-- Ids of conversations already counted, so resuming one after a restart does not
-	-- count it twice. Only twenty transcripts are ever kept on disk, so a window of
-	-- sixty-four covers every conversation that could still be resumed.
-	local SEEN_LIMIT = 64
+	-- count it twice. Sixty-four conversations are loaded at a time and more stay on
+	-- disk, so the window is several times that.
+	local SEEN_LIMIT = 256
+	-- The whole file is written after each request, so per-conversation rows cannot
+	-- grow for ever. The least recently used go first.
+	local CONVERSATION_LIMIT = 256
 	local TOOL_LIMIT = 120
 	local SAVE_SECONDS = 2
 
@@ -117,6 +120,7 @@ return function(env)
 			local count = number(value[name])
 			out[name] = count <= 9007199254740991 and count == math.floor(count) and count or 0
 		end
+		out.at = number(value.at)
 		return out
 	end
 
@@ -365,12 +369,28 @@ return function(env)
 		M.changed:fire(M.data)
 	end
 
+	local function trimConversations(keep)
+		local ids = {}
+		for id, row in pairs(M.data.conversationUsage) do if row ~= keep then ids[#ids + 1] = id end end
+		if #ids < CONVERSATION_LIMIT then return end
+		table.sort(ids, function(a, b)
+			local left, right = M.data.conversationUsage[a].at, M.data.conversationUsage[b].at
+			if left ~= right then return left < right end
+			return a < b
+		end)
+		for index = 1, #ids - CONVERSATION_LIMIT + 1 do M.data.conversationUsage[ids[index]] = nil end
+	end
+
 	local function usageRows(reference, create)
 		if not M.loaded then M.load() end
 		local rows = {}
 		if validId(reference.conversationId) then
 			local row = M.data.conversationUsage[reference.conversationId]
-			if not row and create then row = usageCounters(); M.data.conversationUsage[reference.conversationId] = row end
+			if not row and create then
+				row = usageCounters(); M.data.conversationUsage[reference.conversationId] = row
+				trimConversations(row)
+			end
+			if row then row.at = clock.ms() end
 			if row then rows[#rows + 1] = row end
 		end
 		if validId(reference.providerId) and validId(reference.keyId) then

@@ -110,6 +110,9 @@ SDK **1.1.0**, relay protocol `2`.
   Each repeat was already refused, but the turn went on and kept spending tokens.
 - A subagent that never reached a provider, ran out of time or got no answer is marked **Failed**, with its
   problem and a retry button. It was marked done, and the main agent read the error as its report.
+- After a restart the client reopens the conversation you last worked in, not the one you pinned.
+- Usage history no longer grows with every conversation ever made. The file is rewritten after each request, so
+  long-time users paid for it in small stutters.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

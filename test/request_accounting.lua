@@ -144,6 +144,21 @@ case("missing usage is estimated once and complete reports remain measured", fun
 	f.healthy(); f.close()
 end)
 
+case("old conversation usage makes room for new", function()
+	local f = fixture("openai")
+	f.stats.load()
+	for index = 1, 300 do
+		f.h.sched.advance(0.01)
+		f.stats.recordDispatch({ conversationId = "chat-" .. index })
+		f.stats.recordDispatch({ conversationId = "chat-1" })
+	end
+	local rows = f.stats.data.conversationUsage
+	check("the file holds a bounded number of conversations", f.env.require("runtime/util").count(rows) == 256)
+	check("the least recently used went first", rows["chat-2"] == nil and rows["chat-300"].requests == 1)
+	check("one still in use keeps its count", rows["chat-1"].requests == 301)
+	f.healthy(); f.close()
+end)
+
 case("usage survives reload without storing keys or private names", function()
 	local f = fixture("openai")
 	assert(f.keys.rename(f.record, 1, "Private account name"))

@@ -1283,8 +1283,12 @@ return function(env)
 			end
 		end
 		if restored > 0 then
-			local ordered = M.list()
-			M.activeId = ordered[1] and ordered[1].id or nil
+			-- Reopen the one last worked in. A pin decides list order, not what was open.
+			local latest
+			for _, session in ipairs(M.list()) do
+				if not latest or session.updatedAt > latest.updatedAt then latest = session end
+			end
+			M.activeId = latest and latest.id or nil
 			log.info("session", util.pluralise(restored, "conversation") .. " restored")
 			M.listChanged:fire()
 		end
