@@ -8,6 +8,12 @@ suite.case("details are lazy and search spans tool names and groups", function()
 	local schema = app.env.require("agent/schema"); local describe = schema.describe
 	local count = 0
 	schema.describe = function(value) count = count + 1; return describe(value) end
+	local labels, unnamed = app.env.require("runtime/tool_labels"), {}
+	for _, tool in ipairs(app.tools.list()) do
+		local words = tool.name:gsub("[_%-%.]+", " ")
+		if labels.describe(tool.name).done == "Used " .. words then unnamed[#unnamed + 1] = tool.name end
+	end
+	check("every built-in tool has its own wording: " .. table.concat(unnamed, ", "), #unnamed == 0)
 	app.app.showPanel("tools"); h.settle(0.3)
 	check("collapsed tools allocate no parameter descriptions", count == 0)
 	local panel = assert(h.byName("ToolsPanel", app.env.root))

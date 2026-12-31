@@ -71,6 +71,8 @@ SDK **1.1.0**, relay protocol `2`.
   of stopping at the seventh. On the home page it no longer covers the window's header,
   and the chosen row is highlighted.
 - The conversation outline shows replies as plain text, without Markdown marks.
+- Every built-in tool step has its own wording in a conversation, such as "Edited a script
+  tab" instead of "Used code edit".
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

@@ -94,6 +94,90 @@ return function(env)
 		notify = { "Showing a notice", "Showed a notice" }, clipboard_set = { "Copying to the clipboard", "Copied to the clipboard" },
 	})
 
+	-- The long tail, by the same groups.
+	add("script", "terminal", {
+		code_run = { "Running a script", "Ran a script" }, script_test = { "Testing a script", "Tested a script" },
+		script_analyze = { "Checking a script", "Checked a script" }, script_result_read = { "Reading a script's output", "Read a script's output" },
+		code_action_run = { "Running a saved action", "Ran a saved action" }, project_build = { "Building the project", "Built the project" },
+		gravity_plugin_write = { "Writing a Gravity plugin", "Wrote a Gravity plugin" },
+	})
+	add("read", "document", {
+		code_read = { "Reading a script tab", "Read a script tab" }, code_tabs = { "Listing script tabs", "Listed script tabs" },
+		code_search = { "Searching scripts", "Searched scripts" }, code_versions = { "Listing script versions", "Listed script versions" },
+		code_action_list = { "Listing saved actions", "Listed saved actions" }, code_action_read = { "Reading a saved action", "Read a saved action" },
+		code_open_source = { "Opening a game script", "Opened a game script" }, project_map = { "Reading the project", "Read the project" },
+		project_patch_read = { "Reading a project patch", "Read a project patch" }, workspace_result_read = { "Reading a full result", "Read a full result" },
+		instance_result_read = { "Reading a full result", "Read a full result" }, skills_list = { "Listing skills", "Listed skills" },
+		template_list = { "Listing templates", "Listed templates" }, ui_library_docs = { "Reading the UI library guide", "Read the UI library guide" },
+		ui_mod_list = { "Listing UI mods", "Listed UI mods" }, ui_mod_read = { "Reading a UI mod", "Read a UI mod" },
+		gravity_plugin_read = { "Reading a Gravity plugin", "Read a Gravity plugin" }, iy_plugin_read = { "Reading a plugin", "Read a plugin" },
+		evidence = { "Reading saved evidence", "Read saved evidence" },
+	})
+	add("edit", "pencil", {
+		code_write = { "Writing a script tab", "Wrote a script tab" }, code_edit = { "Editing a script tab", "Edited a script tab" },
+		code_propose = { "Proposing a script change", "Proposed a script change" }, code_action_save = { "Saving an action", "Saved an action" },
+		code_extract_source = { "Saving a script's source", "Saved a script's source" }, project_patch = { "Preparing a project patch", "Prepared a project patch" },
+		project_patch_apply = { "Applying a project patch", "Applied a project patch" }, project_patch_restore = { "Undoing a project patch", "Undid a project patch" },
+		project_patch_discard = { "Discarding a project patch", "Discarded a project patch" }, project_scaffold = { "Setting up a project", "Set up a project" },
+		explorer_export = { "Saving an object list", "Saved an object list" }, ui_mod_save = { "Saving a UI mod", "Saved a UI mod" },
+		ui_mod_import = { "Importing a UI mod", "Imported a UI mod" }, ui_mod_export = { "Exporting a UI mod", "Exported a UI mod" },
+		ui_mod_delete = { "Deleting a UI mod", "Deleted a UI mod" }, skills_install = { "Installing a skill", "Installed a skill" },
+		skills_delete = { "Deleting a skill", "Deleted a skill" },
+	})
+	add("inspect", "search", {
+		explorer_state = { "Checking the explorer", "Checked the explorer" }, explorer_children = { "Listing child objects", "Listed child objects" },
+		explorer_search = { "Searching objects", "Searched objects" }, explorer_properties = { "Reading properties", "Read properties" },
+		changes_list = { "Listing recent changes", "Listed recent changes" }, changes_read = { "Reading a change", "Read a change" },
+		agent_status = { "Checking on a task", "Checked on a task" }, chat_loop_status = { "Checking the chat loops", "Checked the chat loops" },
+		gravity_status = { "Checking Gravity", "Checked Gravity" }, gravity_shapes = { "Listing Gravity shapes", "Listed Gravity shapes" },
+		gravity_parts = { "Listing Gravity parts", "Listed Gravity parts" }, iy_status = { "Checking Infinite Yield", "Checked Infinite Yield" },
+		iy_cmds = { "Finding Infinite Yield commands", "Found Infinite Yield commands" }, iy_value = { "Reading an Infinite Yield value", "Read an Infinite Yield value" },
+		iy_players = { "Matching players", "Matched players" },
+	})
+	add("change", "wrench", {
+		instance_edit_many = { "Changing objects", "Changed objects" }, changes_undo = { "Undoing a change", "Undid a change" },
+		ui_mod_disable = { "Turning off a UI mod", "Turned off a UI mod" }, gravity_launch = { "Starting Gravity", "Started Gravity" },
+		gravity_control = { "Controlling Gravity", "Controlled Gravity" }, gravity_configure = { "Changing Gravity settings", "Changed Gravity settings" },
+		gravity_shape = { "Changing the Gravity shape", "Changed the Gravity shape" }, gravity_target = { "Changing the Gravity target", "Changed the Gravity target" },
+		gravity_part_control = { "Controlling Gravity parts", "Controlled Gravity parts" },
+	})
+	add("remote", "plug", {
+		remotes_state = { "Checking remote capture", "Checked remote capture" }, remotes_capture = { "Changing remote capture", "Changed remote capture" },
+		remotes_calls = { "Listing remote calls", "Listed remote calls" }, remote_capture_read = { "Reading a remote call", "Read a remote call" },
+		remote_capture_bytes = { "Reading a remote value", "Read a remote value" }, remotes_filter = { "Filtering remote capture", "Filtered remote capture" },
+		remote_replay_prepare = { "Preparing a remote replay", "Prepared a remote replay" }, remote_replay = { "Replaying a remote call", "Replayed a remote call" },
+		remotes_export = { "Exporting remote calls", "Exported remote calls" }, remotes_import = { "Importing remote calls", "Imported remote calls" },
+		remote_rule = { "Changing a remote rule", "Changed a remote rule" }, remote_caller_source = { "Reading a remote's caller", "Read a remote's caller" },
+		remote_script_prepare = { "Preparing a remote script", "Prepared a remote script" }, remote_script_export = { "Saving a remote script", "Saved a remote script" },
+		remote_result_read = { "Reading a full result", "Read a full result" },
+	})
+	add("web", "globe", {
+		http_result_read = { "Reading a full response", "Read a full response" }, roblox_version = { "Checking the Roblox version", "Checked the Roblox version" },
+		iy_plugin_search = { "Searching for plugins", "Searched for plugins" }, iy_plugin_info = { "Reading about a plugin", "Read about a plugin" },
+	})
+	add("memory", "book", {
+		conversation_list = { "Listing conversations", "Listed conversations" }, obsidian_vaults = { "Listing Obsidian vaults", "Listed Obsidian vaults" },
+		obsidian_list = { "Listing Obsidian notes", "Listed Obsidian notes" }, obsidian_search = { "Searching Obsidian", "Searched Obsidian" },
+		obsidian_read = { "Reading an Obsidian note", "Read an Obsidian note" }, obsidian_metadata = { "Reading note details", "Read note details" },
+		obsidian_links = { "Reading note links", "Read note links" }, obsidian_backlinks = { "Finding linked notes", "Found linked notes" },
+		obsidian_create = { "Creating an Obsidian note", "Created an Obsidian note" }, obsidian_update = { "Updating an Obsidian note", "Updated an Obsidian note" },
+		obsidian_append = { "Adding to an Obsidian note", "Added to an Obsidian note" }, vault_list = { "Listing Master Vault", "Listed Master Vault" },
+		vault_read = { "Reading from Master Vault", "Read from Master Vault" }, vault_save = { "Saving to Master Vault", "Saved to Master Vault" },
+		vault_delete = { "Deleting from Master Vault", "Deleted from Master Vault" }, vault_import = { "Importing into Master Vault", "Imported into Master Vault" },
+		vault_export = { "Exporting from Master Vault", "Exported from Master Vault" },
+	})
+	add("other", "wrench", {
+		conversation_rename = { "Naming the conversation", "Named the conversation" }, code_select = { "Switching script tabs", "Switched script tabs" },
+		explorer_select = { "Selecting an object", "Selected an object" }, gravity_keybind = { "Changing a Gravity key", "Changed a Gravity key" },
+		gravity_favorite = { "Changing Gravity favorites", "Changed Gravity favorites" }, iy_control = { "Controlling Infinite Yield", "Controlled Infinite Yield" },
+		iy_plugin_install = { "Installing a plugin", "Installed a plugin" }, iy_plugin_uninstall = { "Removing a plugin", "Removed a plugin" },
+		chat_agent = { "Starting a chat agent", "Started a chat agent" }, auto_chat = { "Starting auto-chat", "Started auto-chat" },
+		quiz_bot = { "Starting a quiz", "Started a quiz" }, auto_reply = { "Starting auto-replies", "Started auto-replies" },
+		chat_loop_stop = { "Stopping a chat loop", "Stopped a chat loop" }, net_capture = { "Changing request capture", "Changed request capture" },
+		net_capture_read = { "Reading captured requests", "Read captured requests" }, net_capture_result_read = { "Reading a full result", "Read a full result" },
+		evidence_clear = { "Clearing saved evidence", "Cleared saved evidence" }, support_bundle = { "Preparing a problem report", "Prepared a problem report" },
+	})
+
 	function M.describe(name)
 		name = tostring(name or "tool")
 		local known = TOOLS[name]
