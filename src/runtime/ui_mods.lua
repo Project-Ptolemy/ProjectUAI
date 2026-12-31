@@ -223,7 +223,7 @@ return function(env)
 		local query, matches = util.trim(options.query or ""):lower(), {}
 		for _, id in ipairs(sorted(records)) do
 			local record = records[id]
-			if (not options.kind or record.spec.kind == options.kind) and (query == "" or (id .. " " .. record.spec.name .. " " .. record.spec.description):lower():find(query, 1, true)) then
+			if (not options.kind or record.spec.kind == options.kind) and util.matches(id .. " " .. record.spec.name .. " " .. record.spec.description, query) then
 				matches[#matches + 1] = record
 			end
 		end

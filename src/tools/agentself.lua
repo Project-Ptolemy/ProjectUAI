@@ -380,8 +380,7 @@ return function(env)
 					if not session.headless and not private(session, ctx) then
 						local preview = openingLine(session)
 						-- A thread with no user message is an untouched chat: nothing to review.
-						if preview and (needle == "" or tostring(session.title):lower():find(needle, 1, true)
-							or preview:lower():find(needle, 1, true)) then
+						if preview and util.matches(tostring(session.title) .. "\n" .. preview, needle) then
 							all[#all + 1] = { session = session, preview = preview }
 						end
 					end
@@ -714,7 +713,7 @@ return function(env)
 				type = "object",
 				properties = {
 					key = { type = "string", description = "Exact key; omit to search or list." },
-					query = { type = "string", description = "Case-insensitive literal text in keys or values; omit key when searching." },
+					query = { type = "string", description = "Text in keys or values, any case: the phrase, or all of its words. Omit key when searching." },
 					offset = { type = "integer", minimum = 1, description = "Byte offset from the previous page." },
 					limit = { type = "integer", minimum = 200, maximum = 64000, description = "Maximum bytes, bounded by the tool result budget." },
 				},
@@ -732,8 +731,7 @@ return function(env)
 				if #list == 0 then return "Nothing is remembered yet." end
 				local lines = {}
 				for _, entry in ipairs(list) do
-					if query == "" or tostring(entry.key):lower():find(query, 1, true)
-						or tostring(entry.value):lower():find(query, 1, true) then
+					if util.matches(tostring(entry.key) .. "\n" .. tostring(entry.value), query) then
 						lines[#lines + 1] = "- " .. entry.key .. ": " .. entry.value
 					end
 				end

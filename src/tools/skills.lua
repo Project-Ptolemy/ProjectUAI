@@ -27,7 +27,7 @@ return function(env)
 			parameters = { type = "object", properties = {
 				offset = { type = "integer", description = "1-based byte offset from a previous page. Default 1.", minimum = 1 },
 				limit = { type = "integer", description = "Maximum bytes in this inventory page.", minimum = 200, maximum = 64000 },
-				query = { type = "string", maxLength = 200, description = "Case-insensitive literal substring of a skill name, filename or description." },
+				query = { type = "string", maxLength = 200, description = "Text in a skill name, filename or description, any case: the phrase, or all of its words." },
 			}, required = {} },
 			run = function(args)
 				local list = skills.list()
@@ -38,7 +38,7 @@ return function(env)
 				local lines = {}
 				local query = tostring(args.query or ""):lower()
 				for _, skill in ipairs(list) do
-					if query == "" or (skill.name .. "\n" .. skill.file .. "\n" .. skill.description):lower():find(query, 1, true) then
+					if util.matches(skill.name .. "\n" .. skill.file .. "\n" .. skill.description, query) then
 						local label = skill.name .. " [" .. skill.file .. "]"
 						if skill.description ~= "" then label = label .. " -- " .. util.ellipsis(skill.description, 90) end
 						if not skill.enabled then label = label .. " [off]" end

@@ -44,7 +44,7 @@ return function(env)
 			method = "GET",
 			identity = "browser",
 			tag = tag,
-			timeout = DOWNLOAD_TIMEOUT * 1000,
+			timeout = DOWNLOAD_TIMEOUT,
 			attempts = 2,
 		})
 	end

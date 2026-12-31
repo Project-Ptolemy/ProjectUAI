@@ -350,6 +350,31 @@ case("web results and pages keep their own text", function()
 	local page = f.dispatch("web_read", { url = "https://x.invalid/b" }).text
 	check("an escaped entity survives", has(page, "Use &lt; here\226\128\166"))
 	check("a code sample keeps its shape", has(page, "if x then\n    y()\nend"))
+	body = '<title>Index</title><a href="/api/parts#top">Parts &amp; joints</a><A HREF=\'../guide/a.html?x=1&amp;y=2\'><b>A</b> guide</A>'
+		.. '<a href="//cdn.invalid/z">Other host</a><a href="?page=2">Next</a><a href="#here">Here</a><a href="mailto:a@b.invalid">Mail</a>'
+		.. '<a href="/api/parts">Again</a><a href="/logo"><img src="x.png"></a><a href="https://two.invalid/">Two</a>'
+	local first = f.dispatch("web_read", { url = "https://x.invalid/docs/api/index.html?old=1" })
+	check("a page says how many links it has", first.ok and first.data.links == 5)
+	asked = nil
+	local links = f.dispatch("web_read", { page_id = first.data.pageId, links = true })
+	check("links come from the page already read", links.ok and asked == nil and links.data.total == 5)
+	for _, line in ipairs({ "Parts & joints - https://x.invalid/api/parts", "A guide - https://x.invalid/docs/guide/a.html?x=1&y=2",
+		"Other host - https://cdn.invalid/z", "Next - https://x.invalid/docs/api/index.html?page=2", "Two - https://two.invalid/" }) do
+		check("a link is a full address: " .. line, has(links.text, line))
+	end
+	check("a link list continues", f.dispatch("web_read", { page_id = first.data.pageId, links = true, limit = 2, offset = 3 }).data.nextOffset == 5)
+	local tried = {}
+	http.send = function(spec)
+		tried[#tried + 1] = spec.url
+		if #tried == 1 then return { ok = true, status = 202, body = "<p>Too busy</p>", headers = {} } end
+		return { ok = true, status = 200, headers = {}, body = [[<tr><td><a rel="nofollow" href="https://one.invalid/" class='result-link'>One</a></td></tr>
+			<tr><td class='result-snippet'>
+				About <b>one</b> </td></tr><tr><td><a href="https://two.invalid/" class='result-link'>Two</a></td></tr>]] }
+	end
+	rows = f.dispatch("web_search", { query = "x" }).data.results
+	check("a search with no answer is tried on the light page", #tried == 2 and #rows == 2 and rows[1].url == "https://one.invalid/")
+	check("whose text is read as well", rows[1].snippet == "About one" and rows[2].snippet == nil)
+	http.send = function(spec) asked = spec.url; return { ok = true, status = 200, body = body, headers = { ["Content-Type"] = kind } } end
 	for _, address in ipairs({ "docs.invalid:8080/a", "localhost:3000", "docs.invalid:8080?q=1" }) do
 		asked = nil; f.dispatch("web_read", { url = address })
 		check("an address may name a port without a scheme: " .. address, asked == "https://" .. address)

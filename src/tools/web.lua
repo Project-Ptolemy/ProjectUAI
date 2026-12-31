@@ -85,6 +85,86 @@ return function(env)
 		return (util.sanitise(util.trim(text)))
 	end
 
+	local function attribute(attributes, name)
+		return attributes:match(name .. '%s*=%s*"([^"]*)"') or attributes:match(name .. "%s*=%s*'([^']*)'")
+	end
+	local LAST_LINK = "^.*</[aA]>"
+
+	-- Reads both result pages: the full one marks a snippet with a link, the light one
+	-- with a table cell.
+	local function searchResults(body, limit)
+		local records = {}
+		body = body:gsub("<td([^>]-result%-snippet[^>]*)>(.-)</td>", "<a%1>%2</a>")
+		-- A snippet belongs to the link above it. Counted on their own, every
+		-- result after a skipped advert got its neighbour's text.
+		local current
+		-- Cut at the last closed link: an unclosed one has nothing to find.
+		for attributes, title in (body:match(LAST_LINK) or ""):gmatch("<a%s+([^>]*)>(.-)</a>") do
+			local href = attribute(attributes, "href")
+			local class = " " .. (attribute(attributes, "class") or "") .. " "
+			if class:find(" result__snippet ", 1, true) or class:find(" result-snippet ", 1, true) then
+				if current and not current.snippet then current.snippet = util.ellipsis(toText(title), 260) end
+			elseif href and (class:find(" result__a ", 1, true) or class:find(" result-link ", 1, true)) then
+				if #records >= limit then break end
+				current, href = nil, util.htmlEntities(href)
+				-- Results are wrapped in a redirect; the real URL is the uddg param.
+				local link = href:match("[?&]uddg=([^&]+)")
+				link = link and util.urlDecode(link) or href
+				if link:match("^https?://") and not link:find("^https://duckduckgo%.com") then
+					current = { title = util.ellipsis(toText(title), 240), url = link }
+					records[#records + 1] = current
+				end
+			end
+		end
+		return records
+	end
+
+	-- A link as an absolute address, or nil for one that opens no page.
+	local function absolute(base, href)
+		href = util.trim(util.htmlEntities(href)):gsub("#.*$", ""):gsub("%s", "%%20")
+		if href == "" then return nil end
+		if href:find("^[hH][tT][tT][pP][sS]?://") then return href end
+		if href:find("^%a[%w+.-]*:") then return nil end
+		local origin, path = base:gsub("[?#].*$", ""):match("^(%a+://[^/]+)(.*)$")
+		if not origin then return nil end
+		if href:sub(1, 2) == "//" then return origin:match("^%a+:") .. href end
+		if href:sub(1, 1) == "?" then return origin .. (path == "" and "/" or path) .. href end
+		local target, query = href:match("^([^?]*)(.*)$")
+		if target:sub(1, 1) ~= "/" then target = (path:match("^(.*/)") or "/") .. target end
+		local parts = {}
+		for part in target:gmatch("[^/]+") do
+			if part == ".." then parts[#parts] = nil elseif part ~= "." then parts[#parts + 1] = part end
+		end
+		local folder = #parts > 0 and target:find("/%.?%.?$") and "/" or ""
+		return origin .. "/" .. table.concat(parts, "/") .. folder .. query
+	end
+
+	-- Readable text has no addresses in it, so a page's links are kept beside it.
+	local LINKS = 400
+	local function linksOf(html, base)
+		local out, seen, at = {}, {}, 1
+		-- One forward scan: a page can hold thousands of links that never close.
+		while #out < LINKS do
+			local _, open = html:find("<[aA]%s", at)
+			local inner = open and html:find(">", open, true)
+			local last, finish = nil, nil
+			if inner then last, finish = html:find("</[aA]%s*>", inner + 1) end
+			if not last then break end
+			local attributes, label = html:sub(open, inner - 1), html:sub(inner + 1, last - 1)
+			at = finish + 1
+			local href = attribute(attributes, "[hH][rR][eE][fF]")
+			local url = href and #href <= 1000 and absolute(base, href)
+			if url and not seen[url] then
+				local name = toText(label):gsub("%s+", " ")
+				if name ~= "" then
+					seen[url] = true
+					out[#out + 1] = { url = url, text = util.ellipsis(name, 100) }
+				end
+			end
+		end
+		return out
+	end
+
 	return {
 		{
 			name = "web_search",
@@ -106,45 +186,31 @@ return function(env)
 				if query == "" then return H.fail("Give a query.") end
 				if cancelled(ctx) then return H.fail("Search cancelled") end
 
-				local res, err = http.send({
-					url = "https://html.duckduckgo.com/html/",
-					method = "POST",
-					identity = "browser",
-					headers = { ["Content-Type"] = "application/x-www-form-urlencoded" },
-					body = "q=" .. util.urlEncode(query) .. "&b=&kl=us-en",
-					attempts = 2,
-					timeout = 20, aborted = ctx and ctx.aborted,
-					tag = "tool:web_search",
-				})
-				if not res then return H.fail(err) end
-				if not res.ok then return H.fail("search returned status " .. tostring(res.status)) end
-				if cancelled(ctx) then return H.fail("Search cancelled") end
-				if #res.body > 2 * 1024 * 1024 then return H.fail("Search response exceeds the 2 MiB inspection limit") end
-
 				local limit = H.limit(args.limit, 5, 10)
-				local records = {}
-				-- A snippet belongs to the link above it. Counted on their own, every
-				-- result after a skipped advert got its neighbour's text.
-				local current
-				-- Cut at the last closed link: an unclosed one has nothing to find.
-				for attributes, title in (res.body:match('^.*</a>') or ''):gmatch('<a%s+([^>]*)>(.-)</a>') do
-					local href = attributes:match('href="([^"]*)"') or attributes:match("href='([^']*)'")
-					local class = attributes:match('class="([^"]*)"') or attributes:match("class='([^']*)'") or ""
-					class = " " .. class .. " "
-					if class:find(" result__snippet ", 1, true) then
-						if current and not current.snippet then current.snippet = util.ellipsis(toText(title), 260) end
-					elseif href and class:find(" result__a ", 1, true) then
-						if #records >= limit then break end
-						current, href = nil, util.htmlEntities(href)
-						-- Results are wrapped in a redirect; the real URL is the uddg param.
-						local link = href:match("[?&]uddg=([^&]+)")
-						link = link and util.urlDecode(link) or href
-						if link:match("^https?://") and not link:find("^https://duckduckgo%.com") then
-							current = { title = util.ellipsis(toText(title), 240), url = link }
-							records[#records + 1] = current
-						end
-					end
+				-- The full page is sometimes refused to a busy address while the light one
+				-- still answers, so an empty first answer is worth one more request.
+				local records, problem = {}, nil
+				for _, page in ipairs({ "https://html.duckduckgo.com/html/", "https://lite.duckduckgo.com/lite/" }) do
+					local res, err = http.send({
+						url = page,
+						method = "POST",
+						identity = "browser",
+						headers = { ["Content-Type"] = "application/x-www-form-urlencoded" },
+						body = "q=" .. util.urlEncode(query) .. "&b=&kl=us-en",
+						attempts = 2,
+						timeout = 20, aborted = ctx and ctx.aborted,
+						tag = "tool:web_search",
+					})
+					if cancelled(ctx) then return H.fail("Search cancelled") end
+					local why
+					if not res then why = err
+					elseif not res.ok then why = "search returned status " .. tostring(res.status)
+					elseif #res.body > 2 * 1024 * 1024 then why = "Search response exceeds the 2 MiB inspection limit"
+					else records = searchResults(res.body, limit) end
+					problem = problem or why
+					if #records > 0 then break end
 				end
+				if #records == 0 and problem then return H.fail(problem) end
 
 				if #records == 0 then
 					return "No results. The search endpoint may be blocking this host; try web_read on a known URL instead."
@@ -168,7 +234,8 @@ return function(env)
 					url = { type = "string", minLength = 1, maxLength = 4000 },
 					page_id = { type = "string", description = "Returned snapshot ID for continuation; provide this or url." },
 					offset = { type = "integer", minimum = 1, description = "One-based UTF-8 byte offset from nextOffset." },
-					limit = { type = "integer", description = "Maximum bytes in this contiguous page, also bounded by the result budget. Default 4000.", minimum = 200, maximum = 64000 },
+					links = { type = "boolean", description = "Return the page's links as text and absolute URLs instead of its text. Use it with page_id to find the next page to read; offset and limit then count links." },
+					limit = { type = "integer", description = "Maximum bytes in this contiguous page, also bounded by the result budget. Default 4000.", minimum = 1, maximum = 64000 },
 				},
 				required = {},
 			},
@@ -209,19 +276,26 @@ return function(env)
 					local kind = tostring(env.require("net/headers").get(res.headers or {}, "content-type") or ""):lower()
 					local plain = kind:find("^text/") and not kind:find("html", 1, true) and not kind:find("xml", 1, true)
 						or not kind:find("html", 1, true) and not body:find("<[!/]?%a")
-					local text = (looksJson or plain) and util.sanitise(trimmed) or toText(body)
+					local markup = not (looksJson or plain)
+					local text = markup and toText(body) or util.sanitise(trimmed)
 					if text == "" then return "The page returned no readable text." end
 					if #text > 4 * 1024 * 1024 then return H.fail("Readable text exceeds the 4 MiB snapshot limit") end
 
 					local title
 					element(body, "title", function(value) title = title or value; return "" end)
 					serial = serial + 1
-					page = { id = "web-page:" .. serial, url = url, title = title and util.ellipsis(toText(title), 200), text = text, at = clock.ms() }
+					page = { id = "web-page:" .. serial, url = url, links = markup and linksOf(body, url) or {}, title = title and util.ellipsis(toText(title), 200), text = text, at = clock.ms() }
 					pages[page.id], order[#order + 1], retained = page, page.id, retained + #text
 					prune()
 				end
-				local result = H.readSlice(page.title or page.url, page.text, args, PAGE_CAP)
-				if result.data then result.data.pageId, result.data.url, result.data.title = page.id, page.url, page.title end
+				local result
+				if args.links == true then
+					result = H.page(page.links, args, util.pluralise(#page.links, "link") .. " on " .. (page.title or page.url) .. ":",
+						function(link) return link.text .. " - " .. link.url end, 40, 100)
+				else result = H.readSlice(page.title or page.url, page.text, args, PAGE_CAP) end
+				if result.data then
+					result.data.pageId, result.data.url, result.data.title, result.data.links = page.id, page.url, page.title, #page.links
+				end
 				return result
 			end,
 		},

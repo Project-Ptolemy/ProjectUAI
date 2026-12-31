@@ -187,6 +187,9 @@ return function(env)
 		if table.concat(document.tags, " "):lower():find(query, 1, true) then return score + 50 end
 		if document.description:lower():find(query, 1, true) then return score + 20 end
 		if document.content:lower():find(query, 1, true) then return score + 1 end
+		-- The words apart rank below every note that holds the phrase.
+		if query:find("%s") and util.matches(table.concat({ document.title, table.concat(document.tags, " "),
+			document.description, document.content }, "\n"), query) then return score end
 		return nil
 	end
 	function M.list(options)

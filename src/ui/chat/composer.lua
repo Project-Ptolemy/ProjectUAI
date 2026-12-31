@@ -131,10 +131,14 @@ return function(env)
 			local actionHeight = math.max(theme.size.controlSmall, responsive.minTarget())
 			local beside = math.max(1, width - actionWidth - gap)
 			local stacked = beside < theme.size.promptColumns * 0.75
+			-- On a phone the title and the button already say it all, and the
+			-- conversation needs the line.
+			local brief = responsive.isShort() and not stacked
+			providerDescription.Visible = not brief
 			local titleHeight = math.ceil(P.measureText(providerTitle.Text, { role = "label", width = beside }).Y)
-			local descriptionHeight = math.ceil(P.measureText(providerDescription.Text,
+			local descriptionHeight = brief and 0 or math.ceil(P.measureText(providerDescription.Text,
 				{ role = "caption", width = stacked and width or beside }).Y)
-			local textHeight = titleHeight + theme.space.hair + descriptionHeight
+			local textHeight = titleHeight + (brief and 0 or theme.space.hair + descriptionHeight)
 			local headHeight = math.max(actionHeight, stacked and titleHeight or textHeight)
 			local top = padY + math.floor((headHeight - (stacked and titleHeight or textHeight)) / 2)
 			providerTitle.Position = UDim2.fromOffset(padX, top)

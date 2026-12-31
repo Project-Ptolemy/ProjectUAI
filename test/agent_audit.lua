@@ -28,9 +28,17 @@ case("read preset cannot acquire mutations from an allowed group", function()
 	f.healthy(); f.close()
 end)
 
+local function has(text, part) return tostring(text):find(part, 1, true) ~= nil end
 case("memory key normalization agrees across write read and delete", function()
 	local f = F.new(); f.tools({ "agentself" })
 	local state = f.env.require("agent/state")
+	assert(state.remember("main_shop", "The key to the dock door is in the lighthouse"))
+	check("words apart find a memory", has(f.dispatch("memory_read", { query = "door KEY" }).text, "lighthouse")
+		and has(f.dispatch("memory_read", { query = "shop lighthouse" }).text, "lighthouse")
+		and not has(f.dispatch("memory_read", { query = "door window" }).text, "lighthouse"))
+	for index = 1, 59 do local _, note = state.remember("filler_" .. index, "x"); check("nothing is dropped below the limit", not has(note, "removed")) end
+	local _, crowded = state.remember("one_more", "y")
+	check("a memory that makes room is named with what it said", has(crowded, "main_shop") and has(crowded, "lighthouse") and state.recall("main_shop") == nil)
 	assert(state.remember(" my  key ", "retained value"))
 	check("runtime reads normalize spaces", state.recall("my key") == "retained value" and state.recall("my_key") == "retained value")
 	local result = f.dispatch("memory_read", { key = " my key " })

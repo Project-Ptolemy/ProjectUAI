@@ -388,6 +388,12 @@ case("lists sent as JSON text are read as lists", function()
 	check("other text stays one entry", #errors == 0 and value.names[1] == "[draft] plan")
 	value, errors = schema.validate(shape, { edits = '[{"new":"a"}]' })
 	check("a decoded list still has to fit", #errors == 1 and has(errors[1], "old is required"))
+	local choice = { type = "object", properties = { method = { type = "string", enum = { "GET", "POST" } }, mode = { type = "string", enum = { "select_all", "Reset", "reset" } } } }
+	local notes
+	value, errors, notes = schema.validate(choice, { method = "get", mode = "selectAll" })
+	check("an option in another letter case is that option", #errors == 0 and value.method == "GET" and value.mode == "select_all" and #notes == 2)
+	value, errors = schema.validate(choice, { method = "fetch", mode = "RESET" })
+	check("an unknown or doubtful one is refused", #errors == 2 and value.method == "fetch" and value.mode == "RESET")
 	f.healthy(); f.close()
 end)
 

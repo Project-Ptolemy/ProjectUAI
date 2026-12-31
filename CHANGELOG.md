@@ -113,6 +113,16 @@ SDK **1.1.0**, relay protocol `2`.
 - After a restart the client reopens the conversation you last worked in, not the one you pinned.
 - Usage history no longer grows with every conversation ever made. The file is rewritten after each request, so
   long-time users paid for it in small stutters.
+- `web_read` can list a page's links with their full addresses, from the page it already has, so the agent can go
+  from an index to the page it needs.
+- `web_search` tries DuckDuckGo's light page when the full one answers with nothing.
+- A tool option written in another letter case, such as `get` for `GET`, is accepted instead of costing a turn.
+- On a phone, the notice about setting up a provider is one row and leaves the conversation more room.
+- The line that shows what the agent is doing no longer sits on a filled band across the whole conversation.
+- Searching memories, skills, UI mods, evidence, earlier conversations and the vault finds an entry that has all the
+  words you typed, not only one with them side by side. In the vault, notes with the exact phrase still come first.
+- The agent is told which memory was removed when saving one more goes past the limit of 60.
+- An Infinite Yield or plugin download that hangs gives up after 45 or 30 seconds. It kept trying for five minutes.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

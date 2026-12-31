@@ -54,7 +54,7 @@ case("broken web pages stay linear", function()
 	end
 	for _, tool in ipairs(e.require("tools/web")) do if tool.name == "web_read" then read = tool end end
 	local function page(html) body = html; return read.run({ url = "https://a.example" }, {}) end
-	for _, unit in ipairs({ "<a ", "<br ", "<!--", "<script>", "<style>", "<pre>", "<svg>", "<title>" }) do
+	for _, unit in ipairs({ "<a ", "<br ", "<!--", "<script>", "<style>", "<pre>", "<svg>", "<title>", "<a href=x>" }) do
 		local function cost(size)
 			local html, best = "<html>" .. unit:rep(math.floor(size / #unit)), math.huge
 			for _ = 1, 3 do local began = os.clock(); page(html); best = math.min(best, os.clock() - began) end

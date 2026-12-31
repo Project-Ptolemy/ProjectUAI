@@ -85,17 +85,16 @@ return function(env)
 		end
 		function A.target(step) return step.target or target(step) end
 
-		-- Words in the transcript, flush with the reply around them. Finished work has no
-		-- box: an outline around "Ran a script" outweighed the answer after it. Work in
-		-- progress, and a line under the pointer, sit on a quiet fill that reaches a
-		-- little past the text on both sides, so nothing moves when it comes and goes.
+		-- Words in the transcript, flush with the reply around them and never on a box: a
+		-- band across the page outweighed the answer beside it. Work in progress has its
+		-- moving mark and brighter words. The button reaches a little past the text so the
+		-- keyboard's outline has room.
 		local function line(parent, props)
 			local height = math.max(theme.text.small.height + theme.space.sm, responsive.minTarget())
 			local holder = P.frame(parent, { name = props.name, size = UDim2.new(1, 0, 0, height), layoutOrder = props.order })
 			local button = Instance.new("TextButton", holder)
 			button.Name, button.Text, button.AutoButtonColor = props.button, "", false
 			button.BackgroundTransparency, button.BorderSizePixel = 1, 0
-			button.BackgroundColor3 = theme.color.surfaceRaised
 			local reach = theme.space.sm
 			button.Position, button.Size = UDim2.fromOffset(-reach, 0), UDim2.new(1, reach * 2, 1, 0)
 			P.corner(button, theme.radius.md)
@@ -119,10 +118,7 @@ return function(env)
 			icons.chevron(caret, size, theme.color.textTertiary, "right")
 			local hovered, open, live = false, false, false
 			local function paint()
-				local lit = open and hovered
-				P.animate(head.label, "hover", { TextColor3 = (lit or live) and theme.color.text or theme.color.textSecondary })
-				P.animate(button, "hover", { BackgroundColor3 = lit and theme.color.surfaceHover or theme.color.surfaceRaised,
-					BackgroundTransparency = (lit or live) and 0 or 1 })
+				P.animate(head.label, "hover", { TextColor3 = (live or open and hovered) and theme.color.text or theme.color.textSecondary })
 			end
 			function head.setLive(value)
 				if live == value then return end

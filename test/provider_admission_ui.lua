@@ -138,6 +138,21 @@ case("mobile setup controls fit supplied narrow bounds and remain usable with th
 	f.close()
 end)
 
+case("A phone on its side gets the setup notice as one row", function()
+	local h = envMock.new(); local input = h.services.UserInputService
+	input.TouchEnabled, input.KeyboardEnabled, input.MouseEnabled = true, false, false; h.setViewport(844, 390)
+	local app = assert(h.boot()); h.settle(0.5)
+	h.sched.spawn(function() app.config.continueWithoutEncryption() end); h.settle(1)
+	app.app.show("chat"); h.settle(0.5)
+	local composer = app.app.chatPanel.composer
+	composer.shell.Parent.AbsoluteSize = h.dt.Vector2.new(450, 340)
+	composer.shell.AbsoluteSize = h.dt.Vector2.new(450, composer.shell.Size.Y.Offset); composer.syncContext()
+	local notice, action = h.byName("ProviderSetupNotice", composer.shell), h.byName("OpenProviderSetup", composer.shell)
+	check("the title and the button share the row", notice.Visible and not h.byName("ProviderSetupDescription", notice).Visible
+		and h.byName("ProviderSetupTitle", notice).Text ~= "" and notice.Size.Y.Offset < action.Size.Y.Offset * 2)
+	app.destroy(); h.settle(0.5)
+end)
+
 case("Closing the connection editor takes the provider gallery it opened with it", function()
 	local f = fixture()
 	local h, providers = f.h, f.app.env.require("ui/panels/providers")

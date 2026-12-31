@@ -80,6 +80,20 @@ return function(env)
 		return #open == 0
 	end
 
+	-- Whether a search finds this text: the phrase as typed, or each of its words
+	-- somewhere. Someone who asks for "door key" also means "the key to the door".
+	function M.matches(text, query)
+		query = M.trim(query):lower()
+		if query == "" then return true end
+		text = tostring(text or ""):lower()
+		if text:find(query, 1, true) then return true end
+		if not query:find("%s") then return false end
+		for word in query:gmatch("%S+") do
+			if not text:find(word, 1, true) then return false end
+		end
+		return true
+	end
+
 	function M.split(text, separator)
 		local out = {}
 		local pattern = "([^" .. M.escapePattern(separator) .. "]+)"

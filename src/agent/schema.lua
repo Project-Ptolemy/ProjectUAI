@@ -271,11 +271,16 @@ return function(env)
 		end
 
 		if schema.enum then
-			local allowed = false
+			local allowed, near = false, {}
 			for _, option in ipairs(schema.enum) do
-				if option == value then allowed = true end
+				if option == value then allowed = true
+				elseif type(option) == "string" and type(value) == "string" and plainKey(option) == plainKey(value) then near[#near + 1] = option end
 			end
-			if not allowed then
+			-- "get" for GET is the same choice when no other option reads alike.
+			if not allowed and #near == 1 then
+				value = near[1]
+				if not didCoerce then out.coercions[#out.coercions + 1] = path end
+			elseif not allowed then
 				validationError(out, string.format("%s must be one of: %s",
 					path, table.concat(util.map(schema.enum, tostring), ", ")))
 			end

@@ -248,8 +248,7 @@ return function(env)
 		local query = util.trim(tostring(args.query or "")):lower()
 		local matched = {}
 		for _, entry in ipairs(index) do
-			if query == "" or tostring(entry.tool or ""):lower():find(query, 1, true)
-				or tostring(entry.preview or ""):lower():find(query, 1, true) then
+			if util.matches(tostring(entry.tool or "") .. "\n" .. tostring(entry.preview or ""), query) then
 				matched[#matched + 1] = entry
 			end
 		end

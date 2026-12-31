@@ -149,6 +149,9 @@ case("a line counts failures beside running and finished calls", function()
 	local third = run.call({ id = "ok", name = "file_read", arguments = '{"path":"notes.txt"}' })
 	check("a running call names its target beside the count", label.Text == "Reading a file" and f.h.byName("RunTarget", run.root).Text == "notes.txt"
 		and failures.Text == "2 failed")
+	local header = f.h.byName("RunHeader", run.root); f.h.settle(0.5)
+	check("running work is brighter words, never a band across the page", header.BackgroundTransparency == 1
+		and label.TextColor3 == f.env.require("ui/theme").color.text)
 	local fourth = run.call({ id = "ok-too", name = "file_read", arguments = "{}" })
 	check("parallel calls say how many run", has(state.Text, "2 running"))
 	run.finish(third, { ok = true, text = "", ms = 1 }); run.finish(fourth, { ok = true, text = "", ms = 1 }); run.complete()

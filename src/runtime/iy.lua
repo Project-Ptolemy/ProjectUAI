@@ -236,7 +236,7 @@ return function(env)
 			method = "GET",
 			identity = "browser",
 			tag = "iy",
-			timeout = LOAD_TIMEOUT * 1000,
+			timeout = LOAD_TIMEOUT,
 			attempts = 2,
 		})
 		if not res then return nil, "could not fetch the source: " .. tostring(err) end

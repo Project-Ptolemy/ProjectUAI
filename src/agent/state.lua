@@ -124,7 +124,7 @@ return function(env)
 		local text = util.ellipsis(util.trim(value), MEMORY_VALUE_CAP)
 		if text == "" then return false, "a memory needs a value" end
 
-		local replaced = false
+		local replaced, dropped = false, nil
 		for _, entry in ipairs(list) do
 			if entry.key == cleanKey then
 				entry.value = text
@@ -135,15 +135,20 @@ return function(env)
 		if not replaced then
 			if #list >= MEMORY_LIMIT then
 				-- Oldest out. A model that keeps writing should lose its earliest
-				-- notes rather than start failing.
-				table.sort(list, function(a, b) return (a.at or 0) < (b.at or 0) end)
-				table.remove(list, 1)
+				-- notes rather than start failing, and be told which one went.
+				local oldest = 1
+				for index, entry in ipairs(list) do
+					if (entry.at or 0) < (list[oldest].at or 0) then oldest = index end
+				end
+				dropped = table.remove(list, oldest)
 			end
 			list[#list + 1] = { key = cleanKey, value = text, at = clock.ms() }
 		end
 		config.set("memory.entries", list)
 		M.memoryChanged:fire(list)
 		return true, (replaced and "updated " or "saved ") .. cleanKey
+			.. (dropped and string.format(". Only %d memories are kept, so the oldest one, %s, was removed. It said: %s",
+				MEMORY_LIMIT, tostring(dropped.key), tostring(dropped.value)) or "")
 	end
 
 	function M.recall(key)
