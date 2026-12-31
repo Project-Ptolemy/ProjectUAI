@@ -194,10 +194,10 @@ for _, size in ipairs({ { 1280, 840 }, { 390, 844 }, { 844, 220 } }) do
 		local shareRow, shareSize = counter.Parent, counter.Parent.Size
 		shareRow.Size = h.sandbox.UDim2.fromOffset(400, shareSize.Y.Offset)
 		shareRow:GetPropertyChangedSignal("AbsoluteSize"):Fire()
-		check("the header shows the cached share of measured input only", counter.Text:find("3 requests \194\183 87% cached", 1, true))
-		shareRow.Size = h.sandbox.UDim2.fromOffset(math.ceil(env.require("ui/primitives").measureText("3 req. \194\183 87% cached", { role = "caption" }).X) + 1, shareSize.Y.Offset)
+		check("the header shows the cached share of measured input only", counter.Text:find("3 requests  \194\183  87% cached", 1, true))
+		shareRow.Size = h.sandbox.UDim2.fromOffset(math.ceil(env.require("ui/primitives").measureText("3 req.  \194\183  87% cached", { role = "caption" }).X) + 1, shareSize.Y.Offset)
 		shareRow:GetPropertyChangedSignal("AbsoluteSize"):Fire()
-		check("a narrower header shortens the count before the share", counter.Text == "3 req. \194\183 87% cached")
+		check("a narrower header shortens the count before the share", counter.Text == "3 req.  \194\183  87% cached")
 		shareRow.Size = shareSize; shareRow:GetPropertyChangedSignal("AbsoluteSize"):Fire()
 		local details = env.require("ui/chat/context").open(second); h.settle(0.2)
 		check("context details give the token counts", find("ConversationCacheShare").Visible

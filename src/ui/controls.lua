@@ -661,6 +661,9 @@ return function(env)
 			layoutOrder = 2,
 		})
 		local stacked
+		-- Stacked, a value sits under its own label. Space below the pair keeps it from
+		-- reading as the heading of the next one.
+		local below = Instance.new("UIPadding", row)
 		local function fit()
 			-- Use this row's width, not the screen breakpoint: a desktop sidebar or a
 			-- narrow card can have less room than a phone's full-width panel.
@@ -668,7 +671,8 @@ return function(env)
 			if stacked == narrow then return end
 			stacked = narrow
 			layout.FillDirection = narrow and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
-			layout.Padding = UDim.new(0, narrow and theme.space.xxs or theme.space.sm)
+			layout.Padding = UDim.new(0, narrow and 0 or theme.space.sm)
+			below.PaddingBottom = UDim.new(0, narrow and theme.space.sm or 0)
 			key.AutomaticSize = narrow and Enum.AutomaticSize.Y or Enum.AutomaticSize.None
 			key.TextWrapped = narrow
 			key.TextTruncate = narrow and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd

@@ -1518,11 +1518,11 @@ return function(env)
 		local used = sessions.conversationUsage(sessions.current())
 		local count = util.formatNumber(used.requests)
 		local full, short = language.format(used.requests == 1 and "%s request" or "%s requests", count), language.format("%s req.", count)
-		local share, dot = env.require("runtime/request_accounting").cacheShare(used), " \194\183"
+		local share, dot = env.require("runtime/request_accounting").cacheShare(used), "  \194\183"
 		-- Widest first. A narrow header shortens "requests" before it drops the share.
 		local labels = { full .. dot, short }
 		if share then
-			local cache = dot .. " " .. share .. " cached"
+			local cache = dot .. "  " .. share .. " cached"
 			labels = { full .. cache .. dot, short .. cache, full .. dot, short }
 		end
 		local available = M.requestDetailRow and M.requestDetailRow.AbsoluteSize.X or 0
