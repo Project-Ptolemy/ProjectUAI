@@ -106,6 +106,8 @@ SDK **1.1.0**, relay protocol `2`.
   stopped. This also works when the provider does not say how long is too long.
 - When only the reply is too large for the room a Claude prompt leaves, UAI asks once for the reply that
   fits. It used to save a smaller reply limit for every later turn.
+- With **Unlimited tool calls** on, a model stuck on one identical call is stopped after eight in a row.
+  Each repeat was already refused, but the turn went on and kept spending tokens.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

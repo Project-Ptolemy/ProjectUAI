@@ -852,6 +852,24 @@ scenario("an identical repeated call is broken", function()
 	end
 	truthy("the repeat was refused rather than run forever", rejected)
 	check("the session finished", session.busy, false)
+
+	-- Without a step limit, being refused is not enough: something has to end the turn.
+	local free, freeHandle = bootWith({ handler = function(entry)
+		if not tostring(entry.url):find("/chat/completions") then return { StatusCode = 404, Body = "{}" } end
+		return { StatusCode = 200, Body = chatBody({ toolCalls = { toolCall("same", "game_info", {}) } }) }
+	end })
+	freeHandle.config.set("agent.unlimitedTurns", true)
+	local endless = freeHandle.sessions.current()
+	endless.send("loop please")
+	free.settle(60)
+	local ended
+	for _, event in ipairs(endless.log) do if event.kind == "error" then ended = event end end
+	check("an unlimited turn ends as well", endless.busy, false)
+	check("after a fixed number of requests", #chatRequests(free), 8)
+	contains("and names the call", ended and ended.message or "", "same call (game_info) 8 times")
+	local answered = 0
+	for _, message in ipairs(endless.ctx.messages) do if message.role == "tool" then answered = answered + 1 end end
+	check("with every call answered, so the conversation can go on", answered, 8)
 end)
 
 scenario("a stop request ends the turn", function()
@@ -4828,7 +4846,7 @@ end)
 -- conversation's transcript. There was no register, so nothing could answer "what is
 -- running", and no way to stop one child short of stopping the whole turn.
 scenario("a dispatch is registered, watched and stopped", function()
-	local parentStep = 0
+	local parentStep, childStep = 0, 0
 	local harness, handle = bootWith({
 		handler = function(entry)
 			if not tostring(entry.url):find("/chat/completions") then return { StatusCode = 404, Body = "{}" } end
@@ -4836,8 +4854,10 @@ scenario("a dispatch is registered, watched and stopped", function()
 			if body:find("You are a subagent", 1, true) then
 				-- Keeps working until something stops it, which is what makes it
 				-- observable in the register and worth having a stop for.
+				-- Two calls in turn: the same one every time would end the child by itself.
+				childStep = childStep + 1
 				return { StatusCode = 200, delay = 1, Body = chatBody({
-					toolCalls = { toolCall("c" .. tostring(math.random(1, 1000000)), "players_list", {}) },
+					toolCalls = { toolCall("c" .. tostring(childStep), childStep % 2 == 1 and "players_list" or "game_info", {}) },
 				}) }
 			end
 			parentStep = parentStep + 1

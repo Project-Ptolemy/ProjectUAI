@@ -22,6 +22,10 @@ return function(env)
 
 	local M = {}
 
+	-- A refused repeat usually makes a model change course. One that asks for the same
+	-- call this many more times will not, and an unlimited turn has no step limit to end it.
+	local REPEAT_REFUSALS = 5
+
 	local function stopped(session)
 		session.emit("abort", {})
 		session.emit("status", { text = "Ready" })
@@ -597,7 +601,15 @@ return function(env)
 					-- Names only: arguments can hold the user's own scripts, and logs get shared.
 					local repeated = {}
 					for _, call in ipairs(executionCalls) do repeated[#repeated + 1] = tostring((call["function"] or {}).name or "tool") end
-					log.warn("loop", "repeat limit hit on " .. util.ellipsis(table.concat(repeated, ", "), 120))
+					local names = util.ellipsis(table.concat(repeated, ", "), 120)
+					log.warn("loop", "repeat limit hit on " .. names)
+					if streak >= repeatLimit + REPEAT_REFUSALS then
+						if session.persist then session.persist() end
+						local note = string.format("Stopped: the model asked for the same call (%s) %d times in a row. "
+							.. "Tell it what to do differently, or try another model.", names, streak)
+						session.emit("error", { message = note, code = "repeat_loop", fatal = false })
+						return failed(session, note)
+					end
 				else
 					for index, call in ipairs(executionCalls) do
 						local fn = call["function"] or {}
