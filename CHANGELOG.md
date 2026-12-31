@@ -79,6 +79,8 @@ SDK **1.1.0**, relay protocol `2`.
   with a quotation mark keeps it.
 - An API key pasted with quotes, `Bearer` or a name such as `OPENAI_API_KEY=` around it is
   saved as the key alone.
+- A table in a reply gives a short column only the width of its text, so more tables fit a phone
+  without scrolling sideways.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

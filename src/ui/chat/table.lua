@@ -62,7 +62,8 @@ return function(env)
 			name = "TableHint", text = "", role = "caption", color = theme.color.textTertiary,
 			wrap = true, auto = "Y", alignY = "Top", layoutOrder = 2, visible = false,
 		})
-		local connections, rows, preferred = {}, {}, {}
+		-- A column keeps minWidth before it wraps further, unless its text needs less.
+		local connections, rows, preferred, floors = {}, {}, {}, {}
 		local destroyed, queued, layingOut = false, false, false
 		local layout
 		local function requestLayout()
@@ -76,7 +77,7 @@ return function(env)
 		local function watch(node, property, callback)
 			connections[#connections + 1] = node:GetPropertyChangedSignal(property):Connect(callback or requestLayout)
 		end
-		for column = 1, columnCount do preferred[column] = minWidth end
+		for column = 1, columnCount do preferred[column] = padX * 2 + theme.text.body.size end
 		local function addRow(cells, header)
 			local row = { cells = {}, header = header }
 			row.frame = P.frame(grid, {
@@ -98,8 +99,9 @@ return function(env)
 					size = UDim2.fromOffset(minWidth - padX * 2, 0),
 				})
 				row.cells[column] = { label = label, text = text, role = role }
-				preferred[column] = math.max(preferred[column], math.min(maxWidth,
-					math.ceil(measure(text, role, theme.size.reading).X) + padX * 2))
+				-- Code and bold text run wider than the plain text measured here.
+				local natural = measure(text, role, theme.size.reading).X * (rich:find("<", 1, true) and 1.15 or 1)
+				preferred[column] = math.max(preferred[column], math.min(maxWidth, math.ceil(natural) + theme.space.xxs + padX * 2))
 				watch(label, "AbsoluteSize")
 				watch(label, "TextBounds")
 			end
@@ -109,6 +111,11 @@ return function(env)
 		addRow(block.header, true)
 		for _, cells in ipairs(block.rows) do addRow(cells, false) end
 
+		local floorTotal = 0
+		for column = 1, columnCount do
+			floors[column] = math.min(minWidth, preferred[column])
+			floorTotal = floorTotal + floors[column]
+		end
 		local previousWidth = -1
 		layout = function()
 			if destroyed then return end
@@ -119,16 +126,16 @@ return function(env)
 			local available = math.max(1, width - bar)
 			local wanted = 0
 			for _, value in ipairs(preferred) do wanted = wanted + value end
-			local totalWidth = math.max(available, minWidth * columnCount)
+			local totalWidth = math.max(available, floorTotal)
 			local widths, allocated = {}, 0
-			local flex = wanted - minWidth * columnCount
+			local flex = wanted - floorTotal
 			for column = 1, columnCount do
 				local value
 				if totalWidth >= wanted then
 					value = preferred[column] + (totalWidth - wanted) / columnCount
 				else
-					value = minWidth + (flex > 0 and ((totalWidth - minWidth * columnCount)
-						* (preferred[column] - minWidth) / flex) or 0)
+					value = floors[column] + (flex > 0 and ((totalWidth - floorTotal)
+						* (preferred[column] - floors[column]) / flex) or 0)
 				end
 				widths[column] = column == columnCount and (totalWidth - allocated) or math.floor(value)
 				allocated = allocated + widths[column]
