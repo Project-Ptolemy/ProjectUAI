@@ -10,7 +10,15 @@ return function(env)
 	local function filename(value)
 		local name = tostring(value or "pasted-input.txt"):gsub("\\", "/"):match("[^/]+$") or "pasted-input.txt"
 		name = name:gsub('[%z\1-\31\127<>:"|%?%*]', "_"):gsub("[%. ]+$", "")
-		if #name == 0 or #name > 80 then name = "pasted-input.txt" end
+		if #name > 80 then
+			-- Shortened before the extension, which says what the file is.
+			local extension = name:match("%.%w+$") or ""
+			if #extension > 12 then extension = "" end
+			local last = 80 - #extension
+			while last > 0 and name:byte(last + 1) >= 128 and name:byte(last + 1) < 192 do last = last - 1 end
+			name = name:sub(1, last):gsub("[%. ]+$", "") .. extension
+		end
+		if #name == 0 then name = "pasted-input.txt" end
 		return name
 	end
 

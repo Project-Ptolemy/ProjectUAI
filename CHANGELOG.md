@@ -143,6 +143,7 @@ SDK **1.1.0**, relay protocol `2`.
 - **Import from a file** in Settings uses the default for a value of the wrong kind, and a damaged list of kept tool
   results no longer stops that conversation from keeping new ones.
 - A skill whose description runs over several lines keeps all of it, also without the `>` mark.
+- An attached file with a long name keeps the start of its name and its type. It was renamed `pasted-input.txt`.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

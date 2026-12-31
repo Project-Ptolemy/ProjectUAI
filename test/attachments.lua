@@ -91,6 +91,16 @@ scenario("explicit file references are validated even in a short message", funct
 	check("a refusal does not consume a turn", session.turns == 0 and #sent == 0)
 end)
 
+scenario("a long file name keeps its start and its type", function()
+	local _, env = fixture()
+	local store, util = env.require("runtime/attachments"), env.require("runtime/util")
+	local entry = assert(store.save("return 1", ("Inventory controller "):rep(6) .. ".client.lua"))
+	check("the name is shortened before the extension", #entry.name <= 80 and entry.name:find("^Inventory controller") ~= nil and entry.name:sub(-4) == ".lua")
+	entry = assert(store.save("return 1", ("\226\130\172"):rep(40) .. ".lua"))
+	check("a character is never cut in half", #entry.name <= 80 and util.validUtf8(entry.name) and entry.name:sub(-4) == ".lua")
+	check("other names are unchanged", assert(store.save("return 1", "a.lua")).name == "a.lua" and assert(store.save("return 1", "...")).name == "pasted-input.txt")
+end)
+
 scenario("pasted source is readable and searchable in bounded exact slices", function()
 	local h, env = fixture()
 	local store, fs = env.require("runtime/attachments"), env.require("runtime/fsx")
