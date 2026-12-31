@@ -67,7 +67,9 @@ scenario("quiz accepts the first answer and ignores self, duplicates, and other 
 	check("second question is asked", chat.sent[3].text:find("Sky colour?", 1, true))
 	check("timeout reveals the answer", chat.sent[4].text == "Time's up! Answer: blue")
 	check("quiz completes after two rounds", loops.list()[1].state == "completed")
-	check("score is inspectable", start(app, "chat_loop_status", {}).text:find("Alice: 1 points", 1, true))
+	check("score is inspectable", start(app, "chat_loop_status", {}).text:find("Alice: 1 point", 1, true))
+	loops.list()[1].scores = { a = { name = "Zoe", points = 1 }, b = { name = "Mia", points = 3 }, c = { name = "Ada", points = 1 } }
+	check("standings list the highest score first", start(app, "chat_loop_status", {}).text:find("Mia: 3 points\nAda: 1 point\nZoe: 1 point", 1, true))
 	check("no asynchronous errors", #h.errors() == 0)
 end)
 

@@ -60,6 +60,9 @@ SDK **1.1.0**, relay protocol `2`.
   capital letter, and Infinite Yield no longer repeats its mode.
 - Agents can set gradients, particle curves and image slices from plain text, and walking
   to a point above or below reachable ground stops early and says how far off it is.
+- Quiz scores are listed highest first, and a started quiz or auto-reply names its limit
+  in questions or replies instead of messages.
+- A chat agent's reply that is too long for one message ends on a whole word.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

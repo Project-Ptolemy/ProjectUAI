@@ -59,7 +59,13 @@ return function(env)
 			local byte = text:byte(index)
 			if byte < 128 or byte >= 192 then
 				count = count + 1
-				if count > limit then return util.trim(text:sub(1, index - 1)) end
+				if count > limit then
+					local kept = text:sub(1, index - 1)
+					-- End on a whole word when the cut falls inside one.
+					local whole = not text:sub(index, index):find("%s") and kept:match("^(.*)%s%S*$")
+					if whole and #whole >= #kept / 2 then kept = whole end
+					return util.trim(kept)
+				end
 			end
 		end
 		return text

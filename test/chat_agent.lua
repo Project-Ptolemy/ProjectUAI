@@ -265,6 +265,12 @@ scenario("reply normalization is duplicate-safe and UTF-8 stays within one messa
 		and app.env.require("runtime/util").validUtf8(chat.sent[2].text))
 	check("reply cap completes", loops.list()[1].state == "completed" and #requests == 4)
 	clean(h, app)
+	h, app, chat, loops, requests, reply = boot()
+	dispatch(app, "chat_agent", { count = 1 })
+	reply.text = string.rep("Lighthouse ", 30)
+	chat.receive("tell me more", 2, "Alice", nil, "long"); h.settle(3)
+	check("a long reply ends on a whole word", #chat.sent == 1 and #chat.sent[1].text > 150 and chat.sent[1].text:match("Lighthouse$"))
+	clean(h, app)
 end)
 
 scenario("player scope, startup validation, and provider errors are reported", function()

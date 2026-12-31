@@ -13,12 +13,23 @@ return function(env)
 		return { type = "object", properties = properties, required = required }
 	end
 	local LABELS = { auto = "auto-chat", quiz = "quiz", reply = "auto-reply", agent = "chat agent" }
+	local UNITS = { auto = "messages", quiz = "questions", reply = "replies", agent = "replies" }
+	-- Highest score first; a table keyed by player has no order of its own.
+	local function standings(scores)
+		local out = {}
+		for _, score in pairs(scores) do out[#out + 1] = score end
+		table.sort(out, function(a, b)
+			if a.points ~= b.points then return a.points > b.points end
+			return tostring(a.name) < tostring(b.name)
+		end)
+		return out
+	end
 	local function start(kind)
 		return function(args, ctx)
 			local job, err = loops.start(kind, args, ctx)
 			if not job then return H.fail(err) end
 			return { text = string.format("Started the %s loop %s in %s. Up to %d %s, at least %gs apart. Runs in the background; use chat_loop_status or chat_loop_stop.",
-				LABELS[kind] or kind, job.id, job.channel, job.count, kind == "agent" and "replies" or "messages", job.interval),
+				LABELS[kind] or kind, job.id, job.channel, job.count, UNITS[kind] or "messages", job.interval),
 				data = { id = job.id, state = job.state, kind = kind, channel = job.channel,
 				count = job.count, interval = job.interval, expiresAt = job.deadline } }
 		end
@@ -52,7 +63,7 @@ return function(env)
 					if not args.id or job.id == args.id then
 						lines[#lines + 1] = string.format("%s | %s | %s | %s | %d/%d completed | %d sent | %s", job.id, job.kind, job.channel,
 							job.state, job.completed, job.count, job.sent, job.reason or "running")
-						for _, score in pairs(job.scores) do lines[#lines + 1] = score.name .. ": " .. score.points .. " points" end
+						for _, score in ipairs(standings(job.scores)) do lines[#lines + 1] = score.name .. ": " .. util.pluralise(score.points, "point") end
 						records[#records + 1] = { id = job.id, kind = job.kind, state = job.state, completed = job.completed, sent = job.sent, scores = util.deepCopy(job.scores) }
 						if job.agent then
 							local agent = job.agent
