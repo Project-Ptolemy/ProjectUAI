@@ -398,7 +398,7 @@ return function(env)
 						id = block.id,
 						type = "function",
 						["function"] = {
-							name = block.name,
+							name = tostring(block.name or ""),
 							arguments = util.encode(block.input or util.emptyObject()),
 						},
 					}
@@ -541,7 +541,7 @@ return function(env)
 							stop = event.delta.stop_reason
 						end
 						if type(event.usage) == "table" then
-							usage = usage and util.merge(usage, event.usage) or event.usage
+							usage = type(usage) == "table" and util.merge(usage, event.usage) or event.usage
 							if event.usage.output_tokens ~= nil then
 								outputReported = env.require("runtime/response_rate").validCount(event.usage.output_tokens)
 							end
@@ -594,7 +594,7 @@ return function(env)
 				calls[#calls + 1] = {
 					id = callId,
 					type = "function",
-					["function"] = { name = slot.name, arguments = arguments },
+					["function"] = { name = tostring(slot.name), arguments = arguments },
 				}
 				local input = util.decode(arguments)
 				if type(input) ~= "table" or util.count(input) == 0 then input = util.emptyObject() end

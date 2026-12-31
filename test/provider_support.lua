@@ -18,6 +18,21 @@ suite.case("provider statuses, transport and streamed failures include one invit
 	local function web(status) page.status = status; return adapter.errorText(page) end
 	suite.check("a down server is reported as down, not as a refused identity", web(521):find("server is down (521)", 1, true) and not web(502):find("identity", 1, true))
 	suite.check("a web page address points at the base URL", web(404):find("base URL", 1, true) and web(404):find("cloudflare", 1, true))
+	for body, wanted in pairs({
+		['[{"error":{"code":400,"message":"API key not valid","status":"INVALID_ARGUMENT"}}]'] = "API key not valid",
+		['{"error":{"message":{"en":1,"message":"Model is loading"}}}'] = "Model is loading",
+		['{"error":{"message":["first reason","second reason"]}}'] = "first reason; second reason",
+		['{"error":{"message":"{\\"error\\":{\\"message\\":\\"inner reason\\"}}"}}'] = "inner reason",
+		['{"success":false,"errors":[{"code":7003,"message":"No route for that address"}]}'] = "No route for that address",
+		['{"detail":[{"loc":["body","messages",0],"msg":"field required","input":"the whole prompt"}]}'] = "body.messages.0: field required",
+		['{"error":{"message":[],"type":"overloaded_error"}}'] = "overloaded_error",
+		['{"error":{"message":"{not json"}}'] = "{not json",
+	}) do
+		local text = adapter.errorText({ status = 400, body = body })
+		suite.check("the reason is read out of " .. body, text:find(wanted, 1, true) and not text:find("table: 0x", 1, true)
+			and not text:find("whole prompt", 1, true))
+	end
+	suite.check("a streamed reason in a list is read", f.env.require("net/sse").providerError({ error = { message = { { message = "busy now" } } } }):find("busy now", 1, true))
 	suite.check("a blocked request still explains the block", web(403):find("identity", 1, true))
 	suite.check("cancellation keeps its exact control signal", adapter.errorText(nil, "aborted") == "aborted" and support.error("aborted") == "aborted")
 	for _, field in ipairs({ "name", "code" }) do

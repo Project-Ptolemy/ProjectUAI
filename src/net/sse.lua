@@ -82,7 +82,8 @@ return function(env)
 		local detail = object and (object.error or object) or value
 		local message, code
 		if type(detail) == "table" then
-			message, code = detail.message or detail.detail or detail.reason, detail.code or detail.type
+			local plain = env.require("runtime/support").reason
+			message, code = plain(detail.message) or plain(detail.detail) or plain(detail.reason), detail.code or detail.type
 		elseif type(detail) == "string" then message = detail end
 		if type(message) ~= "string" then message = "provider reported a stream error" end
 		if type(code) ~= "string" and type(code) ~= "number" then code = nil end

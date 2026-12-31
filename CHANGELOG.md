@@ -125,6 +125,8 @@ SDK **1.1.0**, relay protocol `2`.
 - An Infinite Yield or plugin download that hangs gives up after 45 or 30 seconds. It kept trying for five minutes.
 - Tools that take a path accept the ways a script writes one: `game.Players.LocalPlayer`, `game:GetService("Players")`,
   `:WaitForChild("Name")` and `['Name']`. Nothing in a path is run.
+- A provider that puts its error in a list or an object, as Google's OpenAI-compatible address does, is quoted in its
+  own words. Before, the message could read `table: 0x…` or give no reason.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

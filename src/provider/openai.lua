@@ -417,16 +417,19 @@ return function(env)
 				status, edge)
 		end
 		local decoded = res and util.decode(res.body) or nil
+		local plain = env.require("runtime/support").reason
 		local message
+		-- Google's OpenAI-compatible address wraps its error in a list.
+		if type(decoded) == "table" and type(decoded[1]) == "table" then decoded = decoded[1] end
 		if type(decoded) == "table" then
 			if env.require("runtime/support").isOpencodeFreeUsage(decoded) then
 				local failure = type(decoded.error) == "table" and decoded.error or decoded
 				message = type(decoded.error) == "string" and decoded.error
-					or tostring(failure.message or failure.type or failure.name or failure.code or "FreeUsageLimitError")
+					or plain(failure.message) or tostring(failure.type or failure.name or failure.code or "FreeUsageLimitError")
 				if not env.require("runtime/support").opencodeProblem(message) then message = message .. " (FreeUsageLimitError)" end
 			elseif type(decoded.error) == "table" then
 				local errType = tostring(decoded.error.type or decoded.error.name or decoded.error.code or "")
-				local errMsg = tostring(decoded.error.message or "")
+				local errMsg = plain(decoded.error.message) or ""
 				if env.require("runtime/support").opencodeProblem(errMsg) then
 					message = errMsg
 				elseif tostring(decoded.error.type):lower() == "freetiererror" or tostring(decoded.error.name):lower() == "freetiererror"
@@ -438,33 +441,14 @@ return function(env)
 					message = (errMsg ~= "" and errMsg or "Model does not support this protocol")
 						.. "; the model does not answer on this route"
 				else
-					message = decoded.error.message or decoded.error.type or decoded.error.code
+					message = errMsg ~= "" and errMsg or plain(decoded.error)
 					local detail = upstreamDetail(decoded.error)
 					if detail and not tostring(message or ""):find(detail, 1, true) then
 						message = message and (tostring(message) .. ": " .. detail) or detail
 					end
 				end
-			elseif type(decoded.error) == "string" then
-				message = decoded.error
-			elseif type(decoded.message) == "string" then
-				message = decoded.message
-			elseif type(decoded.detail) == "string" then
-				message = decoded.detail
-			elseif type(decoded.detail) == "table" then
-				-- FastAPI/Pydantic servers report an array of {loc,msg,type}. Never
-				-- echo their `input` field, which may contain the entire prompt.
-				local parts = {}
-				for index, detail in ipairs(decoded.detail) do
-					if index > 8 then break end
-					if type(detail) == "table" then
-						local location = {}
-						for _, part in ipairs(type(detail.loc) == "table" and detail.loc or {}) do
-							if type(part) == "string" or type(part) == "number" then location[#location + 1] = tostring(part) end
-						end
-						parts[#parts + 1] = table.concat(location, ".") .. ": " .. tostring(detail.msg or detail.type or "invalid field")
-					end
-				end
-				message = table.concat(parts, "; ")
+			else
+				message = plain(decoded.error) or plain(decoded.message) or plain(decoded.detail) or plain(decoded.errors)
 			end
 		end
 		if not message or message == "" then

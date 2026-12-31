@@ -273,7 +273,7 @@ return function(env)
 			if type(decoded) == "table" then
 				local raw
 				if type(decoded.error) == "string" then raw = decoded.error
-				elseif type(decoded.error) == "table" and type(decoded.error.message) == "string" then raw = decoded.error.message
+				elseif type(decoded.error) == "table" then raw = env.require("runtime/support").reason(decoded.error.message)
 				elseif type(decoded.message) == "string" then raw = decoded.message end
 				local text = cleanDetail(raw, 360)
 				if text and text:sub(1, 1) ~= "<" then return text end

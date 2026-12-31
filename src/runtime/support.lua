@@ -1,5 +1,6 @@
 -- Shared support copy, independent of configuration, logging and presentation.
 return function(env)
+	local util = env.require("runtime/util")
 	local M = { invite = "https://discord.gg/9xYyyYuKap" }
 
 	local function freeUsageCode(value)
@@ -51,6 +52,44 @@ return function(env)
 		if lower:find("active opencode go subscription is required", 1, true) then return "subscription" end
 		if lower:find("opencode proxy endpoint", 1, true) and (lower:find("deprecated", 1, true)
 			or lower:find("retired", 1, true)) then return "retired" end
+	end
+
+	-- The words in an error field. Gateways put an object, a list, or a whole JSON
+	-- reply where the message text belongs. Only fields that explain are read:
+	-- `input` and the like can hold the entire prompt.
+	local WORDS = { "message", "msg", "detail", "error", "errors", "reason", "description", "title", "type", "code" }
+	function M.reason(value, depth)
+		depth = depth or 0
+		if type(value) == "string" then
+			local text = value:match("^%s*(.-)%s*$")
+			if depth < 4 and text:find("^[%[{]") then
+				local decoded = util.decode(text)
+				local inner = type(decoded) == "table" and M.reason(decoded, depth + 1)
+				if inner then return inner end
+			end
+			return text ~= "" and text or nil
+		end
+		if type(value) == "number" then return tostring(value) end
+		if type(value) ~= "table" or depth > 4 then return nil end
+		if value[1] ~= nil then
+			local parts = {}
+			for index = 1, math.min(#value, 8) do
+				local text = M.reason(value[index], depth + 1)
+				if text then parts[#parts + 1] = text end
+			end
+			return #parts > 0 and table.concat(parts, "; ") or nil
+		end
+		for _, key in ipairs(WORDS) do
+			local text = M.reason(value[key], depth + 1)
+			if text then
+				-- FastAPI and Pydantic name the field that was refused.
+				local location = {}
+				for _, part in ipairs(type(value.loc) == "table" and value.loc or {}) do
+					if type(part) == "string" or type(part) == "number" then location[#location + 1] = tostring(part) end
+				end
+				return (#location > 0 and table.concat(location, ".") .. ": " or "") .. text
+			end
+		end
 	end
 
 	-- Ends a provider's own words as a sentence, so advice can follow it.
