@@ -352,7 +352,7 @@ return function(env)
 		self._render = function()
 			local share = (self._value - minimum) / (maximum - minimum)
 			fill.Size, knob.Position = UDim2.fromScale(share, 1), UDim2.fromScale(share, 0.5)
-			if not editing then value.Text = string.format("%.10g", self._value) .. tostring(options.Suffix or "") end
+			if not editing then value.Text = C.display(self._value) .. tostring(options.Suffix or "") end
 			fill.BackgroundColor3 = self.Disabled and self._window.Theme.Muted or self._window.Theme.Accent
 		end
 		local function update(input)
@@ -363,7 +363,7 @@ return function(env)
 		self._scope:Connect(value.Focused, function()
 			if not self:_Interactive() then return end
 			editing = true
-			value.Text, value.BackgroundTransparency = string.format("%.10g", self._value), 0
+			value.Text, value.BackgroundTransparency = C.display(self._value), 0
 			value.TextColor3 = self._window.Theme.Text
 		end)
 		self._scope:Connect(value.FocusLost, function()

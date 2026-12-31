@@ -15,7 +15,7 @@ return function(env)
 				assert(type(item.Value) == "string" or type(item.Value) == "boolean" or C.finite(item.Value), "KeyValue Value must be text, a number or a boolean")
 				assert(#tostring(item.Value) <= 4096, "KeyValue Value is too long")
 				seen[item.Key] = true
-				normalized[index] = { Key = item.Key, Value = tostring(item.Value) }
+				normalized[index] = { Key = item.Key, Value = C.display(item.Value) }
 			end
 			for key in pairs(items) do assert(type(key) == "number" and key >= 1 and key <= #items and key == math.floor(key), "KeyValue rows must be an array") end
 			assert(#normalized == #items, "KeyValue rows must be a dense array")

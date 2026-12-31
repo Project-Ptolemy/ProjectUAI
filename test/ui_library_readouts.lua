@@ -13,6 +13,9 @@ check("explicit clipboard refusal is a failure", view:Copy() == false and copied
 h.sandbox.setclipboard = function(text) copied = text end
 check("successful copy uses the displayed snapshot", view:Copy() and copied == original)
 local data = section:KeyValue({ Id = "details", Text = "Details", Items = { { Key = "Count", Value = 2 }, { Key = "Enabled", Value = true } } })
+for value, shown in pairs({ [123456789012] = "123456789012", [0.1 + 0.2] = "0.3", [-2.5] = "-2.5", [-1 * 0] = "0" }) do
+	data:SetValue("Count", value); check(shown .. " is written plainly", data:Get()[1].Value == shown)
+end
 data:SetValue("Count", 3)
 check("key/value updates retain row order", data:Get()[1].Key == "Count" and data:Get()[1].Value == "3" and data:Get()[2].Value == "true")
 local detached = data:Get(); detached[1].Value = "changed"

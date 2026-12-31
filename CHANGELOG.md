@@ -147,6 +147,8 @@ SDK **1.1.0**, relay protocol `2`.
 - Search finds a name in either case in every interface language, so `настройки` finds **Настройки**. Curly quotation marks
   from a phone keyboard work for exact phrases. Chat quizzes and auto-replies compare answers the same way.
 - UI LIB: dropdown, list and window searches ignore case in those languages too, and a divider writes `Größe` as `GRÖßE`.
+- UI LIB: the HUD, key/value rows and sliders show large whole numbers in full (`123456789012`, not `1.23456789e+11`) and
+  fractions without float noise.
 - `@` in the message field lists objects that share a name once, and works with names in other alphabets.
 - `key_press` accepts a space character and common spellings such as `ArrowUp`, `LeftCtrl` and `PgDn`.
 - One object that the host refuses to read no longer ends an instance search, a class count or a remote recording's setup

@@ -142,6 +142,12 @@ return function(env)
 
 	function M.clamp(value, low, high) return math.max(low, math.min(high, value)) end
 	function M.finite(value) return type(value) == "number" and value == value and value > -math.huge and value < math.huge end
+	-- A number as people write it: whole amounts in full, fractions without float noise.
+	function M.display(value)
+		if type(value) ~= "number" then return tostring(value) end
+		if value == 0 then return "0" end
+		return string.format(value == math.floor(value) and math.abs(value) < 1e15 and "%.0f" or "%.10g", value)
+	end
 	function M.number(value, fallback, low, high)
 		if not M.finite(value) then value = fallback end
 		return M.clamp(value, low, high)

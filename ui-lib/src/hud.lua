@@ -8,7 +8,7 @@ return function(env)
 	local tones = { Success = "Success", Warning = "Warning", Danger = "Danger", Info = "Accent" }
 	local function text(value, limit, label)
 		assert(type(value) == "string" or type(value) == "boolean" or C.finite(value), label .. " must be a string, boolean, or finite number")
-		return C.truncate(type(value) == "number" and string.format("%.10g", value) or tostring(value), limit)
+		return C.truncate(C.display(value), limit)
 	end
 	local function tone(kind)
 		assert(kind == nil or tones[kind], "HUD Kind must be Success, Warning, Danger, or Info")

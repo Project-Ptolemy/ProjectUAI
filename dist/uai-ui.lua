@@ -1549,7 +1549,7 @@ return function(env)
 		self._render = function()
 			local share = (self._value - minimum) / (maximum - minimum)
 			fill.Size, knob.Position = UDim2.fromScale(share, 1), UDim2.fromScale(share, 0.5)
-			if not editing then value.Text = string.format("%.10g", self._value) .. tostring(options.Suffix or "") end
+			if not editing then value.Text = C.display(self._value) .. tostring(options.Suffix or "") end
 			fill.BackgroundColor3 = self.Disabled and self._window.Theme.Muted or self._window.Theme.Accent
 		end
 		local function update(input)
@@ -1560,7 +1560,7 @@ return function(env)
 		self._scope:Connect(value.Focused, function()
 			if not self:_Interactive() then return end
 			editing = true
-			value.Text, value.BackgroundTransparency = string.format("%.10g", self._value), 0
+			value.Text, value.BackgroundTransparency = C.display(self._value), 0
 			value.TextColor3 = self._window.Theme.Text
 		end)
 		self._scope:Connect(value.FocusLost, function()
@@ -2000,6 +2000,12 @@ return function(env)
 
 	function M.clamp(value, low, high) return math.max(low, math.min(high, value)) end
 	function M.finite(value) return type(value) == "number" and value == value and value > -math.huge and value < math.huge end
+	-- A number as people write it: whole amounts in full, fractions without float noise.
+	function M.display(value)
+		if type(value) ~= "number" then return tostring(value) end
+		if value == 0 then return "0" end
+		return string.format(value == math.floor(value) and math.abs(value) < 1e15 and "%.0f" or "%.10g", value)
+	end
 	function M.number(value, fallback, low, high)
 		if not M.finite(value) then value = fallback end
 		return M.clamp(value, low, high)
@@ -2440,7 +2446,7 @@ return function(env)
 	local tones = { Success = "Success", Warning = "Warning", Danger = "Danger", Info = "Accent" }
 	local function text(value, limit, label)
 		assert(type(value) == "string" or type(value) == "boolean" or C.finite(value), label .. " must be a string, boolean, or finite number")
-		return C.truncate(type(value) == "number" and string.format("%.10g", value) or tostring(value), limit)
+		return C.truncate(C.display(value), limit)
 	end
 	local function tone(kind)
 		assert(kind == nil or tones[kind], "HUD Kind must be Success, Warning, Danger, or Info")
@@ -2748,7 +2754,7 @@ return function(env)
 				assert(type(item.Value) == "string" or type(item.Value) == "boolean" or C.finite(item.Value), "KeyValue Value must be text, a number or a boolean")
 				assert(#tostring(item.Value) <= 4096, "KeyValue Value is too long")
 				seen[item.Key] = true
-				normalized[index] = { Key = item.Key, Value = tostring(item.Value) }
+				normalized[index] = { Key = item.Key, Value = C.display(item.Value) }
 			end
 			for key in pairs(items) do assert(type(key) == "number" and key >= 1 and key <= #items and key == math.floor(key), "KeyValue rows must be an array") end
 			assert(#normalized == #items, "KeyValue rows must be a dense array")
