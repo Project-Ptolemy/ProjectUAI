@@ -446,6 +446,8 @@ return function(env)
 		else
 			M.data = util.deepCopy(DEFAULTS)
 		end
+		local fixed = env.require("runtime/config_repair").apply(M.data, DEFAULTS)
+		if #fixed > 0 then log.warn("config", "Unusable values in config.json were replaced with defaults", table.concat(fixed, ", ", 1, math.min(#fixed, 12))) end
 		retirePreferences(M.data)
 		-- 12 was both the default and the most the old slider allowed. Settings no
 		-- longer offers it, so a stored 12 means nobody asked for less.

@@ -137,6 +137,8 @@ SDK **1.1.0**, relay protocol `2`.
 - A plugin made with the plugin maker keeps text that runs over several lines exactly as written.
 - In a narrow window, the providers in the strip no longer touch each other or the **Add** button.
 - Longer labels in the fact lists of Settings and Providers, such as translated ones under **Usage**, are no longer cut off.
+- A settings file with a value of the wrong kind, such as text in the provider list, no longer stops startup. Only that
+  value returns to its default. Damaged permissions return to asking first.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

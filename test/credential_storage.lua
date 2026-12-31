@@ -145,6 +145,30 @@ case("a half-written settings file is restored without spreading keys", function
 	f.close()
 end)
 
+case("values of the wrong kind fall back alone, and the rest is kept", function()
+	local f, config, util, snapshot = setup()
+	local repair = f.env.require("runtime/config_repair")
+	snapshot.permissions.rules = { run_luau = "deny" }
+	local clean = util.deepCopy(snapshot)
+	check("sound settings are not touched", #repair.apply(clean, config.defaults) == 0 and util.encode(clean) == util.encode(snapshot))
+	snapshot.security.credentialProtection = "unprotected"
+	snapshot.ui.window, snapshot.ui.fontScale, snapshot.ui.showUsage = "wide", { 1 }, false
+	snapshot.permissions = { mode = 7, rules = { run_luau = "deny", file_read = 4 } }
+	snapshot.agent.disabledGroups = { "files" }
+	table.insert(snapshot.providers.list, 1, "broken")
+	snapshot.providers.list[2].headers["X-Bad"], snapshot.providers.list[2].models = { 1 }, { "test-model", 5 }
+	f.h.files["UAI/config.json"] = f.h.json.encode(snapshot); config.load()
+	local record = config.data.providers.list[1]
+	check("a provider beside a broken entry is kept with its keys", #config.data.providers.list == 1 and record.id == "private"
+		and record.apiKey == "first-private-key\nsecond-private-key")
+	check("only its unusable values are gone", record.headers["X-Arbitrary"] == "header-secret" and record.headers["X-Bad"] == nil and #record.models == 1)
+	check("single settings return to their defaults", type(config.data.ui.window) == "table" and config.get("ui.fontScale") == 1
+		and next(config.data.agent.disabledGroups) == nil and config.get("ui.showUsage") == false)
+	check("damaged permissions ask instead of allowing", config.get("permissions.mode") == "ask"
+		and config.data.permissions.rules.file_read == "ask" and config.data.permissions.rules.run_luau == "deny")
+	f.close()
+end)
+
 case("failed or unverifiable storage changes never report success", function()
 	local f, config, util, snapshot = setup()
 	snapshot.security.rememberCredentials = true
