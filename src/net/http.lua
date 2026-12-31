@@ -672,6 +672,9 @@ return function(env)
 			end
 			if attempt >= attempts then return res, err end
 			local wait, source = retryDelay(res, attempt, spec.backoff)
+			-- A wait that outlasts the budget cannot end in another attempt. Report what
+			-- the server said now rather than sleeping to a deadline that hides it.
+			if clock.ms() + wait * 1000 >= deadline then return res, err end
 			if spec.onRetry then
 				local callbackOk = pcall(spec.onRetry, {
 					attempt = attempt,

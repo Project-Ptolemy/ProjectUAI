@@ -99,6 +99,8 @@ SDK **1.1.0**, relay protocol `2`.
   and **Conversation outline** give the space of their bottom bar to the results; **Search older** and
   **Show older** now sit under them, and only while there is more. On **Infinite Yield**, the load button
   sits beside the state, which leaves more of a phone screen for the commands.
+- When a provider asks for a longer wait than the request has left, its own message appears at once.
+  Before, the request slept until its deadline and then reported only that.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

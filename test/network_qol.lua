@@ -32,6 +32,16 @@ case("a retry waits exactly as long as the server asked", function()
 	check("Google's wait is read from the body", waited({ StatusCode = 429, Body = google:format("GenerateRequestsPerMinutePerProjectPerModel") }) == 34.5)
 	local wait, status = waited({ StatusCode = 429, Body = google:format("GenerateRequestsPerDayPerProjectPerModel-FreeTier") })
 	check("a spent daily quota is reported instead of retried", wait == nil and status == 429)
+	-- A wait longer than the request has left is not slept through: the refusal is the answer.
+	local clock, retried = f.env.require("runtime/clock"), false
+	replies = { { StatusCode = 429, Headers = { ["Retry-After"] = "30" }, Body = '{"error":{"message":"slow down"}}' } }
+	local spent, res = nil, nil
+	f.run(function()
+		local started = clock.ms()
+		res = http.send({ url = "https://fixture.test/v1", identity = "none", attempts = 3, timeout = 10, onRetry = function() retried = true end })
+		spent = clock.ms() - started
+	end, 45)
+	check("a wait past the deadline reports the server's refusal at once", res and res.status == 429 and not retried and spent < 1000)
 	f.healthy(); f.close()
 end)
 
