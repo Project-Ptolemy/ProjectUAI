@@ -56,6 +56,39 @@ return function(env)
 		return next(out) and util.encode(out) or nil
 	end
 
+	-- A saved message as the rest of the client expects it, or nil. Something else may
+	-- have edited the file, and one odd field would otherwise fail every later request.
+	local SAVED = { reasoning = "string", reasoningDetails = "table", reasoningScope = "string", geminiParts = "table",
+		geminiScope = "string", responsesItems = "table", responsesScope = "string", at = "number", model = "string",
+		outputTokens = "number", requestMs = "number", images = "table", toolCalls = "table", tool_calls = "table", tool_call_id = "string", name = "string" }
+	local function readable(message)
+		if type(message) ~= "table" or type(message.role) ~= "string" then return nil end
+		for key, kind in pairs(SAVED) do if message[key] ~= nil and type(message[key]) ~= kind then message[key] = nil end end
+		if type(message.content) == "table" then
+			local blocks = {}
+			for _, block in ipairs(message.content) do if type(block) == "table" then blocks[#blocks + 1] = block end end
+			message.content = blocks
+		elseif message.content ~= nil then message.content = tostring(message.content) end
+		if message.images then
+			local images = {}
+			for _, image in ipairs(message.images) do if type(image) == "table" and type(image.url) == "string" then images[#images + 1] = image end end
+			message.images = #images > 0 and images or nil
+		end
+		for _, key in ipairs({ "toolCalls", "tool_calls" }) do
+			local calls = {}
+			for _, call in ipairs(message[key] or {}) do
+				local fn = type(call) == "table" and (call["function"] == nil and call or call["function"])
+				-- A call without its name or id cannot be matched to a result.
+				if type(fn) == "table" and type(fn.name) == "string" and type(call.id) == "string" then
+					if type(fn.arguments) ~= "string" then fn.arguments = type(fn.arguments) == "table" and util.encode(fn.arguments) or "{}" end
+					calls[#calls + 1] = call
+				end
+			end
+			message[key] = #calls > 0 and calls or nil
+		end
+		return message
+	end
+
 	function M.new()
 		local ctx = {
 			messages = {},
@@ -727,9 +760,10 @@ return function(env)
 		function ctx.restore(data)
 			if type(data) ~= "table" then return false end
 			ctx.clear()
-			ctx.summary = data.summary
-			for _, message in ipairs(data.messages or {}) do
-				if type(message) == "table" and message.role then
+			ctx.summary = type(data.summary) == "string" and data.summary or nil
+			for _, saved in ipairs(type(data.messages) == "table" and data.messages or {}) do
+				local message = readable(saved)
+				if message then
 					if message.live ~= nil then
 						local live = {}
 						for _, entry in ipairs(type(message.live) == "table" and message.live or {}) do

@@ -74,4 +74,24 @@ case("a damaged conversation file is named and left in place", function()
 	check("the file is untouched", f.h.files["UAI/sessions/broken.json"] == '{"id":"bro')
 	f.close()
 end)
+case("a saved conversation with unusable values can still be continued", function()
+	local f = F.new(); local contexts = f.env.require("agent/context")
+	local ctx = contexts.new()
+	local call = { id = "a", type = "function", ["function"] = { name = "file_read", arguments = "{}" } }
+	ctx.restore({ summary = 5, messages = {
+		{ role = "user", content = "First", images = { 1 } }, 7, { content = "no role" },
+		{ role = "assistant", content = "Reading", toolCalls = { call, 5, { id = "b", ["function"] = 9 } }, reasoning = { 1 }, at = "soon" },
+		{ role = "tool", tool_call_id = "a", content = "text" },
+		{ role = "assistant", content = "Done", toolCalls = true }, { role = "user", content = { 1, { type = "text", text = "Next" } } },
+	} })
+	local wire = ctx.wire("system")
+	check("every readable message is kept", #ctx.messages == 5 and #wire == 6 and wire[2].content == "First" and wire[5].content == "Done")
+	check("the sound call keeps its result", #wire[3].toolCalls == 1 and wire[4].tool_call_id == "a")
+	for _, name in ipairs({ "openai", "anthropic" }) do
+		check(name .. " accepts the history", pcall(f.env.require("provider/" .. name).wireMessages, wire))
+	end
+	check("it can be measured", ctx.tokens() > 0 and pcall(ctx.stats))
+	check("a missing message list is an empty conversation", ctx.restore({ messages = "x" }) and #ctx.messages == 0)
+	f.close()
+end)
 suite.finish()
