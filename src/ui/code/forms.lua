@@ -147,6 +147,7 @@ return function(env)
 			M.stopControl(modal)
 			local column = P.column(modal.content, { size = UDim2.new(1, 0, 0, 0), auto = "Y" })
 			local function render()
+				table.sort(points, function(a, b) return a.time < b.time end)
 				for _, child in ipairs(column:GetChildren()) do if not child:IsA("UIComponent") then child:Destroy() end end
 				for i, point in ipairs(points) do
 					common.button(column, { text = "Keypoint " .. i .. " · " .. point.time .. " · " .. values.format(point.value), fill = true, size = "sm", layoutOrder = i, onClick = function()
@@ -157,7 +158,19 @@ return function(env)
 						end)
 					end })
 				end
-				common.button(column, { text = "Add keypoint", fill = true, size = "sm", layoutOrder = 100, onClick = function() if #points >= 64 then return end; table.insert(points, #points, { time = 0.5, value = values.node(kind == "NumberSequence" and 0 or Color3.new()), envelope = 0 }); render() end })
+				common.button(column, { text = "Add keypoint", fill = true, size = "sm", layoutOrder = 100, onClick = function()
+					if #points >= 64 then return end
+					-- Halfway through the widest gap, on the line between its neighbours: the
+					-- sequence looks the same until the new point is edited.
+					local at = 1
+					for i = 2, #points - 1 do if points[i + 1].time - points[i].time > points[at + 1].time - points[at].time then at = i end end
+					local from, to = points[at], points[at + 1]
+					local readA, a = values.decodeNode(from.value)
+					local readB, b = values.decodeNode(to.value)
+					if not readA or not readB then common.message(nil, readA and b or a); return end
+					local middle = kind == "NumberSequence" and (a + b) / 2 or a:Lerp(b, 0.5)
+					table.insert(points, at + 1, { time = (from.time + to.time) / 2, value = values.node(middle), envelope = ((from.envelope or 0) + (to.envelope or 0)) / 2 }); render()
+				end })
 				common.button(column, { text = "Remove last interior keypoint", fill = true, size = "sm", layoutOrder = 101, onClick = function() if #points > 2 then table.remove(points, #points - 1); render() end end })
 			end
 			common.button(modal.footer, { text = "Apply", size = "sm", variant = "primary", onClick = function()

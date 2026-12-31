@@ -219,4 +219,31 @@ case("Coding dialogs reserve footer space for larger controls", function()
 	f.healthy(); f.close()
 end)
 
+case("Added keypoints fit the curve and can be applied", function()
+	local f = ui(1024, 720, false)
+	local env = f.env
+	local forms, values, overlay = env.require("ui/code/forms"), env.require("runtime/values"), env.require("ui/overlay")
+	local function press(root, label)
+		for _, node in ipairs(root:GetDescendants()) do
+			if node:IsA("TextLabel") and node.Text == label then
+				local button = node; while button and not button:IsA("TextButton") do button = button.Parent end
+				if button then button.Activated:Fire(); return true end
+			end
+		end
+		return false
+	end
+	for _, kind in ipairs({ "NumberSequence", "ColorSequence" }) do
+		local got
+		forms.typed({ kind = kind }, "Edit " .. kind, function(value) got = value; return true end)
+		local modal = overlay.open[#overlay.open]
+		for _ = 1, 3 do check("a keypoint is added", press(modal.card, "Add keypoint")) end
+		check("Apply is pressed", press(modal.card, "Apply"))
+		check(kind .. " with added points is accepted", got and #got.keypoints == 5)
+		for i = 2, 5 do check("times increase", got.keypoints[i].time > got.keypoints[i - 1].time) end
+		local _, middle = values.decodeNode(got.keypoints[3].value)
+		check("a new point sits on the line", kind == "NumberSequence" and middle == 0.5 or kind == "ColorSequence" and math.abs(middle.R - 0.5) < 0.01)
+	end
+	f.healthy(); f.close()
+end)
+
 suite.finish()

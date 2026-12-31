@@ -70,6 +70,25 @@ case("moving something keeps the way it faces", function()
 	f.close()
 end)
 
+case("a value with a missing or unreadable part is refused, not zeroed", function()
+	local f = F.new()
+	local legacy = f.env.require("runtime/legacy_values")
+	local Vector3, Vector2, Color3, UDim2 = f.h.sandbox.Vector3, f.h.sandbox.Vector2, f.h.sandbox.Color3, f.h.sandbox.UDim2
+	local current = Vector3.new(1, 2, 3)
+	check("a list of numbers works", legacy.coerce({ 4, 5, 6 }, current) == Vector3.new(4, 5, 6))
+	check("so does an object", legacy.coerce({ X = 4, y = 5, z = "6" }, current) == Vector3.new(4, 5, 6))
+	for name, input in pairs({ partial = { y = 50 }, empty = {}, word = { x = "a", y = 1, z = 2 }, mixed = { 1, "b", 3 }, short = { 1 } }) do
+		local value, why = legacy.coerce(input, current)
+		check(name .. " is refused with a reason", value == nil and type(why) == "string")
+	end
+	check("a Vector2 needs both parts", legacy.coerce({ x = 1 }, Vector2.new(0, 0)) == nil)
+	check("a colour needs all three", legacy.coerce({ r = 255 }, Color3.new(1, 1, 1)) == nil)
+	local size = legacy.coerce({ xScale = 1 }, UDim2.new(0, 5, 0, 5))
+	check("a UDim2 may give one part", size and size.X.Scale == 1 and size.X.Offset == 0 and size.Y.Scale == 0)
+	check("but not none", legacy.coerce({ width = 1 }, UDim2.new(0, 5, 0, 5)) == nil)
+	f.close()
+end)
+
 case("a long walk is asked for again and a cancelled one stops", function()
 	local f = F.new(); f.tools({ "character" })
 	local character = f.h.localPlayer.Character

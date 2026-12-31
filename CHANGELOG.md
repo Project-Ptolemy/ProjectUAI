@@ -47,6 +47,12 @@ SDK **1.1.0**, relay protocol `2`.
   held an API key.
 - Code fenced on a single line no longer turns the rest of a reply into a code block,
   and a link keeps brackets that are part of its address.
+- Setting a position, size or colour from an incomplete value is refused with a reason
+  instead of filling the missing parts with zero, and a plain list such as `[0, 10, 0]`
+  works.
+- Adding keypoints to a number or colour sequence in Coding places each one in the widest
+  gap on the existing curve. Adding two used to make Apply refuse.
+- A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models
 

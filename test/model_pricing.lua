@@ -281,6 +281,7 @@ case("usage preserves known versus unknown estimates and cache-write details", f
 	check("Responses cache writes and reads are costed", near(responses.cost, 0.00392) and usage.session.reasoning == 20)
 	local unknown = usage.record({ prompt_tokens = 100, completion_tokens = 10 }, "custom-model", nil, provider("https://custom.example/v1"))
 	check("unknown rate is separate from zero", unknown.costKnown == false and unknown.cost == 0)
+	check("a very small cost is not shown as free", usage.formatCost(0.00002) == "<$0.0001" and usage.formatCost(0.0001) == "$0.0001" and usage.formatCost(0) == "")
 	check("partial totals are labeled", usage.line():find("some costs unknown", 1, true) and usage.line():find("est.", 1, true))
 	usage.reset(); check("reset clears missing-rate state", usage.session.unpriced == nil)
 	f.healthy(); f.close()

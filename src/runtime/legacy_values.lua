@@ -84,32 +84,53 @@ return function(env)
 		local wanted = typeof(current)
 		if wanted == "string" then return tostring(input) end
 
-		if type(input) == "table" and not (wanted == "table") then
-			-- JSON object form: { x = 1, y = 2, z = 3 } or { r = 255, ... }.
-			local parts = input
-			if wanted == "Vector3" then
-				return Vector3.new(tonumber(parts.x or parts.X) or 0, tonumber(parts.y or parts.Y) or 0, tonumber(parts.z or parts.Z) or 0)
+		if type(input) == "table" and wanted ~= "table" then
+			-- A plain list means the same as its numbers written out: [0, 10, 0].
+			if #input > 0 and util.isArray(input) then
+				for _, item in ipairs(input) do
+					if type(item) ~= "number" then return nil, "expected a list of numbers" end
+				end
+				return M.coerce(table.concat(input, ", "), current)
 			end
-			if wanted == "CFrame" then
-				local position = {}
-				for index, key in ipairs({ "x", "y", "z" }) do position[index] = tonumber(parts[key] or parts[key:upper()]) end
-				if not (position[1] and position[2] and position[3]) then return nil, "expected x, y and z for a position" end
-				return M.moved(current, Vector3.new(position[1], position[2], position[3]))
+			-- JSON object form: { x = 1, y = 2, z = 3 } or { r = 255, ... }. A part that is
+			-- missing or unreadable is refused: read as 0 it would move or black out the object.
+			local function parts(...)
+				local out = {}
+				for index, key in ipairs({ ... }) do
+					local value = tonumber(input[key] or input[key:upper()])
+					if not value or value ~= value or math.abs(value) == math.huge then return nil end
+					out[index] = value
+				end
+				return out
+			end
+			if wanted == "Vector3" or wanted == "CFrame" then
+				local p = parts("x", "y", "z")
+				if not p then return nil, "expected x, y and z as numbers" end
+				local position = Vector3.new(p[1], p[2], p[3])
+				return wanted == "CFrame" and M.moved(current, position) or position
 			end
 			if wanted == "Vector2" then
-				return Vector2.new(tonumber(parts.x or parts.X) or 0, tonumber(parts.y or parts.Y) or 0)
+				local p = parts("x", "y")
+				if not p then return nil, "expected x and y as numbers" end
+				return Vector2.new(p[1], p[2])
 			end
 			if wanted == "Color3" then
-				local r = tonumber(parts.r or parts.R) or 0
-				local g = tonumber(parts.g or parts.G) or 0
-				local b = tonumber(parts.b or parts.B) or 0
-				if r <= 1 and g <= 1 and b <= 1 then return Color3.new(r, g, b) end
-				return Color3.fromRGB(r, g, b)
+				local p = parts("r", "g", "b")
+				if not p then return nil, "expected r, g and b as numbers" end
+				if p[1] <= 1 and p[2] <= 1 and p[3] <= 1 then return Color3.new(p[1], p[2], p[3]) end
+				return Color3.fromRGB(p[1], p[2], p[3])
 			end
 			if wanted == "UDim2" then
-				return UDim2.new(
-					tonumber(parts.xScale or parts.sx) or 0, tonumber(parts.xOffset or parts.ox) or 0,
-					tonumber(parts.yScale or parts.sy) or 0, tonumber(parts.yOffset or parts.oy) or 0)
+				-- Scale or offset alone is the usual way to write one; the other is 0.
+				local out, given = {}, false
+				for index, names in ipairs({ { "xScale", "sx" }, { "xOffset", "ox" }, { "yScale", "sy" }, { "yOffset", "oy" } }) do
+					local raw = input[names[1]]; if raw == nil then raw = input[names[2]] end
+					out[index] = raw == nil and 0 or tonumber(raw)
+					if not out[index] then return nil, names[1] .. " must be a number" end
+					given = given or raw ~= nil
+				end
+				if not given then return nil, "expected xScale, xOffset, yScale or yOffset" end
+				return UDim2.new(out[1], out[2], out[3], out[4])
 			end
 			return nil, "cannot build a " .. tostring(wanted) .. " from an object"
 		end

@@ -135,6 +135,8 @@ return function(env)
 
 	function M.formatCost(value)
 		if value <= 0 then return "" end
+		-- Four decimals would show a small real cost as "$0.0000", which reads as free.
+		if value < 0.0001 then return "<$0.0001" end
 		if value < 0.01 then return string.format("$%.4f", value) end
 		return string.format("$%.3f", value)
 	end
