@@ -52,6 +52,8 @@ SDK **1.1.0**, relay protocol `2`.
   works.
 - Adding keypoints to a number or colour sequence in Coding places each one in the widest
   gap on the existing curve. Adding two used to make Apply refuse.
+- Agents can find, read and press script windows on executors that keep them outside
+  CoreGui, and reading all interface text no longer returns UAI's own chat.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

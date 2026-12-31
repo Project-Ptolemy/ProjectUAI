@@ -181,6 +181,29 @@ suite.case("GUI text traversal observes hidden ancestors and includes a text roo
 	f.healthy(); f.close()
 end)
 
+suite.case("GUI tools reach script windows in the hidden container and leave out UAI's own", function()
+	local f = fixture({ "gui" }); local I = f.h.Instance
+	-- One host keeps the container outside the tree, another in a folder of CoreGui.
+	for _, nested in ipairs({ false, true }) do
+		f.close(); f = fixture({ "gui" }); I = f.h.Instance
+		local container = I.new("Folder", nested and f.h.coreGui or nil); container.Name = "RandomName"
+		f.env.require("runtime/caps").fn.gethui = function() return container end
+		local window = I.new("ScreenGui", container); window.Name, window.Enabled = "My.Script", true
+		local label = I.new("TextLabel", window); label.Name, label.Text, label.Visible = "Status", "script window label", true
+		local own = I.new("ScreenGui", container); own.Name, own.Enabled = "UAI_1", true
+		local chat = I.new("TextLabel", own); chat.Name, chat.Text, chat.Visible = "Chat", "chat transcript", true
+		f.env.root = own
+		local tree = f.call("gui_tree", {})
+		check("the script window is listed with a usable path", tree.ok and contains(tree.text, 'hui["My.Script"]'))
+		check("UAI's own window is named as such", contains(tree.text, "hui.UAI_1 (UAI's own window)"))
+		local text = f.call("gui_text", {})
+		check("its text is read once, without the chat", text.ok and text.data.count == 1 and contains(text.text, "script window label") and not contains(text.text, "chat transcript"))
+		check("the printed path resolves", f.env.require("runtime/instance_paths").resolve('hui["My.Script"].Status') == label)
+		check("the chat is still readable by path", contains(f.call("gui_text", { path = "hui.UAI_1" }).text, "chat transcript"))
+	end
+	f.healthy(); f.close()
+end)
+
 suite.case("Explorer property and child pages honor useful page sizes", function()
 	local f = fixture({ "instance" }); local I = f.h.Instance
 	local folder = I.new("Folder", f.h.workspace); folder.Name = "PagedObjects"

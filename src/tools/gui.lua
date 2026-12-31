@@ -6,6 +6,7 @@ return function(env)
 	local clock = env.require("runtime/clock")
 	local H = env.require("tools/helpers")
 	local scan = env.require("runtime/instance_scan")
+	local paths = env.require("runtime/instance_paths")
 	local function aborted(ctx)
 		if not ctx or not ctx.aborted then return false end
 		local ok, value = pcall(ctx.aborted); return not ok or value == true
@@ -53,12 +54,15 @@ return function(env)
 		return { text = label .. " completed and released.", data = { status = "completed", localObservation = true } }
 	end
 
+	-- Script windows, UAI's own included, live in the hidden container.
 	local function guiRoots()
 		local roots = {}
 		local playerGui = env.plr and env.plr:FindFirstChild("PlayerGui")
 		if playerGui then roots[#roots + 1] = playerGui end
 		local okCore, coreGui = pcall(function() return env.services.CoreGui end)
 		if okCore and coreGui then roots[#roots + 1] = coreGui end
+		local hidden = paths.hiddenGui()
+		if hidden then roots[#roots + 1] = hidden end
 		return roots
 	end
 
@@ -98,7 +102,7 @@ return function(env)
 		{
 			name = "gui_tree",
 			risk = "read",
-			description = "Page top-level interfaces in PlayerGui and CoreGui, with enabled state and direct child counts. Does not enumerate every GUI descendant.",
+			description = "Page top-level interfaces in PlayerGui, CoreGui and the hidden container script windows use (path root 'hui'), with enabled state and direct child counts. Does not enumerate every GUI descendant.",
 			parameters = {
 				type = "object",
 				properties = {
@@ -108,19 +112,19 @@ return function(env)
 				required = {},
 			},
 			run = function(args)
-				local found, unreadable = {}, 0
+				local found, seen, unreadable = {}, {}, 0
 				for _, root in ipairs(guiRoots()) do
 					local readable, children = pcall(function() return root:GetChildren() end)
 					if not readable then unreadable = unreadable + 1; children = {} end
 					for _, child in ipairs(children) do
 						local ok, isGui = pcall(function() return child:IsA("LayerCollector") end)
-						if ok and isGui then found[#found + 1] = child end
+						if ok and isGui and not seen[child] then seen[child] = true; found[#found + 1] = child end
 					end
 				end
 				local result = H.page(found, args, tostring(#found) .. " interface(s):", function(gui)
 						local okCount, descendants = pcall(function() return #gui:GetChildren() end)
 						return string.format("%s [%s] %s, %s",
-							H.pathOf(gui), gui.ClassName,
+							H.pathOf(gui) .. (gui == env.root and " (UAI's own window)" or ""), gui.ClassName,
 							gui.Enabled and "enabled" or "disabled",
 							okCount and util.pluralise(descendants, "direct child") or "unknown size")
 					end, 40, 80)
@@ -135,7 +139,7 @@ return function(env)
 			parameters = {
 				type = "object",
 				properties = {
-					path = { type = "string", description = "Dotted path to a ScreenGui or frame. Defaults to every screen interface." },
+					path = { type = "string", description = "Dotted path to a ScreenGui or frame. Defaults to every screen interface except UAI's own window." },
 					limit = { type = "integer", minimum = 1, maximum = 120 },
 					offset = { type = "integer", minimum = 1, maximum = 20001 },
 					include_hidden = { type = "boolean", description = "Include text beneath hidden frames or disabled screens; default false." },
@@ -144,14 +148,15 @@ return function(env)
 				required = {},
 			},
 			run = function(args, ctx)
-				local targets = {}
+				local targets, hidden = {}, nil
 				if args.path and util.trim(args.path) ~= "" then
 					local instance, err = H.resolve(args.path)
 					if not instance then return H.fail(err) end
 					targets[1] = instance
 				else
-					targets = guiRoots()
+					targets, hidden = guiRoots(), paths.hiddenGui()
 				end
+				local everything, listed = not args.path or util.trim(args.path) == "", {}
 
 				local rows, scanned, unreadable, complete, nextOffset, reason = {}, 0, 0, true, nil, nil
 				local limit, offset = H.limit(args.limit, 50, 120), H.limit(args.offset, 1, 20001)
@@ -159,7 +164,10 @@ return function(env)
 				if budget < 128 then return H.fail("increase the result budget to at least 628 bytes") end
 				local needle = tostring(args.text or ""):lower()
 				local function inspect(node, index)
-					if index < offset then return end
+					-- UAI's own chat is what the agent already has, and would fill the page.
+					-- The hidden container is a target itself, so it is not read twice.
+					if everything and (node == env.root or node == hidden) then return "skip" end
+					if index < offset or listed[node] then return end
 					local readable, value, visible = pcall(function()
 						if not (node:IsA("TextLabel") or node:IsA("TextButton") or node:IsA("TextBox")) then return nil end
 						-- Compare the text first: the ancestor walk is the slow part.
@@ -176,7 +184,7 @@ return function(env)
 					if not value or (not visible and not args.include_hidden) then return end
 					local line = string.format("%q %s[%s] %s", util.ellipsis(value, 160), visible and "" or "(hidden) ", node.ClassName, H.pathOf(node))
 					if used + #line + 1 > budget then nextOffset = index; return false end
-					rows[#rows + 1] = line; used = used + #line + 1
+					rows[#rows + 1] = line; used = used + #line + 1; listed[node] = true
 					if #rows >= limit then nextOffset = index + 1; return false end
 				end
 				for rootIndex, root in ipairs(targets) do

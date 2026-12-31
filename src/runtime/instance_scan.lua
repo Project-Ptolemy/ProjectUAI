@@ -48,13 +48,16 @@ return function(env)
 				end
 				if not seen[node] then
 					seen[node] = true
+					-- A visitor returns false to stop, or "skip" to leave out what is below.
+					local descend = true
 					if stats.scanned >= (offset or 1) then
 						local ok, keep = pcall(visit, node, stats.scanned)
 						if not ok then stats.complete, stats.reason = false, "visitor error"; break end
 						if keep == false then stats.complete, stats.reason = false, "page full"; break end
+						descend = keep ~= "skip"
 					end
 					-- The stack holds one frame per level, so its size is this node's depth.
-					if not maxDepth or #stack < maxDepth then children(node) end
+					if descend and (not maxDepth or #stack < maxDepth) then children(node) end
 				else stats.duplicates = (stats.duplicates or 0) + 1 end
 			end
 		end

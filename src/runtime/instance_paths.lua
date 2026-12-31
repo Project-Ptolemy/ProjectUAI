@@ -1,8 +1,25 @@
 -- Shared diagnostic paths. Bracket segments are JSON, never executable source.
 return function(env)
 	local util = env.require("runtime/util")
+	local caps = env.require("runtime/caps")
 	local M = {}
+
+	-- The executor's hidden interface container, where script windows live. Hosts
+	-- differ: it can be CoreGui itself, a folder inside it, or a folder outside the
+	-- tree that no `game` path reaches. Only the last two need a root of their own.
+	local hidden
+	function M.hiddenGui()
+		if hidden or not caps.fn.gethui then return hidden end
+		-- Compared by class as well: some hosts hand back a second reference to CoreGui.
+		pcall(function()
+			local container = caps.fn.gethui()
+			if typeof(container) == "Instance" and container ~= env.services.CoreGui and container.ClassName ~= "CoreGui" then hidden = container end
+		end)
+		return hidden
+	end
+
 	local ROOTS = {
+		hui = function() return M.hiddenGui() end,
 		game = function() return game end,
 		workspace = function() return env.services.Workspace end,
 		players = function() return env.services.Players end,
@@ -20,7 +37,7 @@ return function(env)
 		camera = function() return env.services.Workspace.CurrentCamera end,
 	}
 
-	M.ROOT_NAMES = { "game", "workspace", "players", "lighting", "me", "character", "playergui", "camera" }
+	M.ROOT_NAMES = { "game", "workspace", "players", "lighting", "me", "character", "playergui", "hui", "camera" }
 
 	-- Bracket segments are JSON strings, never executable Luau. They make names
 	-- containing dots, quotes or brackets round-trip through every path tool.
@@ -129,9 +146,11 @@ return function(env)
 		if not instance then return "nil" end
 		local ok, name = pcall(function()
 			local parts, node, depth = {}, instance, 0
+			local container = M.hiddenGui()
 			while node and node ~= game do
 				depth = depth + 1
 				if depth > 256 then return instance:GetFullName() end
+				if node == container then table.insert(parts, 1, "hui"); break end
 				table.insert(parts, 1, tostring(node.Name))
 				node = node.Parent
 			end
