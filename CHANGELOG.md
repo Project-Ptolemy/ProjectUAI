@@ -15,9 +15,16 @@ SDK **1.1.0**, relay protocol `2`.
   failed task can be tried again from there.
 - Any number of subagents can run at once. The old limit of 12 is gone; Settings can
   still set one.
-- Agents follow a stricter method for scripts: check the game first, prove one action,
-  then build on a tested skeleton with one scheduler, visible errors and full cleanup.
-  `scripting_docs` has a new `reliable_scripts` section.
+- Agents have a full method for making scripts: survey the game, prove one action, build
+  on a tested skeleton where only one feature at a time moves the character, then operate
+  the finished window themselves and repair what does not work. When something cannot be
+  read or tried they take the next best route and say so.
+- `scripting_docs` has four new sections: `learning_a_game`, `reliable_scripts`,
+  `script_recipes` with 17 tested parts such as quests, purchases, travel, marks and saved
+  settings, and `script_review`. One read now returns a whole section.
+- Checking, running or analyzing a script lists likely faults with their lines, such as a
+  helper used before it exists or two loops that both move the character. The list is
+  advice: every script still compiles and runs as before.
 - New theme: Pitch, pure black and white.
 - Eight new seasonal themes: Lunar New Year, St Patrick's Day, Easter, Diwali, Spring,
   Summer, Autumn and Winter. All fifteen now have a landscape, a hanging string on the

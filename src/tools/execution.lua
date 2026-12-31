@@ -195,7 +195,7 @@ return function(env)
 				local oldest = table.remove(checkedOrder, 1)
 				checkedSources[oldest], checkedBytes = nil, checkedBytes - #oldest
 			end
-			checkedSources[code], checkedOrder[#checkedOrder + 1], checkedBytes = true, code, checkedBytes + #code
+			checkedSources[code], checkedOrder[#checkedOrder + 1], checkedBytes = {}, code, checkedBytes + #code
 		end
 		return { ok = true, text = "Luau compiled successfully. No code was executed.", data = { status = "compiled", reused = false } }
 	end
@@ -262,10 +262,29 @@ return function(env)
 		return tostring(args.code)
 	end
 
-	function M.checkSource(args)
+	-- Likely faults in source that compiled, written below the result as advice. This never
+	-- decides what compiles or runs, and a run repeats no advice this source already had.
+	local function advise(result, code, ctx, once)
+		local entry = checkedSources[code]
+		if not entry or (once and entry.advised) then return result end
+		local notes, count = env.require("runtime/script_review").text(code, ctx)
+		if not notes then return result end
+		entry.advised = true
+		if count > 0 then result.text, result.data.reviewNotes = result.text .. "\n\n" .. notes, count end
+		return result
+	end
+
+	function M.checkSource(args, ctx)
 		local code, err = sourceFor(args)
 		if not code then return { ok = false, text = err, data = { status = "source_error" } } end
-		return M.check(code)
+		return advise(M.check(code), code, ctx)
+	end
+
+	-- A run asked for by the agent. The client's own runs use M.run and get no advice.
+	function M.runSource(args, ctx)
+		local code, err = sourceFor(args)
+		if not code then return { ok = false, text = err, data = { status = "source_error" } } end
+		return advise(M.run({ code = code, timeout = args.timeout, parameters = args.parameters }, ctx), code, ctx, true)
 	end
 
 	function M.run(args, ctx, onReturn)

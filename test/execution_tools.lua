@@ -99,6 +99,32 @@ scenario("execution reports source, compile and output failures precisely", func
 	check("no unexpected scheduler errors", #h.sched.errors == 0)
 end)
 
+scenario("likely faults are advice and never decide what compiles or runs", function()
+	local h, env, registry, run = fixture()
+	local plain = "Luau compiled successfully. No code was executed."
+	local source = "if workspace or true then _G.advisedRuns = (_G.advisedRuns or 0) + 1 end\nreturn 'done'"
+	local checked = run("check_luau", { code = source })
+	check("source with a likely fault still passes its check", checked.ok and checked.data.status == "compiled" and checked.data.reviewNotes == 1)
+	check("the advice names its line below the result", checked.text:sub(1, #plain) == plain and contains(checked.text, "nothing is blocked") and contains(checked.text, "- line 1: `or true`"))
+	check("a check still executes nothing", h.sandbox.advisedRuns == nil)
+	local ran = run("run_luau", { code = source })
+	check("the same source runs as it is", ran.ok and h.sandbox.advisedRuns == 1 and contains(ran.text, "Returned: done"))
+	check("a run does not repeat advice already given", not contains(ran.text, "Worth fixing") and ran.data.reviewNotes == nil)
+	check("asking for a check repeats it", run("check_luau", { code = source }).data.reviewNotes == 1)
+	local first, second = run("run_luau", { code = source .. "\n" }), run("run_luau", { code = source .. "\n" })
+	check("unchecked source is advised on its first run only", first.ok and first.data.reviewNotes == 1 and contains(first.text, "Returned: done") and second.ok and second.data.reviewNotes == nil and h.sandbox.advisedRuns == 3)
+	local missing = run("run_luau", { code = "local part\nmissing(part)" })
+	check("a failed run keeps its error and names the cause", missing.data.status == "runtime_error" and missing.text:sub(1, 14) == "Runtime error:" and contains(missing.text, "`missing` is not defined"))
+	check("source without likely faults reads as before", run("check_luau", { code = "return 1" }).text == plain and run("run_luau", { code = "return 1" }).data.reviewNotes == nil)
+	check("a compile error stands alone", not contains(run("check_luau", { code = "local = missing()" }).text, "Worth fixing"))
+	local own = env.require("tools/execution").check(source .. "\n\n")
+	check("the client's own checks get no advice", own.ok and own.text == plain)
+	env.require("runtime/script_review").review = function() error("broken review") end
+	local unread = run("check_luau", { code = source .. "\n\n\n" })
+	check("a review that fails leaves the result alone", unread.ok and unread.text == plain and unread.data.reviewNotes == nil)
+	check("no scheduler errors from advice", #h.sched.errors == 0)
+end)
+
 scenario("source paths preserve spaces and oversized source never reaches the compiler", function()
 	local h, env, registry, run = fixture()
 	local fsx, execution, caps = env.require("runtime/fsx"), env.require("tools/execution"), env.require("runtime/caps")

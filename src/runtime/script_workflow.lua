@@ -4,12 +4,12 @@ return function(env)
 	local clock = env.require("runtime/clock")
 	local M = {}
 	M.stages = {
-		{ id = "define", label = "Define the goal", hint = "State the result, acceptance criteria and required lifetime." },
-		{ id = "inspect", label = "Inspect the environment", hint = "Read every path, value and remote argument the script needs live, then perform the core action once by hand." },
-		{ id = "plan", label = "Plan the script", hint = "Settle one state owner, the jobs and their intervals, UI LIB controls and cleanup." },
-		{ id = "build", label = "Build and review", hint = "Write focused changes and manually review source before checks." },
-		{ id = "validate", label = "Validate behavior", hint = "Compile and run, then watch each feature on, off, after a respawn, on a rerun and on close." },
-		{ id = "review", label = "Review the result", hint = "Check every acceptance criterion; report evidence and remaining limits." },
+		{ id = "define", label = "Define the goal", hint = "Name the value in the game that shows success, the acceptance criteria and the required lifetime." },
+		{ id = "inspect", label = "Inspect the environment", hint = "Read every path, value and remote argument the script needs, then do the core action once and see which value moves. What cannot be read becomes a pattern, a control or a waiting state." },
+		{ id = "plan", label = "Plan the script", hint = "Decide which features are plans for the character and which are timed jobs, which controls hold the settings, and what closing the window releases." },
+		{ id = "build", label = "Build and review", hint = "Start from the reliable_scripts skeleton, add one feature at a time and reread the source before checks." },
+		{ id = "validate", label = "Validate behavior", hint = "Compile, settle the listed faults, then drive it: each feature on and off, target gone, respawn, rerun and close." },
+		{ id = "review", label = "Review the result", hint = "Check every acceptance criterion; report what was seen working, with numbers, and what is untried." },
 	}
 	local function text(value, maximum)
 		return type(value) == "string" and #value <= maximum and util.trim(value) ~= "" and util.validUtf8(value) and not value:find("%z")
@@ -140,6 +140,7 @@ return function(env)
 	function M.describe(value)
 		local clean = M.restore(value); if not clean then return "No script goal is active." end
 		local lines = { "Script goal: " .. clean.goal, "Status: " .. clean.status .. " · " .. M.stages[clean.stage].label }
+		if clean.status == "active" then lines[#lines + 1] = "Now: " .. M.stages[clean.stage].hint end
 		for index, stage in ipairs(M.stages) do lines[#lines + 1] = index .. ". " .. stage.label .. " — " .. (clean.notes[index] and "reviewed" or index == clean.stage and "current" or "pending") end
 		for i, item in ipairs(clean.criteria) do lines[#lines + 1] = (item.done and "[done] " or "[open] ") .. i .. ". " .. item.text end
 		if clean.blocker then lines[#lines + 1] = "Blocker: " .. clean.blocker end

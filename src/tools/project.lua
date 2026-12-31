@@ -88,7 +88,22 @@ return function(env)
 			local value = patch.describe(plan); value.manifest = "files/" .. manifest
 			return result(value, "Staged starter project; review source, then project_patch_apply")
 		end)
-	add("script_analyze", "read", "Compile saved source without executing it and return hashes, lexical outlines and structured diagnostics. Supply path for one file or manifest for project-wide syntax and literal require checks. Explicitly reports compiler availability; does NOT claim Luau type checking or Roblox API validation.",
+	-- Likely faults of saved modules that compile, as advice for the first few that have any.
+	local function advice(value, ctx)
+		local review, rows, more = env.require("runtime/script_review"), {}, 0
+		for index, id in ipairs(value.ids) do
+			if index > 1 then task.wait() end
+			local item = value.modules[id]
+			-- A project module runs inside a function that receives `fixtures`.
+			local notes, count = review.text(item.source, ctx, { fixtures = true })
+			if not notes then break end
+			if count > 0 and #rows < 4 then rows[#rows + 1] = "\n\nfiles/" .. item.path .. "\n" .. notes
+			elseif count > 0 then more = more + 1 end
+		end
+		if more > 0 then rows[#rows + 1] = "\n\n" .. more .. " more file(s) have notes; analyze again after these." end
+		return table.concat(rows)
+	end
+	add("script_analyze", "read", "Compile saved source without executing it and return hashes, lexical outlines and structured diagnostics, with likely faults by line as advice. Supply path for one file or manifest for project-wide syntax and literal require checks. Explicitly reports compiler availability; does NOT claim Luau type checking or Roblox API validation.",
 		{ path = str, manifest = str }, {}, function(args, ctx)
 			if (args.path ~= nil) == (args.manifest ~= nil) then return N.fail("Provide path or manifest, not both") end
 			local value, why
@@ -104,7 +119,8 @@ return function(env)
 			if args.path then imports = value.modules.source.outline.imports; value.modules.source.outline.imports = {} end
 			local analysis = project.analyze(value, ctx)
 			if args.path then analysis.path, analysis.hash, analysis.imports = "files/" .. value.modules.source.path, value.modules.source.outline.hash, imports end
-			return result(analysis, analysis.cancelled and "Project analysis cancelled; results are incomplete" or string.format("%d error(s), %d warning(s); compiler %s; %d compiled, %d reused; typeChecked=false", analysis.errors, analysis.warnings, analysis.compilerAvailable and "available" or "unavailable", analysis.compiledModules, analysis.reusedModules))
+			local summary = analysis.cancelled and "Project analysis cancelled; results are incomplete" or string.format("%d error(s), %d warning(s); compiler %s; %d compiled, %d reused; typeChecked=false", analysis.errors, analysis.warnings, analysis.compilerAvailable and "available" or "unavailable", analysis.compiledModules, analysis.reusedModules)
+			return result(analysis, summary .. (analysis.ok and advice(value, ctx) or ""))
 		end)
 	local testTool = add("script_test", "danger", "Run declared project tests; choose modules and a case-name filter to verify only relevant behavior. Test modules return named functions receiving t and fixtures (t.equal, t.truthy, t.raises). Fresh module cache/fixtures per case; native game state is shared. Managed deadlines apply; not a sandbox. Review source before running. No matching cases is an explicit failure.",
 		{ manifest = str, modules = { type = "array", minItems = 1, maxItems = 16, items = str, description = "Subset of test IDs declared by this manifest; default all declared tests." }, filter = { type = "string", maxLength = 120, description = "Case-sensitive literal substring of test case names; default all cases." }, fixtures = { type = "object" }, timeout = { type = "number", minimum = 1, maximum = 60 } }, { "manifest" }, function(args, ctx, prepared)

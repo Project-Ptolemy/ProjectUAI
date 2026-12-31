@@ -35,7 +35,7 @@ case("main and delegated agents share Ponytail and the selected style", function
 	for _, option in ipairs(personas.options()) do
 		config.set("agent.persona", option.value)
 		check("every persona keeps unscoped standing instructions within budget",
-			#prompt.build() < 14500 and #prompt.subagent("Inspect the source") < 15000)
+			#prompt.build() < 15500 and #prompt.subagent("Inspect the source") < 15800)
 		for _, text in ipairs({ prompt.build({ tools = {}, model = "fixture-model" }),
 			prompt.subagent("Inspect the dock", { tools = {}, model = "fixture-worker" }) }) do
 			check("Ponytail remains a complete coding workflow", has(text, "Ponytail workflow (UAI)")

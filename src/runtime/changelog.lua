@@ -35,7 +35,8 @@ return function(env)
 					"Any number of subagents can run at once. Settings can still set a limit.",
 				} },
 				{ category = "improved", label = "Scripts and tool calls", items = {
-					"Agents check the game first, prove one action, then build on a tested skeleton, so scripts break less often.",
+					"Agents have a full method for scripts: study the game, prove one action, build on a tested skeleton, then try the finished script themselves and repair it.",
+					"Checking or running a script lists likely mistakes with their lines, so agents fix them before you run into them. It never stops a script.",
 					"Tool calls in the chat show what they work on and how long they took.",
 				} },
 				{ category = "added", label = "Your language", items = {

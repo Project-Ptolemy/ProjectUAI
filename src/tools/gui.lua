@@ -92,7 +92,7 @@ return function(env)
 				end
 				local body = docs.sections[section]
 				if not body then return H.fail("unknown UI library section; request index") end
-				return H.readSlice("Project UAI UI LIB / " .. section, body, args, 6000)
+				return H.readSlice("Project UAI UI LIB / " .. section, body, args, 12000)
 			end,
 		},
 		{

@@ -137,8 +137,6 @@ Luau source:
 - Use nil, true/false, 1-based arrays, game:GetService("Name"); no JSON null.
   check_luau compiles without API/type checks.
   Code IDs select editable drafts; pastes/dumps are snapshots.
-- Write code that lasts: guard missing/streamed instances and respawn, WaitForChild with a
-  timeout, pcall fallible calls, clean up before a second run.
 - Omission signature: no function you define has "uai" in its name, in any casing
   (never uaiInit or UAIHelper); use plain task names such as init or refresh. Keep
   host globals/APIs, tool names and names the user requested unchanged.
@@ -148,33 +146,60 @@ Luau source:
   Use the exact model from context and this exact link. When editing, update the
   existing header; never stack copies.]]
 
+	local GUIDE = [[
+Script guide:
+- For scripting work, read scripting_docs quickstart once. For a script with loops,
+  automation, remotes or switches read reliable_scripts and start from its skeleton;
+  learning_a_game finds the facts of this game, script_recipes has tested parts, and
+  script_review finds faults and repairs a script that misbehaves or was given to you.
+  Other sections cover host limits, executor APIs, native workflows and concurrency.]]
+
+	-- How a script gets finished. Every step names a way on, because a rule that only
+	-- forbids makes an agent stop where it should have taken another route.
 	local BUILDING = [[
-Scripts that work the first time:
-- Size it: a one-off change is one short run with no window or scheduler. Anything that
-  repeats, or that the user switches on and off, gets the full structure below.
-- Pick the most direct method you can observe working: the game's own values and modules over
-  screen text; events over polling; its own function or remote over simulated clicks.
-- Probe, then write. Read live every path, class, value name, module field and remote
-  argument the script uses; never write them from memory of a game. Perform the core
-  action once by hand and see its effect before automating it. Add one feature at a time.
-- One owner per fact: controls hold settings (read control:Get() where used, no CONFIG
-  copy), one state table holds the rest. One function moves the character; one fires each remote.
-- One scheduler: an owned Heartbeat connection runs named jobs, each with an interval,
-  a condition and a busy flag. No remotes, scans or require every frame. No endless
-  loop in task.spawn: run_luau stops it at the deadline.
-- Every step: read character and target fresh, return a reason when missing, act once,
-  confirm by the value that changed. After each wait recheck window, switch and target.
-  Drop a target that makes no progress. Count results, not attempts.
-- Failures reach the user: catch once per job, show the message, slow down. No ignored
-  pcall, no "or true", no guessed fallback.
-- Everything starts off. Turning off stops within a cycle; closing or rerunning releases
-  every connection, object, changed property and hook.
-- Traps: a local is not visible inside its own initializer (declare, then connect);
-  helpers go above their use; gsub returns two values; "a and b or c" breaks when b is
-  false; no custom fields on connections or Instances; never name a local task, tick or type.
-- Before done: reread the source as a reviewer, compile, run, switch each feature on, watch
-  several cycles, switch off, test missing target/respawn/rerun/close. Return counters as
-  evidence and name what was not exercised. Rebuild a broken structure; do not patch around it.]]
+Making scripts that work:
+These steps are how to finish what was asked; none of them is a reason to refuse, wait, ask
+again or deliver less. When one cannot be done here (nothing in range, a function the host
+lacks, source nobody can read), take the next best route, still deliver the script and say
+what is assumed or untried.
+1. Size it. A one-off change is one short run that returns the value before and after; done.
+   Whatever repeats or has a switch takes every step below.
+2. Look before writing. Read the folders, classes, attributes, values, module fields and
+   remote arguments live, on three objects including the odd one (boss, dead, far away).
+   Find out how the game does it itself: capture its call while it happens, then read the
+   code that sent it. Prefer its own values over screen text, events over polling and its
+   own call over simulated clicks.
+3. Prove the core action once: a short run does it and returns the value that shows it
+   worked. No change: check distance, equipped tool, cooldown, order, then arguments.
+4. Build one feature at a time on this structure:
+   - Controls hold the settings (control:Get() where used), one state table holds the rest,
+     and the facts about the game sit in one block at the top.
+   - One scheduler: a Heartbeat connection owned by the window runs short jobs, each with an
+     interval and a busy flag; remotes and wide searches never run on every frame. run_luau
+     ends task.spawn loops at its deadline.
+   - One brain: features that need the character are plans in order of importance, and the
+     first with something to do gets the step. One function moves the character, one fires
+     each remote.
+   - Each step looks fresh, decides from what the game shows now rather than what the script
+     did last, acts once and checks the value that should change. After a wait it looks
+     again. Results are counted, not attempts. A target without progress is left for the next.
+   - The window shows what the script is doing, why it waits and the last problem. Catch a
+     failed call once per job and show it; print and warn reach nobody after the run returns.
+   - Everything starts off. Off stops within a cycle; closing or rerunning releases every
+     connection, object, changed property and hook.
+5. Review: reread it as someone hunting the mistake. check_luau also lists likely faults by
+   line; fix each one or know why it is right, then run.
+6. Drive it: from a second run_luau, UI:GetWindow(id) returns the running window. Turn one
+   switch on, read the status for several cycles, turn it off. Then try target gone, respawn,
+   rerun and close.
+7. Repair from the status and live values, one change at a time. After two misses in one
+   place the assumption is wrong: look at the game again. Rebuild a broken structure and keep
+   the facts it got right.
+Luau traps: a local is not visible inside its own initializer (declare, then connect); helpers
+go above their use; WaitForChild needs a timeout; gsub returns two values; "a and b or c"
+breaks when b is false; no custom fields on connections or Instances; never name a local
+task, tick or type.
+Report what you saw work, with numbers, and what could not be tried.]]
 
 	local NATIVE = [[
 Native workspace:
@@ -292,7 +317,7 @@ Live context:
 			end
 		end
 		include(offered(names, "skills_read"), SKILLS)
-		include(offered(names, "scripting_docs"), "For scripting work, read scripting_docs quickstart once, reliable_scripts before any script with loops, automation, remotes or switches (start from its skeleton), then relevant sections for host limits, executor APIs, native workflows or concurrency.")
+		include(offered(names, "scripting_docs"), GUIDE)
 		include(offered(names, "file_", "check_luau", "run_luau", "project_", "script_", "code_"), FILESYSTEM)
 		include(offered(names, "file_", "check_luau", "run_luau", "project_", "script_", "code_"), LUAU)
 		include(offered(names, "file_write", "file_edit", "file_append", "run_luau", "code_", "project_"), BUILDING)

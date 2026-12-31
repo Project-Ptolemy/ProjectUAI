@@ -14,6 +14,7 @@ local function advance(w, s, count)
 end
 case("completion requires reviewed criteria and current successful syntax", function()
 	local f, w, s = setup(); advance(w, s, 4)
+	check("the current step says what to do, and only that one", w.describe(s.workflow):find("Now: " .. w.stages[5].hint, 1, true) ~= nil and select(2, w.describe(s.workflow):gsub("\nNow: ", "")) == 1)
 	check("validation rejects an assertion without a receipt", not w.update(s, { action = "advance", note = "I think it works" }))
 	w.observe(s, "script_analyze", { ok = true, data = { compilerAvailable = false } }, w.capture(s))
 	check("unavailable compiler does not count", not w.update(s, { action = "advance", note = "Unavailable" }))
@@ -21,6 +22,7 @@ case("completion requires reviewed criteria and current successful syntax", func
 	check("review requires every criterion", not w.update(s, { action = "advance", note = "Ready" }))
 	for i = 1, 2 do assert(w.update(s, { action = "criterion", criterion = i, done = true, note = "Observed expected behavior" })) end
 	advance(w, s, 1)
+	check("a finished goal asks for nothing more", not w.describe(s.workflow):find("Now: ", 1, true))
 	check("complete state roundtrips without aliasing", w.restore(s.workflow).status == "complete" and w.snapshot(s.workflow) ~= s.workflow)
 	w.observe(s, "script_test", { ok = true, data = { ok = false } }, w.capture(s))
 	check("a late failed test reopens validation", s.workflow.status == "active" and s.workflow.stage == 5)

@@ -6,18 +6,21 @@ return function(env)
 	local util = env.require("runtime/util")
 	local H = env.require("tools/helpers")
 	local execution = env.require("tools/execution")
+	-- One read returns a whole guide section: an agent that stops after a first page would
+	-- miss the end of a skeleton.
+	local PAGE = 16000
 
 	local tools = {
 		{
 			name = "scripting_docs",
 			risk = "read",
-			description = "Read the offline guide to the live Roblox environment and script development. Start with quickstart; read reliable_scripts before any script with loops, automation, remotes or switches: it has a working skeleton and a fault list. Select environment/capabilities, native workflows, shared state/concurrency, executor APIs with sUNC references, paths, inspection, Luau, cleanup, UI, native_ui_mods for mod context/cleanup, debugging, projects, editor or verification as needed. Reuse retained sections. No network, filesystem access or execution required.",
+			description = "Read the offline guide to the live Roblox environment and script development. Start with quickstart. For any script with loops, automation, remotes or switches read reliable_scripts, the method and a working skeleton; learning_a_game finds a game's facts, script_recipes has tested parts, script_review finds and repairs faults. Select environment/capabilities, native workflows, shared state/concurrency, executor APIs with sUNC references, paths, inspection, Luau, cleanup, UI, native_ui_mods for mod context/cleanup, debugging, projects, editor or verification as needed. Reuse retained sections. No network, filesystem access or execution required.",
 			parameters = {
 				type = "object",
 				properties = {
-					section = { type = "string", enum = { "index", "quickstart", "environment_model", "capabilities_and_permissions", "task_routing", "project_knowledge_and_micro_goals", "paths_and_tool_calls", "inspection", "native_workflows", "shared_state_and_concurrency", "luau", "reliable_scripts", "executor_apis", "execution_and_cleanup", "ui_scripts", "native_ui_mods", "debugging", "projects", "editor_and_actions", "verification", "tool_reference", "maintaining_the_guide" }, description = "index lists topics; quickstart supplies the normal workflow. Read relevant sections and their continuations, not the whole guide as setup." },
+					section = { type = "string", enum = { "index", "quickstart", "environment_model", "capabilities_and_permissions", "task_routing", "project_knowledge_and_micro_goals", "paths_and_tool_calls", "inspection", "native_workflows", "shared_state_and_concurrency", "luau", "learning_a_game", "reliable_scripts", "script_recipes", "script_review", "executor_apis", "execution_and_cleanup", "ui_scripts", "native_ui_mods", "debugging", "projects", "editor_and_actions", "verification", "tool_reference", "maintaining_the_guide" }, description = "index lists topics; quickstart supplies the normal workflow. Read relevant sections and their continuations, not the whole guide as setup." },
 					offset = { type = "integer", minimum = 1, description = "Continue the same section from the returned nextOffset until eof." },
-					limit = { type = "integer", minimum = 256, maximum = 16000, description = "Bytes in this page, also bounded by the result budget. Default 3500." },
+					limit = { type = "integer", minimum = 256, maximum = 16000, description = "Bytes in this page, also bounded by the result budget. By default one page holds a whole section." },
 				},
 				required = {},
 			},
@@ -29,13 +32,13 @@ return function(env)
 						"Read quickstart once, then select only sections needed for this task. Reuse retained instructions.", "Sections:" }
 					for _, key in ipairs(docs.order) do rows[#rows + 1] = key .. " - " .. docs.titles[key] end
 					rows[#rows + 1] = "Pages use one-based UTF-8 byte offsets. Continue with nextOffset as offset until eof; do not read all topics by default."
-					local result = H.readSlice("Scripting guide / index", table.concat(rows, "\n"), args, 3500)
+					local result = H.readSlice("Scripting guide / index", table.concat(rows, "\n"), args, PAGE)
 					if result.data then result.data.sections, result.data.url = util.copy(docs.order), docs.url end
 					return result
 				end
 				local source = docs.sections[section]
 				if not source then return H.fail("unknown scripting guide section; request index") end
-				return H.readSlice("Scripting guide / " .. section, source, args, 3500)
+				return H.readSlice("Scripting guide / " .. section, source, args, PAGE)
 			end,
 		},
 		{
@@ -53,7 +56,7 @@ return function(env)
 				},
 				required = {},
 			},
-			run = execution.run,
+			run = execution.runSource,
 		},
 		{
 			name = "check_luau",
@@ -61,7 +64,7 @@ return function(env)
 				note = "Use the exact saved path. A successful compile does not execute or verify the requested behavior." } },
 			risk = "read",
 			needs = { "exec" },
-			description = "Check Luau syntax without executing code or changing the game. Provide inline 'code' or a saved file 'path', not both. Prefer path for scripts you wrote or edited so their source need not be sent again. Returns compile errors for correction before run_luau.",
+			description = "Check Luau syntax without executing code or changing the game. Provide inline 'code' or a saved file 'path', not both. Prefer path for scripts you wrote or edited so their source need not be sent again. Returns compile errors for correction before run_luau, and for source that compiles a short list of likely faults by line. That list is advice: the source still runs as it is.",
 			parameters = {
 				type = "object",
 				properties = {

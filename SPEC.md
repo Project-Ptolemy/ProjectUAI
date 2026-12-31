@@ -990,8 +990,17 @@ requirements. It supplies the detailed `docs/SCRIPT_DEVELOPMENT.md` guide offlin
 Both main and child prompts include only a short pointer when the tool is offered:
 read Quickstart once, then relevant sections as needed and reuse retained guidance.
 The index and section bodies use bounded UTF-8 pages with one-based `offset`,
-`nextOffset` and `eof`. Reading guidance performs no HTTP, file access or execution
-at runtime and does not expand a conversation's tool scope.
+`nextOffset` and `eof`. A page holds up to 16,000 bytes by default, so one read returns
+a whole section. Reading guidance performs no HTTP, file access or execution at runtime
+and does not expand a conversation's tool scope.
+
+Four sections teach script making: `learning_a_game` finds the facts of a game,
+`reliable_scripts` holds the method and a complete skeleton, `script_recipes` holds
+parts for it, and `script_review` finds faults, drives a running script and repairs a
+broken one. The prompt block in `src/agent/prompt.lua` is their short form. Both are
+written as ways to finish the work: where a step can be impossible they name the next
+best route, and they give no reason to refuse, wait or deliver less.
+`test/reliable_scripts.lua` runs every script of these sections and checks that wording.
 
 The native bundler invokes `tools/build_script_docs.lua` before collecting modules
 to generate `runtime/script_development_docs` from stable second-level headings.
@@ -1224,7 +1233,16 @@ starting another main or subagent turn cannot revive old workers.
 Both tools refuse a hook whose replacement calls the local that the same statement
 declares (`local old = hookfunction(f, function(...) return old(...) end)`): `old` is
 nil there, and every game call through the hook would fail until the player rejoins.
-`check_luau` only compiles. Both `check_luau` and `run_luau` accept either inline
+`check_luau` compiles and executes nothing. For source that compiles it also lists
+likely faults by line: names that are nil where they are used, conditions that can only
+go one way, loops the run's deadline ends, connections nobody owns, failures nobody
+sees. `run_luau` adds that list to its result only when the source has not had it yet,
+and `script_analyze` adds it for a project's files. The list is advice. It changes
+neither `ok` nor whether anything compiles, builds or runs, and source that
+`runtime/luau_tree` cannot follow simply gets none. A rule in `runtime/script_review`
+must be certain from the source alone.
+
+Both `check_luau` and `run_luau` accept either inline
 `code` or a saved `path`, using the same workspace/paste resolution as `file_read`.
 This keeps saved source out of repeated model output. `file_edit` requires an exact
 unique match unless replace-all is explicit, permits empty replacement text, and refuses stale file
@@ -1487,7 +1505,8 @@ source writes or editor source changes invalidate receipts and completed criteri
 Receipts capture the workflow identity/revision at dispatch start, so a late check
 cannot validate work changed while it ran. The history retains at most 24 receipts.
 Blocked goals retain their observed blocker; rewind and resume are explicit.
-Goals persist with the existing conversation policy and credential storage.
+Goals persist with the existing conversation policy and credential storage. The progress
+text of an active goal ends its status with what the current stage asks for.
 Runtime workflow state never dispatches tools or imports the agent layer.
 
 The native project wizard stages new files for complete source review before an

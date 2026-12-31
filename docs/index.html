@@ -256,7 +256,7 @@ humanoid.<span class="tok-fn">WalkSpeed</span> = CONFIG.walkSpeed</code></pre><p
             <ul class="tool-list">
               <li class="tool-row" data-tool-name="check_luau">
                 <div class="tool-row-heading"><code>check_luau</code><span class="risk risk-read">Read</span></div>
-                <p>Check Luau syntax without executing code or changing the game. Provide inline &#39;code&#39; or a saved file &#39;path&#39;, not both. Prefer path for scripts you wrote or edited so their source need not be sent again. Returns compile errors for correction before run_luau.</p><span class="tool-needs">Requires exec</span>
+                <p>Check Luau syntax without executing code or changing the game. Provide inline &#39;code&#39; or a saved file &#39;path&#39;, not both. Prefer path for scripts you wrote or edited so their source need not be sent again. Returns compile errors for correction before run_luau, and for source that compiles a short list of likely faults by line. That list is advice: the source still runs as it is.</p><span class="tool-needs">Requires exec</span>
               </li>
               <li class="tool-row" data-tool-name="run_luau">
                 <div class="tool-row-heading"><code>run_luau</code><span class="risk risk-danger">High impact</span></div>
@@ -276,7 +276,7 @@ humanoid.<span class="tok-fn">WalkSpeed</span> = CONFIG.walkSpeed</code></pre><p
               </li>
               <li class="tool-row" data-tool-name="scripting_docs">
                 <div class="tool-row-heading"><code>scripting_docs</code><span class="risk risk-read">Read</span></div>
-                <p>Read the offline guide to the live Roblox environment and script development. Start with quickstart; read reliable_scripts before any script with loops, automation, remotes or switches: it has a working skeleton and a fault list. Select environment/capabilities, native workflows, shared state/concurrency, executor APIs with sUNC references, paths, inspection, Luau, cleanup, UI, native_ui_mods for mod context/cleanup, debugging, projects, editor or verification as needed. Reuse retained sections. No network, filesystem access or execution required.</p>
+                <p>Read the offline guide to the live Roblox environment and script development. Start with quickstart. For any script with loops, automation, remotes or switches read reliable_scripts, the method and a working skeleton; learning_a_game finds a game&#39;s facts, script_recipes has tested parts, script_review finds and repairs faults. Select environment/capabilities, native workflows, shared state/concurrency, executor APIs with sUNC references, paths, inspection, Luau, cleanup, UI, native_ui_mods for mod context/cleanup, debugging, projects, editor or verification as needed. Reuse retained sections. No network, filesystem access or execution required.</p>
               </li>
             </ul>
           </details>
@@ -504,7 +504,7 @@ humanoid.<span class="tok-fn">WalkSpeed</span> = CONFIG.walkSpeed</code></pre><p
               </li>
               <li class="tool-row" data-tool-name="script_analyze">
                 <div class="tool-row-heading"><code>script_analyze</code><span class="risk risk-read">Read</span></div>
-                <p>Compile saved source without executing it and return hashes, lexical outlines and structured diagnostics. Supply path for one file or manifest for project-wide syntax and literal require checks. Explicitly reports compiler availability; does NOT claim Luau type checking or Roblox API validation.</p><span class="tool-needs">Requires fs</span>
+                <p>Compile saved source without executing it and return hashes, lexical outlines and structured diagnostics, with likely faults by line as advice. Supply path for one file or manifest for project-wide syntax and literal require checks. Explicitly reports compiler availability; does NOT claim Luau type checking or Roblox API validation.</p><span class="tool-needs">Requires fs</span>
               </li>
               <li class="tool-row" data-tool-name="script_test">
                 <div class="tool-row-heading"><code>script_test</code><span class="risk risk-danger">High impact</span></div>
