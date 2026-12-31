@@ -116,6 +116,7 @@ suite.case("player usernames outrank display names and duplicate display names f
 	f.env.players = { GetPlayers = function() return players end }
 	local exact = f.call("player_info", { player = "ALICE" })
 	check("exact username wins even after an exact display match", exact.ok and contains(exact.text, "Name: Alice") and contains(exact.text, "UserId: 2"))
+	check("a username may start with @", f.call("player_info", { player = "@Alice" }).text == exact.text)
 	local duplicate = f.call("player_info", { player = "Shared" })
 	check("ambiguous display identity is never chosen silently", not duplicate.ok and contains(duplicate.text, "several players"))
 	f.healthy(); f.close()

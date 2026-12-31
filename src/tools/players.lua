@@ -3,11 +3,14 @@ return function(env)
 	local util = env.require("runtime/util")
 	local H = env.require("tools/helpers")
 
+	-- Roblox writes a username as "@name".
+	local function typed(query) return (util.lower(util.trim(query)):gsub("^@%s*", "")) end
+
 	-- Name matching is a case-insensitive substring over both the username and the
 	-- display name, because a model working from chat has usually seen the display
 	-- name and the two are frequently different.
 	local function findPlayer(query)
-		local needle = util.lower(util.trim(query))
+		local needle = typed(query)
 		if needle == "" then return nil, "give a player name" end
 		local matches, exact = {}, {}
 		for _, player in ipairs(env.players:GetPlayers()) do
@@ -59,7 +62,7 @@ return function(env)
 			},
 			run = function(args)
 				local players = {}
-				local needle = util.lower(util.trim(args.name))
+				local needle = typed(args.name)
 				local mine = rootOf(env.plr)
 				local origin = mine and mine.Position
 				for _, player in ipairs(env.players:GetPlayers()) do
