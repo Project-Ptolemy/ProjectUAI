@@ -84,7 +84,7 @@ return function(env)
 	end
 
 	function M.contextOverflow(message)
-		return env.require("provider/openai").contextWindowFromMessage(message)
+		return env.require("provider/openai").isContextOverflow(message)
 	end
 
 	return M

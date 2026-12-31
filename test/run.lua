@@ -2798,7 +2798,8 @@ scenario("a Claude request omits what Claude rejects and asks for a depth", func
 end)
 
 scenario("context overflow recovers the same turn on both wire protocols", function()
-	for _, api in ipairs({ "openai", "anthropic" }) do
+	for _, case in ipairs({ { "openai" }, { "anthropic" }, { "openai", unnamed = true } }) do
+		local api = case[1]
 		local main, summaries = {}, {}
 		local function response(text)
 			return api == "openai" and chatBody({ content = text }) or messagesBody({ text = text })
@@ -2813,8 +2814,8 @@ scenario("context overflow recovers the same turn on both wire protocols", funct
 				end
 				main[#main + 1] = body
 				if #main == 1 then
-					local message = api == "openai"
-						and "maximum context length is 12000 tokens; requested 30000 tokens including max_tokens 8192"
+					local message = case.unnamed and "Your input exceeds the context window of this model."
+						or api == "openai" and "maximum context length is 12000 tokens; requested 30000 tokens including max_tokens 8192"
 						or "prompt is too long: 30000 tokens > 12000 maximum (max_tokens 8192)"
 					return { StatusCode = 400, Body = json.encode({ error = { message = message } }) }
 				end
@@ -2831,7 +2832,8 @@ scenario("context overflow recovers the same turn on both wire protocols", funct
 		end
 		session.send("Finish the dock")
 		harness.settle(20)
-		check(api .. " learns the real context window", handle.config.get("agent.forceContext")["relayed-unknown"], 12000)
+		check(api .. " learns the real context window, when it is named", (handle.config.get("agent.forceContext") or {})["relayed-unknown"],
+			not case.unnamed and 12000 or nil)
 		check(api .. " retries the main request once", #main, 2)
 		check(api .. " makes a separate summary request", #summaries, 1)
 		truthy(api .. " summary uses the bounded handover budget", summaries[1] and summaries[1].max_tokens > 0 and summaries[1].max_tokens <= 3072)

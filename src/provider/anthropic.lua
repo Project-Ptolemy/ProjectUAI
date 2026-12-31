@@ -829,7 +829,20 @@ return function(env)
 		-- a second refusal is a different problem and belongs in the transcript.
 		if res and res.status == 400 and tonumber(body.max_tokens) then
 			local message = M.errorText(res, nil)
-			if not openai.isContextError(message) and tostring(message):lower():find("max_tokens", 1, true) then
+			local room, window = openai.replyRoom(message)
+			if room and room < body.max_tokens and not (type(body.thinking) == "table"
+				and (tonumber(body.thinking.budget_tokens) or 0) >= room) then
+				-- Only this prompt is too long for a full reply. Ask for the reply that fits,
+				-- and keep the window rather than a smaller ceiling for every later turn.
+				local note = string.format("lowered max_tokens from %d to %d", body.max_tokens, room)
+				log.info("provider", record.label .. ": " .. note .. ", retrying")
+				body.max_tokens = room
+				if registry.compatibilityKey(record) == requestScope then openai.rememberContextWindow(record, window) end
+				if request.onRetry then
+					request.onRetry({ attempt = 1, attempts = 2, wait = 0, reason = note, status = 400 })
+				end
+				res, err = fireWithRotation(body)
+			elseif not openai.isContextError(message) and tostring(message):lower():find("max_tokens", 1, true) then
 				local allowed = openai.ceilingFromMessage(message, body.max_tokens)
 				if allowed and allowed < body.max_tokens then
 					local note = string.format("lowered max_tokens from %d to %d", body.max_tokens, allowed)

@@ -397,6 +397,7 @@ return function(env)
 			end
 		end
 		if not response or not response.ok then
+			if registry.compatibilityKey(record) == scope then openai.learnContextWindow(record, response) end
 			local message = M.errorText(response, err); registry.markFail(record, message); return nil, message, response
 		end
 		if not result then

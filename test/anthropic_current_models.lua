@@ -161,4 +161,21 @@ case("a blank text block is not sent back", function()
 	f.healthy(); f.close()
 end)
 
+case("a prompt that leaves less room than the reply asks for the reply that fits", function()
+	local f, record, adapter = fixture("claude-sonnet-4-5-20250929")
+	local sent = {}
+	f.h.http.handler = function(entry)
+		sent[#sent + 1] = f.h.json.decode(entry.body).max_tokens
+		if #sent > 1 then return reply(f, record) end
+		return { StatusCode = 400, Body = f.h.json.encode({ type = "error", error = { type = "invalid_request_error",
+			message = "input length and `max_tokens` exceed context limit: 188240 + 21333 > 200000, decrease input length or `max_tokens` and try again" } }) }
+	end
+	local req = request(); req.maxTokens = 21333
+	local result, why = complete(f, adapter, record, req)
+	check("the same prompt is answered: " .. tostring(why), result and result.content == "Inspected.")
+	check("with exactly the room that was left", #sent == 2 and sent[1] == 21333 and sent[2] == 11760)
+	check("and no later reply is made smaller for it", record.maxTokensCap == nil)
+	f.healthy(); f.close()
+end)
+
 suite.finish()

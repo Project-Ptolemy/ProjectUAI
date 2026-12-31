@@ -101,6 +101,11 @@ SDK **1.1.0**, relay protocol `2`.
   sits beside the state, which leaves more of a phone screen for the commands.
 - When a provider asks for a longer wait than the request has left, its own message appears at once.
   Before, the request slept until its deadline and then reported only that.
+- A conversation that grew too long for Gemini, Grok, Mistral, Kimi, Qwen, Bedrock or a local llama.cpp
+  server is now shortened and sent again by itself. Their wording was not recognised, so the turn
+  stopped. This also works when the provider does not say how long is too long.
+- When only the reply is too large for the room a Claude prompt leaves, UAI asks once for the reply that
+  fits. It used to save a smaller reply limit for every later turn.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

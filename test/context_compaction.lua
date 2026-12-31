@@ -206,11 +206,29 @@ scenario("context refusals name the window rather than the requested tokens", fu
 		{ "This model's maximum context length is 4000 tokens", 4000 },
 		{ "context_length_exceeded: requested 130000 tokens with max_tokens 16000" },
 		{ "context_length_exceeded: max_tokens 16000 is the maximum output budget" },
+		{ "input length and `max_tokens` exceed context limit: 188240 + 21333 > 200000, decrease input length or `max_tokens` and try again", 200000 },
+		{ "The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).", 1048576 },
+		{ "This model's maximum prompt length is 131072 but the request contains 537812 tokens.", 131072 },
+		{ "Prompt contains 40000 tokens and 0 draft tokens, too large for model with 32768 maximum context length", 32768 },
+		{ "request (9000 tokens) exceeds the available context size (4096 tokens), try increasing it", 4096 },
+		{ "Your request exceeded model token limit: 8192", 8192 },
+		{ "Range of input length should be [1, 129024]", 129024 },
+		{ "too many tokens: total number of tokens in the prompt cannot exceed 4081 - received 5000", 4081 },
+		{ "Your input exceeds the context window of this model." },
+		{ "context window exceeds limit (2013)" },
 	}
 	for _, example in ipairs(examples) do
 		check(example[1], openai.contextWindowFromMessage(example[1]) == example[2])
 	end
 	check("missing text is safe", openai.contextWindowFromMessage(nil) == nil)
+	check("a refusal without a number can still be answered with a shorter conversation",
+		openai.isContextOverflow("the provider rejected the request (400): Your input exceeds the context window of this model.")
+		and openai.isContextOverflow("Input is too long for requested model."))
+	check("a token quota and other refusals cannot", not openai.isContextOverflow("rate limited (429): Too many tokens, please wait before trying again.")
+		and not openai.isContextOverflow("max_tokens is too large: 200000") and not openai.isContextOverflow(nil))
+	local room, window = openai.replyRoom("input length and `max_tokens` exceed context limit: 188240 + 21333 > 200000, decrease")
+	check("the reply that fits is worked out", room == 11760 and window == 200000)
+	check("a full window leaves no reply to ask for", openai.replyRoom("exceed context limit: 199500 + 8000 > 200000") == nil and openai.replyRoom(nil) == nil)
 	config.set("agent.forceContext", { relayed = 1000000, other = 64000 })
 	openai.rememberContextWindow({ model = "Relayed", label = "Relay" }, 128000)
 	check("learning lowers a manual claim using the lowercase id", config.get("agent.forceContext").relayed == 128000)

@@ -670,18 +670,42 @@ return function(env)
 
 	-- Read the window named by a context refusal, never the request size or the
 	-- output budget beside it. A max_tokens refusal alone cannot teach a window.
+	local CONTEXT_WORDS = {
+		"context length", "context window", "context_length_exceeded", "prompt is too long", "maximum context",
+		"context size", "n_ctx", "too many tokens", "reduce the length of the messages",
+		"exceed context limit", -- Claude, input and max_tokens together
+		"input token count", -- Gemini
+		"maximum prompt length", -- xAI
+		"model token limit", -- Moonshot
+		"range of input length", -- Qwen
+		"input is too long", -- Bedrock
+	}
 	function M.isContextError(message)
 		local text = tostring(message or ""):lower()
-		local isContext = text:find("context length", 1, true)
-			or text:find("context window", 1, true)
-			or text:find("context_length_exceeded", 1, true)
-			or text:find("prompt is too long", 1, true)
-			or text:find("maximum context", 1, true)
-			or text:find("context size", 1, true)
-			or text:find("n_ctx", 1, true)
-			or text:find("too many tokens", 1, true)
-			or text:find("reduce the length of the messages", 1, true)
-		return isContext ~= nil and isContext ~= false
+		for _, words in ipairs(CONTEXT_WORDS) do
+			if text:find(words, 1, true) then return true end
+		end
+		return false
+	end
+
+	-- Whether a shorter conversation could be the answer. Some refusals name no
+	-- window, and a token quota per minute uses the same words for another problem.
+	function M.isContextOverflow(message)
+		if M.contextWindowFromMessage(message) then return true end
+		local text = tostring(message or ""):lower()
+		return M.isContextError(text) and not (text:find("(429)", 1, true) or text:find("rate limit", 1, true)
+			or text:find("per minute", 1, true) or text:find("please wait", 1, true))
+	end
+
+	-- Claude refuses a prompt that fits when the reply it was allowed does not:
+	-- "input length and `max_tokens` exceed context limit: 188240 + 21333 > 200000".
+	-- Returns the reply that still fits and the window, or nil.
+	function M.replyRoom(message)
+		local input, window = tostring(message or ""):lower():gsub("(%d),(%d%d%d)", "%1%2")
+			:match("context limit:%s*(%d+)%s*%+%s*%d+%s*>%s*(%d+)")
+		input, window = tonumber(input), tonumber(window)
+		if not input or not window or window - input < 1024 then return nil end
+		return window - input, window
 	end
 
 	function M.contextWindowFromMessage(message)
@@ -698,7 +722,15 @@ return function(env)
 			"context length%s*[:=]%s*(%d+)",
 			"context window%s*[:=]%s*(%d+)",
 			"context size%s*[:=]?%s*(%d+)",
+			"context size%s*%(%s*(%d+)",
 			"n_ctx%s*[:=]%s*(%d+)",
+			"context limit:%s*%d+%s*%+%s*%d+%s*>%s*(%d+)",
+			"number of tokens allowed%s*%(?%s*(%d+)",
+			"maximum prompt length is%s*(%d+)",
+			"model token limit%s*:?%s*(%d+)",
+			"input length should be%s*%[%s*%d+%s*,%s*(%d+)",
+			"cannot exceed%s*(%d+)",
+			"(%d+)%s*maximum context length",
 			">%s*(%d+)%s*maximum",
 			"maximum of%s*(%d+)%s*tokens",
 			"at most%s*(%d+)%s*tokens",
