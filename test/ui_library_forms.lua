@@ -34,4 +34,14 @@ check("malformed patterns are rejected at construction", not pcall(function() se
 local throwing = section:Input({ Id = "throwing", Persist = false, Validate = function() error("private detail") end })
 check("validator exceptions produce a bounded public error", not throwing:Validate() and throwing:GetError() == "Could not validate this field.")
 throwing:Destroy()
+local single = section:Dropdown({ Id = "single-choice", Options = { "A", "B" }, Default = "A" })
+local accepted, reason = pcall(function() single:Set({ "B" }) end)
+check("a list given to a single choice is explained", not accepted and tostring(reason):find("Multi = true", 1, true) and single:Get() == "A")
+single:Destroy()
+window:Notify("Saved in plain text"); h.settle(0.2)
+local spoken = false
+for _, item in ipairs(window.ScreenGui:GetDescendants()) do if item.ClassName == "TextLabel" and item.Text == "Saved in plain text" then spoken = true end end
+check("a notification accepts plain text", spoken)
+accepted, reason = pcall(function() window:Notify(5) end)
+check("other values are refused with an example", not accepted and tostring(reason):find("Title =", 1, true) ~= nil)
 done()

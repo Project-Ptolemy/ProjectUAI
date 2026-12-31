@@ -1,8 +1,8 @@
 {
   "format": "project-uai-ui",
   "version": "1.7.1",
-  "sha256": "8a67c3dcb1751fdef949db3bc1c0d39f5ae0e64aa72957428d27b22132fe7bdb",
-  "bytes": 247779,
+  "sha256": "88a758d7da0ae70e267724b1099c9d054396c02d7af1d2a2462585c35bed0dcf",
+  "bytes": 248329,
   "loaderSha256": "9b442518b403da2e3ab09d4f9c841fbb8c8700b1b84bd1d5aaca4456671a1f99",
   "modules": [
     {
@@ -22,8 +22,8 @@
     },
     {
       "id": "choice",
-      "bytes": 20534,
-      "sha256": "aa7b057f260e3e2aea6db2a158c492933bfdb194d65a2be1f9923a57dfc2b381"
+      "bytes": 20685,
+      "sha256": "fc297b1fe459ea09bff2b02952f09fbefe605e1e90d5b23c246aad6abb533737"
     },
     {
       "id": "color",
@@ -152,8 +152,8 @@
     },
     {
       "id": "window",
-      "bytes": 49313,
-      "sha256": "ea1ffd719d60f1e725aef1fb7ad90c712224768858e80e33722e9a63a7439240"
+      "bytes": 49712,
+      "sha256": "8ae1733d0d19219f30babdf098351f1f561eb1b9aa0d60d27be507fad6eb5638"
     }
   ]
 }

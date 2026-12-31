@@ -72,18 +72,22 @@ return function(env)
 		end
 		return frame, set
 	end
+	local function unknown(value)
+		if type(value) == "table" then return "Pass an option's Value, not a table. Only Multi = true takes a list" end
+		return "Unknown option: " .. tostring(value)
+	end
 	local function configure(self, options)
 		self.Options = parseOptions(options.Options or {})
 		self.Multi = options.Multi == true
 		self._normalize = function(value)
 			if self.Multi then
 				array(value, 500)
-				for _, selected in ipairs(value) do assert(find(self.Options, selected), "Unknown option: " .. tostring(selected)) end
+				for _, selected in ipairs(value) do assert(find(self.Options, selected), unknown(selected)) end
 				local out = {}
 				for _, option in ipairs(self.Options) do if has(value, option.Value) then out[#out + 1] = option.Value end end
 				return out
 			end
-			assert(value == nil or find(self.Options, value), "Unknown option: " .. tostring(value))
+			assert(value == nil or find(self.Options, value), unknown(value))
 			return value
 		end
 		self._value = self._normalize(options.Default == nil and (self.Multi and {} or nil) or options.Default)

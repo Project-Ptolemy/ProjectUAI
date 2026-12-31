@@ -57,11 +57,17 @@ return function(env)
 		return control
 	end
 	function Window:Tab(options) return env.require("containers").tab(self, options) end
-	function Window:Notify(options) return env.require("overlays").notify(self, options) end
-	function Window:Dialog(options) return env.require("overlays").dialog(self, options) end
+	-- Plain text is the title: window:Notify("Saved") says so instead of showing nothing.
+	local function described(options, name)
+		if type(options) == "string" then return { Title = options } end
+		assert(options == nil or type(options) == "table", name .. " takes text or a table such as { Title = \"Saved\" }")
+		return options
+	end
+	function Window:Notify(options) return env.require("overlays").notify(self, described(options, "Notify")) end
+	function Window:Dialog(options) return env.require("overlays").dialog(self, described(options, "Dialog")) end
 	function Window:Hud(options) return env.require("hud").new(self, options) end
 	function Window:Confirm(options)
-		options = options or {}
+		options = described(options, "Confirm") or {}
 		return self:Dialog({
 			Title = options.Title or "Confirm action", Content = options.Content,
 			Buttons = {

@@ -131,6 +131,7 @@ SDK **1.1.0**, relay protocol `2`.
   keys only when they are encrypted with your password; otherwise the keys need to be entered again.
 - The script checker no longer fails on a counting loop with a missing end value, and the log names a saved conversation
   that could not be read.
+- UI LIB: `window:Notify("Saved")` shows its text, and a list passed to a single-choice dropdown says what to pass instead.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

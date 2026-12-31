@@ -265,18 +265,22 @@ return function(env)
 		end
 		return frame, set
 	end
+	local function unknown(value)
+		if type(value) == "table" then return "Pass an option's Value, not a table. Only Multi = true takes a list" end
+		return "Unknown option: " .. tostring(value)
+	end
 	local function configure(self, options)
 		self.Options = parseOptions(options.Options or {})
 		self.Multi = options.Multi == true
 		self._normalize = function(value)
 			if self.Multi then
 				array(value, 500)
-				for _, selected in ipairs(value) do assert(find(self.Options, selected), "Unknown option: " .. tostring(selected)) end
+				for _, selected in ipairs(value) do assert(find(self.Options, selected), unknown(selected)) end
 				local out = {}
 				for _, option in ipairs(self.Options) do if has(value, option.Value) then out[#out + 1] = option.Value end end
 				return out
 			end
-			assert(value == nil or find(self.Options, value), "Unknown option: " .. tostring(value))
+			assert(value == nil or find(self.Options, value), unknown(value))
 			return value
 		end
 		self._value = self._normalize(options.Default == nil and (self.Multi and {} or nil) or options.Default)
@@ -3953,11 +3957,17 @@ return function(env)
 		return control
 	end
 	function Window:Tab(options) return env.require("containers").tab(self, options) end
-	function Window:Notify(options) return env.require("overlays").notify(self, options) end
-	function Window:Dialog(options) return env.require("overlays").dialog(self, options) end
+	-- Plain text is the title: window:Notify("Saved") says so instead of showing nothing.
+	local function described(options, name)
+		if type(options) == "string" then return { Title = options } end
+		assert(options == nil or type(options) == "table", name .. " takes text or a table such as { Title = \"Saved\" }")
+		return options
+	end
+	function Window:Notify(options) return env.require("overlays").notify(self, described(options, "Notify")) end
+	function Window:Dialog(options) return env.require("overlays").dialog(self, described(options, "Dialog")) end
 	function Window:Hud(options) return env.require("hud").new(self, options) end
 	function Window:Confirm(options)
-		options = options or {}
+		options = described(options, "Confirm") or {}
 		return self:Dialog({
 			Title = options.Title or "Confirm action", Content = options.Content,
 			Buttons = {
