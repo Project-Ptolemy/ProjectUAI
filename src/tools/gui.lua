@@ -102,7 +102,7 @@ return function(env)
 		{
 			name = "gui_tree",
 			risk = "read",
-			description = "Page top-level interfaces in PlayerGui, CoreGui and the hidden container script windows use (path root 'hui'), with enabled state and direct child counts. Does not enumerate every GUI descendant.",
+			description = "Page top-level interfaces in PlayerGui and CoreGui, with enabled state and direct child counts. Does not enumerate every GUI descendant.",
 			parameters = {
 				type = "object",
 				properties = {

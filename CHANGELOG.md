@@ -56,6 +56,8 @@ SDK **1.1.0**, relay protocol `2`.
   CoreGui, and reading all interface text no longer returns UAI's own chat.
 - In a narrow card, such as a provider's connection details, each value now sits right
   under its label.
+- In Settings the close button lines up with the search field, status values start with a
+  capital letter, and Infinite Yield no longer repeats its mode.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

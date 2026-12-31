@@ -1018,13 +1018,13 @@ return function(env)
 			{ key = "Client", value = tostring(env.info and env.info.version or "")
 				.. (env.info and env.info.channel == "beta" and " Beta" or "") },
 			{ key = "Transport", value = caps.http .. (caps.requestName and (" (" .. caps.requestName .. ")") or "") },
-			{ key = "Identity", value = caps.uaSupported and "can be sent" or "cannot be sent here", tone = caps.uaSupported and "good" or "warn" },
-			{ key = "Filesystem", value = caps.fs and "yes" or "no", tone = caps.fs and "good" or "warn" },
+			{ key = "Identity", value = caps.uaSupported and "Can be sent" or "Cannot be sent here", tone = caps.uaSupported and "good" or "warn" },
+			{ key = "Filesystem", value = caps.fs and "Yes" or "No", tone = caps.fs and "good" or "warn" },
 			{ key = "Executor", value = caps.executor },
-			{ key = "Missing", value = #checked.missing > 0 and table.concat(missing, ", ") or "nothing", tone = checked.weak and "warn" or "good" },
+			{ key = "Missing", value = #checked.missing > 0 and table.concat(missing, ", ") or "Nothing", tone = checked.weak and "warn" or "good" },
 			{ key = "Viewport", value = responsive.describe() },
 		}
-		if caps.studio then facts[#facts + 1] = { key = "Studio", value = "yes" } end
+		if caps.studio then facts[#facts + 1] = { key = "Studio", value = "Yes" } end
 		for _, entry in ipairs(place.facts()) do facts[#facts + 1] = entry end
 		R.facts(host, facts, { name = "HostFacts" })
 	end
@@ -1595,7 +1595,7 @@ return function(env)
 		local hooks = env.require("agent/hooks")
 		local hookCounts = {}
 		for kind in pairs(hooks.KINDS) do
-			local count = hooks.count(kind)
+			local count = hooks.count(kind, "stats")
 			if count > 0 then hookCounts[#hookCounts + 1] = { key = kind, value = tostring(count) } end
 		end
 		if type(hostPrompt) == "string" and util.trim(hostPrompt) ~= "" then
@@ -1645,7 +1645,7 @@ return function(env)
 		local bridgeCard = build.section("Web bridge", "Shares this conversation with a browser on the same computer.")
 		local status = bridgeModule.status()
 		R.facts(bridgeCard, {
-			{ key = "State", value = status.running and (status.online and "connected" or "polling") or "off",
+			{ key = "State", value = status.running and (status.online and "Connected" or "Polling") or "Off",
 				tone = status.running and (status.online and "good" or "warn") or nil },
 			{ key = "Address", value = status.url },
 		}, { name = "BridgeFacts" })
@@ -1682,7 +1682,13 @@ return function(env)
 				if child:IsA("GuiObject") then child:Destroy() end
 			end
 			for index, row in ipairs(iy.status()) do
-				C.keyValue(facts, { key = tostring(row[1]), value = tostring(row[2]), layoutOrder = index })
+				-- The control above already shows the mode.
+				if row[1] ~= "Setting" then
+					local value = tostring(row[2])
+					-- A prefix is typed exactly as shown.
+					if row[1] ~= "Prefix" then value = value:gsub("^%l", string.upper) end
+					C.keyValue(facts, { key = tostring(row[1]), value = value, layoutOrder = index })
+				end
 			end
 		end
 

@@ -71,10 +71,11 @@ return function(env)
 		return allowed, payload
 	end
 
-	function M.count(kind)
+	-- `except` leaves out hooks of that name, such as the client's own.
+	function M.count(kind, except)
 		local total = 0
 		for _, entry in ipairs(M.handlers[kind] or {}) do
-			if entry.alive then total = total + 1 end
+			if entry.alive and entry.name ~= except then total = total + 1 end
 		end
 		return total
 	end

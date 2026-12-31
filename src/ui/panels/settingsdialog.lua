@@ -265,6 +265,14 @@ return function(env)
 			bodyPadding.PaddingLeft, bodyPadding.PaddingRight = UDim.new(0, bodyInset()), UDim.new(0, bodyInset())
 			searchPadding.PaddingLeft = UDim.new(0, bodyInset())
 			searchPadding.PaddingRight = UDim.new(0, narrow and bodyInset() or closeInset)
+			-- Beside the search field the close button shares its centre line. Above the
+			-- category strip it keeps the dialog's corner.
+			local close = dialog.card:FindFirstChild("DialogClose")
+			if close then
+				local size = close.Size.Y.Offset
+				local top = narrow and theme.space.sm or math.floor(edge + (searchHeight - size) / 2)
+				close.Position = UDim2.new(1, -theme.space.sm - (narrow and 0 or edge), 0, top)
+			end
 			if changed then
 				nav.instance.CanvasPosition = Vector2.new(0, 0)
 				renderNav()
