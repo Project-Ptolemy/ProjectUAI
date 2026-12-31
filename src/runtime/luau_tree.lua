@@ -426,6 +426,8 @@ return function()
 			node.numeric = accept("=")
 			if not node.numeric then take("in") end
 			node.values = expressions(node)
+			-- A counting loop has one name, a start, an end and maybe a step.
+			if node.numeric and (#names > 1 or #node.values < 2 or #node.values > 3) then fail() end
 			take("do")
 			open()
 			node.names = {}

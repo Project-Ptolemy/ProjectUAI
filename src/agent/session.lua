@@ -1207,6 +1207,10 @@ return function(env)
 			if entry.isDir or not entry.name:match("%.json$") then return nil end
 			local raw = fsx.read(entry.path)
 			local data = raw and #raw <= 12 * 1024 * 1024 and util.decode(raw)
+			-- The file stays where it is; saying so is what makes it findable.
+			if type(data) ~= "table" and entry.name:sub(1, 1) ~= "." then
+				log.warn("session", "a saved conversation could not be read and was left in place", fsx.root .. "/" .. entry.path)
+			end
 			if type(data) ~= "table" or type(data.id) ~= "string" or #data.id > 120
 				or not data.id:match("^[%w_-]+$") or entry.name ~= data.id .. ".json" then return nil end
 			if data.policy ~= nil then

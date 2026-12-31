@@ -129,6 +129,8 @@ SDK **1.1.0**, relay protocol `2`.
   own words. Before, the message could read `table: 0x…` or give no reason.
 - Settings survive a game that closes during a save. A damaged `config.json` is restored from a second copy, which holds
   keys only when they are encrypted with your password; otherwise the keys need to be entered again.
+- The script checker no longer fails on a counting loop with a missing end value, and the log names a saved conversation
+  that could not be read.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

@@ -62,4 +62,16 @@ case("a yielding save cannot recreate no-save or deleted history", function()
 		f.healthy(); f.close()
 	end
 end)
+case("a damaged conversation file is named and left in place", function()
+	local f = F.new(); local sessions = f.env.require("agent/session")
+	f.h.files["UAI/sessions/broken.json"] = '{"id":"bro'
+	sessions.restore()
+	local named = false
+	for _, entry in ipairs(f.env.require("runtime/log").entries) do
+		if tostring(entry.detail):find("sessions/broken.json", 1, true) then named = true end
+	end
+	check("the log names the file", named)
+	check("the file is untouched", f.h.files["UAI/sessions/broken.json"] == '{"id":"bro')
+	f.close()
+end)
 suite.finish()

@@ -293,4 +293,8 @@ h.sched.spawn(function() stopped = { review.text(source, { aborted = function() 
 h.sched.advance(2)
 check("a long source is read across frames", whole and whole[2] == 1500)
 check("a stopped session gets no notes", stopped and stopped[1] == nil and stopped[2] == nil)
+for _, broken in ipairs({ "for i = 1 do print(i) end", "for i, v = 1, 2 do print(i) end", "for i = 1, 2, 3, 4 do print(i) end" }) do
+	local ok, notes = pcall(review.review, broken)
+	check("a counting loop that does not compile is left to the compiler", ok and #notes == 0, broken)
+end
 print(string.format("script review: %d checks passed", passed))
