@@ -61,7 +61,9 @@ return function(env)
 	local function links(text, bang, replace)
 		local last = text:match("^.*()%)")
 		if not last then return text end
-		return (text:sub(1, last):gsub(bang .. "%[([^%[%]]+)%]%(([^%s%)]*)%)", replace)) .. text:sub(last + 1)
+		-- An address can hold one pair of brackets of its own: ".../Lua_(language)".
+		local function pair(value) return value:gsub(bang .. "%[([^%[%]]+)%]%(([^%s%(%)]*%([^%s%(%)]*%)[^%s%(%)]*)%)", replace) end
+		return (pair(text:sub(1, last)):gsub(bang .. "%[([^%[%]]+)%]%(([^%s%)]*)%)", replace)) .. text:sub(last + 1)
 	end
 
 	-- Inline spans, applied to already-escaped text. Order matters: the two-marker
@@ -276,7 +278,8 @@ return function(env)
 	end
 
 	local function fenceOf(line)
-		local fence, tail = line:match("^%s*(```+)(.*)$")
+		-- A backtick fence cannot have backticks after it: "```print(1)```" is code in a line.
+		local fence, tail = line:match("^%s*(```+)([^`]*)$")
 		if not fence then fence, tail = line:match("^%s*(~~~+)(.*)$") end
 		return fence, tail
 	end

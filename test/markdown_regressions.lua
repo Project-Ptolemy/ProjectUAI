@@ -104,4 +104,12 @@ blocks("closing heading marks are not text", "## Title ##", "heading:Title")
 blocks("a heading keeps a sharp sign", "# About C#", "heading:About C#")
 blocks("a fence in a list sheds the list's indent", "1. Run:\n   ```lua\n   if a then\n     b()\n   end\n   ```",
 	"0:1.Run:|code:if a then\n  b()\nend")
+blocks("code fenced on one line stays in the text", "```print(1)```\nDone.", "text:```print(1)```\nDone.")
+for source, expected in pairs({
+	["[Lua](https://en.wikipedia.org/wiki/Lua_(language)) now"] = "Lua https://en.wikipedia.org/wiki/Lua_(language) now",
+	["([a](https://a.b/c))"] = "(a https://a.b/c)",
+}) do
+	local shown = markdown.inline(source):gsub("<[^>]*>", "")
+	assert(shown == expected, "brackets in and around an address\nactual: " .. shown); checked = checked + 1
+end
 print("markdown regressions: " .. checked .. " passed")

@@ -45,6 +45,8 @@ SDK **1.1.0**, relay protocol `2`.
   whole Windows account folder when its name has a space.
 - The log no longer rewrites words such as `task-manager` or `disk-usage` as if they
   held an API key.
+- Code fenced on a single line no longer turns the rest of a reply into a code block,
+  and a link keeps brackets that are part of its address.
 
 ### Kilo free models
 
