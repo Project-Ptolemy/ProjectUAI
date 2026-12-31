@@ -136,6 +136,7 @@ SDK **1.1.0**, relay protocol `2`.
   repeated ids and unusable names are corrected in the history that is sent back; the tool's own error is unchanged.
 - A plugin made with the plugin maker keeps text that runs over several lines exactly as written.
 - In a narrow window, the providers in the strip no longer touch each other or the **Add** button.
+- Longer labels in the fact lists of Settings and Providers, such as translated ones under **Usage**, are no longer cut off.
 - A very small session cost shows as less than $0.0001 instead of $0.0000.
 
 ### Kilo free models

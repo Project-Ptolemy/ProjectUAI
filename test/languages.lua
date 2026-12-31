@@ -90,6 +90,20 @@ case("content is never translated", function()
 	f.healthy(); f.close()
 end)
 
+case("a translated fact label is not cut off", function()
+	local f = boot("de-de")
+	local label = f.env.require("ui/language").text("Tool calls")
+	f.env.require("ui/settingsrows").facts(f.host, { { key = "Messages", value = "1" }, { key = "Tool calls", value = "2" } }, {})
+	f.h.settle(0.3)
+	local widths = {}
+	for _, node in ipairs(f.host:GetDescendants()) do
+		if node:IsA("TextLabel") and (node.Text == label or node.Text == f.env.require("ui/language").text("Messages")) then widths[#widths + 1] = node.AbsoluteSize.X end
+	end
+	check("the label fits and the column lines up", label ~= "Tool calls" and #widths == 2 and widths[1] == widths[2]
+		and widths[1] >= f.P.measureText(label, { role = "small" }).X)
+	f.healthy(); f.close()
+end)
+
 case("a new language needs one file and nothing else", function()
 	local f = boot("sv-se")
 	check("it is not there yet", f.language.current() == "en" and not f.language.valid("sv"))

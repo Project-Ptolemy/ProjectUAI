@@ -571,8 +571,15 @@ return function(env)
 			auto = "Y",
 			gap = theme.space.xxs,
 		})
+		-- One label column for the group, as wide as its longest label up to a limit.
+		local language, keyWidth = env.require("ui/language"), theme.size.keyColumn
+		for _, entry in ipairs(list) do
+			keyWidth = math.max(keyWidth, math.ceil(P.measureText(language.text(tostring(entry.key or "")), { role = "small" }).X) + 2)
+		end
+		keyWidth = math.min(keyWidth, math.floor(theme.size.keyColumn * 1.6))
 		for index, entry in ipairs(list) do
 			C.keyValue(column, {
+				keyWidth = keyWidth,
 				key = entry.key,
 				value = entry.value,
 				layoutOrder = index,
