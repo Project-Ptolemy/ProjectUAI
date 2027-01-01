@@ -27,7 +27,8 @@ default. Call the model's Apply operation separately when restored controls
 should take effect in your application.
 
 If storage is unavailable, use `ExportConfig` and `ImportConfig` through the
-host's own storage mechanism. The library does not auto-save or upload profiles.
+host's own storage mechanism. The library never uploads profiles, and it saves without being asked only after
+`window:AutoSave(name)`, which suits tools with one set of preferences.
 An invalid required value blocks export; complete it or mark the field transient.
 Configuration is limited to 256 KiB, so large notes and logs belong in domain
 storage. A read-back mismatch means the host did not preserve the written bytes;

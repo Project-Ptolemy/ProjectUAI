@@ -6,6 +6,8 @@ return function(env)
 	Hud.__index = Hud
 	local LIMIT = 6
 	local tones = { Success = "Success", Warning = "Warning", Danger = "Danger", Info = "Accent" }
+	-- Anchor and edge for each place. Notifications own the bottom right corner.
+	local places = { Top = { 0.5, 0 }, TopLeft = { 0, 0 }, TopRight = { 1, 0 }, Bottom = { 0.5, 1 }, BottomLeft = { 0, 1 } }
 	local function text(value, limit, label)
 		assert(type(value) == "string" or type(value) == "boolean" or C.finite(value), label .. " must be a string, boolean, or finite number")
 		return C.truncate(C.display(value), limit)
@@ -21,6 +23,7 @@ return function(env)
 		local items = options.Items or {}
 		assert(type(items) == "table" and #items <= LIMIT, "Hud accepts at most " .. LIMIT .. " items")
 		assert(options.Visible == nil or type(options.Visible) == "boolean", "HUD Visible must be a boolean")
+		assert(options.Place == nil or places[options.Place], "HUD Place must be Top, TopLeft, TopRight, Bottom, or BottomLeft")
 		local seen, parsed = {}, {}
 		for index, item in ipairs(items) do
 			assert(type(item) == "table" and type(item.Key) == "string" and #item.Key > 0 and #item.Key <= 32, "HUD items need a Key of 1-32 characters")
@@ -32,6 +35,7 @@ return function(env)
 		if window._hud then window._hud:Destroy() end
 		local self = setmetatable(C.owner(window), Hud)
 		self.Alive, self.Visible, self._items = true, options.Visible ~= false, {}
+		self.Place = options.Place or "Top"
 		self.Frame = C.node(self, "Frame", window._viewport, {
 			Name = "Hud", Active = false, AnchorPoint = Vector2.new(0.5, 0), ZIndex = 0, ClipsDescendants = true,
 		}, { BackgroundColor3 = "Chrome" })
@@ -94,7 +98,10 @@ return function(env)
 			self._detail.Position, self._detail.Size = UDim2.fromOffset(14, y), UDim2.fromOffset(inner, math.ceil(16 * scale))
 			y = y + math.ceil(16 * scale)
 		end
-		self.Frame.Position = UDim2.new(0.5, 0, 0, rect.y + 4)
+		local place = places[self.Place]
+		local inset = place[1] == 0 and rect.x or place[1] == 1 and -rect.x or 0
+		self.Frame.AnchorPoint = Vector2.new(place[1], place[2])
+		self.Frame.Position = UDim2.new(place[1], inset, 0, place[2] == 0 and rect.y + 4 or rect.y + rect.height - 4)
 		self.Frame.Size = UDim2.fromOffset(inner + 28, y + 7)
 		self.Frame.Visible = self.Visible and inner > 0
 	end
@@ -137,6 +144,12 @@ return function(env)
 		assert(self.Alive, "HUD is destroyed")
 		local caption = text(value == nil and "" or value, 160, "HUD Detail")
 		if self._detail.Text ~= caption then self._detail.Text = caption; self:_Place() end
+		return self
+	end
+	function Hud:SetPlace(value)
+		assert(self.Alive, "HUD is destroyed")
+		assert(places[value], "HUD Place must be Top, TopLeft, TopRight, Bottom, or BottomLeft")
+		if self.Place ~= value then self.Place = value; self:_Place() end
 		return self
 	end
 	function Hud:SetVisible(value)

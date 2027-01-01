@@ -33,29 +33,13 @@ return function(env)
 			return value
 		end
 		self._value = self._normalize(options.Default or "")
-		local search
-		if options.Searchable ~= false then
-			search = controls.input(self, "TextBox", self._slot, { Name = "ListSearch", Text = "", PlaceholderText = "Search items",
-				ClearTextOnFocus = false, Font = C.Font, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left,
-			})
-			C.bind(self, search, { BackgroundColor3 = "Input", TextColor3 = "Text", PlaceholderColor3 = "Muted",
-				TextSize = function() return math.floor(14 * self._window.TextScale + 0.5) end })
-			C.corner(search); C.pad(search, 8, 0); C.fieldBorder(self, search)
-		end
+		local search, placeSearch
+		if options.Searchable ~= false then search, placeSearch = controls.searchField(self, "ListSearch", "Search items") end
 		local host = C.node(self, "Frame", self._slot, { Name = "ListRows", BackgroundTransparency = 1 })
-		local footer = C.node(self, "Frame", self._slot, { Name = "ListPages", BackgroundTransparency = 1 })
-		local previous = controls.input(self, "TextButton", footer, { Name = "Previous" })
-		local nextPage = controls.input(self, "TextButton", footer, { Name = "Next" })
-		C.corner(previous); C.corner(nextPage)
-		local previousFeedback = C.feedback(self, previous, nil, function() return not self.Disabled and page > 1 end)
-		local nextFeedback = C.feedback(self, nextPage, nil, function() return not self.Disabled and page < pages end)
-		C.text(self, previous, "Previous", "Small", "Text", { Size = UDim2.fromScale(1, 1), TextWrapped = false, TextXAlignment = Enum.TextXAlignment.Center })
-		C.text(self, nextPage, "Next", "Small", "Text", { Size = UDim2.fromScale(1, 1), TextWrapped = false, TextXAlignment = Enum.TextXAlignment.Center })
-		local status = C.text(self, footer, "", "Small", "Muted", { TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
+		local pager = env.require("pager").mount(self, "No matching items", function(value) self:SetPage(value) end)
 		self._slotHeight = function(width)
 			local target = self._window.Target
-			local top = search and target + 4 or 0
-			if search then search.Size = UDim2.fromOffset(width, target) end
+			local top = search and placeSearch(width) or 0
 			host.Position = UDim2.fromOffset(0, top)
 			local height = 0
 			for _, row in ipairs(rows) do
@@ -68,14 +52,7 @@ return function(env)
 				height = height + rowHeight + 1
 			end
 			host.Size = UDim2.fromOffset(width, math.max(0, height - 1))
-			-- One page needs no paging row; an empty result still says so.
-			footer.Visible = pages > 1 or #matches == 0
-			footer.Position, footer.Size = UDim2.fromOffset(0, top + height + 4), UDim2.fromOffset(width, target)
-			local actionWidth = math.min(76, width * 0.3)
-			previous.Size, nextPage.Size = UDim2.fromOffset(actionWidth, target), UDim2.fromOffset(actionWidth, target)
-			nextPage.Position = UDim2.new(1, -actionWidth, 0, 0)
-			status.Position, status.Size = UDim2.fromOffset(actionWidth + 4, 0), UDim2.new(1, -actionWidth * 2 - 8, 1, 0)
-			return footer.Visible and top + height + 4 + target or top + math.max(0, height - 1)
+			return pager.place(top + height + 4, width) or top + math.max(0, height - 1)
 		end
 		self._render = function()
 			matches = {}
@@ -98,10 +75,7 @@ return function(env)
 				rows[#rows + 1] = { node = row, title = label, detail = detail }
 				rowsScope:Connect(row.Activated, function() if self:_Interactive() and not item.Disabled then self:Set(item.Id) end end)
 			end
-			previous.Active, previous.Selectable = not self.Disabled and page > 1, not self.Disabled and page > 1
-			nextPage.Active, nextPage.Selectable = not self.Disabled and page < pages, not self.Disabled and page < pages
-			previousFeedback(); nextFeedback()
-			status.Text = #matches == 0 and "No matching items" or tostring(page) .. " / " .. tostring(pages) .. "  (" .. #matches .. ")"
+			pager.show(page, pages, #matches)
 			self._layout()
 		end
 		function self:SetItems(nextItems, silent)
@@ -126,8 +100,6 @@ return function(env)
 			page = value; self._render(); return self
 		end
 		function self:GetPage() return page, pages, #matches end
-		self._scope:Connect(previous.Activated, function() if self:_Interactive() and page > 1 then self:SetPage(page - 1) end end)
-		self._scope:Connect(nextPage.Activated, function() if self:_Interactive() and page < pages then self:SetPage(page + 1) end end)
 		if search then self._scope:Connect(search:GetPropertyChangedSignal("Text"), function()
 			if search.Text ~= query then self:SetQuery(C.truncate(search.Text, 256)) end
 		end) end

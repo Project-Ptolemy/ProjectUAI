@@ -201,8 +201,10 @@ return function(env)
 		if not binding then
 			binding = { node = instance, owner = owner, properties = {} }
 			window._paint[binding], window._paintNodes[instance] = true, binding
+			owner._bindings = owner._bindings or {}
+			owner._bindings[binding] = true
 			owner._scope:Add(function()
-				window._paint[binding] = nil
+				window._paint[binding], owner._bindings[binding] = nil, nil
 				if window._paintNodes[instance] == binding then window._paintNodes[instance] = nil end
 			end)
 		end
@@ -370,6 +372,8 @@ return function(env)
 	local SUN = {}
 	for _, line in ipairs(arc(10, 10, 3.33, 0, 360, 16)) do SUN[#SUN + 1] = line end
 	for index = 0, 7 do SUN[#SUN + 1] = ray(10, 10, 5.78, 9.22, index * 45) end
+	local SEARCH = { { 12.6, 12.6, 17, 17 } }
+	for _, line in ipairs(arc(8.6, 8.6, 5.4, 0, 360, 14)) do SEARCH[#SEARCH + 1] = line end
 	local ICONS = {
 		close = { { 4, 4, 16, 16 }, { 16, 4, 4, 16 } },
 		minus = { { 4, 10, 16, 10 } },
@@ -380,6 +384,7 @@ return function(env)
 		sliders = { { 3, 5, 17, 5 }, { 3, 10, 17, 10 }, { 3, 15, 17, 15 }, { 7, 3, 7, 7 }, { 13, 8, 13, 12 }, { 8, 13, 8, 17 } },
 		grid = { { 4, 4, 8, 4 }, { 12, 4, 16, 4 }, { 4, 10, 8, 10 }, { 12, 10, 16, 10 }, { 4, 16, 8, 16 }, { 12, 16, 16, 16 } },
 		code = { { 6, 5, 2, 10 }, { 2, 10, 6, 15 }, { 14, 5, 18, 10 }, { 18, 10, 14, 15 }, { 12, 3, 8, 17 } },
+		search = SEARCH,
 		moon = MOON,
 		sun = SUN,
 	}

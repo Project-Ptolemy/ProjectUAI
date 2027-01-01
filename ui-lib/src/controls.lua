@@ -11,6 +11,7 @@ return function(env)
 		local changed = not C.equal(value, self._value)
 		self._value = C.copy(value)
 		if self._render then self._render() end
+		if changed then self._window:_ValueChanged(self) end
 		if changed and not silent then self:_Emit() end
 		return self
 	end
@@ -51,22 +52,50 @@ return function(env)
 	end
 	function Control:SetDisabled(disabled)
 		assert(self.Alive, "Control is destroyed")
-		self.Disabled = disabled == true
+		self._ownDisabled = disabled == true
+		self:_ApplyDisabled()
+		return self
+	end
+	-- What a script chose and what an unmet DependsOn rule adds stay separate, so
+	-- meeting the rule again returns to the script's own choice.
+	function Control:_ApplyDisabled()
+		local section = self._section
+		self.Disabled = self._ownDisabled or (self._unmet == true and self._dependsMode == "Disable")
+			or (section._unmet == true and section._dependsMode == "Disable")
 		if self.Disabled then self:_CancelInteraction() end
 		for _, input in ipairs(self._inputs) do
 			input.Active, input.Selectable = not self.Disabled, not self.Disabled
 			if input:IsA("TextBox") then input.TextEditable = not self.Disabled end
 		end
 		if self._render then self._render() end
-		self._window:_Refresh()
-		return self
+		self._window:_Repaint(self)
 	end
 	function Control:SetVisible(visible)
 		assert(self.Alive, "Control is destroyed")
-		self.Visible = visible == true
+		self._ownVisible = visible == true
+		self:_ApplyVisible()
+		return self
+	end
+	function Control:_ApplyVisible()
+		self.Visible = self._ownVisible and not (self._unmet and self._dependsMode == "Hide")
 		if not self.Visible then self:_CancelInteraction() end
 		self._window:_Filter()
-		return self
+	end
+	-- A short tint that shows which row a jump landed on.
+	function Control:_Highlight()
+		if self._highlight then self._highlight:Destroy() end
+		local scope = C.scope(self._scope)
+		self._highlight = scope
+		local tint = C.node({ _window = self._window, _scope = scope }, "Frame", self.Frame, {
+			Name = "Highlight", ZIndex = 0, Position = UDim2.fromOffset(-8, 0), Size = UDim2.new(1, 16, 1, 0),
+		}, { BackgroundColor3 = "AccentSoft" })
+		C.corner(tint)
+		scope:Add(tint)
+		scope:Delay(0.9, function() motion.to({ _window = self._window, _scope = scope }, tint, { BackgroundTransparency = 1 }, 0.5) end)
+		scope:Delay(1.5, function()
+			if self._highlight == scope then self._highlight = nil end
+			scope:Destroy()
+		end)
 	end
 	function Control:SetText(text)
 		assert(self.Alive, "Control is destroyed")
@@ -107,6 +136,7 @@ return function(env)
 		local self = setmetatable(C.owner(window, section._scope), Control)
 		self.Kind, self.Id, self.Text, self.Description = kind, options.Id, tostring(options.Text or kind), tostring(options.Description or "")
 		self.Alive, self.Visible, self.Disabled = true, options.Visible ~= false, options.Disabled == true
+		self._ownVisible, self._ownDisabled = self.Visible, self.Disabled
 		self.Persist = options.Persist ~= false
 		self._section, self._callback, self._listeners, self._inputs = section, options.Callback, {}, {}
 		self._scope:Add(function() self.Alive = false; self._listeners = {} end)
@@ -124,14 +154,17 @@ return function(env)
 			if not self.Alive then return end
 			local metrics = window._metrics or env.require("density").resolve(window.Density, window.Touch, window.TextScale)
 			local rowX, rowY = metrics.RowX + (self._inset or 0), metrics.RowY + (self._inset and 4 or 0)
-			local width = math.max(1, window._contentWidth - window._contentPad * 2 - rowX * 2)
+			local width = math.max(1, section:_Width() - rowX * 2)
 			local scale = window.TextScale
 			local stacked = self._mode == "stack" or (self._mode == "inline" and self._slotWidth > 64 and width < (self._stackWidth or self._slotWidth <= 120 and 220 or 280) * scale)
 			self._stacked = stacked
 			local content = self._mode == "content"
 			local slot = stacked and width or math.floor(math.min(self._slotWidth * math.max(1, scale), width * 0.48))
 			local labelWidth = (stacked or content) and width or math.max(1, width - slot - 12)
+			-- A wide stacked row keeps its search field on the title's line.
+			local aside = stacked and self._titleAside and self._titleAside(width) or 0
 			local titleWidth = self._labelReserve and math.max(1, labelWidth - self._labelReserve * math.max(1, scale)) or labelWidth
+			if aside > 0 then titleWidth = math.max(1, labelWidth - aside - 12) end
 			local titleHeight = self.Text ~= "" and C.measure(self.Text, 14 * scale, titleWidth, self._label.Font) or 0
 			local descriptionHeight = self.Description ~= "" and C.measure(self.Description, 12 * scale, labelWidth, self._description.Font) or 0
 			local slotHeight = content and 0 or self._slotHeight and self._slotHeight(slot) or window.Target
@@ -143,8 +176,10 @@ return function(env)
 			if stacked then
 				-- A touch target is taller than what it draws; close that gap.
 				local pull = self._slotPull and self._slotPull() or 0
-				noteTop = textTop + titleHeight + 2
-				slotTop = textTop + titleHeight + (descriptionHeight > 0 and not below and descriptionHeight + 2 or 0) + (self._slotGap or 5) - math.floor(pull / 2)
+				local line = aside > 0 and math.max(titleHeight, window.Target) or titleHeight
+				textTop = rowY + math.floor((line - titleHeight) / 2)
+				noteTop = rowY + line + 2
+				slotTop = rowY + line + (descriptionHeight > 0 and not below and descriptionHeight + 2 or 0) + (self._slotGap or 5) - math.floor(pull / 2)
 				if below then noteTop = slotTop + slotHeight + 2 - pull end
 				height = math.max(slotTop + slotHeight - (below and pull or 0), below and noteTop + descriptionHeight or 0)
 			else
@@ -167,6 +202,7 @@ return function(env)
 			self._slot.Visible = not content
 			self._slot.Position = stacked and UDim2.fromOffset(rowX, slotTop) or UDim2.new(1, -rowX - slot, 0, slotTop)
 			self._slot.Size = UDim2.fromOffset(slot, slotHeight)
+			if self._placeAside then self._placeAside(rowY - slotTop) end
 			if self._afterLayout then self._afterLayout(width, slotHeight) end
 		end
 		C.reflow(self, self._layout)
@@ -178,6 +214,29 @@ return function(env)
 		local node = C.node(control, class, parent or control._slot, properties)
 		control._inputs[#control._inputs + 1] = node
 		return node
+	end
+	-- The search field of a list or table. `place(width)` sizes it and returns the
+	-- height it takes above the rows: none while it fits beside the title.
+	function M.searchField(self, name, placeholder)
+		local window = self._window
+		local search = M.input(self, "TextBox", self._slot, { Name = name, Text = "", PlaceholderText = placeholder,
+			ClearTextOnFocus = false, Font = C.Font, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left })
+		C.bind(self, search, { BackgroundColor3 = "Input", TextColor3 = "Text", PlaceholderColor3 = "Muted",
+			TextSize = function() return math.floor(14 * window.TextScale + 0.5) end })
+		C.corner(search); C.pad(search, 8, 0); C.fieldBorder(self, search)
+		local left, beside = 0, false
+		self._titleAside = function(width)
+			if self.Text == "" or width < 360 * window.TextScale then return 0 end
+			return math.floor(math.min(220 * window.TextScale, width * 0.45))
+		end
+		self._placeAside = function(top) search.Position = UDim2.fromOffset(left, beside and top or 0) end
+		return search, function(width)
+			local aside = self._titleAside(width)
+			beside = aside > 0
+			left = beside and width - aside or 0
+			search.Size = UDim2.fromOffset(beside and aside or width, window.Target)
+			return beside and 0 or window.Target + 4
+		end
 	end
 	function M.action(control, text, style)
 		local button = M.input(control, "TextButton", control._slot, { Name = "Action", Size = UDim2.fromScale(1, 1) })
@@ -224,7 +283,7 @@ return function(env)
 		return self
 	end
 	-- Centers a right-aligned value on the first line of its label.
-	local function readoutLine(self, value, width)
+	function M.readoutLine(self, value, width)
 		local scale = self._window.TextScale
 		local line = math.min(self._label.Size.Y.Offset, math.ceil(21 * scale))
 		value.Position = UDim2.new(1, -width, 0, self._label.Position.Y.Offset)
@@ -330,7 +389,7 @@ return function(env)
 		C.corner(value); C.pad(value, 0, 0)
 		self._afterLayout = function()
 			local width = math.floor(92 * math.max(1, self._window.TextScale))
-			readoutLine(self, value, width)
+			M.readoutLine(self, value, width)
 		end
 		local hit = M.input(self, "TextButton", self._slot, { Name = "Slider", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
 		local track = C.node(self, "Frame", hit, { Name = "Track", Position = UDim2.new(0, 0, 0.5, -1), Size = UDim2.new(1, 0, 0, 3) }, { BackgroundColor3 = "Track" })
@@ -482,7 +541,7 @@ return function(env)
 				local changed = not C.equal(value, self._value)
 				self._value = value
 				self._render(true)
-				if changed then self:_Emit() end
+				if changed then self._window:_ValueChanged(self); if self.Alive then self:_Emit() end end
 			else self:Set(value) end
 			if self.Alive then C.call(self._window, options.OnCommit, self:Get()) end
 			return true
@@ -559,6 +618,7 @@ return function(env)
 			local changed = not C.equal(self._value, self._default)
 			self._value = C.copy(self._default)
 			self._render()
+			if changed then self._window:_ValueChanged(self) end
 			if changed and not silent then self:_Emit() end
 			return self
 		end
@@ -597,7 +657,7 @@ return function(env)
 			assert(self.Alive, "Control is destroyed")
 			assert(({ Success = true, Warning = true, Danger = true, Secondary = true })[kind], "Unknown badge Kind")
 			tone, self.StatusKind = kind, kind
-			self._window:_Refresh()
+			self._window:_Repaint(self)
 			return self
 		end
 		self._render = function() label.Text = self._value; self._layout() end
@@ -620,7 +680,7 @@ return function(env)
 		self._labelReserve = 96
 		self._afterLayout = function()
 			local width = math.floor(80 * math.max(1, self._window.TextScale))
-			readoutLine(self, value, width)
+			M.readoutLine(self, value, width)
 		end
 		self._render = function()
 			local fraction = (self._value - minimum) / (maximum - minimum)
@@ -636,9 +696,13 @@ return function(env)
 		if kind == "Dropdown" or kind == "Segmented" or kind == "Keybind" then factory = env.require("choice")[kind]
 		elseif kind == "ColorPicker" then factory = env.require("color")[kind] end
 		local extensions = { NumberInput = "numberinput", TextView = "textview", ItemList = "itemlist",
-			ActionGroup = "actiongroup", Callout = "callout", KeyValue = "keyvalue" }
+			ActionGroup = "actiongroup", Callout = "callout", KeyValue = "keyvalue",
+			RangeSlider = "rangeslider", Table = "table", Chart = "chart", Log = "log" }
 		if extensions[kind] then factory = env.require(extensions[kind])[kind] end
 		assert(factory, "Unknown control " .. tostring(kind))
+		local depends, window = env.require("dependencies"), section._window
+		-- Rules are read before anything mounts, so a mistyped Id leaves no row behind.
+		local rules, mode = depends.parse(window, options)
 		local before = #section.Controls
 		local ok, control = pcall(factory, section, options)
 		if not ok then
@@ -646,8 +710,10 @@ return function(env)
 			error(control, 2)
 		end
 		control._default = C.copy(control._value)
-		control:SetDisabled(control.Disabled)
-		section._window:_Filter()
+		control:_ApplyDisabled()
+		if rules then depends.attach(control, rules, mode) end
+		if control.Id then depends.update(window, control.Id) end
+		window:_Filter()
 		-- Per-control methods (SetOptions, Press, Focus, Open, ...) live on the
 		-- instance; Control's shared methods are elevated once below.
 		return C.elevate(control)

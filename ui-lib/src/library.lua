@@ -2,7 +2,7 @@ return function(env)
 	local Window = env.require("window")
 	local C, T = env.require("core"), env.require("theme")
 	local methods = env.require("config")
-	for _, id in ipairs({ "values", "tasks", "profiles" }) do
+	for _, id in ipairs({ "values", "tasks", "profiles", "autosave" }) do
 		for name, method in pairs(env.require(id)) do if name:match("^%u") then methods[name] = method end end
 	end
 	function methods.GetAppearance(self)
@@ -26,6 +26,7 @@ return function(env)
 		self:_Refresh()
 		self:_Layout()
 		self:_Filter()
+		self:_ValueChanged()
 		return self
 	end
 	function methods.ResetAppearance(self)

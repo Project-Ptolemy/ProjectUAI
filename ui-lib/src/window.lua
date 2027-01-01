@@ -34,10 +34,14 @@ return function(env)
 		self:_Filter()
 		return self
 	end
-	function Window:Reveal(id)
+	function Window:Reveal(id, options)
 		assert(self.Alive, "Window is destroyed")
 		local control = self.Controls[id]
 		assert(control and control.Alive, "Unknown control Id: " .. tostring(id))
+		assert(options == nil or type(options) == "table", "Reveal options must be a table")
+		return self:_RevealControl(control, options and options.Highlight == true)
+	end
+	function Window:_RevealControl(control, highlight)
 		local section, tab = control._section, control._section._tab
 		self:Show()
 		tab:SetVisible(true); section:SetVisible(true); section:SetCollapsed(false); control:SetVisible(true)
@@ -54,7 +58,38 @@ return function(env)
 		reveal()
 		-- AutomaticSize/list layout may settle after this public call returns.
 		self._scope:Delay(0, reveal)
+		if highlight then control:_Highlight() end
 		return control
+	end
+	function Window:OpenFinder() return env.require("finder").open(self) end
+	-- Callbacks for view state. Each returns a function that stops it.
+	local function listen(window, name, callback)
+		assert(window.Alive, "Window is destroyed")
+		assert(type(callback) == "function", name .. " expects a function")
+		local key = {}
+		window._signals[name] = window._signals[name] or {}
+		window._signals[name][key] = callback
+		return function() window._signals[name][key] = nil end
+	end
+	function Window:OnVisibilityChanged(callback) return listen(self, "OnVisibilityChanged", callback) end
+	function Window:OnTabChanged(callback) return listen(self, "OnTabChanged", callback) end
+	function Window:_Signal(name, ...)
+		local callbacks = {}
+		for key, callback in pairs(self._signals[name] or {}) do callbacks[key] = callback end
+		for key, callback in pairs(callbacks) do
+			if not self.Alive then return end
+			if self._signals[name][key] then C.call(self, callback, ...) end
+		end
+	end
+	function Window:GetState()
+		if not self.Alive then return "Destroyed" end
+		return self.Visible and "Open" or self._launcher.Visible and "Minimized" or "Hidden"
+	end
+	-- Every stored value passes here once it changed, silently or not. Without a
+	-- control, the appearance changed.
+	function Window:_ValueChanged(control)
+		if control and control.Id then env.require("dependencies").update(self, control.Id) end
+		if self._autosave and (not control or (control.Id and control._normalize and control.Persist ~= false)) then self._autosave.schedule() end
 	end
 	function Window:Tab(options) return env.require("containers").tab(self, options) end
 	-- Plain text is the title: window:Notify("Saved") says so instead of showing nothing.
@@ -65,6 +100,7 @@ return function(env)
 	end
 	function Window:Notify(options) return env.require("overlays").notify(self, described(options, "Notify")) end
 	function Window:Dialog(options) return env.require("overlays").dialog(self, described(options, "Dialog")) end
+	function Window:Prompt(options) return env.require("overlays").prompt(self, described(options, "Prompt")) end
 	function Window:Hud(options) return env.require("hud").new(self, options) end
 	function Window:Confirm(options)
 		options = described(options, "Confirm") or {}
@@ -75,6 +111,26 @@ return function(env)
 				{ Text = options.ConfirmText or "Confirm", Style = options.Danger and "Danger" or "Primary", Callback = options.Callback },
 			},
 		})
+	end
+	-- Waits for the answer: true for the confirming action, false for anything else.
+	function Window:Ask(options)
+		assert(self.Alive, "Window is destroyed")
+		options = C.copy(described(options, "Ask") or {})
+		local answer, finished = false, false
+		local function finish() finished = true end
+		local release = self._scope:Add(finish)
+		env.require("overlays").dialog(self, {
+			Title = options.Title or "Confirm action", Content = options.Content,
+			Dismissible = options.Dismissible, OnClose = finish,
+			Buttons = {
+				{ Text = options.CancelText or "Cancel" },
+				{ Text = options.ConfirmText or "Confirm", Style = options.Danger and "Danger" or "Primary", OnChoose = function() answer = true end },
+			},
+		})
+		while not finished do task.wait() end
+		release(false)
+		C.reclaim()
+		return answer
 	end
 	function Window:_CloseOverlay()
 		if self._overlay then self._overlay:Close() end
@@ -92,6 +148,17 @@ return function(env)
 					else binding.node[key] = resolved end
 				end
 				if next(goals) then motion.to(binding.owner, binding.node, goals) end
+			end
+		end
+	end
+	-- One component's own colors, for changes that touch nothing else.
+	function Window:_Repaint(owner)
+		for binding in pairs(owner._bindings or {}) do
+			if binding.node.Parent then
+				motion.stop(self, binding.node, true)
+				for key, value in pairs(binding.properties) do
+					if type(value) == "function" then binding.node[key] = value(self.Theme) else binding.node[key] = self.Theme[value] end
+				end
 			end
 		end
 	end
@@ -170,10 +237,17 @@ return function(env)
 		self._launcherDot.Visible = false
 		self:_Layout()
 		if from then motion.roll(self, self.Frame, from) else motion.reveal(self, self.Frame) end
+		self:_Signal("OnVisibilityChanged", true)
 		return self
 	end
 	function Window:Hide()
 		if not self.Alive then return self end
+		local shown = self.Visible
+		self:_Conceal()
+		if shown then self:_Signal("OnVisibilityChanged", false) end
+		return self
+	end
+	function Window:_Conceal()
 		C.releaseFocus(self)
 		self:_CloseOverlay()
 		self:_CancelCapture()
@@ -187,7 +261,6 @@ return function(env)
 			local selected = env.services.GuiService.SelectedObject
 			if selected and selected:IsDescendantOf(self.ScreenGui) then env.services.GuiService.SelectedObject = nil end
 		end)
-		return self
 	end
 	-- A notification that arrives while the window is minimized leaves a dot on
 	-- its title bar, the only part of it still on screen.
@@ -200,11 +273,12 @@ return function(env)
 		-- The window rolls up into its own title bar. Its right edge stays put,
 		-- so the button that opens it again is where the last one was pressed.
 		local from = { Position = self.Frame.Position, Size = self.Frame.Size }
-		self:Hide()
+		self:_Conceal()
 		if self.Alive then
 			self._launcher.Visible = true
 			self:_Layout()
 			motion.roll(self, self._launcher, from)
+			self:_Signal("OnVisibilityChanged", false)
 		end
 		return self
 	end
@@ -218,6 +292,9 @@ return function(env)
 		self:_CloseOverlay()
 		self:_CancelCapture()
 		self:_ReleaseKeys()
+		-- A change made just before closing is still written.
+		if self._autosave then self._autosave.flush() end
+		if not self.Alive then return end
 		motion.stopAll(self, true)
 		self.Alive, self.Visible = false, false
 		C.cancelGesture(self)
@@ -251,7 +328,25 @@ return function(env)
 		self:_Filter()
 		self:_RevealTab()
 		if previous then motion.reveal(self, self._content, self.Theme.Canvas, 14) end
+		self:_Signal("OnTabChanged", tab)
 		return self
+	end
+	-- Tabs keep their declared order, gathered under the first tab of their group.
+	function Window:_OrderTabs()
+		local groups, count = {}, 0
+		for index, tab in ipairs(self.Tabs) do
+			if not groups[tab.Group] then count = count + 1; groups[tab.Group] = count end
+			tab._button.LayoutOrder = groups[tab.Group] * 1000 + index
+		end
+		for name, entry in pairs(self._navGroups) do
+			if groups[name] then entry.LayoutOrder = groups[name] * 1000 end
+		end
+	end
+	function Window:_NavTabs()
+		local list = {}
+		for _, tab in ipairs(self.Tabs) do if tab.Alive and tab.Visible then list[#list + 1] = tab end end
+		table.sort(list, function(a, b) return a._button.LayoutOrder < b._button.LayoutOrder end)
+		return list
 	end
 	function Window:_RevealTab()
 		local tab, nav = self._activeTab, self._nav
@@ -262,13 +357,11 @@ return function(env)
 		-- canvas extents without depending on a later native list-layout pass.
 		local leftPad, rightPad, gap = self._navPad.PaddingLeft.Offset, self._navPad.PaddingRight.Offset, self._navLayout.Padding.Offset
 		local offset, count, left, right = leftPad, 0
-		for _, candidate in ipairs(self.Tabs) do
-			if candidate.Alive and candidate.Visible then
-				if count > 0 then offset = offset + gap end
-				local finish = offset + candidate._button.Size.X.Offset
-				if candidate == tab then left, right = offset, finish end
-				offset, count = finish, count + 1
-			end
+		for _, candidate in ipairs(self:_NavTabs()) do
+			if count > 0 then offset = offset + gap end
+			local finish = offset + candidate._button.Size.X.Offset
+			if candidate == tab then left, right = offset, finish end
+			offset, count = finish, count + 1
 		end
 		if not left then return end
 		local x = nav.CanvasPosition.X
@@ -286,8 +379,8 @@ return function(env)
 			for _, section in ipairs(tab.Sections) do
 				local matches = 0
 				for _, control in ipairs(section.Controls) do
-					local haystack = C.lower(control.Text .. " " .. control.Description .. " " .. section.Title)
-					local visible = control.Visible and (query == "" or haystack:find(query, 1, true) ~= nil)
+					local visible = control.Visible and (query == ""
+						or C.lower(control.Text .. " " .. control.Description .. " " .. section.Title):find(query, 1, true) ~= nil)
 					control.Frame.Visible = visible
 					if visible then matches = matches + 1 end
 				end
@@ -298,6 +391,7 @@ return function(env)
 					if section.Frame.Visible then sectionCount = sectionCount + 1 end
 				end
 			end
+			tab:_ShowRows()
 			if tab == self._activeTab then count = tabCount end
 			if tab._signature then tab._signature.Visible = query == "" and sectionCount > 0 end
 			if tab._summary then
@@ -318,20 +412,38 @@ return function(env)
 			if tab.Alive and tab.Visible then
 				local height, blocks = 0, 0
 				if self.TabHeader ~= "Hidden" then height, blocks = tab._intro.Size.Y.Offset, 1 end
+				local wide, columns = tab:_Wide(), nil
+				local function close()
+					if columns then height, columns = height + math.max(columns.Left, columns.Right), nil end
+				end
 				for _, section in ipairs(tab.Sections) do
 					if section.Visible then
-						local titled = section.Title ~= "" or section.Description ~= ""
-						height, blocks = height + (titled and section._header.Size.Y.Offset + 6 or 0), blocks + 1
+						local own = (section.Title ~= "" or section.Description ~= "") and section._header.Size.Y.Offset + 6 or 0
 						for _, control in ipairs(section.Controls) do
-							if control.Visible then height = height + control.Frame.Size.Y.Offset end
+							if control.Visible then own = own + control.Frame.Size.Y.Offset end
+						end
+						if wide and section.Column then
+							if not columns then columns, blocks = { Left = 0, Right = 0 }, blocks + 1 end
+							local side = section.Column
+							columns[side] = columns[side] + (columns[side] > 0 and metrics.SectionGap or 0) + own
+						else
+							close()
+							height, blocks = height + own, blocks + 1
 						end
 					end
 				end
+				close()
 				if tab._signature and blocks > 0 then height, blocks = height + tab._signature.Size.Y.Offset, blocks + 1 end
 				tallest = math.max(tallest, height + math.max(0, blocks - 1) * metrics.SectionGap)
 			end
 		end
-		return tallest + math.max(8, self._contentPad - 4) + self._bottomPad + self._chromeHeight
+		local natural = tallest + math.max(8, self._contentPad - 4) + self._bottomPad + self._chromeHeight
+		if self._solo or self._compact then return natural end
+		-- A long list of tabs deserves the room as much as a long page does.
+		local shown, rail = self:_NavTabs(), 16
+		for _, tab in ipairs(shown) do rail = rail + tab._button.Size.Y.Offset + 2 end
+		for _, heading in pairs(self._navGroups) do if heading.Visible then rail = rail + heading.Size.Y.Offset + 2 end end
+		return math.max(natural, self._header.Size.Y.Offset + rail)
 	end
 	function Window:_Fit()
 		self._fitQueued = false
@@ -414,10 +526,16 @@ return function(env)
 		if self.Touch and self._autoWidth then preferredWidth = math.min(preferredWidth, math.max(280, math.floor(size.X * 0.9))) end
 		if self.Touch and self._autoHeight then preferredHeight = math.min(preferredHeight, math.max(240, math.floor(size.Y * 0.76))) end
 		-- One tab needs no navigation, so a small tool is a small window.
-		local shown = 0
-		for _, tab in ipairs(self.Tabs) do if tab.Alive and tab.Visible then shown = shown + 1 end end
+		local shown, columns = 0, false
+		for _, tab in ipairs(self.Tabs) do
+			if tab.Alive and tab.Visible then shown, columns = shown + 1, columns or tab:_HasColumns() end
+		end
 		self._solo = shown <= 1
-		if self._solo and self._autoWidth and #self.Tabs > 0 then preferredWidth = math.min(preferredWidth, T.Size.SoloWidth * math.max(1, self.TextScale)) end
+		if columns and self._autoWidth then
+			-- Two columns need the room that navigation would otherwise take from them.
+			preferredWidth = (self._solo and T.Size.Width or T.Size.ColumnsWidth) * math.max(1, self.TextScale)
+			if self.Touch then preferredWidth = math.min(preferredWidth, math.floor(size.X * 0.9)) end
+		elseif self._solo and self._autoWidth and #self.Tabs > 0 then preferredWidth = math.min(preferredWidth, T.Size.SoloWidth * math.max(1, self.TextScale)) end
 		if self._autoHeight and self._fitHeight then preferredHeight = math.min(preferredHeight, self._fitHeight) end
 		local width = math.max(1, math.min(preferredWidth, size.X - margin * 2))
 		local height = math.max(1, math.min(preferredHeight, availableHeight - margin * 2))
@@ -449,7 +567,7 @@ return function(env)
 		self._header.Size = UDim2.new(1, 0, 0, header)
 		self._header.Visible = header > 0
 		-- One quiet bar: title, then the subtitle in whatever room is left.
-		local actionSpan = (self.Target + 2) * (self._themeButton and 3 or 2) - 2
+		local actionSpan = (self.Target + 2) * (2 + (self._themeButton and 1 or 0) + (self._finderButton and 1 or 0)) - 2
 		local actionInset = math.floor((header - self.Target) / 2)
 		-- Title, tab labels and page content share one left edge.
 		local titleInset = self._contentPad
@@ -479,6 +597,7 @@ return function(env)
 		self._headerActions.Size = UDim2.fromOffset(actionSpan, self.Target)
 		self._minimize.Size, self._close.Size = UDim2.fromOffset(self.Target, self.Target), UDim2.fromOffset(self.Target, self.Target)
 		if self._themeButton then self._themeButton.Size = UDim2.fromOffset(self.Target, self.Target) end
+		if self._finderButton then self._finderButton.Size = UDim2.fromOffset(self.Target, self.Target) end
 		local bodyHeight = math.max(0, math.floor(height) - header - nav)
 		local radius = self.CornerRadius or T.Size.Radius
 		self._rail.Position, self._rail.Size = UDim2.fromOffset(0, header), UDim2.fromOffset(sidebar, bodyHeight)
@@ -496,9 +615,20 @@ return function(env)
 		self._nav.CanvasPosition = self._compact and Vector2.new(self._nav.CanvasPosition.X, 0) or Vector2.new(0, self._nav.CanvasPosition.Y)
 		self._navPad.PaddingLeft, self._navPad.PaddingRight = UDim.new(0, navInset), UDim.new(0, navInset)
 		self._navPad.PaddingTop = UDim.new(0, self._compact and math.floor((nav - self.Target) / 2) or 8)
+		local grouped = {}
 		for _, tab in ipairs(self.Tabs) do
-			local tabWidth = self._compact and C.clamp(C.width(tab.Title, 14 * self.TextScale, tab._label.Font) + 18, 60, 220) or sidebar - navInset * 2
+			local badge = tab._badge.Text ~= "" and C.width(tab._badge.Text, 12 * self.TextScale, tab._badge.Font) + 2 or 0
+			local reserve = badge > 0 and badge + 8 or 0
+			local tabWidth = self._compact and C.clamp(C.width(tab.Title, 14 * self.TextScale, tab._label.Font) + 18, 60, 220) + reserve or sidebar - navInset * 2
 			tab._button.Size = UDim2.fromOffset(tabWidth, self.Target)
+			tab._label.Size = UDim2.new(1, -16 - reserve, 1, 0)
+			tab._badge.Visible, tab._badge.Size = badge > 0, UDim2.new(0, badge, 1, 0)
+			if tab.Alive and tab.Visible then grouped[tab.Group] = true end
+		end
+		-- Group headings belong to the sidebar; the phone strip only keeps the order.
+		for name, heading in pairs(self._navGroups) do
+			heading.Visible = not self._compact and grouped[name] == true
+			heading.Size = UDim2.new(1, 0, 0, math.ceil(26 * self.TextScale))
 		end
 		self:_RevealTab()
 		local top = header + nav
@@ -573,6 +703,7 @@ return function(env)
 		assert(options.ReducedMotion == nil or type(options.ReducedMotion) == "boolean", "ReducedMotion must be a boolean")
 		assert(options.ThemeToggle == nil or type(options.ThemeToggle) == "boolean", "ThemeToggle must be a boolean")
 		assert(options.Signature == nil or type(options.Signature) == "boolean", "Signature must be a boolean")
+		assert(options.Finder == nil or type(options.Finder) == "boolean", "Finder must be a boolean")
 		assert(options.GameName == nil or type(options.GameName) == "string", "GameName must be a string")
 		local toggleKey = options.ToggleKey
 		if toggleKey == nil then toggleKey = Enum.KeyCode.RightShift end
@@ -583,7 +714,7 @@ return function(env)
 			Palette = appearance.Palette, Contrast = appearance.Contrast, Density = appearance.Density, Shape = appearance.Shape,
 			Typography = appearance.Typography, TabHeader = appearance.TabHeader,
 			_themeName = appearance.Theme, _accent = appearance.Accent, _colors = appearance.Colors,
-			_scope = C.scope(), _paint = {}, _paintNodes = {}, _reflow = {}, _keys = {}, _motions = {}, _presses = {}, _query = "", Controls = {}, Tabs = {}, _toasts = {},
+			_scope = C.scope(), _paint = {}, _paintNodes = {}, _reflow = {}, _keys = {}, _motions = {}, _presses = {}, _dependents = {}, _signals = {}, _navGroups = {}, _query = "", Controls = {}, Tabs = {}, _toasts = {},
 			ReducedMotion = options.ReducedMotion == true, _motionOverride = options.ReducedMotion,
 			_requestedWidth = C.number(options.Width, T.Size.Width, 280, 1600),
 			_requestedHeight = C.number(options.Height, T.Size.Height, 240, 1200),
@@ -660,6 +791,10 @@ return function(env)
 			self._scope:Connect(button.SelectionLost, function() selected = false; repaint() end)
 			self._scope:Connect(button.Activated, callback)
 			return button, showAlternate
+		end
+		if options.Finder == true then
+			self._finderButton = headerButton("Finder", "search", function() self:OpenFinder() end)
+			self._finderButton.LayoutOrder = -1
 		end
 		if options.ThemeToggle == true then
 			self._themeButton, self._themeIcon = headerButton("Theme", "sun", function() self:ToggleTheme() end, nil, "moon")
@@ -842,6 +977,11 @@ return function(env)
 			if processed or uis:GetFocusedTextBox() then return end
 			if self.ToggleKey and input.KeyCode == self.ToggleKey then self:Toggle(); return end
 			if self._overlay then return end
+			if self._finderButton and self.Visible and input.KeyCode == Enum.KeyCode.F then
+				local held = false
+				pcall(function() held = uis:IsKeyDown(Enum.KeyCode.LeftControl) or uis:IsKeyDown(Enum.KeyCode.RightControl) end)
+				if held then self:OpenFinder(); return end
+			end
 			for binding in pairs(self._keys) do if binding.began then binding.began(input) end end
 		end)
 		self._scope:Connect(uis.WindowFocusReleased, function()

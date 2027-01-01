@@ -13,6 +13,7 @@ published `main` bundle; pin a reviewed commit for reproducible deployments.
 | [debounce.lua](debounce.lua) | Search a live player list with owned, delayed updates |
 | [activity.lua](activity.lua) | Coalesce heartbeat updates and clean up subscriptions |
 | [workspace.lua](workspace.lua) | A searchable checklist with numeric review counts, selectable output, grouped actions and structured status |
+| [dashboard.lua](dashboard.lua) | Two columns, tab groups, a live chart, a sortable table, a log, dependent settings, a finder and automatic saving |
 
 Rerunning an example replaces only its own window. Closing a window releases its
 callbacks, subscriptions, and scheduled updates. The library supplies appearance,

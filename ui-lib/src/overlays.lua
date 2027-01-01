@@ -111,7 +111,8 @@ return function(env)
 		motion.reveal(panel, panel.Frame)
 		return panel
 	end
-	function M.dialog(window, options)
+	-- `field` is an optional text field between the message and the actions.
+	function M.dialog(window, options, field)
 		options = options or {}
 		local buttons = options.Buttons or { { Text = "Done", Style = "Primary" } }
 		assert(type(buttons) == "table" and #buttons > 0 and #buttons <= 4, "Dialog expects 1-4 buttons")
@@ -119,12 +120,40 @@ return function(env)
 			assert(type(spec) == "table" and (spec.Callback == nil or type(spec.Callback) == "function"), "Dialog buttons must be records with optional callbacks")
 		end
 		local bodyFont = env.require("typography")
-		local function measure(width) return C.measure(options.Content or "", 14 * window.TextScale, width, bodyFont.font(window.Typography, "Body")) end
-		local panel = M.panel(window, { Title = options.Title or "Project UAI", Height = options.Height, Width = options.Width, Dismissible = options.Dismissible, Actions = true,
-			Measure = function(width) return math.min(360, measure(width) + 8) end })
+		local failure
+		local function measure(width)
+			if field and (options.Content or "") == "" then return 0 end
+			return C.measure(options.Content or "", 14 * window.TextScale, width, bodyFont.font(window.Typography, "Body"))
+		end
+		local function failureHeight(width) return failure and C.measure(failure, 12 * window.TextScale, width, bodyFont.font(window.Typography, "Caption")) or 0 end
+		local function fieldHeight(width)
+			if not field then return 0 end
+			return window.Target + (measure(width) > 0 and 10 or 0) + (failure and failureHeight(width) + 10 or 0)
+		end
+		local panel = M.panel(window, { Title = options.Title or "Project UAI", Height = options.Height, Width = options.Width, Dismissible = options.Dismissible, Actions = true, OnClose = options.OnClose,
+			Measure = function(width) return math.min(360, measure(width) + fieldHeight(width) + 8) end })
 		local content = C.text(panel, panel.Body, options.Content or "", "Body", "Secondary", {
 			Name = "Message", TextYAlignment = Enum.TextYAlignment.Top, Size = UDim2.new(1, 0, 0, 0), LayoutOrder = 0,
 		})
+		local input, problem
+		if field then
+			content.Visible = (options.Content or "") ~= ""
+			input = C.node(panel, "TextBox", panel.Body, {
+				Name = "PromptInput", Text = field.Text, PlaceholderText = field.Placeholder, ClearTextOnFocus = false,
+				Font = C.Font, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 1,
+			}, { BackgroundColor3 = "Input", TextColor3 = "Text", PlaceholderColor3 = "Muted", TextSize = function() return math.floor(14 * window.TextScale + 0.5) end })
+			C.corner(input); C.pad(input, 8, 0)
+			local _, refreshBorder = C.fieldBorder(panel, input, function() return failure ~= nil end)
+			problem = C.text(panel, panel.Body, "", "Caption", "Danger", { Name = "Validation", LayoutOrder = 2, Visible = false, TextYAlignment = Enum.TextYAlignment.Top })
+			function panel:SetFailure(message)
+				if failure == message then return end
+				failure = message
+				problem.Text, problem.Visible = message or "", message ~= nil
+				refreshBorder()
+				window:_Layout()
+			end
+			panel.Input = input
+		end
 		local actions = {}
 		for index, spec in ipairs(buttons) do
 			local button = C.node(panel, "TextButton", panel.Actions, { Name = "DialogAction_" .. index, LayoutOrder = index })
@@ -133,6 +162,8 @@ return function(env)
 				Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(8, 0), TextXAlignment = Enum.TextXAlignment.Center,
 			})
 			panel._scope:Connect(button.Activated, function()
+				-- A choice that reports false keeps the dialog open.
+				if spec.OnChoose and spec.OnChoose(panel) == false then return end
 				panel:Close()
 				if window.Alive then window._scope:Spawn(function() C.call(window, spec.Callback) end) end
 			end)
@@ -155,10 +186,67 @@ return function(env)
 			return math.ceil(#actions / columns) * (rowHeight + 8) - 8
 		end
 		panel.OnLayout = function(width)
-			content.Size = UDim2.new(1, 0, 0, measure(width - panel.Pad * 2))
+			local inner = width - panel.Pad * 2
+			content.Size = UDim2.new(1, 0, 0, measure(inner))
+			if input then
+				input.Size = UDim2.new(1, 0, 0, window.Target)
+				problem.Size = UDim2.new(1, 0, 0, failureHeight(inner))
+			end
 		end
 		window:_Layout()
-		panel:Focus(actions[#actions])
+		panel:Focus(input or actions[#actions])
+		return panel
+	end
+	-- One question with a typed answer. An answer that fails its rules stays in
+	-- the dialog with the reason under it.
+	function M.prompt(window, options)
+		options = options or {}
+		assert(options.Callback == nil or type(options.Callback) == "function", "Prompt Callback must be a function")
+		assert(options.OnCancel == nil or type(options.OnCancel) == "function", "Prompt OnCancel must be a function")
+		local validate = env.require("validation").input(options)
+		local limit = math.floor(C.number(options.MaxLength, 256, 1, 4096))
+		local answered = false
+		local function read(panel)
+			local value = C.truncate(panel.Input.Text, limit)
+			if options.Numeric and (value ~= "" or options.Required) then
+				value = tonumber(value)
+				if not C.finite(value) then return false, "Enter a valid number." end
+				if (options.Min and value < options.Min) or (options.Max and value > options.Max) then
+					if options.Min and options.Max then return false, "Enter a number from " .. C.display(options.Min) .. " to " .. C.display(options.Max) .. "." end
+					return false, options.Min and "Enter at least " .. C.display(options.Min) .. "." or "Enter at most " .. C.display(options.Max) .. "."
+				end
+			elseif options.Numeric then value = nil end
+			local valid, message = validate(value)
+			if not valid then return false, message end
+			return true, value
+		end
+		local function submit(panel)
+			local ok, value = read(panel)
+			if not ok then panel:SetFailure(value); return false end
+			answered = true
+			window._scope:Spawn(function() C.call(window, options.Callback, value) end)
+			return true
+		end
+		local default = options.Default
+		assert(default == nil or type(default) == "string" or C.finite(default), "Prompt Default must be text or a number")
+		local panel = M.dialog(window, {
+			Title = options.Title or "Enter a value", Content = options.Content, Width = options.Width, Dismissible = options.Dismissible,
+			OnClose = function() if not answered then C.call(window, options.OnCancel) end end,
+			Buttons = {
+				{ Text = options.CancelText or "Cancel" },
+				{ Text = options.ConfirmText or "Apply", Style = "Primary", OnChoose = submit },
+			},
+		}, { Text = default == nil and "" or C.truncate(C.display(default), limit), Placeholder = tostring(options.Placeholder or "") })
+		local input = panel.Input
+		panel._scope:Connect(input:GetPropertyChangedSignal("Text"), function()
+			local text = C.truncate(input.Text, limit)
+			if text ~= input.Text then input.Text = text; return end
+			panel:SetFailure(nil)
+		end)
+		panel._scope:Connect(input.FocusLost, function(enter)
+			if enter and not panel.Closed and submit(panel) then panel:Close() end
+		end)
+		pcall(function() input:CaptureFocus() end)
 		return panel
 	end
 	local function fitToasts(window)

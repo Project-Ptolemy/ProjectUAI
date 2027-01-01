@@ -1,5 +1,28 @@
 # Changelog
 
+## UI LIB 1.8.0 - January 1, 2027
+
+Only the script UI library changed. The client still embeds the 1.7.1 guide until its
+next build.
+
+- New controls: `Table` with sortable columns, search and paging; `Chart` for a live line or
+  bars; `Log` for timestamped events; `RangeSlider` with two thumbs.
+- Pages can have two columns. They stack by themselves when there is no room.
+- Tabs can gather under group headings and show a badge.
+- `DependsOn` shows or enables a control or section by the values of others, and follows
+  loaded profiles too.
+- `window:AutoSave(name)` restores one profile and keeps it saved. A value that no longer
+  exists is skipped instead of refusing the whole profile.
+- `Finder = true` adds a search across every tab, also on Ctrl+F.
+- `window:Prompt` asks for one value and `window:Ask` waits for a yes or no.
+- `OnVisibilityChanged`, `OnTabChanged` and `GetState` report what the window is doing.
+- A keybind can flip a toggle with `Toggles`, and the HUD can sit in other places.
+- Wide lists show their search field beside the title, which leaves room for another row
+  on phones.
+- Windows with many controls open about three times faster, and changing one control no
+  longer repaints the rest.
+- Fixed: a tab shown after every tab had been hidden did not open.
+
 ## 4.3.7 - Built to last
 
 December 31, 2026. Roblox client, Cowork bridge, Windows desktop app and Android

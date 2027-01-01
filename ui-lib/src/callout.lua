@@ -37,7 +37,7 @@ return function(env)
 			assert(self.Alive, "Control is destroyed")
 			assert(tones[kind], "Unknown callout Kind")
 			tone, self.StatusKind = kind, kind
-			self._window:_Refresh()
+			self._window:_Repaint(self)
 			return self
 		end
 		function self:SetContent(text) return self:SetDescription(text) end

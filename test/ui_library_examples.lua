@@ -4,7 +4,7 @@ local envMock = require("env")
 local function read(path)
 	local file = assert(io.open(path, "rb")); local value = file:read("*a"); file:close(); return value
 end
-for _, name in ipairs({ "starter", "showcase", "forms", "profiles", "debounce", "activity", "workspace" }) do
+for _, name in ipairs({ "starter", "showcase", "forms", "profiles", "debounce", "activity", "workspace", "dashboard" }) do
 	local h = envMock.new()
 	h.sandbox.game.HttpGet = function(_, url)
 		assert(url == "https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua", "unexpected example download")
@@ -35,6 +35,13 @@ for _, name in ipairs({ "starter", "showcase", "forms", "profiles", "debounce", 
 		window:Get("actions"):Press("complete"); h.settle(0.1)
 		assert(window:Get("details"):Get()[2].Value == "1")
 		assert(window:Get("preview"):Get():find("interior", 1, true))
+	elseif name == "dashboard" then
+		h.services.RunService.Heartbeat:Fire(2); h.settle(0.3)
+		assert(#window:Get("rate"):Get() == 1 and window:Get("log"):GetText():find("Frame rate is", 1, true))
+		window:Get("warn"):Set(false)
+		assert(not window:Get("range").Visible and not window:Get("channel").Visible)
+		h.settle(2)
+		assert(#select(2, window:ListConfigs()) == 1)
 	end
 	local replacement = assert(h.sandbox.loadstring(source, "@example-rerun-" .. name))()
 	assert(not window.Alive and replacement.Alive, "example rerun must replace its own window")
@@ -42,3 +49,19 @@ for _, name in ipairs({ "starter", "showcase", "forms", "profiles", "debounce", 
 	assert(#h.errors() == 0 and #h.instanceState.typeErrors == 0, "example leaked errors: " .. name)
 	print("ok example " .. name .. " loads, runs, replaces and cleans up")
 end
+-- The guide's advanced snippets have to run as they are printed.
+local h = envMock.new()
+local UI = assert(h.boot("dist/uai-ui.lua"))
+local guide = read("docs/UI_LIBRARY.md")
+for index, marker in ipairs({ "section:Table({", 'Column = "Left"', 'window:AutoSave("default")', 'Id = "alerts"', "window:Ask({", "window:Prompt({", "window:OnVisibilityChanged(function(visible)\n" }) do
+	local found
+	for block in guide:gmatch("```lua\n(.-)```") do if block:find(marker, 1, true) then found = block; break end end
+	assert(found, "the guide no longer shows " .. marker)
+	local window = UI:CreateWindow({ Id = "guide-" .. index })
+	local tab = window:Tab("Guide")
+	local run = assert(h.sandbox.loadstring("local window, tab, section, refresh, removeList, selected = ...\n" .. found, "@guide-" .. index))
+	h.sandbox.task.spawn(run, window, tab, tab:Section("Guide"), function() end, function() end)
+	h.settle(0.2); window:Destroy(); h.settle(0.2)
+	assert(#h.errors() == 0 and #h.instanceState.typeErrors == 0, "guide snippet failed: " .. marker)
+end
+print("ok advanced guide snippets run as printed")

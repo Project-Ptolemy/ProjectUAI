@@ -43,6 +43,11 @@ configuration work without edits; see
 [Moving from 1.6](../docs/UI_LIBRARY.md#moving-from-16) for what looks different.
 1.7.1 lets the Return key start new lines in `MultiLine` inputs on phones and tablets.
 
+1.8.0 adds `Table`, `Chart`, `Log` and `RangeSlider`, two-column pages, tab groups and
+badges, `DependsOn` rules, `AutoSave`, a finder across all tabs, and `Prompt` and `Ask`
+dialogs. The [dashboard example](examples/dashboard.lua) shows them together. All of it
+is opt-in.
+
 Use the library independently for a script UI, or pass it into a view factory
 alongside a live UAI client. `Parent` chooses the owned ScreenGui's parent; it
 does not dock a window into a Frame. Keep model state outside controls, use

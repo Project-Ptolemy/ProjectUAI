@@ -44,6 +44,7 @@ return function(env)
 			else
 				item.control._value = C.copy(item.value)
 				if item.control._render then item.control._render() end
+				if item.changed then window:_ValueChanged(item.control) end
 			end
 		end
 		for _, release in ipairs(releases) do release() end
@@ -110,7 +111,8 @@ return function(env)
 		if not ok then return false, tostring(selected) end
 		local values, errors, first = {}, {}, nil
 		for _, control in ipairs(selected) do
-			if control._readDraft then
+			-- A field whose DependsOn rule is unmet does not apply to this form.
+			if control._readDraft and (not env.require("dependencies").blocked(control) or options and options.Ids) then
 				local valid, value = control:_readDraft()
 				if valid then control:_showValidation(nil) else control:_showValidation(value) end
 				if valid then values[control.Id] = value else errors[control.Id], first = value, first or control end

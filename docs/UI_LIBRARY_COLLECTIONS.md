@@ -25,6 +25,10 @@ page one. `GetPage` returns current page, total pages, and matching item count.
 Use up to 500 items and 1–20 rows per page; for larger remote data, supply your
 own domain paging through list replacements and explicit actions.
 
+For records with several values, such as players with a team and a distance, use
+`Table`: it has sortable columns and the same selection, search and paging methods.
+See [Tables](UI_LIBRARY.md#tables).
+
 `ActionGroup` groups 1–8 named actions. Each action declares `Id`, `Text`,
 `Callback`, optional `Style = "Primary" / "Danger"`, and optional `Disabled`.
 `Press(id)` ignores a disabled or already-running action. Different actions can

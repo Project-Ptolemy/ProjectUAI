@@ -186,6 +186,27 @@ for _, viewport in ipairs({ { 1280, 800, false }, { 390, 844, true }, { 844, 390
 	window:Reveal("actions"); snapshot("workspace-actions", nil, "Control_actions")
 	window:SetAppearance({ Density = "Compact", Typography = "Mono", TextScale = 1.5 })
 	window:Reveal("actions"); snapshot("workspace-large-text", nil, "Control_actions")
+	window:Destroy()
+	window = assert(h.sandbox.loadstring(read("ui-lib/examples/dashboard.lua"), "dashboard"))()
+	local rate, log, roster, rows = window:Get("rate"), window:Get("log"), window:Get("roster"), {}
+	for index = 1, 40 do rate:Push(math.floor(58 + 9 * math.sin(index / 3) - (index == 29 and 31 or 0))) end
+	for index, count in ipairs({ 8, 9, 9, 11, 12, 12, 10, 9, 13, 14, 14, 15, 13, 12 }) do window:Get("online"):Push(count) end
+	log:Write("Mara joined", "Success"); log:Write("Frame rate is 27 fps", "Warning"); log:Write("Frame rate is 27 fps", "Warning")
+	log:Write("Theo left", "Info"); log:Write("The teleport service did not answer, so this request will be tried again in a moment", "Danger")
+	for index, name in ipairs({ "Mara", "Theo", "Ines", "Kofi", "Lena", "Oskar", "Priya", "Sam with a very long display name", "Yuki" }) do
+		rows[index] = { Id = "p" .. index, name = name, team = index % 2 == 0 and "Red" or "Blue", age = index * 137 }
+	end
+	roster:SetRows(rows):Set("p3"); window:SelectTab("people"); window:GetActiveTab():SetBadge(9)
+	window:SelectTab("live"); snapshot("dashboard-live")
+	window:SetTheme("Light"); snapshot("dashboard-live-light"); window:SetTheme("Dark")
+	window:Reveal("log"); snapshot("dashboard-log", nil, "Control_log")
+	window:SelectTab("people"); snapshot("dashboard-table")
+	window:Get("channel"):Set("Notification"); window:SelectTab("alerts"); snapshot("dashboard-alerts")
+	window:SetTheme("Light"); snapshot("dashboard-alerts-light"); window:SetTheme("Dark")
+	window:OpenFinder(); h.byName("FinderInput", window._overlay.Root).Text = "a"; snapshot("dashboard-finder"); window:_CloseOverlay()
+	window:Prompt({ Title = "Name this view", Content = "It is saved with your settings.", Placeholder = "Morning check", ConfirmText = "Save" })
+	snapshot("dashboard-prompt"); window:_CloseOverlay()
+	window:SetTextScale(1.5); window:SelectTab("people"); snapshot("dashboard-large-text")
 	window:Destroy(); h.settle(0.3)
 	assert(#h.errors() == 0 and #h.instanceState.typeErrors == 0, "Preview scenario reported a runtime/property error")
 end

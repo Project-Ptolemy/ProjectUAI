@@ -3,6 +3,13 @@
 return function(env)
 	local C = env.require("core")
 	local M = {}
+	function M.copy(text)
+		local clipboard = env.globals.setclipboard or env.globals.toclipboard or setclipboard
+		if type(clipboard) ~= "function" then return false, "Clipboard unavailable; select and copy the text manually." end
+		local ok, result = pcall(clipboard, text)
+		if not ok or result == false then return false, "Clipboard could not copy the text." end
+		return true
+	end
 	function M.TextView(section, options)
 		options = C.copy(options)
 		local maximum = options.MaxLength or 65536
@@ -43,11 +50,7 @@ return function(env)
 		end
 		function self:Copy()
 			assert(self.Alive, "Control is destroyed")
-			local clipboard = env.globals.setclipboard or env.globals.toclipboard or setclipboard
-			if type(clipboard) ~= "function" then return false, "Clipboard unavailable; select and copy the text manually." end
-			local ok, result = pcall(clipboard, self._value)
-			if not ok or result == false then return false, "Clipboard could not copy the text." end
-			return true
+			return M.copy(self._value)
 		end
 		function self:ScrollToEnd()
 			assert(self.Alive, "Control is destroyed")

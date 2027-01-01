@@ -7,13 +7,15 @@ return function(env)
 		local values = {}
 		for id, control in pairs(self.Controls) do
 			if control._normalize and control.Persist ~= false then
-				if control._validateValue then
-					local valid, message = control._validateValue(control._value)
+				local valid, message = true, nil
+				if control._validateValue then valid, message = control._validateValue(control._value) end
+				-- A required field that does not apply right now is left out, not an error.
+				if valid or not env.require("dependencies").blocked(control) then
 					assert(valid, "Invalid value for " .. id .. ": " .. tostring(message))
+					local value
+					if control._encode then value = control._encode() else value = control:Get() end
+					values[id] = { kind = control.Kind, value = value }
 				end
-				local value
-				if control._encode then value = control._encode() else value = control:Get() end
-				values[id] = { kind = control.Kind, value = value }
 			end
 		end
 		local current = self:GetAppearance()
@@ -26,6 +28,7 @@ return function(env)
 		options = options or {}
 		if not self.Alive then return false, "Window is destroyed" end
 		if type(options) ~= "table" or (options.Silent ~= nil and type(options.Silent) ~= "boolean") then return false, "Import options require a boolean Silent value" end
+		if options.SkipInvalid ~= nil and type(options.SkipInvalid) ~= "boolean" then return false, "SkipInvalid must be a boolean" end
 		if type(source) ~= "string" or #source > 262144 then return false, "Configuration must be JSON under 256 KiB" end
 		local ok, document = pcall(function() return env.services.HttpService:JSONDecode(source) end)
 		if not ok or type(document) ~= "table" or document.format ~= "project-uai-ui" or document.version ~= 1 or type(document.values) ~= "table" then
@@ -38,14 +41,19 @@ return function(env)
 			if not valid then return false, tostring(patch) end
 			appearance = patch
 		end
-		local pending = {}
+		local pending, skipped = {}, {}
 		for id, record in pairs(document.values) do
 			local control = self.Controls[id]
 			if control and control._normalize and control.Persist ~= false then
-				if type(record) ~= "table" or record.kind ~= control.Kind then return false, "Control type changed: " .. tostring(id) end
-				local valid, normalized = pcall(control._decode or control._normalize, record.value)
-				if not valid then return false, "Invalid value for " .. tostring(id) .. ": " .. tostring(normalized) end
-				pending[#pending + 1] = { control = control, value = normalized, changed = not C.equal(control._value, normalized) }
+				local why, valid, normalized
+				if type(record) ~= "table" or record.kind ~= control.Kind then why = "Control type changed: " .. tostring(id)
+				else
+					valid, normalized = pcall(control._decode or control._normalize, record.value)
+					if not valid then why = "Invalid value for " .. tostring(id) .. ": " .. tostring(normalized) end
+				end
+				if not why then pending[#pending + 1] = { control = control, value = normalized, changed = not C.equal(control._value, normalized) }
+				elseif options.SkipInvalid then skipped[id] = why
+				else return false, why end
 			end
 		end
 		table.sort(pending, function(a, b) return a.control.Id < b.control.Id end)
@@ -65,7 +73,7 @@ return function(env)
 		if options.Silent == false then
 			for _, item in ipairs(pending) do if self.Alive and item.changed and item.control.Alive then item.control:_Emit() end end
 		end
-		return true, #pending
+		return true, #pending, options.SkipInvalid and skipped or nil
 	end
 	local function pathFor(self, name)
 		assert(self.Alive, "Window is destroyed")

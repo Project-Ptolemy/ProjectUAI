@@ -6,7 +6,7 @@ return function(env)
 	M.Size = {
 		Target = 30, TouchTarget = 44, TouchSlop = 8, Gap = 8, Pad = 16, MobilePad = 12,
 		Header = 38, Sidebar = 144, Tabs = 38, HeaderSearch = 168,
-		Radius = 10, FieldRadius = 5, Scrollbar = 3, Width = 660, Height = 460, SoloWidth = 480, Compact = 520,
+		Radius = 10, FieldRadius = 5, Scrollbar = 3, Width = 660, Height = 460, SoloWidth = 480, ColumnsWidth = 780, ColumnsPage = 440, ColumnGap = 24, Compact = 520,
 	}
 	M.Type = { Display = 22, Title = 17, Heading = 14, Bar = 14, Body = 14, Caption = 12, Small = 11, Eyebrow = 10 }
 	M.Motion = { Fast = 0.10, Enter = 0.16, Toggle = 0.14, Press = 0.06, Roll = 0.2 }

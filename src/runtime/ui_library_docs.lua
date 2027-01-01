@@ -1,7 +1,7 @@
 -- Generated from docs/UI_LIBRARY.md by tools/build_ui_lib.js; edit the Markdown.
 return function(env)
 	return {
-		version = "1.7.1",
+		version = "1.8.0",
 		url = "https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua",
 		repository = "https://github.com/Project-Ptolemy/ProjectUAI",
 		sections = {
@@ -169,6 +169,7 @@ Create controls with `section:ControlName({ ... })`. Common options:
 | `Callback` | Called on a changed value or button press. Errors produce a notification and do not break other controls. |
 | `Disabled` / `Visible` | Initial enabled/visible state. |
 | `Persist = false` | Exclude this value from exported configuration; use for transient or sensitive inputs. |
+| `DependsOn` / `DependsMode` | Show or enable this control only while other controls have given values. See [Dependent controls](#dependent-controls). |
 
 All controls have `Get()`, `Set(value, silent?)`, `Reset(silent?)`,
 `SetText(text)`, `SetDescription(text)`, `SetDisabled(boolean)`,
@@ -185,10 +186,11 @@ programmatically. `Get/Set/Reset/OnChanged` are useful on value controls; use
 | `Toggle` | Boolean `Default`; `Callback(enabled)`. Full-size touch target around a compact switch. |
 | `Checkbox` | Same boolean API, with explicit On/Off text. |
 | `Slider` | `Min = 0`, `Max = 100`, `Step = 1`, `Default`, `Suffix`. `Callback(number)` on changes, `OnCommit(number)` once at gesture end. Values are clamped and rounded relative to Min; Max is reachable even when the step does not divide the range. Arrow/D-pad left/right changes one step; Home/End reaches the endpoints. |
+| `RangeSlider` | Two thumbs on one track. `Min = 0`, `Max = 100`, `Step = 1`, `MinGap = 0`, `Default = { low, high }`, `Suffix`. `Callback(low, high)` and `OnCommit(low, high)` as for Slider. `Get()` returns low, high; `SetRange(low, high, silent?)` sets both and refuses a reversed pair or one closer than `MinGap`. `Set` and saved values use `{ Low = n, High = n }`. Return or gamepad A switches the thumb that the arrow keys move. |
 | `Input` | String `Default`, `Placeholder`, `MaxLength = 4096` UTF-8 bytes, `MultiLine`, `Lines = 3`, `Live = false`. Commits on focus loss; Live publishes valid edits while preserving the draft/caret until focus loss. `Numeric = true` uses finite numbers and optional `Min/Max`. Invalid drafts show an error while preserving the last valid value. `OnCommit(value)`, `OnSubmit(value)` (Enter), and `Focus()` are available. Optional `Required`, Lua `Pattern`, and `Validate(value)` rules are described below. |
 | `Dropdown` | `Options`, `Default`, `Multi = false`, `Searchable = true`, `Placeholder`. Option records accept `Image`, shown as a round profile image at the start of the row and in the closed field for the current selection. `SetOptions(array, silent?)` replaces choices and retains still-valid selections. `Open()` opens the picker. `GetOptions()` returns a copy; `Clear(silent?)` clears selection. Empty options show an empty state. |
 | `Segmented` | Single selection among 1–8 `Options`. Same selection, `GetOptions`, `Clear`, and `SetOptions` API as Dropdown; wraps into rows at narrow widths. |
-| `Keybind` | `Default = Enum.KeyCode.K` (or `"K"`), `Mode = "Press" / "Hold" / "Toggle"`, `ActiveWhenHidden = false`. `Callback(active, key)` handles activation; `OnChanged(key)` handles rebinding. Hold calls true on press and false on release/cancellation; Toggle alternates until canceled. Click to capture, Escape cancels, Backspace/Delete clears. `Set(nil)` unbinds. Window's toggle key is reserved. |
+| `Keybind` | `Default = Enum.KeyCode.K` (or `"K"`), `Mode = "Press" / "Hold" / "Toggle"`, `ActiveWhenHidden = false`. `Callback(active, key)` handles activation; `OnChanged(key)` handles rebinding. Hold calls true on press and false on release/cancellation; Toggle alternates until canceled. Click to capture, Escape cancels, Backspace/Delete clears. `Set(nil)` unbinds. Window's toggle key is reserved. `Toggles = "toggle-id"` flips that Toggle or Checkbox on each press, callbacks included; a hidden or disabled one ignores the key. Declare the toggle first. |
 | `ColorPicker` | `Default = Color3.fromRGB(...)`, optional `Alpha = 1` or `ShowAlpha = true`. HSV square, hue bar, hex and RGB inputs, preview, Apply/Cancel. Color components must be within 0–1; alpha is clamped to that range. `Callback(color, alpha)` fires on Apply or a changed Set. `Get()` returns color, alpha; `GetAlpha()` and `SetAlpha(alpha, silent?)` are available. |
 | `Label` | A wrapping `Text` and optional `Description`. |
 | `Paragraph` | `Text` is the title; `Content` (or Description) is the wrapping body. |
@@ -201,6 +203,9 @@ programmatically. `Get/Set/Reset/OnChanged` are useful on value controls; use
 | `ActionGroup` | `Actions = { { Id, Text, Callback, Style?, Disabled? } }` (1–8). Responsive named actions with independent busy states. `Press(id)`, `SetActionEnabled(id, boolean)`, `SetActionText(id, text)`. Actions run in owned tasks and never persist as values. |
 | `Callout` | `Text`, `Content`, `Kind = "Info" / "Success" / "Warning" / "Danger"`, optional `ActionText` and `Callback`. `SetKind`, `SetContent`, and optional `Press()` update a semantic message/action. No persisted value. |
 | `KeyValue` | Up to 64 `Items = { { Key, Value } }` or `Default`; unique keys and text/finite-number/boolean values. Displays an ordered, wrapping readout. `SetValue(key, value, silent?)` updates one existing row. `Get()` returns copied records with string values. Transient unless `Persist = true`. |
+| `Table` | Up to 500 rows in up to 8 sortable columns, with paging. See [Tables](#tables). |
+| `Chart` | One live series. `Style = "Line" / "Bars"`, `Values`, `Capacity = 60` (2–120 newest samples kept), fixed `Min`/`Max` or a fitted range, `Suffix`, `Format(number)`, `Lines = 2` (height, 1–8), `EmptyText`. `Push(number)`, `Set(array)`, `Clear()`, `Get()`. The newest value shows beside the label; pointing at or touching the plot reads another sample. Never persisted. |
+| `Log` | Timestamped lines that follow the newest one until the reader scrolls up. `MaxLines = 200` (up to 500), `Lines = 5` (height, 2–12), `Time = true`, `EmptyText`. `Write(text, kind?)` with `Info / Success / Warning / Danger`; an immediate repeat becomes a count (×2). `SetFilter(kind?)`, `Clear()`, `Get()`, `GetText()`, `Copy()` → `true` or `false, message`, `ScrollToEnd()`. Never persisted. |
 
 Dropdown/Segmented options are primitive strings, finite numbers, or booleans,
 or records such as `{ Label = "Balanced", Value = "balanced", Disabled = false }`.
@@ -219,6 +224,39 @@ Keybinds work across tabs while the window is open. They ignore processed input,
 text editing, and open dialogs. Hiding or destroying a window releases active
 Hold/Toggle actions. No initialization or configuration import simulates a key
 press. A keybind's `Set` updates the binding, not its active state.
+
+### Tables
+
+```lua
+local list = section:Table({
+	Id = "players", Text = "Players", Searchable = true, PageSize = 8,
+	Columns = {
+		{ Id = "name", Text = "Name", Width = 2 },
+		{ Id = "team", Text = "Team", Optional = true },
+		{ Id = "distance", Text = "Distance", Format = function(studs) return math.floor(studs) .. " studs" end },
+	},
+	Sort = { Column = "distance" },
+	Callback = function(rowId) selected = rowId end,
+})
+list:SetRows({ { Id = "1", name = "Mara", team = "Red", distance = 41.7 } })
+list:SetCell("1", "distance", 38)
+```
+
+Every row has a unique string `Id` and one field per column Id: text, a finite
+number, a boolean, or nil. Sorting uses the real values, so pass numbers as
+numbers and word them with `Format`. Pressing a heading sorts by it and pressing
+again reverses; `Sortable = false` prevents that for a column. Rows without a
+value stay last. Columns whose values are all numbers align right unless `Align`
+is set. `Width` is a share of the row, and `Optional = true` columns step aside,
+last one first, when the window is narrow.
+
+`PageSize = 8` (1–20), `Searchable = false`, `Placeholder`, `EmptyText`, and
+`Selectable = true` are available. The value is the selected row's Id or `""`.
+Methods: `SetRows(rows, silent?)`, `GetRows()`, `SetCell(rowId, columnId, value)`,
+`SetSort(columnId?, descending?)`, `GetSort()`, `SetQuery(text)`, `SetPage(number)`,
+`GetPage()` → page, total pages, matching count. `SetRows` validates the whole
+replacement first and quietly clears a selection whose row is gone. Use `SetCell`
+for a value that changes often. Transient unless `Persist = true`.
 
 ### Validated forms
 
@@ -248,7 +286,8 @@ value changes. Failure returns `false, errorsById`; success returns `true, count
 `FocusInvalid` reveals the first invalid field in stable Id order. Inputs are
 committed silently by default; `{ Silent = false }` emits changed-value callbacks
 after the full form is ready. It does not simulate Enter or individual OnCommit.
-Hidden or disabled inputs are included unless restricted with `Ids`.
+Hidden or disabled inputs are included unless restricted with `Ids`, but an input
+that does not apply under its `DependsOn` rule is left out unless you name it.
 See the [form recipe](UI_LIBRARY_FORMS.md) and [working example](../ui-lib/examples/forms.lua).
 ]=],
 			["layout"] = [=[
@@ -261,7 +300,8 @@ See the [form recipe](UI_LIBRARY_FORMS.md) and [working example](../ui-lib/examp
 `Accent = Color3`, `Colors = { token = Color3 }`, optional `CornerRadius` (0–16),
 `TextScale = 1` (0.85–1.5), `ToggleKey = Enum.KeyCode.RightShift`
 (false disables it), `DisplayOrder = 80`, `Parent`, `OnDestroy`, and
-optional `ReducedMotion`. `Search = true` adds a filter field and
+optional `ReducedMotion`. `Finder = true` adds a search button and Ctrl+F that look
+through every tab. `Search = true` adds a filter field for the open tab and
 `ThemeToggle = true` adds a Light/Dark button. `GameName` is accepted from older
 scripts and has no effect.
 Supply a PlayerGui/CoreGui-compatible parent only when embedding.
@@ -271,7 +311,8 @@ security identity and re-applies it before control updates and scheduled callbac
 so engine events like Heartbeat can update values without losing Plugin capabilities.
 Omit Width and Height unless a view needs a particular size. The window is then
 660 pixels wide, or 480 while it shows a single tab, and as tall as its fullest
-tab, up to 460 pixels; longer pages scroll. Content added later can grow the
+tab, up to 460 pixels; longer pages scroll. A window with
+[two-column pages](#two-columns) starts 780 pixels wide, or 660 with a single tab. Content added later can grow the
 window, but folding, searching and switching tabs never resize it. Touch windows
 also stay within 90% of the screen width and 76% of its height. The safe viewport
 always takes priority. An explicit Width or Height retains the requested size
@@ -305,21 +346,29 @@ Each page ends with a small "Made with Project UAI" line between two fading
 hairlines. It scrolls with the page and takes no space from the window's frame.
 `Signature = false` leaves it out.
 
-`window:Tab({ Id?, Title })` creates a text-only tab. Legacy `Icon` options
+`window:Tab({ Id?, Title, Group? })` creates a text-only tab. Tabs with the same
+`Group` gather under that small heading in the sidebar, in the order the groups
+first appear; the narrow tab strip keeps the order without headings.
+`tab:SetBadge(value, kind?)` shows a short count or word beside the name, such as
+`SetBadge(3, "Warning")`, and `SetBadge(nil)` removes it. Legacy `Icon` options
 are ignored, and consumer scripts must not supply new icons. `tab:Select()`, `tab:SetVisible(bool)`,
 and `tab:Destroy()` manage it.
 
-`tab:Section({ Title, Description?, Collapsible?, Collapsed? })` creates a
-group. Sections support `SetTitle(text)`, `SetDescription(text)`,
+`tab:Section({ Title, Description?, Collapsible?, Collapsed?, Column?, DependsOn?, DependsMode? })`
+creates a group. Sections support `SetTitle(text)`, `SetDescription(text)`,
 `SetCollapsed(bool)`, `SetVisible(bool)`, and `Destroy()`. Tabs also support
 `SetTitle(text)` without changing their stable Id.
 With `Search = true`, desktop windows show the field in the title bar and touch or
 narrow windows show it above the page. Search filters the active tab's labels, descriptions, and section titles,
 reveals matching collapsed sections, and displays a clear empty state.
+`window:OpenFinder()` opens the finder from your own button, with or without
+`Finder = true`. Choosing a result opens its tab and marks the row briefly.
 
 Window methods: `Show()`, `Hide()`, `Minimize()`, `Toggle()`, `Destroy()`,
 `SelectTab(idOrTab)`, `GetActiveTab()`, `SetTitle(title, subtitle?)`,
-`SetSearch(text)`, `GetSearch()`, `Reveal(controlId)`,
+`SetSearch(text)`, `GetSearch()`, `Reveal(controlId, { Highlight = true }?)`, `OpenFinder()`,
+`GetState()` → `"Open"`, `"Minimized"`, `"Hidden"` or `"Destroyed"`,
+`OnVisibilityChanged(callback)`, `OnTabChanged(callback)`, `Prompt(options)`, `Ask(options)`,
 `SetTheme("Dark"|"Light", accent?)`, `GetTheme()`, `GetActivePalette()`, `ToggleTheme()`, `SetTextScale(number)`,
 `SetReducedMotion(boolean)`, `Get(controlId)`,
 `SetSize(width, height)`, `GetSize()`, `ResetSize()`,
@@ -346,6 +395,20 @@ bottom-right corner on mouse and touch devices; on touch it has a target of at
 least 44 pixels and its own strip, so it never covers controls. Each window has
 independent theme and state.
 
+### Two columns
+
+```lua
+local left = tab:Section({ Title = "Movement", Column = "Left" })
+local right = tab:Section({ Title = "Combat", Column = "Right" })
+local below = tab:Section({ Title = "Advanced" }) -- Full width again.
+```
+
+Consecutive `Left` and `Right` sections share a row, each column stacking its own
+sections. A section without `Column` ends the row. When the page is too narrow
+for two readable columns, which includes most portrait phones, the sections
+stack in the order you declared them, so declare them in reading order. Controls measure
+the column they are in and stack their own value when it is tight.
+
 ### Status HUD
 
 `window:Hud(options)` shows a small readout at the top of the screen. It stays
@@ -364,7 +427,8 @@ hud:Set("Status", "Paused", "Warning") -- Updates a value, or adds a new key.
 hud:Remove("Target")
 ```
 
-`Items` holds up to six pairs. A `Key` has 1–32 characters; `Value` is a string,
+`Place` is `"Top"` (default), `"TopLeft"`, `"TopRight"`, `"Bottom"` or `"BottomLeft"`,
+and `SetPlace(place)` moves it. `Items` holds up to six pairs. A `Key` has 1–32 characters; `Value` is a string,
 finite number or boolean; `Kind` is `Success`, `Warning`, `Danger` or `Info`.
 Methods are `Set(key, value, kind?)`, `Remove(key)`, `SetDetail(text)`,
 `SetVisible(boolean)` and `Destroy()`. A window has one HUD: calling `Hud` again
@@ -581,7 +645,7 @@ reads and imports. Names allow 1–48 letters, digits, underscores, and hyphens.
 Files are namespaced per window; paths cannot traverse directories.
 Missing executor filesystem functions return a clear error; JSON export/import
 works with Roblox HttpService and does not require executor storage.
-No configuration is read, saved, or applied automatically.
+Nothing is read, saved, or applied automatically unless you call `AutoSave`.
 `ListConfigs()` returns `true, sortedNames` or `false, error`, accepting common
 relative, absolute, and backslash host listings while ignoring other directories.
 `DeleteConfig(name)` returns `true, existed` or `false, error`; absence is harmless.
@@ -591,6 +655,29 @@ An incomplete persistent required input prevents export/save until it is valid;
 mark intentionally transient fields `Persist = false`. Exports over 256 KiB fail
 with a clear error rather than creating a profile that cannot be imported.
 See [profile storage and troubleshooting](UI_LIBRARY_PROFILES.md).
+
+### Keep settings saved automatically
+
+Call `window:AutoSave(name, options?)` once, after declaring every control:
+
+```lua
+local ok, restored, skipped = window:AutoSave("default")
+if not ok then print("Settings are not saved: " .. restored) end
+```
+
+It restores that profile, then writes it again one second after the last change
+to a saved value or to the appearance, and when the window closes. It returns
+`true, restoredCount, skippedById` or `false, error`; a host without files gets
+the error and the window keeps working. Options: `Delay = 1` (0–60 seconds),
+`Load = false` to start from the declared defaults, `Silent = false` to run
+callbacks for restored values, and `OnError(message)`. A saved value that is no
+longer valid, such as a player who left, is skipped and listed in `skippedById`
+with its reason while everything else is restored. Restoring is silent by
+default, so read the values and start your own work afterwards.
+`window:StopAutoSave()` writes anything pending and stops.
+
+`LoadConfig` and `ImportConfig` stay strict. Pass `{ SkipInvalid = true }` to get
+the same tolerance there; they then return the skipped Ids as a third value.
 
 ### Read and update a complete form
 
@@ -640,10 +727,9 @@ local function applyForm()
 end
 ```
 
-After a silent import, call any derived-view refresh function yourself. For
-example, an imported mode might require showing a detail section or disabling an
-irrelevant field. Silent imports do not invoke the `OnChanged` subscriber that
-normally handles that work.
+`DependsOn` rules follow silent imports and setters by themselves. Call any other
+derived-view refresh function yourself after a silent import, because it does not
+invoke the `OnChanged` subscriber that normally handles that work.
 
 Use `Persist = false` for prompts, temporary status, and sensitive inputs. UI
 configurations are ordinary JSON, not encrypted storage. An API-key field should
@@ -661,6 +747,13 @@ Known values are validated before changes are applied. That protects the form
 from partial invalid imports; it does not make subsequent application callbacks
 a transaction or roll back their effects. Prefer silent import followed by one
 validated domain operation for settings that must be applied together.
+
+### Moving from 1.7
+
+Nothing to change. Every 1.7 option, method, Id and saved profile still works, and
+the additions in 1.8 are opt-in. Two things look different without an edit: an
+`ItemList` in a wide page shows its search field beside its title, and a tab
+that is shown after all tabs were hidden now opens.
 
 ### Moving from 1.6
 
@@ -769,22 +862,34 @@ when overwriting a changed object would be inappropriate.
 
 ### Dependent controls
 
-Derived visibility and enabled state belong in one refresh function:
+Declare the rule on the control or section that depends on another:
 
 ```lua
-local mode = section:Segmented({
-	Id = "export-mode", Text = "Export mode", Options = { "Summary", "Detailed" },
-	Default = "Summary",
-})
-local detail = section:Input({
-	Id = "export-note", Text = "Detail note", Default = "", MaxLength = 200,
-})
-local function refreshMode()
-	detail:SetVisible(mode:Get() == "Detailed")
-end
-window:Give(mode:OnChanged(refreshMode))
-refreshMode()
+section:Toggle({ Id = "alerts", Text = "Alerts" })
+section:Segmented({ Id = "channel", Text = "Send to", Options = { "Log", "Popup" }, Default = "Log", DependsOn = "alerts" })
+section:Slider({ Id = "seconds", Text = "Show for", Min = 1, Max = 20, Default = 5,
+	DependsOn = { Id = "channel", Value = "Popup" } })
+tab:Section({ Title = "Advanced", DependsMode = "Disable",
+	DependsOn = { "alerts", { Id = "channel", Not = "Log" } } })
 ```
+
+| Rule | Met when |
+| --- | --- |
+| `"control-id"` | The value is on: not false, nil, empty, or zero |
+| `{ Id, Value = v }` | The value equals `v`, or a multi-select contains it |
+| `{ Id, Not = v }` | The opposite of `Value` |
+| `{ Id, Check = function(value) ... end }` | The function returns true. Keep it pure and quick |
+| A list of rules | Every rule is met |
+
+An unmet rule hides the row; `DependsMode = "Disable"` greys it out instead.
+Declare the source first. Rules follow clicks, silent setters, imports and resets,
+and they chain: a control that does not apply cannot make another one apply. Your
+own `SetVisible` and `SetDisabled` still count, so a row shows only when both
+agree. Required inputs that do not apply do not block `CommitInputs` or an
+export.
+
+For a rule over application state, keep one refresh function that calls
+`SetVisible` or `SetDisabled`.
 
 A hidden or disabled control keeps its value and can still be updated through
 `Set`. Those are presentation states, not authorization. Read and validate only
@@ -967,7 +1072,32 @@ window:Dialog({
 })
 ```
 
-`Dialog` accepts 1–4 buttons, each with `Text`, optional `Style` and `Callback`.
+`window:Ask(options)` takes the same wording as `Confirm` and waits for the answer,
+so a longer action reads top to bottom. It returns true only for the confirming
+button; closing the dialog or the window returns false. Call it from a callback
+or task, and check your own state again afterwards:
+
+```lua
+if window:Ask({ Title = "Delete this list?", ConfirmText = "Delete", Danger = true }) then removeList() end
+```
+
+`window:Prompt(options)` asks for one value:
+
+```lua
+window:Prompt({
+	Title = "Save as", Placeholder = "Profile name", ConfirmText = "Save",
+	Required = true, Pattern = "^[%w_-]+$", MaxLength = 48,
+	Callback = function(name) window:SaveConfig(name) end,
+})
+```
+
+It accepts `Title`, `Content`, `Default`, `Placeholder`, `ConfirmText`, `CancelText`,
+`MaxLength = 256`, `Required`, `Pattern`, `Validate` and their messages, or
+`Numeric = true` with `Min` / `Max`, which passes a number. A rejected answer keeps
+the dialog open and says why. `Callback(value)` runs for an accepted answer and
+`OnCancel()` for any other way out.
+
+`Dialog` accepts an `OnClose()` function and 1–4 buttons, each with `Text`, optional `Style` and `Callback`.
 Choosing a button closes the dialog, then runs the callback in the window's scope.
 `Dismissible = false` disables backdrop/Escape dismissal and the close button.
 Dialogs return a `Close()` handle and restore previous gamepad selection.
@@ -1007,8 +1137,10 @@ window:Give(game:GetService("Players").PlayerRemoving:Connect(function(leaving)
 end))
 ```
 
-Full examples: [starter.lua](../ui-lib/examples/starter.lua) and
-[showcase.lua](../ui-lib/examples/showcase.lua). They load the same public bundle
+Full examples: [starter.lua](../ui-lib/examples/starter.lua),
+[showcase.lua](../ui-lib/examples/showcase.lua) and
+[dashboard.lua](../ui-lib/examples/dashboard.lua), which combines columns, tab
+groups, a chart, a table, a log, dependent settings and automatic saving. They load the same public bundle
 as production scripts and contain no GUI instance construction.
 
 For a complete model, tool registration, and custom assistant panel, use
@@ -1025,6 +1157,9 @@ For a complete model, tool registration, and custom assistant panel, use
 | Many state events arrive | Queue one bounded refresh that reads the newest state |
 | A slider moves | Cheap preview through Callback; expensive operation on OnCommit |
 | A player list changes | Replace a bounded options list by stable identity |
+| A few cells of a table change | `SetCell` for each; `SetRows` only when rows come or go |
+| A value is sampled over time | `Chart:Push` once or twice a second, not every frame |
+| Events need a history | `Log:Write`; it keeps the newest `MaxLines` and builds rows in one pass |
 | An assistant response grows | Replace a bounded latest-response preview; open UAI for full history |
 | A window is rerun | Stable Id replacement and owned cleanup |
 | A native operation completes late | Generation/lifetime checks before publishing the result |
@@ -1053,10 +1188,17 @@ reading anchor, treat zero measurements during hiding as temporary, and refresh
 from retained state on restore. Viewport chunking must never delete the model's
 conversation or lose a user's draft.
 
-There is no public window visibility-change signal in 1.3.0. Do not invent
-`OnShow`/`OnHide` options or patch a window's methods to simulate them. Simple
-bounded views can remain subscribed. A reusable view that needs dedicated
-visibility lifecycle support should add that capability to the library first.
+`window:OnVisibilityChanged(function(visible) ... end)` reports when the
+window stops or starts being visible, and `window:OnTabChanged(function(tab) ... end)`
+when another tab opens. Both return an unsubscribe function, and
+`window:GetState()` reads the state at any time. Use them to pause costly reads
+that only feed the view, and refresh once when it returns:
+
+```lua
+window:OnVisibilityChanged(function(visible)
+	if visible then refresh() end
+end)
+```
 
 ### Motion and responsiveness
 
@@ -1093,7 +1235,10 @@ readable statuses alongside color.
 | --- | --- |
 | A callback does not run when the control is created | Constructors deliberately do not invoke callbacks; read initial values or call a domain initializer |
 | Programmatic updates call the model repeatedly | Use `Set(value, true)` when reflecting model state |
-| Import changes a value but not dependent controls | Silent import suppresses callbacks; call your derived-view refresh afterward |
+| Import changes a value but not dependent controls | Declare `DependsOn`, or call your derived-view refresh after the silent import |
+| A control never appears | Check its `DependsOn` rule with `InspectValues()`, including whether its source applies |
+| Settings return to their defaults | Call `AutoSave` after declaring the controls, and check its second result |
+| Two columns show as one | The page is too narrow for both; widen the window or lower the text size |
 | Import rejects a formerly valid setting | Check window Id, control type, and current value bounds; migrate intentionally |
 | Filesystem save fails | Use ExportConfig/ImportConfig or supply the host's storage flow; Studio has no executor files |
 | Text body does not update | Paragraph body uses `SetDescription`, while `SetText` changes its title |
@@ -1137,6 +1282,11 @@ API; new reusable controls and lifecycle capabilities belong in `ui-lib/src`.
 | `color.lua` | Color picker behavior |
 | `config.lua` | Typed state serialization, validation, import/export, save/load |
 | `profiles.lua` | Namespaced profile listing and deletion |
+| `autosave.lua` | One profile restored at start and kept current |
+| `dependencies.lua` | `DependsOn` rules between controls and sections |
+| `finder.lua` | Search across every tab |
+| `rangeslider.lua`, `table.lua`, `chart.lua`, `log.lua` | The controls of those names |
+| `pager.lua` | Previous/Next row shared by lists and tables |
 | `values.lua` | Atomic form snapshots, updates, resets and draft commits |
 | `validation.lua` | Required, pattern and custom input validation |
 | `tasks.lua` | Owned delayed callbacks and latest-argument debouncing |
@@ -1223,6 +1373,8 @@ luajit test/ui_library_numberinput.lua
 luajit test/ui_library_readouts.lua
 luajit test/ui_library_itemlist.lua
 luajit test/ui_library_actions.lua
+luajit test/ui_library_advanced.lua
+luajit test/ui_library_data.lua
 luajit test/ui_library_shell.lua
 luajit test/ui_library_compat.lua
 luajit test/ui_library_agent.lua

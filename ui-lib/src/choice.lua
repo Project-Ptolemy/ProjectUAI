@@ -289,7 +289,7 @@ return function(env)
 		local function cellHeight() return self._window.Touch and self._window.Target or self._window.Target - 4 end
 		self._noteBelow = true
 		self._slotHeight = function()
-			local width = math.max(1, self._window._contentWidth - self._window._contentPad * 2)
+			local width = math.max(1, section:_Width())
 			local columns = math.max(1, math.min(#rows, math.floor(width / (100 * self._window.TextScale))))
 			return math.ceil(#rows / columns) * (cellHeight() + 2) + 2
 		end
@@ -315,7 +315,7 @@ return function(env)
 				childScope._scope:Connect(button.Activated, function() if self:_Interactive() and not option.Disabled then self:Set(option.Value) end end)
 				rows[#rows + 1] = { button = button, option = option, refresh = function() refreshChoice(); caption.TextColor3 = tone(self._window.Theme) end }
 			end
-			self._layout(); self._render(); self:SetDisabled(self.Disabled)
+			self._layout(); self._render(); self:_ApplyDisabled()
 		end
 		local setOptions = self.SetOptions
 		function self:SetOptions(values, silent)
@@ -330,6 +330,7 @@ return function(env)
 		assert(mode == "Press" or mode == "Hold" or mode == "Toggle", "Keybind Mode must be Press, Hold, or Toggle")
 		local self = Controls.base(section, "Keybind", options, "inline", 112)
 		self._callback = options.OnChanged
+		assert(options.Toggles == nil or type(options.Toggles) == "string", "Keybind Toggles must be a toggle's Id")
 		self.Mode, self.Active = mode, false
 		self._normalize = function(value)
 			if value == nil or value == false or value == "None" then return nil end
@@ -384,6 +385,11 @@ return function(env)
 			if not self._window.Visible and not options.ActiveWhenHidden then return end
 			if input.KeyCode ~= self._value then return end
 			pressed = true
+			if options.Toggles then
+				local switch = self._window.Controls[options.Toggles]
+				if switch and type(switch._value) == "boolean" and not switch.Disabled and not env.require("dependencies").blocked(switch) then switch:Set(not switch._value) end
+				if not self.Alive then return end
+			end
 			if mode == "Toggle" then activate(not self.Active)
 			elseif mode == "Hold" then activate(true)
 			else C.call(self._window, options.Callback, true, self._value) end
