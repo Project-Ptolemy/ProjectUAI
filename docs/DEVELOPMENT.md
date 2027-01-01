@@ -76,6 +76,12 @@ fixture input; the CPU benchmark is reported as a separate stage.
 The full `node tools/test_native.js --verify-only` workflow is available for deliberate
 whole-client verification after output review; it need not run after every small fix.
 
+To compare vault unlock times, run `lune run test/credential_engine_benchmark.luau`.
+It opens the same synthetic vault with bundled Luau and a local SHA-256 stand-in
+for Roblox's EncodingService. It also checks key equality and wrong-password
+rejection. Timings include Lune's digest conversion and exclude frame waits.
+Measure in Roblox to establish actual device latency.
+
 The root website sources are `index.html`, `style.css` and `script.js`.
 After client/catalog and website input review, `node tools/build_site.js` generates
 catalog regions and exact `docs/` publishing mirrors. Inspect them, then use

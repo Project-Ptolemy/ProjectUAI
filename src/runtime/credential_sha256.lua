@@ -1,5 +1,5 @@
 -- SHA-256 (FIPS 180-4), HMAC (RFC 2104) and PBKDF2 (RFC 8018).
--- Internal binary primitives for the password vault. No host crypto or randomness.
+-- Internal binary primitives for the password vault. No executor crypto or randomness.
 -- PBKDF2 caches keyed SHA states and keeps intermediate digests as 32-bit words.
 return function(env)
 	local M = { error = "Credential cryptography failed.", maxIterations = 2000000, available = false }
@@ -124,9 +124,10 @@ return function(env)
 			inner[index], outer[index] = char(bxor(byte(key, index), 0x36)), char(bxor(byte(key, index), 0x5c))
 		end
 		local inside, outside, words = copy(INITIAL), copy(INITIAL), {}
-		block(inside, concat(inner), 1, words)
-		block(outside, concat(outer), 1, words)
-		return inside, outside
+		local innerPad, outerPad = concat(inner), concat(outer)
+		block(inside, innerPad, 1, words)
+		block(outside, outerPad, 1, words)
+		return inside, outside, innerPad, outerPad
 	end
 	local function authenticate(inside, outside, text)
 		return finish(outside, raw(finish(inside, text, 64)), 64)
@@ -142,7 +143,44 @@ return function(env)
 		for index = 10, 15 do words[index] = 0 end
 		words[16] = 768
 	end
-	function M.derive64(password, salt, iterations, onProgress)
+	-- Only the fixed-size HMAC calls inside PBKDF2 can use Roblox's local
+	-- SHA-256 primitive. The first HMAC, iteration count, XOR and progress
+	-- stay in the same implementation on every host.
+	local function engineHmac()
+		local service = env.services and env.services.EncodingService
+		if typeof(service) ~= "Instance" or not service:IsA("EncodingService") then return end
+		local hash, algorithm = service.ComputeBufferHash, Enum.HashAlgorithm.Sha256
+		local swap = bit32.byteswap
+		local inner, outer = buffer.create(96), buffer.create(96)
+		local function setPads(left, right)
+			buffer.writestring(inner, 0, left)
+			buffer.writestring(outer, 0, right)
+		end
+		local function clear()
+			buffer.fill(inner, 0, 0)
+			buffer.fill(outer, 0, 0)
+		end
+		local function step(current, result)
+			-- Luau buffers store integers little-endian. SHA words are big-endian.
+			for index = 1, 8 do buffer.writeu32(inner, 64 + (index - 1) * 4, swap(current[index])) end
+			local middle = hash(service, inner, algorithm)
+			if buffer.len(middle) ~= 32 then return false end
+			buffer.copy(outer, 64, middle)
+			local digest = hash(service, outer, algorithm)
+			if buffer.len(digest) ~= 32 then return false end
+			for index = 1, 8 do result[index] = swap(buffer.readu32(digest, (index - 1) * 4)) end
+			return true
+		end
+		-- Check the complete binary round, including byte order, before putting
+		-- any password-derived material in these buffers.
+		local inside, outside, left, right = keyed("Project UAI self-test")
+		setPads(left, right)
+		local result = {}
+		if not step(INITIAL, result) or raw(result) ~= raw(authenticate(inside, outside, raw(INITIAL))) then return end
+		clear()
+		return { step = step, setPads = setPads, clear = clear }
+	end
+	function M.derive64(password, salt, iterations, onProgress, opening)
 		if type(password) ~= "string" or #password > 1024 or type(salt) ~= "string" or #salt > 1024
 			or type(iterations) ~= "number" or iterations < 1 or iterations > M.maxIterations or iterations % 1 ~= 0
 			or (onProgress ~= nil and type(onProgress) ~= "function") then return nil, M.error end
@@ -153,29 +191,48 @@ return function(env)
 			return ok and keepGoing ~= false
 		end
 		if not progress() then return nil, M.error end
-		local inside, outside = keyed(password)
+		local inside, outside, left, right = keyed(password)
+		local engine
+		local function release()
+			if engine then pcall(engine.clear); engine = nil end
+		end
+		if opening and iterations > 1 and type(buffer) == "table" then
+			local ok, candidate = pcall(engineHmac)
+			if ok and candidate then
+				engine = candidate
+				if not pcall(engine.setPads, left, right) then release() end
+			end
+		end
+		left, right = nil, nil
 		local output, intermediate, words = {}, {}, {}
 		for counter = 1, 2 do
 			local u = authenticate(inside, outside, salt .. word(counter))
 			local aggregate = copy(u)
 			completed = completed + 1
 			for iteration = 2, iterations do
-				-- Reuse both digest states and the message schedule. No digest strings
-				-- or fresh tables are allocated in the expensive stretching loop.
-				for index = 1, 8 do words[index], intermediate[index], u[index] = u[index], inside[index], outside[index] end
-				digestBlock(words)
-				compress(intermediate, words)
-				for index = 1, 8 do words[index] = intermediate[index] end
-				digestBlock(words)
-				compress(u, words)
+				if engine then
+					-- Commit only a complete HMAC. A failed call leaves u untouched,
+					-- so Luau can finish this exact iteration without restarting.
+					local ok, complete = pcall(engine.step, u, intermediate)
+					if ok and complete then u, intermediate = intermediate, u else release() end
+				end
+				if not engine then
+					for index = 1, 8 do words[index], intermediate[index], u[index] = u[index], inside[index], outside[index] end
+					digestBlock(words)
+					compress(intermediate, words)
+					for index = 1, 8 do words[index] = intermediate[index] end
+					digestBlock(words)
+					compress(u, words)
+				end
 				for index = 1, 8 do aggregate[index] = bxor(aggregate[index], u[index]) end
 				completed = completed + 1
 				-- Keep cancellation responsive in native Luau; the vault separately
 				-- throttles frame yields by elapsed time rather than every batch.
-				if completed % 128 == 0 and not progress() then return nil, M.error end
+				if completed % 128 == 0 and not progress() then release(); return nil, M.error end
 			end
 			output[counter] = raw(aggregate)
 		end
+		release()
 		if not progress() then return nil, M.error end
 		return concat(output)
 	end

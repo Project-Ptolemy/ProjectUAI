@@ -94,8 +94,8 @@ return function(env)
 		end
 		return concat(out)
 	end
-	function M.derive(password, salt, iterations, onProgress)
-		return sha.derive64(password, salt, iterations, onProgress)
+	function M.derive(password, salt, iterations, onProgress, opening)
+		return sha.derive64(password, salt, iterations, onProgress, opening)
 	end
 	function M.seal(key, plaintext, aad)
 		if type(plaintext) ~= "string" or #plaintext > M.maxBytes then return nil, M.error end

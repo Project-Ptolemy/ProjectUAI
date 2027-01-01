@@ -72,7 +72,7 @@ return function(env)
 		end
 		return true
 	end
-	function M.derive(password, value, options)
+	local function derive(password, value, options, opening)
 		local valid, why = M.passwordValid(password, false)
 		if not valid then return nil, why end
 		if not M.validate(value) then return nil, M.error end
@@ -88,12 +88,17 @@ return function(env)
 			return true
 		end
 		local ok, key = pcall(function()
-			return env.require("runtime/credential_crypto").derive(password, value.salt, value.iterations, progress)
+			return env.require("runtime/credential_crypto").derive(password, value.salt, value.iterations, progress, opening)
 		end)
 		password = nil
 		if cancelled then return nil, "Cancelled" end
 		if not ok or type(key) ~= "string" or #key ~= 64 then return nil, "Could not derive the vault key on this host." end
 		return key
+	end
+	-- Only existing envelopes have an authentication tag to check the result.
+	-- A broken engine implementation must never create an unreadable vault.
+	function M.derive(password, value, options)
+		return derive(password, value, options, true)
 	end
 	function M.create(password, options)
 		local valid, why = M.passwordValid(password, true)
@@ -104,7 +109,7 @@ return function(env)
 		end
 		local value = { version = 1, cipher = "aes-256-siv", kdf = "pbkdf2-hmac-sha256",
 			iterations = M.iterations, salt = "uai-vault-v1:" .. id:lower(), data = string.rep("0", 32) }
-		local key, err = M.derive(password, value, options)
+		local key, err = derive(password, value, options, false)
 		if not key then return nil, nil, err end
 		return value, key
 	end
