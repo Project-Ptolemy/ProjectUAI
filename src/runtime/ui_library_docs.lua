@@ -1,7 +1,7 @@
 -- Generated from docs/UI_LIBRARY.md by tools/build_ui_lib.js; edit the Markdown.
 return function(env)
 	return {
-		version = "1.9.0",
+		version = "1.10.0",
 		url = "https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua",
 		repository = "https://github.com/Project-Ptolemy/ProjectUAI",
 		sections = {
@@ -191,7 +191,7 @@ programmatically. `Get/Set/Reset/OnChanged` are useful on value controls; use
 | `Dropdown` | `Options`, `Default`, `Multi = false`, `Searchable = true`, `Placeholder`. Option records accept `Image`, shown as a round profile image at the start of the row and in the closed field for the current selection. `SetOptions(array, silent?)` replaces choices and retains still-valid selections. `Open()` opens the picker. `GetOptions()` returns a copy; `Clear(silent?)` clears selection. Empty options show an empty state. |
 | `PlayerDropdown` | A Dropdown of the players in this server with their headshots, kept current as players come and go. The value is a `UserId`; `GetPlayer()` returns the Player or nil, and `GetPlayers()` an array for `Multi = true`. You are left out unless `IncludeSelf = true`. `Filter(player)` returns true for players to list; call `Refresh()` when its answer changes, such as after a team change. A chosen player who leaves is cleared with a callback. Transient unless `Persist = true`. |
 | `Segmented` | Single selection among 1–8 `Options`. Same selection, `GetOptions`, `Clear`, and `SetOptions` API as Dropdown; wraps into rows at narrow widths. |
-| `Keybind` | `Default = Enum.KeyCode.K` (or `"K"`), `Mode = "Press" / "Hold" / "Toggle"`, `ActiveWhenHidden = false`. `Callback(active, key)` handles activation; `OnChanged(key)` handles rebinding. Hold calls true on press and false on release/cancellation; Toggle alternates until canceled. Click to capture, Escape cancels, Backspace/Delete clears. `Set(nil)` unbinds. Window's toggle key is reserved. `Toggles = "toggle-id"` flips that Toggle or Checkbox on each press, callbacks included; a hidden or disabled one ignores the key. Declare the toggle first. |
+| `Keybind` | `Default = Enum.KeyCode.K` (or `"K"`), `Mode = "Press" / "Hold" / "Toggle"`, `ActiveWhenHidden = false`. `Callback(active, key)` handles activation; `OnChanged(key)` handles rebinding. Hold calls true on press and false on release/cancellation; Toggle alternates until canceled. Click to capture, Escape cancels, Backspace/Delete clears. `Set(nil)` unbinds. Window's toggle key is reserved. `Toggles = "toggle-id"` flips that Toggle or Checkbox on each press, callbacks included; a hidden or disabled one ignores the key. Declare the toggle first. `Listed = false` keeps it out of the [keybind list](#keybind-list). |
 | `ColorPicker` | `Default = Color3.fromRGB(...)`, optional `Alpha = 1` or `ShowAlpha = true`. HSV square, hue bar, hex and RGB inputs, preview, Apply/Cancel. Color components must be within 0–1; alpha is clamped to that range. `Callback(color, alpha)` fires on Apply or a changed Set. `Get()` returns color, alpha; `GetAlpha()` and `SetAlpha(alpha, silent?)` are available. |
 | `Label` | A wrapping `Text` and optional `Description`. |
 | `Paragraph` | `Text` is the title; `Content` (or Description) is the wrapping body. |
@@ -205,6 +205,7 @@ programmatically. `Get/Set/Reset/OnChanged` are useful on value controls; use
 | `Callout` | `Text`, `Content`, `Kind = "Info" / "Success" / "Warning" / "Danger"`, optional `ActionText` and `Callback`. `SetKind`, `SetContent`, and optional `Press()` update a semantic message/action. No persisted value. |
 | `KeyValue` | Up to 64 `Items = { { Key, Value } }` or `Default`; unique keys and text/finite-number/boolean values. Displays an ordered, wrapping readout. `SetValue(key, value, silent?)` updates one existing row. `Get()` returns copied records with string values. Transient unless `Persist = true`. |
 | `Table` | Up to 500 rows in up to 8 sortable columns, with paging. See [Tables](#tables). |
+| `Stats` | 1–8 tiles for headline numbers: `Items = { { Id, Text, Value, Detail?, Kind? } }`. `SetStat(id, value, detail?, kind?)` changes one; `Kind` colors its detail line (`Info / Success / Warning / Danger`). Tiles wrap together on narrow pages. `Get()` returns the items. Never persisted. |
 | `Chart` | One live series. `Style = "Line" / "Bars"`, `Values`, `Capacity = 60` (2–120 newest samples kept), fixed `Min`/`Max` or a fitted range, `Suffix`, `Format(number)`, `Lines = 2` (height, 1–8), `EmptyText`. `Push(number)`, `Set(array)`, `Clear()`, `Get()`. The newest value shows beside the label; pointing at or touching the plot reads another sample. Never persisted. |
 | `Log` | Timestamped lines that follow the newest one until the reader scrolls up. `MaxLines = 200` (up to 500), `Lines = 5` (height, 2–12), `Time = true`, `EmptyText`. `Write(text, kind?)` with `Info / Success / Warning / Danger`; an immediate repeat becomes a count (×2). `SetFilter(kind?)`, `Clear()`, `Get()`, `GetText()`, `Copy()` → `true` or `false, message`, `ScrollToEnd()`. Never persisted. |
 
@@ -368,8 +369,10 @@ first appear; the narrow tab strip keeps the order without headings.
 are ignored, and consumer scripts must not supply new icons. `tab:Select()`, `tab:SetVisible(bool)`,
 and `tab:Destroy()` manage it.
 
-`tab:Section({ Title, Description?, Collapsible?, Collapsed?, Column?, DependsOn?, DependsMode? })`
-creates a group. Sections support `SetTitle(text)`, `SetDescription(text)`,
+`tab:Section({ Title, Description?, Collapsible?, Collapsed?, Column?, DependsOn?, DependsMode?, Action? })`
+creates a group. `Action = { Text, Callback, Style?, Confirm? }` puts one small text
+action at the end of the heading, such as Reset or Refresh; it runs in an owned task
+and ignores presses while it runs. Sections support `SetTitle(text)`, `SetDescription(text)`,
 `SetCollapsed(bool)`, `SetVisible(bool)`, and `Destroy()`. Tabs also support
 `SetTitle(text)` without changing their stable Id.
 With `Search = true`, desktop windows show the field in the title bar and touch or
@@ -448,6 +451,20 @@ Methods are `Set(key, value, kind?)`, `Remove(key)`, `SetDetail(text)`,
 `SetVisible(boolean)` and `Destroy()`. A window has one HUD: calling `Hud` again
 replaces it, and destroying the window releases it. Setting an unchanged value
 does no work, but update on events or a slow interval rather than every frame.
+
+### Keybind list
+
+`window:KeybindList({ Place = "Left" })` lists the keys that do something right now,
+above the game. A key whose Hold or Toggle is active, or whose `Toggles` target is
+on, stands out. The list follows rebinding, `DependsOn` rules and hidden controls;
+while the window is minimized or hidden it keeps only keys with
+`ActiveWhenHidden = true`. It takes no input, shows at most 12 keys, and stays away on
+devices without a keyboard and while the open window covers its place.
+
+`Place` is `"Left"` (default), `"Right"`, `"TopLeft"`, `"TopRight"` or `"BottomLeft"`;
+`Title` defaults to "Keybinds". The handle has `SetPlace(place)`,
+`SetVisible(boolean)` and `Destroy()`. A window has one list, and calling it again
+replaces it.
 
 ### Light and Dark modes
 
@@ -783,7 +800,7 @@ validated domain operation for settings that must be applied together.
 ### Moving from 1.7
 
 Nothing to change. Every 1.7 option, method, Id and saved profile still works, and
-the additions in 1.8 and 1.9 are opt-in. Two things look different without an edit: an
+the additions since 1.8 are opt-in. Two things look different without an edit: an
 `ItemList` in a wide page shows its search field beside its title, and a tab
 that is shown after all tabs were hidden now opens.
 
@@ -1351,7 +1368,8 @@ API; new reusable controls and lifecycle capabilities belong in `ui-lib/src`.
 | `theme.lua` | Shared visual tokens and theme values |
 | `motion.lua` | Owned reversible transitions and reduced-motion handling |
 | `overlays.lua` | Dialogs, notifications, and overlay ownership |
-| `hud.lua` | Status readout above the game |
+| `hud.lua`, `keylist.lua` | Status readout and keybind list above the game |
+| `stats.lua` | Headline number tiles |
 
 `ui-lib/loader.lua` creates the independent factory environment. Each source
 module returns `function(env) ... end` and uses that environment's memoized

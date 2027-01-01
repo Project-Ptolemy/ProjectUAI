@@ -179,6 +179,14 @@ return function(env)
 		assert(options.Column == nil or options.Column == "Left" or options.Column == "Right", "Section Column must be Left or Right")
 		local depends = env.require("dependencies")
 		local rules, mode = depends.parse(window, options)
+		-- Checked before anything mounts, so a mistake leaves no empty section behind.
+		local spec, confirm = options.Action, nil
+		if spec ~= nil then
+			assert(type(spec) == "table" and type(spec.Text) == "string" and #spec.Text > 0 and #spec.Text <= 40, "Section Action needs Text of 1-40 characters")
+			assert(type(spec.Callback) == "function", "Section Action needs a Callback")
+			assert(spec.Style == nil or spec.Style == "Danger", "Section Action Style must be Danger")
+			confirm = env.require("controls").confirmation(spec.Confirm, function() return spec.Text end, spec.Style)
+		end
 		local section = setmetatable(C.owner(window, self._scope), Section)
 		section.Column = options.Column
 		section._tab, section.Title, section.Description = self, tostring(options.Title or ""), tostring(options.Description or "")
@@ -202,6 +210,7 @@ return function(env)
 				Position = UDim2.new(1, -64, 0, 0), Size = UDim2.fromOffset(64, window.Target), TextXAlignment = Enum.TextXAlignment.Right, TextWrapped = false })
 			section._scope:Connect(section._header.Activated, function() section:SetCollapsed(not section.Collapsed) end)
 		end
+		if options.Action ~= nil then section:_MountAction(options.Action, confirm) end
 		-- Rows sit directly on the page; spacing and headings do the grouping.
 		section._body = C.node(section, "Frame", section.Frame, {
 			Name = "Rows", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1, Visible = not section.Collapsed,
@@ -209,12 +218,19 @@ return function(env)
 		C.list(section._body, false, 0)
 		C.reflow(section, function()
 			local width = section:_Width()
-			local reserve = options.Collapsible and 72 or 0
+			local fold = options.Collapsible and 72 or 0
+			local actionWidth = section._action and section._action.measure() or 0
+			local reserve = fold + (actionWidth > 0 and actionWidth + 8 or 0)
 			local headingHeight = C.measure(section.Title, math.floor(C.tokens.Type.Heading * window.TextScale + 0.5), width - reserve, section._heading.Font)
 			local descriptionHeight = section.Description ~= "" and C.measure(section.Description, 12 * window.TextScale, width - reserve, section._description.Font) or 0
-			section._header.Visible = section.Title ~= "" or section.Description ~= ""
+			section._header.Visible = section.Title ~= "" or section.Description ~= "" or section._action ~= nil
 			-- A foldable heading is as tall as its target, and "Hide" centers on it.
 			if options.Collapsible then headingHeight = math.max(headingHeight, window.Target) end
+			if section._action then
+				-- The target reaches past the heading, which keeps columns side by side level.
+				local target = math.max(window.Target, headingHeight)
+				section._action.button.Position, section._action.button.Size = UDim2.new(1, -fold, 0, math.floor((headingHeight - target) / 2)), UDim2.fromOffset(actionWidth, target)
+			end
 			section._header.Size = UDim2.new(1, 0, 0, headingHeight + (descriptionHeight > 0 and descriptionHeight + 3 or 0))
 			section._heading.Size = UDim2.new(1, -reserve, 0, headingHeight)
 			section._description.Position = UDim2.fromOffset(0, headingHeight + 3)
@@ -228,6 +244,37 @@ return function(env)
 		if section.Column and window._autoWidth then window:_Layout() else self:_Arrange() end
 		window:_Filter()
 		return section
+	end
+	-- One quiet text action at the end of the heading, such as "Reset" or "Refresh".
+	function Section:_MountAction(spec, confirm)
+		local window, busy, hovered = self._window, false, false
+		local button = C.node(self, "TextButton", self._header, { Name = "SectionAction", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0) })
+		C.corner(button)
+		local function color(theme)
+			if busy then return theme.Disabled end
+			return spec.Style == "Danger" and theme.Danger or hovered and theme.Text or theme.Secondary
+		end
+		local label = C.text(self, button, spec.Text, "Caption", color, { Name = "SectionActionLabel", Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Right, TextWrapped = false })
+		local ring = C.stroke(self, button, "Accent"); ring.Transparency = 1
+		local function refresh() label.TextColor3 = color(window.Theme) end
+		self._scope:Connect(button.MouseEnter, function() hovered = true; refresh() end)
+		self._scope:Connect(button.MouseLeave, function() hovered = false; refresh() end)
+		self._scope:Connect(button.SelectionGained, function() ring.Transparency = 0 end)
+		self._scope:Connect(button.SelectionLost, function() ring.Transparency = 1 end)
+		local function run()
+			if busy or not self.Alive then return end
+			busy = true; refresh()
+			self._scope:Spawn(function()
+				C.call(window, spec.Callback)
+				busy = false
+				if self.Alive then refresh() end
+			end)
+		end
+		self._scope:Connect(button.Activated, function()
+			if busy or self._unmet then return end
+			if confirm then confirm(window, run) else run() end
+		end)
+		self._action = { button = button, measure = function() return math.max(window.Touch and window.Target or 0, C.width(spec.Text, 12 * window.TextScale, label.Font) + 4) end }
 	end
 	function Section:_Width() return self.Column and self._tab:_Wide() and self._tab:_ColumnWidth() or self._tab:_PageWidth() end
 	function Section:_ApplyDependency()
@@ -280,7 +327,7 @@ return function(env)
 		if self._window.Alive then self._window:_Filter() end
 	end
 	for _, kind in ipairs({ "Button", "Toggle", "Checkbox", "Slider", "Input", "Dropdown", "Segmented", "Keybind", "ColorPicker", "Label", "Paragraph", "Divider", "Badge", "Progress",
-		"NumberInput", "TextView", "ItemList", "ActionGroup", "Callout", "KeyValue", "RangeSlider", "Table", "Chart", "Log", "PlayerDropdown" }) do
+		"NumberInput", "TextView", "ItemList", "ActionGroup", "Callout", "KeyValue", "RangeSlider", "Table", "Chart", "Log", "PlayerDropdown", "Stats" }) do
 		Section[kind] = function(section, options)
 			return env.require("controls").create(section, kind, options)
 		end

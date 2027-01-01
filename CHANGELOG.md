@@ -1,5 +1,12 @@
 # Changelog
 
+## UI LIB 1.10.0 - January 1, 2027
+
+- `Stats` shows up to eight headline numbers as tiles.
+- `window:KeybindList()` lists the keys that work right now above the game and lights up
+  the ones that are on.
+- A section heading can carry one action, such as Reset.
+
 ## UI LIB 1.9.0 - January 1, 2027
 
 Less code for what most scripts need. Only the script UI library changed.

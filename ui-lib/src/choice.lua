@@ -332,6 +332,7 @@ return function(env)
 		self._callback = options.OnChanged
 		assert(options.Toggles == nil or type(options.Toggles) == "string", "Keybind Toggles must be a toggle's Id")
 		self.Mode, self.Active = mode, false
+		self.Toggles, self.ActiveWhenHidden, self.Listed = options.Toggles, options.ActiveWhenHidden == true, options.Listed ~= false
 		self._normalize = function(value)
 			if value == nil or value == false or value == "None" then return nil end
 			if type(value) == "string" then
@@ -353,6 +354,7 @@ return function(env)
 		self._render = function() label.Text = capture and "Press a key…" or (self._value and self._value.Name or "Not set"); refresh() end
 		local function activate(active)
 			self.Active = active
+			self._window:_KeysChanged()
 			C.call(self._window, options.Callback, active, self._value)
 		end
 		local function release()

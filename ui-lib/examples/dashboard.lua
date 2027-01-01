@@ -8,20 +8,24 @@ local live = window:Tab({ Id = "live", Title = "Live", Group = "Monitor" })
 local people = window:Tab({ Id = "people", Title = "Players", Group = "Monitor" })
 local alerts = window:Tab({ Id = "alerts", Title = "Alerts", Group = "Setup" })
 
+local summary = live:Section({ Title = "Now" })
+local stats = summary:Stats({ Id = "stats", Items = {
+	{ Id = "fps", Text = "Frame rate" },
+	{ Id = "players", Text = "Players" },
+	{ Id = "uptime", Text = "Watching for", Value = "0 min" },
+	{ Id = "warnings", Text = "Warnings", Value = 0 },
+} })
 local performance = live:Section({ Title = "Performance", Column = "Left" })
 local rate = performance:Chart({ Id = "rate", Text = "Frame rate", Min = 0, Suffix = " fps", Capacity = 40 })
 local online = performance:Chart({ Id = "online", Text = "Players online", Style = "Bars", Capacity = 20 })
-local activity = live:Section({ Title = "Activity", Column = "Right" })
-local log = activity:Log({ Id = "log", Text = "Events", Lines = 6, MaxLines = 100 })
-activity:ActionGroup({ Id = "log-actions", Text = "Log", Actions = {
-	{ Id = "copy", Text = "Copy", Callback = function()
-		local ok, why = log:Copy()
-		window:Notify({ Title = ok and "Log copied" or "Could not copy", Content = why or "", Kind = ok and "Success" or "Warning" })
-	end },
-	{ Id = "clear", Text = "Clear", Style = "Danger", Callback = function()
-		if window:Ask({ Title = "Clear the log?", Content = "Its lines cannot be brought back.", ConfirmText = "Clear", Danger = true }) then log:Clear() end
-	end },
-} })
+local log
+local activity = live:Section({ Title = "Activity", Column = "Right", Action = { Text = "Copy log", Callback = function()
+	local ok, why = log:Copy()
+	window:Notify({ Title = ok and "Log copied" or "Could not copy", Content = why or "", Kind = ok and "Success" or "Warning" })
+end } })
+log = activity:Log({ Id = "log", Text = "Events", Lines = 6, MaxLines = 100 })
+activity:Button({ Id = "clear", Text = "Clear the log", ActionText = "Clear", Style = "Danger",
+	Confirm = { Content = "Its lines cannot be brought back.", ConfirmText = "Clear" }, Callback = function() log:Clear() end })
 
 local roster = people:Section({ Title = "In this server" })
 local list = roster:Table({
@@ -55,22 +59,27 @@ local function refresh()
 	end
 	list:SetRows(rows)
 	people:SetBadge(#rows)
+	stats:SetStat("players", #rows)
 	online:Push(#rows)
 end
 local refreshSoon = window:Debounce(0.1, refresh)
 window:Give(Players.PlayerAdded:Connect(function(player) log:Write(player.DisplayName .. " joined", "Success"); refreshSoon() end))
 window:Give(Players.PlayerRemoving:Connect(function(player) log:Write(player.DisplayName .. " left", "Info"); refreshSoon() end))
 
-local frames, elapsed, outside = 0, 0, false
+local started, frames, elapsed, outside, warnings = os.clock(), 0, 0, false, 0
 window:Give(RunService.Heartbeat:Connect(function(seconds)
 	frames, elapsed = frames + 1, elapsed + seconds
 	if elapsed < 1 then return end
 	local fps = math.floor(frames / elapsed + 0.5)
 	frames, elapsed = 0, 0
 	rate:Push(fps)
+	stats:SetStat("fps", fps)
+	stats:SetStat("uptime", math.floor((os.clock() - started) / 60) .. " min")
 	local low, high = window:Get("range"):Get()
 	local now = window:Get("warn"):Get() and (fps < low or fps > high)
 	if now and not outside then
+		warnings = warnings + 1
+		stats:SetStat("warnings", warnings, "Last at " .. fps .. " fps", "Warning")
 		local text = "Frame rate is " .. fps .. " fps"
 		if window:Get("channel"):Get() == "Log" then log:Write(text, "Warning")
 		else window:Notify({ Title = text, Kind = "Warning", Duration = window:Get("duration"):Get() }) end
@@ -78,6 +87,7 @@ window:Give(RunService.Heartbeat:Connect(function(seconds)
 	outside = now
 end))
 
+window:KeybindList()
 log:Write("Monitoring started")
 refresh()
 -- Restores the last settings, then keeps them saved. Hosts without files still run.

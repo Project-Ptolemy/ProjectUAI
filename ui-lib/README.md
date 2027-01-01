@@ -51,6 +51,8 @@ is opt-in.
 1.9.0 adds `PlayerDropdown`, `ProfileManager`, row menus in `Table`, `Confirm` on buttons,
 and notifications that update in place with progress.
 
+1.10.0 adds `Stats` tiles, `window:KeybindList()` and one action in a section heading.
+
 Use the library independently for a script UI, or pass it into a view factory
 alongside a live UAI client. `Parent` chooses the owned ScreenGui's parent; it
 does not dock a window into a Frame. Keep model state outside controls, use

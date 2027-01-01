@@ -196,6 +196,7 @@ for _, viewport in ipairs({ { 1280, 800, false }, { 390, 844, true }, { 844, 390
 	for index, name in ipairs({ "Mara", "Theo", "Ines", "Kofi", "Lena", "Oskar", "Priya", "Sam with a very long display name", "Yuki" }) do
 		rows[index] = { Id = "p" .. index, name = name, team = index % 2 == 0 and "Red" or "Blue", age = index * 137 }
 	end
+	window:Get("stats"):SetStat("fps", 64, "Steady", "Success"):SetStat("players", 9, "2 joined"):SetStat("uptime", "18 min"):SetStat("warnings", 2, "Last at 27 fps", "Warning")
 	roster:SetRows(rows):Set("p3"); window:SelectTab("people"); window:GetActiveTab():SetBadge(9)
 	window:SelectTab("live"); snapshot("dashboard-live")
 	window:SetTheme("Light"); snapshot("dashboard-live-light"); window:SetTheme("Dark")

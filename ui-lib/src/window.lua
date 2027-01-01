@@ -87,8 +87,10 @@ return function(env)
 	end
 	-- Every stored value passes here once it changed, silently or not. Without a
 	-- control, the appearance changed.
+	function Window:_KeysChanged() if self._keyList then self._keyList:_Soon() end end
 	function Window:_ValueChanged(control)
 		if control and control.Id then env.require("dependencies").update(self, control.Id) end
+		self:_KeysChanged()
 		if self._autosave and (not control or (control.Id and control._normalize and control.Persist ~= false)) then self._autosave.schedule() end
 	end
 	function Window:Tab(options) return env.require("containers").tab(self, options) end
@@ -101,6 +103,7 @@ return function(env)
 	function Window:Notify(options) return env.require("overlays").notify(self, described(options, "Notify")) end
 	function Window:Dialog(options) return env.require("overlays").dialog(self, described(options, "Dialog")) end
 	function Window:Prompt(options) return env.require("overlays").prompt(self, described(options, "Prompt")) end
+	function Window:KeybindList(options) return env.require("keylist").new(self, options) end
 	function Window:Hud(options) return env.require("hud").new(self, options) end
 	function Window:Confirm(options)
 		options = described(options, "Confirm") or {}
@@ -153,6 +156,7 @@ return function(env)
 	end
 	-- One component's own colors, for changes that touch nothing else.
 	function Window:_Repaint(owner)
+		self:_KeysChanged()
 		for binding in pairs(owner._bindings or {}) do
 			if binding.node.Parent then
 				motion.stop(self, binding.node, true)
@@ -372,6 +376,7 @@ return function(env)
 		if x ~= nav.CanvasPosition.X then nav.CanvasPosition = Vector2.new(x, nav.CanvasPosition.Y) end
 	end
 	function Window:_Filter()
+		self:_KeysChanged()
 		local query = C.lower(self._query)
 		local count = 0
 		for _, tab in ipairs(self.Tabs) do

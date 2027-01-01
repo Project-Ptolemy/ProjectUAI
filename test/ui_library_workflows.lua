@@ -105,4 +105,61 @@ notice:Update({ Title = "Copied", Kind = "Success", Progress = false, Duration =
 check("the finished notice drops its bar", not h.byName("Progress", notice.Frame).Visible and h.byName("Status", notice.Frame).BackgroundColor3 == window.Theme.Success)
 h.settle(3)
 check("and then leaves", notice.Closed and notice:Update({ Title = "late" }) == false)
+
+-- Stats -----------------------------------------------------------------------
+local stats = section:Stats({ Id = "stats", Items = { { Id = "a", Text = "Alpha", Value = 3 }, { Id = "b" }, { Id = "c", Value = "x" }, { Id = "d", Value = 1 } } })
+local function tile(id) return h.byName("Stat_" .. id, stats.Frame) end
+check("tiles share a row and show a dash without a value", tile("a").Position.Y.Offset == tile("b").Position.Y.Offset and tile("b").StatValue.Text == "–" and not tile("a").StatDetail.Visible)
+local before = tile("a").Size.Y.Offset
+stats:SetStat("a", 1200, "up", "Success")
+check("a detail line makes room and takes its tone", tile("a").StatValue.Text == "1200" and tile("a").Size.Y.Offset > before and tile("a").StatDetail.TextColor3 == window.Theme.Success)
+stats:SetStat("a", 5)
+check("a new value keeps its detail", tile("a").StatDetail.Text == "up" and stats:Get()[1].Value == "5")
+check("bad tiles are refused", refused(function() stats:SetStat("zz", 1) end) and refused(function() stats:SetStat("a", 0 / 0) end) and refused(function() section:Stats({ Items = {} }) end))
+window:SetSize(300, 400)
+check("a narrow page wraps them two by two", tile("c").Position.Y.Offset > tile("b").Position.Y.Offset and tile("b").Position.Y.Offset == tile("a").Position.Y.Offset)
+window:ResetSize()
+
+-- Section action ---------------------------------------------------------------
+local resets = 0
+local headed = window:GetActiveTab():Section({ Title = "Headed", Collapsible = true, Action = { Text = "Reset", Callback = function() resets = resets + 1 end } })
+press("SectionAction", headed.Frame)
+check("a heading action runs without folding the section", resets == 1 and not headed.Collapsed)
+local sectionsBefore = #window:GetActiveTab().Frame:GetChildren()
+check("a bad heading action is refused", refused(function() window:GetActiveTab():Section({ Title = "x", Action = { Text = "x" } }) end))
+check("and leaves no section behind", #window:GetActiveTab().Frame:GetChildren() == sectionsBefore)
+
+-- Keybind list -----------------------------------------------------------------
+local K = h.sandbox.Enum
+local uis = h.services.UserInputService
+local function key(code, ended) local input = { KeyCode = code, UserInputType = K.UserInputType.Keyboard }; if ended then uis.InputEnded:Fire(input) else uis.InputBegan:Fire(input, false) end; h.settle(0.1) end
+local keys = window:KeybindList()
+check("an empty list stays away", not keys.Frame.Visible)
+local lamp = section:Toggle({ Id = "lamp", Text = "Lamp" })
+local lampKey = section:Keybind({ Text = "Lamp", Default = K.KeyCode.L, Toggles = "lamp" })
+section:Keybind({ Text = "Sprint", Default = K.KeyCode.G, Mode = "Hold", ActiveWhenHidden = true })
+section:Keybind({ Text = "Secret", Default = K.KeyCode.P, Listed = false })
+section:Keybind({ Text = "Unset" })
+h.settle(0.1)
+local function row(index) local name = h.byName("KeyAction_" .. index, keys.Frame); return name and name.Visible and name.Text .. ":" .. h.byName("KeyName_" .. index, keys.Frame).Text or "" end
+local function lit(index) return h.byName("KeyName_" .. index, keys.Frame).TextColor3 == window.Theme.Accent end
+check("bound keys are listed by name", keys.Frame.Visible and row(1) == "Lamp:L" and row(2) == "Sprint:G" and row(3) == "")
+lamp:Set(true, true); key(K.KeyCode.G)
+check("keys that are on stand out", lit(1) and lit(2))
+key(K.KeyCode.G, true)
+check("and fade when released", lit(1) and not lit(2))
+lampKey:Set(K.KeyCode.M); h.settle(0.1)
+check("rebinding shows at once", row(1) == "Lamp:M")
+window:Minimize(); h.settle(0.1)
+check("a minimized window lists only keys that still work", row(1) == "Sprint:G" and row(2) == "")
+window:Show(); lampKey:SetVisible(false); h.settle(0.1)
+check("a hidden keybind leaves the list", row(1) == "Sprint:G")
+window:SetSize(1200, 500); h.settle(0.1)
+check("it steps aside for a window that covers it", not keys.Frame.Visible)
+window:ResetSize(); h.settle(0.1)
+check("and returns with the space", keys.Frame.Visible)
+uis.KeyboardEnabled = false; keys:SetPlace("TopRight")
+check("no keyboard, no list", not keys.Frame.Visible)
+uis.KeyboardEnabled = true; keys:SetPlace("Right")
+check("a second list replaces the first", window:KeybindList({ Place = "Left" }).Alive and not keys.Alive and refused(function() window:KeybindList({ Place = "Middle" }) end))
 done()

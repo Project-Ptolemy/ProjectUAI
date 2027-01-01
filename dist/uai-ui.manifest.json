@@ -1,8 +1,8 @@
 {
   "format": "project-uai-ui",
-  "version": "1.9.0",
-  "sha256": "06565e49b5fc82f637fd020ef2702b1a63b9fbae7751daedebff3bc01ff4445c",
-  "bytes": 340249,
+  "version": "1.10.0",
+  "sha256": "e1a4d80147c313d58dced054a49ecfaa44e34c4ce0a06ecf9a86342a125dfb53",
+  "bytes": 355384,
   "loaderSha256": "9b442518b403da2e3ab09d4f9c841fbb8c8700b1b84bd1d5aaca4456671a1f99",
   "modules": [
     {
@@ -32,8 +32,8 @@
     },
     {
       "id": "choice",
-      "bytes": 21026,
-      "sha256": "207fecee338066bbcde6afcb37c2d8fd2b211e38a94238dc144d57c0ba1bc291"
+      "bytes": 21185,
+      "sha256": "3882540e1a3c4b606b5f5083cfd55af8dfc084d14773f2f66ffc52e89afef17c"
     },
     {
       "id": "color",
@@ -47,8 +47,8 @@
     },
     {
       "id": "containers",
-      "bytes": 15399,
-      "sha256": "79fe610514ef5fa2c99e634f1a4033006347bfe9a2dff5925022b47707a7c95e"
+      "bytes": 18351,
+      "sha256": "28a2c91eac5b1a40154ba462f8056630d833bb3b72c8753f55418e4445398bf0"
     },
     {
       "id": "contrast",
@@ -57,8 +57,8 @@
     },
     {
       "id": "controls",
-      "bytes": 38207,
-      "sha256": "9e851c0130033ad1f41bce6b3c80941f16c988e0d2dea9757681379571dbb968"
+      "bytes": 38224,
+      "sha256": "62c779867c889c92c8e33881ba0e3b5453f8541ab79cc0e027d0c22421ca4661"
     },
     {
       "id": "core",
@@ -89,6 +89,11 @@
       "id": "itemlist",
       "bytes": 6442,
       "sha256": "ac7e47d1637c118c5834de3a0459528bfb48fd0f3b7549fe91dde223754b8498"
+    },
+    {
+      "id": "keylist",
+      "bytes": 6465,
+      "sha256": "40e536a5973d4173907d19c2bef831d966cc6410d164a505dd9bc17b955fcc79"
     },
     {
       "id": "keyvalue",
@@ -161,6 +166,11 @@
       "sha256": "04918321bd9af62b26603dff869fb3b333e36d0de27a863147c1941dff45839c"
     },
     {
+      "id": "stats",
+      "bytes": 5187,
+      "sha256": "e7e482415dffe1af1b0d2ae8e3e75c3a4fe2c434fcb79d62e1548af3befa9c53"
+    },
+    {
       "id": "tab_header",
       "bytes": 2051,
       "sha256": "49a8dd7f8ea75411f00f70e7aaa00ab977323682ce49653e6636662f05517a49"
@@ -202,8 +212,8 @@
     },
     {
       "id": "window",
-      "bytes": 56619,
-      "sha256": "3143861a5b06a854fb0773c673c2479c6842441633247d474b00f6a99740b801"
+      "bytes": 56860,
+      "sha256": "acf197910286c97b594a71ced9372ce7bc02e9c2df03d97451b30e616ec5caa6"
     }
   ]
 }
