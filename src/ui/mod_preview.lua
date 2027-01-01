@@ -6,11 +6,32 @@ return function(env)
 	local mods = env.require("runtime/ui_mods")
 	local P = env.require("ui/primitives")
 	local theme = env.require("ui/theme")
+	local C = env.require("ui/controls")
 	local M = {}
 	local appearanceOrder = { "theme", "accent", "density", "fontScale", "interfaceFont", "codeFont", "codeTheme", "transcriptWidth" }
 	local function label(parent, name, text, order, role, color)
 		return P.text(parent, { name = name, text = text or "", role = role or "small", color = color,
 			wrap = true, auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = order })
+	end
+	-- The colours a mod asks for, as a small tile: its page with its accent on it.
+	function M.swatch(parent, spec, props)
+		local look = spec and spec.appearance or {}
+		local accent, ground = theme.swatch(look)
+		local size = props and props.size or theme.size.control
+		local tile = P.frame(parent, { name = "UiModSwatch", size = UDim2.fromOffset(size, size), bg = ground,
+			radius = theme.radius.md, layoutOrder = props and props.layoutOrder })
+		P.stroke(tile, theme.color.border)
+		if spec and spec.kind == "script" then
+			local glyph = P.frame(tile, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon), anchor = Vector2.new(0.5, 0.5), position = UDim2.fromScale(0.5, 0.5) })
+			env.require("ui/icons").draw("code", glyph, theme.size.icon, theme.color.textSecondary)
+			return tile
+		end
+		local inset = math.floor(size / 4)
+		for index, share in ipairs({ 1, 0.6 }) do
+			P.frame(tile, { size = UDim2.fromOffset(math.floor((size - inset * 2) * share), theme.size.track), bg = index == 1 and accent or theme.color.textTertiary,
+				radius = theme.radius.pill, anchor = Vector2.new(0, 0.5), position = UDim2.fromOffset(inset, math.floor(size * (index == 1 and 0.4 or 0.62))) })
+		end
+		return tile
 	end
 	local function owned(parent, name, props)
 		local root = P.column(parent, { name = name, auto = "Y", size = UDim2.new(1, 0, 0, 0),
@@ -41,7 +62,7 @@ return function(env)
 			return handle
 		end
 		handle.spec, handle.panels = clean, {}
-		local metrics, preview = {}, props.preview == true
+		local metrics, bars, preview = {}, {}, props.preview == true
 		for order, panel in ipairs(clean.panels) do
 			if not props.panelId or props.panelId == panel.id then
 				local card = P.card(handle.root, { name = "UiModPanel_" .. panel.id, layoutOrder = order,
@@ -49,24 +70,63 @@ return function(env)
 				handle.panels[panel.id] = card
 				label(card, "UiModPanelTitle_" .. panel.id, panel.title, 1, "bodyStrong")
 				if panel.description ~= "" then label(card, "UiModPanelDescription_" .. panel.id, panel.description, 2, "caption", theme.color.textSecondary) end
+				-- Readouts and buttons that follow each other share a line; everything else has its own.
+				local group, groupKind, inGroup
+				local function grouped(kind, order)
+					if groupKind ~= kind then
+						group = P.row(card, { name = kind == "metric" and "UiModMetrics" or "UiModActions", auto = "Y", wrap = true,
+							size = UDim2.new(1, 0, 0, 0), gap = kind == "metric" and theme.space.sm or theme.space.xs, alignY = "Top", layoutOrder = order })
+						groupKind, inGroup = kind, 0
+					end
+					inGroup = inGroup + 1
+					return group, inGroup
+				end
+				local function neighbours(index)
+					local count = 1
+					for step = -1, 1, 2 do
+						local at = index + step
+						while panel.widgets[at] and panel.widgets[at].type == "metric" do count, at = count + 1, at + step end
+					end
+					return count
+				end
+				-- One filled button per page: the first message it offers to send.
+				local lead
+				for index, widget in ipairs(panel.widgets) do if widget.type == "prompt" then lead = index; break end end
 				for index, widget in ipairs(panel.widgets) do
 					local itemOrder = index + 2
-					if widget.type == "text" then
-						label(card, "UiModText_" .. widget.id, widget.body, itemOrder)
-					elseif widget.type == "metric" then
-						local group = P.column(card, { name = "UiModMetric_" .. widget.id, size = UDim2.new(1, 0, 0, 0),
-							auto = "Y", gap = theme.space.hair, layoutOrder = itemOrder })
-						label(group, "UiModMetricLabel_" .. widget.id, widget.label, 1, "caption", theme.color.textSecondary)
-						local value = label(group, "UiModMetricValue_" .. widget.id,
-							preview and ("Live " .. widget.selector .. " value when applied") or "Unavailable", 2, "monoSmall")
+					if widget.type == "metric" then
+						local line, place = grouped("metric", itemOrder)
+						local columns = math.min(neighbours(index), 3)
+						local tile = P.column(line, { name = "UiModMetric_" .. widget.id, auto = "Y", gap = theme.space.hair,
+							size = UDim2.new(1 / columns, -math.ceil(theme.space.sm * (columns - 1) / columns), 0, 0),
+							bg = theme.color.surfaceOverlay, radius = theme.radius.md, padding = theme.space.sm, layoutOrder = place })
+						label(tile, "UiModMetricLabel_" .. widget.id, widget.label, 1, "caption", theme.color.textSecondary)
+						local value = label(tile, "UiModMetricValue_" .. widget.id,
+							preview and "Live value" or "Unavailable", 2, "bodyStrong")
 						metrics[#metrics + 1] = { selector = widget.selector, label = value }
-					elseif widget.type == "action" then
-						local action = widget.action
-						P.button(card, { name = "UiModAction_" .. widget.id, text = widget.label, variant = "secondary",
-							size = "sm", layoutOrder = itemOrder, enabled = not preview and type(props.navigate) == "function",
-							onClick = function()
-								if handle.alive and not preview and type(props.navigate) == "function" then props.navigate(action) end
-							end })
+					elseif widget.type == "action" or widget.type == "prompt" then
+						local line, place = grouped("action", itemOrder)
+						local act = widget.type == "action" and props.navigate or props.send
+						local value = widget.type == "action" and widget.action or widget.body
+						P.button(line, { name = "UiModAction_" .. widget.id, text = widget.label,
+							variant = index == lead and "primary" or "secondary", size = "sm", layoutOrder = place,
+							enabled = not preview and type(act) == "function",
+							onClick = function() if handle.alive and not preview and type(act) == "function" then act(value) end end })
+					else
+						groupKind = nil
+						if widget.type == "text" then label(card, "UiModText_" .. widget.id, widget.body, itemOrder)
+						elseif widget.type == "heading" then label(card, "UiModHeading_" .. widget.id, widget.label, itemOrder, "label", theme.color.textSecondary)
+						elseif widget.type == "progress" then
+							local holder = P.column(card, { name = "UiModProgress_" .. widget.id, auto = "Y", size = UDim2.new(1, 0, 0, 0),
+								gap = theme.space.xs, layoutOrder = itemOrder })
+							local head = P.row(holder, { auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 1 })
+							P.text(head, { text = widget.label, role = "small", auto = "Y", wrap = true, size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 1 })
+							local value = P.text(head, { name = "UiModProgressValue_" .. widget.id, text = preview and "Live" or "", role = "caption",
+								color = theme.color.textSecondary, auto = "X", layoutOrder = 2 })
+							local bar = C.progress(holder, { value = preview and 0.6 or 0 })
+							bar.instance.LayoutOrder = 2
+							bars[#bars + 1] = { selector = widget.selector, label = value, bar = bar }
+						end
 					end
 				end
 			end
@@ -77,6 +137,16 @@ return function(env)
 				local ok, value = false, nil
 				if type(props.metric) == "function" then ok, value = pcall(props.metric, item.selector) end
 				item.label.Text = ok and metricText(value) or "Unavailable"
+			end
+			for _, item in ipairs(bars) do
+				local ok, share, words = false, nil, nil
+				if type(props.metric) == "function" then ok, share, words = pcall(function()
+					return props.metric(item.selector .. "_fraction"), props.metric(item.selector)
+				end) end
+				share = ok and type(share) == "number" and share == share and math.max(0, math.min(share, 1)) or 0
+				item.bar.set(share)
+				-- The bar already says how full it is, so the words stay to one short fact.
+				item.label.Text = ok and item.selector == "goals" and metricText(words) or string.format("%d%%", math.floor(share * 100 + 0.5))
 			end
 		end
 		handle.refresh()

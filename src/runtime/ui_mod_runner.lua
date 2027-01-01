@@ -104,6 +104,27 @@ return function(env)
 			panel.destroy = panel.Destroy
 			return panel
 		end
+		-- Values a mod keeps between runs: small JSON, one file per mod, never the store itself.
+		function context:Load(key, fallback)
+			local value = env.require("runtime/ui_mod_data").get(record.id, key)
+			if value == nil then return fallback end
+			return value
+		end
+		function context:Save(key, value)
+			if not self:IsAlive() then return nil, "The mod context is closed" end
+			return env.require("runtime/ui_mod_data").set(record.id, key, value)
+		end
+		function context:Notify(text, tone)
+			if not self:IsAlive() then return nil, "The mod context is closed" end
+			env.require("ui/overlay").toast(util.ellipsis(util.sanitise(tostring(text or "")), 300), tone == "good" and "good" or tone == "warn" and "warn" or "info", 4)
+			return true
+		end
+		-- The same message a person would type into the open conversation.
+		function context:SendPrompt(text)
+			if not self:IsAlive() then return nil, "The mod context is closed" end
+			if type(text) ~= "string" or util.trim(text) == "" then return nil, "SendPrompt needs a message" end
+			return env.require("agent/session").current().send(text)
+		end
 		function context:OnMount(fn)
 			if type(fn) ~= "function" then return nil, "OnMount needs a function" end
 			local releaseMount, mountEpoch, closed = nil, 0, false

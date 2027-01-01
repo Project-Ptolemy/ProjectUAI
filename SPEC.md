@@ -1566,6 +1566,11 @@ another application. Conflicts/uncertainty require explicit reread and review;
 no write repeats automatically. The eight-slot editor registry retains closed
 drafts, busy/uncertain notes and unreviewed imports until save or explicit discard.
 Saved notes survive updates; unfinished forms remain only in the current run.
+Search is literal first. Only when nothing matches literally does it return notes that
+share more than half of the query's word stems, marked `approximate`. `known()` is the
+last listing of user notes, refreshed at most every five minutes by the loop; the
+prompt lists those titles and IDs for the current game and any game, never bodies.
+`ui/vault_reader` renders a note, and the composer attaches one as quoted reference data.
 
 `runtime/micro_goals` owns versioned conversation objectives with at most 24
 tasks, eight dependencies per task and one active task. Stable IDs, revisions,
@@ -1576,6 +1581,11 @@ form the presentation boundary. Boards checkpoint with conversation history;
 ephemeral/child/no-filesystem boards stay in memory. Restoring, pausing or
 resuming a board never schedules inference or executes work. Context retains
 at most 2,400 bytes of relevant goal guidance; the full record is paged on demand.
+`session.workOnGoals(taskId?)` sends an ordinary message on the user's click. With
+`agent.goalContinue` on, the loop continues a turn that changed the board and then
+stopped with a current or ready task, at most 24 times per message; it never continues after a question,
+a pause, a turn without board progress, or in a headless worker. `ui/chat/goals_strip`
+shows the open plan above the transcript and opens the board.
 
 `ask_user` is mandatory for genuine questions and required decisions even under
 Allow everything. An unanswered/dismissed question supplies no answer or
@@ -1591,7 +1601,8 @@ writes/execution. The compatible Web and Game presets retain their topic filters
 UI mods use portable version-1 definitions with visual or script kind, stable
 lowercase ASCII IDs, names, descriptions and optional author/sources. Visual
 mods declare validated existing appearance enums plus at most four panels and
-twelve total text/metric/navigation widgets. Script mods contain unrestricted
+twelve total text, heading, metric, progress, prompt and navigation widgets. An
+accent may be a `#rrggbb` colour. A prompt widget sends its text only when pressed. Script mods contain unrestricted
 UTF-8 native Lua source up to 262,144 bytes and execute with full UAI, Roblox
 and executor access. They are not sandboxed. `runtime/ui_mod_document` owns
 strict JSON/schema validation; `runtime/ui_mods` owns storage and revisions;
@@ -1617,8 +1628,16 @@ script source without executing it and rechecks the complete detached spec and
 revision. A selection must persist successfully, its appearance reconstruction
 must finish, and the exact selection must still be current before source starts.
 Canceled preparation or changed source/revisions cannot proceed. Fresh runtimes
-never automatically execute script selections; validated selected visual
-versions can restore outside safe mode.
+do not execute script selections by themselves. The one exception is the user's own
+switch for a selected script (`ui.modAutostart`): it holds the fingerprint of the
+exact contents, is offered only in the native manager, goes through the same
+activation, and clears itself when the contents changed, the start failed or the previous
+start never finished. Validated selected visual versions can restore outside safe mode.
+
+`runtime/ui_mod_gallery` holds ready-made definitions; adding one saves an ordinary
+user-owned record and never replaces an existing ID. `runtime/ui_mod_data` keeps at most
+64 keys/64 KiB per mod under `UAI/ui_mods/data/`. `ui/mod_form` edits the same portable
+text as the JSON field.
 
 Script factories receive `uai`, `env`, `app`, `root`, `require` and an SDK scope.
 `context:CreatePanel({id,title,description?})` registers an owned native Mod
@@ -1632,7 +1651,8 @@ share runner ownership. Values survive appearance remounts, remain local to the
 loaded mod, and release on Disable/unload. `panel:Show()` selects the native panel
 through the app adapter; creation alone does not navigate.
 Colon methods Give/OnDestroy/Connect/Delay/OnMount/IsAlive/GetRoot supply owned
-resources and cooperative callbacks. OnMount runs immediately and once after
+resources and cooperative callbacks; Load/Save/Notify/SendPrompt supply saved values,
+messages and a sent prompt. OnMount runs immediately and once after
 each completed window build, releasing the prior mount; stale yielded mount
 results release immediately. Early release closes admission before cleanup.
 The runner owns read/compiler/cleanup/startup before any yield, freezes execution

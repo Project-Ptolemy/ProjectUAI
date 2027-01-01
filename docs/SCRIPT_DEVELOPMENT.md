@@ -2151,8 +2151,10 @@ before editing. A mod is portable version-1 JSON with `kind`, lowercase ASCII
 `id`, `name`, optional `description`, `author` and `sources`.
 
 Visual definitions provide validated `appearance` preferences and up to four
-panels with twelve total text, metric or navigation widgets. Their actions open
-the named UAI pages. Script definitions carry unrestricted UTF-8 Lua `source`
+panels with twelve total widgets: `text` (`body`), `heading` (`label`), `metric`
+(`label`, `selector`), `progress` (`label`, `selector` of `goals` or `context`),
+`prompt` (`label`, `body`: a button that sends that message) and `action` (`label`,
+`action`: opens a UAI page). `accent` takes a listed name or `#rrggbb`. Script definitions carry unrestricted UTF-8 Lua `source`
 up to 262,144 bytes. They can change UAI controls, create extensions, load
 dependencies and use available native APIs. The script host is not sandboxed.
 
@@ -2172,8 +2174,9 @@ Execution preflight compiles script source without running it, rechecks the exac
 source/revision, persists the selection and finishes appearance preparation before
 startup. Stale revisions, changed source, Stop, Disable, safe mode and failed
 persistence prevent startup. A fresh client keeps saved script selections disabled
-until another explicit Apply; validated visual selections can restore outside
-safe mode. Full access workers can apply within their authorized parent scope;
+until another explicit Apply, unless the user turned on automatic start for that
+exact version in UI mods; only the user can. Validated visual selections can restore
+outside safe mode. Full access workers can apply within their authorized parent scope;
 Read only workers inspect and report. Workers hand missing user decisions to
 their parent.
 
@@ -2222,6 +2225,12 @@ Titles/labels use plain 100-byte UTF-8 text; descriptions/hints hold 500 bytes.
 Panel callbacks share the runner's owned native lifetime and reject overlap
 while their own control is busy. Keep typing callbacks brief and check
 `context:IsAlive()` after yielding.
+
+`context:Load(key, fallback)` and `context:Save(key, value)` keep text, numbers,
+booleans and plain tables between runs, up to 64 keys and 64 KiB per mod; never store
+secrets. `context:Notify(text, tone)` shows a short message with tone `info`, `good`
+or `warn`. `context:SendPrompt(text)` sends a message in the current conversation;
+call it only from something the user pressed.
 
 `context.require(id)` uses the normal factory-module loader. `uai` is the full
 client handle; `env`, `app`, `root`, and `scope` are implementation escape

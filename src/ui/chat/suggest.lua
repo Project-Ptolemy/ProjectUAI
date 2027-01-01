@@ -36,6 +36,9 @@ return function(env)
 			{ id = "outline", detail = "Jump to any message you sent", icon = "list", run = function() app().showOutline() end },
 			{ id = "compact", detail = "Summarise older messages to free context", icon = "sliders", run = function() composer.compact() end },
 			{ id = "goals", detail = "Open micro-goals", icon = "target", run = function() app().showGoals() end },
+			{ id = "vault", detail = "Open your saved notes", icon = "book", run = function() app().show("vault") end },
+			{ id = "learn", detail = "Save what this conversation found to the vault", icon = "book", run = function() actions.send(env.require("ui/vault_labels").LEARN) end },
+			{ id = "mods", detail = "Change how UAI looks and what it shows", icon = "palette", run = function() app().showUiMods() end },
 			{ id = "export", detail = "Copy or save as Markdown", icon = "download", run = function() app().exportConversation() end },
 			{ id = "report", detail = "Report a problem with full diagnostics", icon = "shield", run = function() env.require("ui/report").open() end },
 			{ id = "rename", detail = "Give this conversation a title", icon = "pencil", run = function() env.require("ui/conversations").rename(sessions.current()) end },
@@ -102,6 +105,16 @@ return function(env)
 						count = count + 1
 						out[#out + 1] = { label = file.name, detail = "Attach this file", icon = "document", attach = function() composer.attachFile(file.path) end }
 					end
+				end
+			end
+			-- Titles the last look at the vault saw; a fresh look follows in the background.
+			local vault, offered = env.require("runtime/master_vault"), 0
+			clock.spawn(function() pcall(vault.refreshKnown, 60000) end)
+			for _, note in ipairs(vault.known()) do
+				if full() or offered >= 3 then break end
+				if util.lower(note.title):find(wanted, 1, true) then
+					offered = offered + 1
+					out[#out + 1] = { label = note.title, detail = "Attach this vault note", icon = "book", attach = function() composer.attachVault(note.id) end }
 				end
 			end
 			local notes = 0

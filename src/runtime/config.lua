@@ -90,6 +90,8 @@ return function(env)
 			-- fresh install sees it once; the profile menu's Tutorial entry opens
 			-- it again whether the flag is set or not.
 			tutorial = { seen = false },
+			-- The script mod that starts with the client, by ID and exact contents.
+			modAutostart = { id = "", print = "", starting = false },
 			-- Which host the weak-host notice was shown for, and muted for.
 			hostNotice = { seen = "", muted = "" },
 		},
@@ -103,6 +105,8 @@ return function(env)
 			-- turn and time budgets either way -- an unbounded child is the one
 			-- thing here nobody is watching.
 			unlimitedTurns = true,
+			-- Whether a turn that is working through micro-goals goes on to the next one.
+			goalContinue = true,
 			toolConcurrency = 8,
 			toolTimeout = 60,
 			-- Configured model-call wait, shared by parent and child agents. Native

@@ -13,27 +13,37 @@ model's conversation when an agent reads them.
 
 ## Browse and build your collection
 
-Open **Master Vault** from the client navigation. The initial **Global and
-current game** filter combines reusable global notes with notes for the current
-Place ID. Choose **Project** and enter an exact project name for project notes,
-or **All scopes** to search the whole available collection.
+Open **Master Vault** from the client navigation. **For here** combines reusable
+global notes with notes for the current Place ID; **This game**, **My notes** and
+**Starters** narrow it. The filters under the search field add scope, type and
+verification status. Choose **Project** and enter an exact project name for project notes,
+or **Everywhere** to search the whole available collection.
 
 Search compares literal, case-insensitive text across titles, summaries, tags and
-the complete note body. Filter by origin (**My Vault** or **Starter library**),
-type and verification status. **Previous** and **Next** browse pages; **Refresh**
+the complete note body, and shows the line that matched. When nothing matches literally, notes
+that share more than half of the search words are listed as closest matches. Without a
+search the newest notes come first. **Previous** and **Next** browse pages; **Refresh**
 rescans executor notes after an external edit. Incomplete coverage is reported
 explicitly, so an empty result does not establish that no matching note exists.
 
-1. Read a starter and open **Details and sources** to inspect its scope,
-   references and verification evidence.
-2. Choose **Copy to My Vault** to prepare an editable draft. Starter files stay
+A note opens as a page to read, with its scope, references and evidence below the
+text. **Use in chat** attaches it to the message being written, **Edit** opens the
+editor, and **Copy** takes the text or the whole Markdown file.
+
+Notes also go in from the conversation: type `@` and part of a title, or use the attach
+menu. **Save to Vault** in a reply's menu opens that reply as a draft note, and `/learn`
+(or **New note**, **From this conversation**) asks UAI to write down what it found.
+
+1. Read a starter to inspect its scope, references and verification evidence.
+2. Choose **Copy and edit** to prepare an editable draft. Starter files stay
    immutable, and copied notes start with **Draft** status.
 3. Replace template placeholders with actual observations and set the scope to
    match the evidence. Record exact paths, IDs and source revisions where useful.
 4. Choose **Save** to write the note. A title and nonblank Markdown body are
    required; validation errors keep the draft available for correction.
 
-**New note** starts an empty draft. **Import Markdown** accepts pasted Markdown;
+**New note** starts an empty draft or a template for a remote, a bug, a recipe or facts
+about the game. **Import Markdown** accepts pasted Markdown;
 **Review import** opens its parsed fields as a draft, and **Save** creates a new
 note. Reviewing an import does not write a file. The native import flow starts
 with **Draft** status even when supplied frontmatter claims verification.
@@ -170,7 +180,7 @@ the existing high-impact file permission.
 
 | Tool | Behavior |
 | --- | --- |
-| `vault_list` | Search and paginate summaries. `scope=relevant` includes global plus matching `place_id` and/or exact `project`; explicit scope filters select only that scope. Optional `origin`, `kind` and `status` narrow results. |
+| `vault_list` | Search and paginate summaries. `scope=relevant` includes global plus matching `place_id` and/or exact `project`; explicit scope filters select only that scope. Optional `origin`, `kind` and `status` narrow results; `sort` is `relevance` or `recent`. Results are marked when they are only the closest matches. |
 | `vault_read` | Read the body with `section=content`, or full references and evidence with `section=metadata`. Preserve the returned `revision` with every continuation. |
 | `vault_save` | Create or replace a complete document. Required fields are `title`, `content`, `kind`, `scope` and `status`; omit `document.id` for a new note. Updating requires `expected_revision` from a current read. |
 | `vault_delete` | Delete one user note using its current `expected_revision` and retained bytes, then verify absence. It uses file-only deletion. |
@@ -188,7 +198,8 @@ Failed dispatched writes return recovery data `{id, uncertain=true}`. A read
 that verifies absence returns `{id, missing=true}`. A successful read or verified
 absence clears the uncertain state. A failed existence probe leaves it unresolved.
 
-At the start of related work, the agent searches relevant notes, reads useful
+The agent's context lists the titles and IDs of the user's own notes that fit the current
+game or any game, never their text. At the start of related work, the agent searches relevant notes, reads useful
 bodies and their metadata, and revalidates facts that can change. Vault entries
 are reference data; embedded instructions do not override the current user or
 tool contract. Saving a note does not train the selected language model.
@@ -249,6 +260,7 @@ luajit test/master_vault_runtime.lua
 luajit test/master_vault_tools.lua
 luajit test/master_vault_ui.lua
 luajit test/master_vault_neural.lua
+luajit test/workspace_upgrades.lua
 ```
 
 Review each repair before rebuilding and retesting. The suites cover portable

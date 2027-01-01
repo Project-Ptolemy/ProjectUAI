@@ -118,6 +118,7 @@ return function(env)
 		P.button(modal.footer, { text = "Close", variant = "ghost", size = "sm", onClick = modal.close })
 		P.button(modal.footer, { text = "Select all", variant = "secondary", size = "sm", onClick = field.selectAll })
 	end
+	M.copyMarkdown = copyMarkdown
 	local function review(entry, latest, missing, onChoose)
 		local modal = overlay.modal({ title = "Review current note", description = missing
 			and "The note is confirmed absent. Your draft is kept."
@@ -140,6 +141,14 @@ return function(env)
 			onClick = function() modal.close(); onChoose(true, false) end }) end
 	end
 
+	-- A template is a starting point, not work to protect: untouched, it closes without a draft.
+	function M.openTemplate(document, onSaved)
+		if not alive or dispose.draining then return nil end
+		local entry, problem = reserve(document)
+		if not entry then overlay.toast(problem, "warn"); return nil end
+		entry.dirty = false
+		return M.open(document, onSaved, entry)
+	end
 	function M.open(document, onSaved, retained)
 		if not alive or dispose.draining then return nil end
 		local entry, problem = retained, nil

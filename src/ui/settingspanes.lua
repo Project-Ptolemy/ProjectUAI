@@ -1218,6 +1218,11 @@ return function(env)
 			hint = "Ignore the step limit and the fifteen-minute turn deadline. The repeat breaker, tool timeouts and Stop still apply; subagents keep their own budgets.",
 			path = "agent.unlimitedTurns",
 		})
+		R.toggle(agent, {
+			label = "Keep going on micro-goals",
+			hint = "A turn that is working through micro-goals goes on to the next ready task. It stops when the plan is done, paused or blocked, or when you press Stop.",
+			path = "agent.goalContinue",
+		})
 		R.number(agent, "Parallel tools", "Tool calls run at once within one step.",
 			"agent.toolConcurrency", 1, 8, 1)
 		R.select(agent, {

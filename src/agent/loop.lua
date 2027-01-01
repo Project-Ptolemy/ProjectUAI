@@ -93,6 +93,29 @@ return function(env)
 		return table.concat(lines, "\n")
 	end
 
+	-- A turn that has been working through its micro-goals goes on to the next one rather
+	-- than stopping after each. It never begins a plan that was only written down, never
+	-- talks over a question, and asks again only after the board has moved.
+	local GOAL_CONTINUATIONS = 24
+	local function goalMark(value) return value and (tostring(value.id) .. ":" .. tostring(value.revision)) or nil end
+	local function goalWatch(session)
+		local micro = env.require("runtime/micro_goals")
+		local requested = session.goalTurn == true; session.goalTurn = nil
+		local seen, used = not requested and goalMark(session.goals) or nil, 0
+		local before = session.goals and micro.counts(session.goals).done or 0
+		local boardId = session.goals and session.goals.id
+		return function(displayed, offered)
+			local value = session.goals
+			if not value or session.headless or not offered or used >= GOAL_CONTINUATIONS
+				or config.get("agent.goalContinue", true) == false then return nil end
+			if goalMark(value) == seen or util.trim(displayed):sub(-1) == "?" then return nil end
+			local text, standing = micro.continuation(value)
+			if not text then return nil end
+			if not requested and not standing.current and (standing.done == 0 or boardId == value.id and standing.done <= before) then return nil end
+			return text, standing, function() seen, used = goalMark(value), used + 1 end
+		end
+	end
+
 	-- One completion, walking the provider chain. Returns result, error, record.
 	--
 	-- A provider that fails is demoted by the registry and the next one is tried,
@@ -376,6 +399,8 @@ return function(env)
 		-- Facts that change by themselves, read once per prompt, so a ticking clock
 		-- does not add an update to every step of a long turn.
 		local snapshot = {}
+		local continueGoals = goalWatch(session)
+		local vaultReady = false
 		local turn = 0
 
 		while unlimited or turn < maxTurns do
@@ -405,6 +430,13 @@ return function(env)
 			for _, tool in ipairs(registry.available({ only = session.toolFilter, groups = session.toolGroups,
 				exclude = exclude })) do
 				requestToolNames[tool.name] = true
+			end
+			-- Saved note titles join the prompt; look at the folder once per prompt at most.
+			if not vaultReady and not session.headless and requestToolNames.vault_read then
+				vaultReady = true
+				local okVault, why = pcall(function() env.require("runtime/master_vault").refreshKnown(300000, { aborted = session.aborted }) end)
+				if not okVault then log.warn("loop", "vault titles unavailable", why) end
+				if session.aborted() then return stopped(session) end
 			end
 			local definitions = registry.definitions({
 				only = session.toolFilter,
@@ -530,8 +562,14 @@ return function(env)
 					problem, code = "The provider finished without returning an answer or tool call.", "no_answer"
 				end
 			end
+			local goalNote, goalStanding, goalContinued
+			if #result.toolCalls == 0 and not coordination and not problem and result.finish ~= "content_filter"
+				and (unlimited or turn < maxTurns) and not session.aborted() and not (deadline and clock.ms() >= deadline)
+				and not (session.hasQueued and session.hasQueued()) then
+				goalNote, goalStanding, goalContinued = continueGoals(displayed, requestToolNames.micro_goals_update)
+			end
 			if util.trim(displayed) ~= "" then
-				local continuing = #result.toolCalls > 0 or coordination ~= nil
+				local continuing = #result.toolCalls > 0 or coordination ~= nil or goalNote ~= nil
 				session.emit("assistant:text", { text = displayed, intermediate = not problem and continuing and not askingUser,
 					final = problem ~= nil or (not continuing and not (session.hasQueued and session.hasQueued())),
 					requestId = result.requestId, streamId = result.streamId,
@@ -565,6 +603,11 @@ return function(env)
 					-- it is not a user transcript event or a permanent system directive.
 					ctx.push({ role = "user", content = coordination, internal = true })
 					session.emit("status", { text = "Coordinating subagents" })
+				elseif goalNote then
+					goalContinued()
+					lastSignature, streak = "", 0
+					ctx.push({ role = "user", content = goalNote, internal = true })
+					session.emit("status", { text = string.format("Continuing goals (%d of %d done)", goalStanding.done, goalStanding.total) })
 				else
 					finalText = displayed
 					break

@@ -161,13 +161,31 @@ return function(env)
 		function A.replyMenu(eventId, text, target)
 			overlay.menu({ target = target, width = theme.size.menuWide, options = {
 				{ label = "Quote in message", detail = "Add this reply to your draft", value = "quote", icon = "message" },
+				{ label = "Save to Vault", detail = "Keep this reply as a note you can reuse", value = "vault", icon = "book" },
 				{ label = "Branch from here", detail = "Continue in a copy, keep this one", value = "branch", icon = "branch" },
 				{ label = "Retry with another model", detail = "Switch model and answer again", value = "model", icon = "bot" },
 			}, onSelect = function(value)
 				if value == "quote" then A.quote(text)
+				elseif value == "vault" then A.saveToVault(text)
 				elseif value == "branch" then A.branchAfter(eventId)
 				elseif value == "model" then retryWith(eventId, target) end
 			end })
+		end
+
+		-- Opens the reply as a note to review. Nothing is written until Save.
+		function A.saveToVault(text)
+			text = tostring(text or "")
+			if #text > 64000 then warn("This reply is too long for one vault note. Copy the part you need into a new note."); return end
+			local title
+			for _, line in ipairs(util.lines(text)) do
+				local clean = util.trim(line:gsub("^[#%s%-%*>]+", ""):gsub("[`*_]", ""))
+				if clean ~= "" and not line:find("^%s*```") then title = clean; break end
+			end
+			local place = env.require("runtime/place")
+			local here = place.id and place.id > 0
+			env.require("ui/vault_editor").open({ title = util.ellipsis(title or "Saved reply", 80), content = text, kind = text:find("```", 1, true) and "recipe" or "reference",
+				scope = here and "game" or "global", placeId = here and place.id or nil, status = "draft",
+				sources = { { label = util.ellipsis("UAI conversation: " .. tostring(sessions.current().title or "Chat"), 150) } } })
 		end
 
 		function A.openCode(text)

@@ -26,10 +26,11 @@ return function(env)
 		tools[#tools + 1] = { name = name, group = "master_vault", risk = risk, needs = needs, description = description,
 			parameters = { type = "object", properties = properties, required = required, additionalProperties = false }, run = run }
 	end
-	add("vault_list", "read", "Find reusable technical knowledge in the native Master Vault: bundled recipes and executor-local Markdown notes. Search is literal and case-insensitive over complete title, description, tags and body. Use scope=relevant with current place_id/project to include matching notes and global recipes. Results carry exact IDs; personal revisions appear only for unchanged retained reads. Obtain the current opaque revision from vault_read before updating or paginating a note. Follow nextOffset with the same filters, and restart after notes change. Incomplete coverage never proves absence. List returns summaries; read relevant bodies and source metadata before applying them.", {
+	add("vault_list", "read", "Find reusable technical knowledge in the native Master Vault: bundled recipes and executor-local Markdown notes. Search covers the complete title, description, tags and body, ignoring case; when no note holds the words, the closest matches by word stem are returned and marked approximate. Use scope=relevant with current place_id/project to include matching notes and global recipes. Results carry exact IDs; personal revisions appear only for unchanged retained reads. Obtain the current opaque revision from vault_read before updating or paginating a note. Follow nextOffset with the same filters, and restart after notes change. Incomplete coverage never proves absence. List returns summaries; read relevant bodies and source metadata before applying them.", {
 		query = { type = "string", maxLength = 256 }, scope = { type = "string", enum = { "all", "relevant", "global", "game", "project" } },
 		place_id = place, project = project, kind = { type = "string", enum = codec.kinds }, status = { type = "string", enum = codec.statuses },
-		origin = { type = "string", enum = { "all", "notes", "starters" } }, offset = offset,
+		origin = { type = "string", enum = { "all", "notes", "starters" } },
+		sort = { type = "string", enum = { "relevance", "recent" }, description = "recent lists the latest saved notes first." }, offset = offset,
 		limit = { type = "integer", minimum = 1, maximum = 50 },
 	}, {}, function(args, ctx)
 		local opts = util.copy(args); opts.placeId, opts.aborted = args.place_id, ctx and ctx.aborted
@@ -42,6 +43,7 @@ return function(env)
 				status = item.status, readOnly = item.readOnly, placeId = item.placeId, project = item.project }
 			local line = item.id .. " | " .. item.title .. " [" .. item.kind .. ", " .. item.scope .. ", " .. item.status .. "]"
 			if item.description ~= "" then line = line .. " — " .. util.ellipsis(item.description, 140) end
+			if item.excerpt then line = line .. " … " .. util.encode(item.excerpt) end
 			local weight = #line + #util.encode(row) + 2
 			if bytes + weight > cap then
 				if #rows == 0 then return H.fail("One vault entry exceeds the result budget; increase it") end
@@ -51,9 +53,10 @@ return function(env)
 		end
 		local nextOffset = listed.offset + #rows <= listed.total and listed.offset + #rows or nil
 		local note = listed.incomplete and "\nCoverage is incomplete; unreadable, unsupported or unscanned notes may remain." or ""
+		if listed.approximate then note = "\nNo note holds those exact words; these are the closest matches." .. note end
 		return { text = "Master Vault" .. (#lines > 0 and "\n" .. table.concat(lines, "\n") or "\n(none)") .. note,
 			data = { items = rows, offset = listed.offset, nextOffset = nextOffset, total = listed.total, count = #rows,
-				incomplete = listed.incomplete, skipped = listed.skipped, scannedBytes = listed.scannedBytes,
+				incomplete = listed.incomplete, approximate = listed.approximate or nil, skipped = listed.skipped, scannedBytes = listed.scannedBytes,
 				filesystem = listed.filesystem, noteCount = listed.noteCount, starterCount = listed.starterCount } }
 	end)
 	tools[#tools].examples = { { title = "Find current-game remote documentation", arguments = { query = "remote", scope = "relevant", place_id = 123 },

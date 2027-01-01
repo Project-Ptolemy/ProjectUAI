@@ -3,8 +3,12 @@ return function(env)
 	local util = env.require("runtime/util")
 	local M = { limits = { source = 262144, json = 786432, visualJson = 32768,
 		panels = 4, widgets = 12, body = 2000, sources = 8, depth = 8, nodes = 160 },
-		kinds = { "visual", "script" }, metrics = { "tokens", "context", "goals", "tools", "requests" },
-		actions = { "chat", "code", "vault", "agents", "providers", "tools", "settings", "logs", "micro_goals", "commands" },
+		kinds = { "visual", "script" }, metrics = { "tokens", "context", "goals", "tools", "requests", "model", "permissions", "game", "players", "notes" },
+		-- Readouts that are a share of something, so they can be drawn as a bar.
+		progress = { "goals", "context" },
+		widgets = { "text", "heading", "metric", "progress", "action", "prompt" },
+		actions = { "chat", "new_chat", "code", "cowork", "vault", "agents", "providers", "tools", "infinite", "settings", "logs",
+			"micro_goals", "ui_mods", "commands", "shortcuts" },
 		enums = {
 			theme = env.require("runtime/seasonal_theme").names,
 			accent = { "claude", "aurora", "indigo", "amber", "rose" }, density = { "comfortable", "compact" },
@@ -42,6 +46,10 @@ return function(env)
 		return true
 	end
 	M.validLabel = plainLabel
+	-- A named accent, or the mod's own colour written as "#rrggbb".
+	function M.validAccent(value)
+		return type(value) == "string" and (member(M.enums.accent, value) or value:match("^#%x%x%x%x%x%x$") ~= nil)
+	end
 	local function object(value, allowed, maximum)
 		if type(value) ~= "table" then return false end
 		local count = 0
@@ -98,6 +106,9 @@ return function(env)
 			if option ~= nil then
 				if key == "fontScale" then
 					if type(option) ~= "number" or option ~= option or option < 0.85 or option > 1.4 then return nil, "fontScale must be a finite number from 0.85 to 1.4" end
+				elseif key == "accent" then
+					if not M.validAccent(option) then return nil, "accent must be a listed name or a #rrggbb colour" end
+					option = option:lower()
 				elseif not member(M.enums[key], option) then return nil, "Unsupported appearance preference: " .. key end
 				clean.appearance[key] = option
 			end
@@ -134,7 +145,22 @@ return function(env)
 						return nil, "Action widgets need a plain label and one documented navigation action"
 					end
 					item.label, item.action = util.trim(widget.label), widget.action
-				else return nil, "Widget type must be text, metric or action" end
+				elseif widget.type == "heading" then
+					if not plainLabel(widget.label, 100) or widget.body ~= nil or widget.selector ~= nil or widget.action ~= nil then
+						return nil, "Heading widgets accept only a plain label"
+					end
+					item.label = util.trim(widget.label)
+				elseif widget.type == "progress" then
+					if not plainLabel(widget.label, 100) or not member(M.progress, widget.selector) or widget.body ~= nil or widget.action ~= nil then
+						return nil, "Progress widgets need a plain label and the goals or context selector"
+					end
+					item.label, item.selector = util.trim(widget.label), widget.selector
+				elseif widget.type == "prompt" then
+					if not plainLabel(widget.label, 100) or not text(widget.body, M.limits.body, true, true) or widget.selector ~= nil or widget.action ~= nil then
+						return nil, "Prompt widgets need a plain label and a body with the message to send, within 2000 UTF-8 bytes"
+					end
+					item.label, item.body = util.trim(widget.label), widget.body
+				else return nil, "Widget type must be text, heading, metric, progress, action or prompt" end
 				row.widgets[#row.widgets + 1] = item
 			end
 			clean.panels[#clean.panels + 1] = row

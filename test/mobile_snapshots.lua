@@ -457,6 +457,84 @@ if arg[3] == "conversations" then
 	return
 end
 
+-- Micro-goals, Master Vault and UI mods on a monitor and on a phone held sideways.
+if arg[3] == "workspace" then
+	for _, size in ipairs({ { 1280, 720 }, { 844, 390 } }) do
+		local width, height = size[1], size[2]
+		local h = newHost(); h.setViewport(width, height)
+		local input, touch = h.services.UserInputService, width < 900
+		input.TouchEnabled, input.MouseEnabled, input.KeyboardEnabled = touch, not touch, not touch
+		local app = assert(h.boot(bundle))
+		app.config.set("ui.tutorial.seen", true, { quiet = true })
+		app.config.set("ui.changelogAutoShownVersion", app.env.require("runtime/changelog").latest().version, { quiet = true })
+		require("password_fixture")(h, app); h.settle(1)
+		local overlay, tag = app.env.require("ui/overlay"), "-" .. width .. "x" .. height
+		local function capture(name)
+			-- The harness measures no text, so an open dialog is given the height it may use.
+			for _, modal in ipairs(overlay.open) do
+				if not modal.closed and modal.content then
+					local footer = modal.footer and modal.footer:FindFirstChildOfClass("UIListLayout")
+					if footer then footer.AbsoluteContentSize = h.dt.Vector2.new(400, touch and 28 or 32) end
+					modal.content:FindFirstChildOfClass("UIListLayout").AbsoluteContentSize = h.dt.Vector2.new(600, 900)
+				end
+			end
+			h.settle(0.3); write(h, app, "workspace-" .. name .. tag, width, height, 0)
+		end
+		local function run(fn)
+			local result
+			h.sched.spawn(function() result = { fn() } end); h.settle(1)
+			assert(result, "workspace fixture did not finish")
+			return unpack(result)
+		end
+		local function click(name, root) h.click(assert(h.byName(name, root), "missing " .. name)); h.settle(0.4) end
+		local function ends(name, modal)
+			capture(name); modal.scroll.instance.CanvasPosition = h.dt.Vector2.new(0, 1000000); capture(name .. "-end")
+		end
+		local session = app.sessions.current()
+		local board = assert(app.app.showGoals()); capture("goals-empty"); board.close(); h.settle(0.3)
+		local function goals(args)
+			local value = session.goalsSnapshot()
+			if value then args.expected_id, args.expected_revision = value.id, value.revision end
+			assert(run(function() return session.updateGoals(args) end))
+		end
+		goals({ action = "start", objective = "Make the shop work on every island", tasks = {
+			{ id = "remote", text = "Find the shop remote", criterion = "Its exact path and arguments are written down." },
+			{ id = "buy", text = "Buy one item by hand", criterion = "The item is in the backpack.", depends_on = { "remote" } },
+			{ id = "door", text = "Open the locked door", criterion = "The door opens without an error." },
+			{ id = "list", text = "List every island", criterion = "All four islands have a position." },
+			{ id = "script", text = "Put it together in one script", criterion = "One run buys an item on each island.", depends_on = { "buy" } } } })
+		goals({ action = "status", id = "remote", status = "active" })
+		goals({ action = "status", id = "remote", status = "done", evidence = "ReplicatedStorage.Shop.Buy takes an item name and a count." })
+		goals({ action = "status", id = "door", status = "blocked", blocker = "The key is not in this server." })
+		goals({ action = "status", id = "buy", status = "active" })
+		app.app.show("chat"); h.settle(0.5); capture("strip")
+		ends("goals", assert(app.app.showGoals())); overlay.open[#overlay.open].close(); h.settle(0.3)
+		local vault = app.env.require("runtime/master_vault")
+		app.app.show("vault"); h.settle(0.6); capture("vault")
+		assert(run(function() return vault.save({ title = "Shop remote", kind = "remote", scope = "game", placeId = app.env.require("runtime/place").id, status = "verified",
+			verification = "Bought one item on this server.", tags = { "shop" }, sources = { { label = "UAI conversation" } }, description = "How buying works",
+			content = "**Path:** `ReplicatedStorage.Shop.Buy`\n\n## Arguments\n\n1. Item name, as text\n2. Count, as a number\n\n```lua\ngame.ReplicatedStorage.Shop.Buy:FireServer(\"Apple\", 1)\n```\n\nThe server answers with the new balance." }) end))
+		assert(run(function() return vault.save({ title = "Keep a frame on screen", kind = "bugfix", scope = "global", status = "draft", tags = {}, sources = {},
+			content = "Clamp the position after every resize, or the window leaves the screen on a phone." }) end))
+		h.settle(0.5); click("Segment_notes", app.app.screen); capture("vault-notes")
+		click("VaultNote_1", app.app.screen); h.settle(0.3); ends("vault-note", overlay.open[#overlay.open]); overlay.open[#overlay.open].close(); h.settle(0.3)
+		local search = assert(h.byName("VaultSearch", app.app.screen)):FindFirstChildOfClass("TextBox")
+		search.Text = "buying shop items"; h.settle(0.6); capture("vault-search")
+		ends("mods", assert(app.app.showUiMods()))
+		click("UiModsNewVisual", overlay.open[#overlay.open].card); ends("mod-form", overlay.open[#overlay.open]); overlay.open[#overlay.open].close(); h.settle(0.3)
+		overlay.open[#overlay.open].close(); h.settle(0.3)
+		local gallery, mods = app.env.require("runtime/ui_mod_gallery"), app.env.require("runtime/ui_mods")
+		app.app.show("mods"); h.settle(0.4); capture("mods-idle")
+		local saved = assert(run(function() return gallery.add("game-desk") end))
+		app.config.set("permissions.mode", "full")
+		local applied = run(function() return session.applyUiMod(saved.id, saved.revision) end); h.settle(2)
+		assert(applied.ok and mods.getActive(), tostring(applied.text))
+		app.app.show("mods"); h.settle(0.6); capture("mods-page")
+		app.app.showUiMods(); h.settle(0.5); capture("mods-on")
+		app.destroy()
+	end
+	return
+end
 if arg[3] == "major-release" then
 	local function run(h, fn)
 		local result

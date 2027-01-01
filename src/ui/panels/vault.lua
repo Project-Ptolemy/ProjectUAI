@@ -6,6 +6,9 @@ return function(env)
 	local place = env.require("runtime/place")
 	local vault = env.require("runtime/master_vault")
 	local editor = env.require("ui/vault_editor")
+	local reader = env.require("ui/vault_reader")
+	local labels = env.require("ui/vault_labels")
+	local C = env.require("ui/controls")
 	local P = env.require("ui/primitives")
 	local pages = env.require("ui/panels/page")
 	local icons = env.require("ui/icons")
@@ -15,13 +18,17 @@ return function(env)
 	local SEARCH_LIMIT = 256
 	local retained = { query = "", scope = "relevant", project = "", kind = "", status = "", origin = "all", offset = 1, back = {} }
 	local SCOPES = {
-		{ value = "relevant", label = "Global and current game" }, { value = "all", label = "All scopes" },
-		{ value = "global", label = "Global" }, { value = "game", label = "Current game" },
+		{ value = "relevant", label = "This game and any game" }, { value = "all", label = "Everywhere" },
+		{ value = "global", label = "Any game" }, { value = "game", label = "This game" },
 		{ value = "project", label = "Project" },
 	}
-	local ORIGINS = {
-		{ value = "all", label = "All notes" }, { value = "notes", label = "My Vault" },
-		{ value = "starters", label = "Starter library" },
+	-- The four things people come here for. Each is a scope and an origin; the filters
+	-- below can still narrow further, and then none of the four is lit.
+	local VIEWS = {
+		{ value = "here", label = "For here", scope = "relevant", origin = "all" },
+		{ value = "game", label = "This game", scope = "game", origin = "all" },
+		{ value = "notes", label = "My notes", scope = "all", origin = "notes" },
+		{ value = "starters", label = "Starters", scope = "all", origin = "starters" },
 	}
 	local KINDS = {
 		{ value = "", label = "All types" }, { value = "recipe", label = "Recipes" },
@@ -33,15 +40,13 @@ return function(env)
 		{ value = "", label = "All statuses" }, { value = "draft", label = "Draft" },
 		{ value = "verified", label = "Verified" }, { value = "outdated", label = "Outdated" },
 	}
-	local STATUS_TONES = { verified = "good", outdated = "warn" }
 	local function labelOf(options, value)
 		for _, option in ipairs(options) do if option.value == value then return option.label end end
 		return tostring(value)
 	end
-	local function scopeLabel(document)
-		if document.scope == "game" then return "Game " .. tostring(document.placeId) end
-		if document.scope == "project" then return "Project: " .. tostring(document.project) end
-		return "Global"
+	local function viewOf(state)
+		for _, view in ipairs(VIEWS) do if view.scope == state.scope and view.origin == state.origin then return view.value end end
+		return nil
 	end
 	function M.new(parent)
 		local panel = {}
@@ -50,12 +55,12 @@ return function(env)
 		local generation, openGeneration = 0, 0
 		local nextOffset, pending, resetPending
 		local resultText = "Loading notes..."
-		local load, queueLoad, previous, more, refresh, create, import
+		local load, queueLoad, previous, more, refresh, create, import, learn
 		local info = vault.stats()
 		local writable = info.writable == true
 		local scroll = P.scroll(parent, { name = "MasterVaultPanel", size = UDim2.fromScale(1, 1),
 			padding = pages.padding(), gap = theme.space.lg })
-		pages.header(scroll.instance, { name = "VaultHeading", optional = true, caption = "Your Markdown notes and the bundled starter library.", layoutOrder = 1 })
+		pages.header(scroll.instance, { name = "VaultHeading", optional = true, caption = "What UAI should remember: working fixes, exact paths, remotes and recipes. It reads the notes that fit before it starts.", layoutOrder = 1 })
 		local controls = P.column(scroll.instance, { name = "VaultBrowseControls", auto = "Y", size = UDim2.new(1, 0, 0, 0),
 			gap = theme.space.sm, layoutOrder = 3 })
 		local pagination = P.row(scroll.instance, { name = "VaultPagination", auto = "Y", size = UDim2.new(1, 0, 0, 0),
@@ -64,7 +69,13 @@ return function(env)
 			color = theme.color.textSecondary, auto = "Y", wrap = true, size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 1 })
 		local rows = P.column(scroll.instance, { name = "VaultNotes", auto = "Y", size = UDim2.new(1, 0, 0, 0),
 			gap = theme.space.none, layoutOrder = 5 })
-		P.field(controls, { name = "VaultSearch", placeholder = "Search titles, tags and note text", text = state.query, layoutOrder = 1,
+		local views, project, scopeFilter
+		views = C.segmented(controls, { name = "VaultViews", value = viewOf(state), options = VIEWS, layoutOrder = 1, onChange = function(value)
+			for _, view in ipairs(VIEWS) do if view.value == value then state.scope, state.origin = view.scope, view.origin end end
+			scopeFilter.setText(labelOf(SCOPES, state.scope)); project.shell.Visible = false
+			load(true)
+		end })
+		P.field(controls, { name = "VaultSearch", placeholder = "Search titles, tags and note text", text = state.query, layoutOrder = 2,
 			onChange = function(text, field)
 				if #text > SEARCH_LIMIT or not util.validUtf8(text) or text:find("%z") then
 					field.set(state.query); status.Text = "Search text must be valid UTF-8 within 256 bytes."; return
@@ -79,10 +90,10 @@ return function(env)
 		local short = env.require("ui/responsive").isShort()
 		local filters = short and P.scroll(controls, { name = "VaultBrowseFilters", horizontal = true, bar = 0,
 			size = UDim2.new(1, 0, 0, math.max(theme.size.controlSmall, env.require("ui/responsive").minTarget())),
-			gap = theme.space.xs, layoutOrder = 2 }).instance
+			gap = theme.space.xs, layoutOrder = 3 }).instance
 			or P.row(controls, { name = "VaultBrowseFilters", auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0),
-				gap = theme.space.xs, layoutOrder = 2 })
-		local project = P.field(controls, { name = "VaultProjectFilter", placeholder = "Exact project name", text = state.project, layoutOrder = 3,
+				gap = theme.space.xs, layoutOrder = 3 })
+		project = P.field(controls, { name = "VaultProjectFilter", placeholder = "Exact project name", text = state.project, layoutOrder = 4,
 			onChange = function(text, field)
 				if #text > 160 or not util.validUtf8(text) or text:find("%z") then
 					field.set(state.project); status.Text = "Project names must be valid UTF-8 within 160 bytes."; return
@@ -95,7 +106,7 @@ return function(env)
 			onSubmit = function() if load then load(true) end end })
 		project.shell.Visible = state.scope == "project"
 		local function filter(name, key, options, order)
-			P.button(filters, { name = name, text = labelOf(options, state[key]), variant = "secondary", size = "sm",
+			return P.button(filters, { name = name, text = labelOf(options, state[key]), variant = "secondary", size = "sm",
 				trailing = "chevron", layoutOrder = order,
 				onClick = function(button)
 					local choices = {}
@@ -104,15 +115,14 @@ return function(env)
 					end
 					overlay.menu({ target = button.instance, options = choices, onSelect = function(value)
 						if destroyed then return end
-						state[key] = value; button.setText(labelOf(options, value))
+						state[key] = value; button.setText(labelOf(options, value)); views.set(viewOf(state))
 						project.shell.Visible = state.scope == "project"; load(true)
 					end })
 				end })
 		end
-		filter("VaultScopeFilter", "scope", SCOPES, 1)
-		filter("VaultOriginFilter", "origin", ORIGINS, 2)
-		filter("VaultKindFilter", "kind", KINDS, 3)
-		filter("VaultStatusFilter", "status", STATUSES, 4)
+		scopeFilter = filter("VaultScopeFilter", "scope", SCOPES, 1)
+		filter("VaultKindFilter", "kind", KINDS, 2)
+		filter("VaultStatusFilter", "status", STATUSES, 3)
 		local function syncBusy()
 			if previous then previous.setEnabled(not loading and #state.back > 0) end
 			if more then more.setEnabled(not loading and nextOffset ~= nil) end
@@ -135,7 +145,7 @@ return function(env)
 				if destroyed or not visible or mine ~= openGeneration then return end
 				if not document then status.Text = tostring(why); return end
 				if not loading then status.Text = resultText end
-				editor.open(document, function() if not destroyed then queueLoad(true) end end)
+				reader.open(document, function() if not destroyed then queueLoad(true) end end)
 			end)
 		end
 		local function paint(page)
@@ -145,16 +155,19 @@ return function(env)
 			if #page.items < page.total then
 				resultText = resultText .. (" · %d–%d shown"):format(state.offset, state.offset + #page.items - 1)
 			end
+			if page.approximate then resultText = "No exact match. Closest: " .. resultText end
 			if page.incomplete then resultText = resultText .. " · Some notes could not be searched." end
 			if not info.filesystem then resultText = resultText .. " · Starter library only on this host."
 			elseif not writable then resultText = resultText .. " · Read-only on this host." end
 			status.Text = resultText
 			if #page.items == 0 then
-				local localNotes = state.origin == "notes" and state.query == "" and state.kind == "" and state.status == ""
-				pages.empty(rows, { name = "VaultEmpty", icon = localNotes and "book" or nil,
-					title = localNotes and "No saved notes in this scope" or nil, text = localNotes
-					and (writable and "Create a note or import a Markdown file." or "Notes are read-only on this host.")
-					or "No matching notes. Try a broader scope or a different search." })
+				local plain = state.query == "" and state.kind == "" and state.status == ""
+				local own = plain and (state.origin == "notes" or state.scope == "game")
+				pages.empty(rows, { name = "VaultEmpty", icon = own and "book" or nil,
+					title = own and (state.scope == "game" and "Nothing saved about this game yet" or "No notes of your own yet") or nil,
+					text = own and (writable and "Save what you find out, or let UAI write it down from this conversation." or "Notes are read-only on this host.")
+						or "No matching notes. Try a broader scope or a different search.",
+					action = own and writable and "Save what this chat found" or nil, actionName = "VaultLearn", onAction = function() learn() end })
 				return
 			end
 			local list = pages.list(rows, { name = "VaultNoteList" })
@@ -165,21 +178,29 @@ return function(env)
 						size = UDim2.new(1, 0, 0, 0), padding = theme.space.md, gap = theme.space.xxs,
 						radius = theme.radius.md, layoutOrder = order, onClick = function() open(id) end })
 				end)
-				local title = P.row(row.row, { auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 1 })
-				P.text(title, { text = document.title, role = "bodyStrong", auto = "Y", wrap = true,
-					size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 2 })
-				local chevron = P.frame(title, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 3 })
-				icons.chevron(chevron, theme.size.icon, theme.color.textSecondary, "right")
-				if document.description and document.description ~= "" then P.text(row.row, { text = document.description,
-					role = "small", color = theme.color.textSecondary, auto = "Y", wrap = true, layoutOrder = 2 }) end
-				local meta = P.row(row.row, { auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 3 })
-				P.text(meta, { name = "VaultNoteStatus", text = labelOf(STATUSES, document.status), role = "caption", auto = "X",
-					color = theme.toneColor(STATUS_TONES[document.status] or "neutral"), layoutOrder = 1 })
-				P.text(meta, { text = (document.readOnly and "Starter library" or "My Vault") .. " · " .. scopeLabel(document)
-					.. " · " .. labelOf(KINDS, document.kind), role = "caption", color = theme.color.textTertiary,
-					auto = "Y", wrap = true, size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 2 })
-				if document.tags and #document.tags > 0 then P.text(row.row, { text = table.concat(document.tags, ", "),
-					role = "caption", color = theme.color.textTertiary, auto = "Y", wrap = true, layoutOrder = 4 }) end
+				local kind, status = labels.kind(document.kind), labels.status(document.status)
+				local line = P.row(row.row, { name = "VaultNoteLine", auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.md, alignY = "Top", layoutOrder = 1 })
+				local tile = P.frame(line, { name = "VaultNoteKind", size = UDim2.fromOffset(theme.size.controlSmall, theme.size.controlSmall),
+					bg = theme.color.surfaceOverlay, radius = theme.radius.md, layoutOrder = 1 })
+				local glyph = P.frame(tile, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon), anchor = Vector2.new(0.5, 0.5), position = UDim2.fromScale(0.5, 0.5) })
+				icons.draw(kind.icon, glyph, theme.size.icon, document.readOnly and theme.color.textSecondary or theme.color.accent)
+				local words = P.column(line, { name = "VaultNoteWords", auto = "Y", size = UDim2.new(0, 0, 0, 0), flex = "Fill", gap = theme.space.xxs, layoutOrder = 2 })
+				P.text(words, { name = "VaultNoteTitle", text = document.title, role = "bodyStrong", auto = "Y", wrap = true,
+					size = UDim2.new(1, 0, 0, 0), layoutOrder = 1 })
+				-- Where the search words stand says more than the note's own summary.
+				local about = document.excerpt or document.description
+				if about and about ~= "" then P.text(words, { name = document.excerpt and "VaultNoteExcerpt" or "VaultNoteAbout", text = about,
+					role = "small", color = theme.color.textSecondary, auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 }) end
+				local meta = P.row(words, { auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 3 })
+				if document.status ~= "draft" then
+					P.text(meta, { name = "VaultNoteStatus", text = status.label, role = "caption", auto = "X",
+						color = theme.toneColor(status.tone), layoutOrder = 1 })
+				end
+				local facts = { kind.label, labels.scope(document) }
+				facts[#facts + 1] = document.readOnly and "Starter" or labels.age(document.updatedAt)
+				P.text(meta, { text = table.concat(facts, " · "), role = "caption", color = theme.color.textTertiary, auto = "X", layoutOrder = 2 })
+				local chevron = P.frame(line, { size = UDim2.fromOffset(theme.size.icon, theme.size.icon), layoutOrder = 3 })
+				icons.chevron(chevron, theme.size.icon, theme.color.textTertiary, "right")
 			end
 		end
 		load = function(reset)
@@ -196,7 +217,7 @@ return function(env)
 			local searchScope = state.scope == "relevant" and (not place.id or place.id <= 0) and "global" or state.scope
 			local options = { query = state.query ~= "" and state.query or nil, scope = searchScope,
 				placeId = place.id and place.id > 0 and place.id or nil,
-				project = state.scope == "project" and state.project or nil, origin = state.origin,
+				project = state.scope == "project" and state.project or nil, origin = state.origin, sort = state.query == "" and "recent" or "relevance",
 				kind = state.kind ~= "" and state.kind or nil, status = state.status ~= "" and state.status or nil,
 				offset = state.offset, limit = 12 }
 			loading, dirty = true, false; syncBusy(); status.Text = "Searching notes..."
@@ -216,9 +237,36 @@ return function(env)
 		queueLoad, stopQueue = clock.debounce(load, 0.15)
 		local actions = P.row(scroll.instance, { name = "VaultBrowseActions", auto = "Y", wrap = true, size = UDim2.new(1, 0, 0, 0),
 			gap = theme.space.xs, layoutOrder = 2 })
-		create = P.button(actions, { name = "VaultNewNote", text = "New note", variant = "primary", size = "sm", layoutOrder = 1, onClick = function()
-			if writable then editor.open({ scope = state.scope == "game" and "game" or state.scope == "project" and "project" or "global",
-				placeId = place.id, project = state.scope == "project" and state.project or nil }, function() if not destroyed then queueLoad(true) end end) end
+		local function saved() if not destroyed then queueLoad(true) end end
+		-- Asks the agent in the open conversation; it proposes notes the way it always does.
+		learn = function()
+			local sent, why = env.require("agent/session").current().send(labels.LEARN)
+			if not sent then overlay.toast(tostring(why), "warn", 4); return end
+			env.require("ui/app").show("chat")
+		end
+		create = P.button(actions, { name = "VaultNewNote", text = "New note", variant = "primary", size = "sm", trailing = "chevron", layoutOrder = 1, onClick = function(button)
+			if not writable then return end
+			local here = place.id and place.id > 0
+			local options = { { label = "Blank note", value = "blank", icon = "plus" } }
+			for _, template in ipairs(labels.TEMPLATES) do
+				options[#options + 1] = { label = template.label, value = template.id, icon = labels.kind(template.kind).icon }
+			end
+			options[#options + 1] = { divider = true }
+			options[#options + 1] = { label = "From this conversation", detail = "UAI writes down what it found", value = "learn", icon = "message" }
+			overlay.menu({ target = button.instance, width = theme.size.menuWide, options = options, onSelect = function(value)
+				if destroyed then return end
+				if value == "learn" then learn(); return end
+				for _, template in ipairs(labels.TEMPLATES) do
+					if template.id == value then
+						local scope = template.scope == "game" and here and "game" or "global"
+						editor.openTemplate({ title = template.title, content = template.content, kind = template.kind, scope = scope,
+							placeId = scope == "game" and place.id or nil, status = "draft" }, saved)
+						return
+					end
+				end
+				editor.open({ scope = state.scope == "game" and "game" or state.scope == "project" and "project" or "global",
+					placeId = place.id, project = state.scope == "project" and state.project or nil }, saved)
+			end })
 		end })
 		import = P.button(actions, { name = "VaultImport", text = short and "Import" or "Import Markdown", variant = "secondary", size = "sm", layoutOrder = 2, onClick = function()
 			if writable then editor.import(function() if not destroyed then queueLoad(true) end end) end

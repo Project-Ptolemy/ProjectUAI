@@ -20,6 +20,7 @@ return function(env)
 		if #compact == 32 then epoch = compact .. "." .. epoch end
 	end
 	local starters, starterOrder = {}, {}
+	local known, knownAt = nil, 0
 	assert(seed.version == 1 and type(seed.entries) == "table", "Unsupported bundled vault collection")
 	local function stopped(options)
 		return not alive or options and options.aborted and options.aborted()
@@ -139,12 +140,35 @@ return function(env)
 		uncertain[id] = nil
 		return document
 	end
+	-- A question rarely uses a note's exact words, so a search that finds nothing literal
+	-- falls back to word stems: "how to buy items" finds "BuyItem". A stem is looked for
+	-- inside words, which covers CamelCase and joined identifiers without splitting notes.
+	local STOP = {}
+	for word in ("a an and are as at be by can do does for from get how i in is it its make me my of on or "
+		.. "that the their this to use using want was what when where which why with you your"):gmatch("%a+") do STOP[word] = true end
+	function M.stems(query)
+		local spaced = util.sanitise(tostring(query or "")):gsub("(%l)(%u)", "%1 %2"):gsub("(%u)(%u%l)", "%1 %2")
+		local out, seen = {}, {}
+		for word in util.lower(spaced):gmatch("[%w\128-\255]+") do
+			if not STOP[word] then
+				if #word > 4 and word:sub(-3) == "ies" then word = word:sub(1, -4)
+				elseif #word > 5 and word:sub(-3) == "ing" then word = word:sub(1, -4)
+				elseif #word > 4 and word:sub(-2) == "ed" then word = word:sub(1, -3)
+				elseif #word > 3 and word:sub(-1) == "s" and word:sub(-2) ~= "ss" then word = word:sub(1, -2) end
+				-- "running" and "stopped" leave a doubled letter behind.
+				if #word > 3 and word:sub(-1) == word:sub(-2, -2) and word:match("[bdgkmnprt]$") then word = word:sub(1, -2) end
+				if #word > 1 and not seen[word] and #out < 12 then seen[word] = true; out[#out + 1] = word end
+			end
+		end
+		return out
+	end
 	local function validOptions(options)
 		if options == nil then options = {} end
 		if type(options) ~= "table" then return nil, "Vault options must be an object" end
 		local out = util.copy(options)
 		if out.query ~= nil and (type(out.query) ~= "string" or #out.query > 256 or not util.validUtf8(out.query)
 			or out.query:find("[%z\1-\31\127]")) then return nil, "Search must be one line of at most 256 UTF-8 bytes" end
+		out.stems = M.stems(out.query)
 		out.query = util.lower(util.trim(out.query or ""))
 		out.scope = out.scope or "all"
 		if out.scope ~= "all" and out.scope ~= "relevant" and out.scope ~= "global" and out.scope ~= "game" and out.scope ~= "project" then return nil, "Unknown vault search scope" end
@@ -168,6 +192,8 @@ return function(env)
 			local number = out[key]
 			if number ~= nil and (type(number) ~= "number" or number ~= number or number < 1 or number == math.huge or number ~= math.floor(number)) then return nil, key .. " must be a positive integer" end
 		end
+		out.sort = out.sort or "relevance"
+		if out.sort ~= "relevance" and out.sort ~= "recent" then return nil, "Unknown vault sort order" end
 		out.offset, out.limit = out.offset or 1, math.min(out.limit or 20, 50)
 		return out
 	end
@@ -184,22 +210,44 @@ return function(env)
 		local title = util.lower(document.title)
 		if title == query then return score + 1000 end
 		if title:find(query, 1, true) then return score + 100 end
-		if util.lower(table.concat(document.tags, " ")):find(query, 1, true) then return score + 50 end
-		if util.lower(document.description):find(query, 1, true) then return score + 20 end
-		if util.lower(document.content):find(query, 1, true) then return score + 1 end
+		local tags, description, content = util.lower(table.concat(document.tags, " ")), util.lower(document.description), util.lower(document.content)
+		if tags:find(query, 1, true) then return score + 50 end
+		if description:find(query, 1, true) then return score + 20 end
+		if content:find(query, 1, true) then return score + 1, nil, query end
 		-- The words apart rank below every note that holds the phrase.
 		if query:find("%s") and util.matches(table.concat({ document.title, table.concat(document.tags, " "),
 			document.description, document.content }, "\n"), query) then return score end
+		-- Close matches: more than half of the meaningful words, best covered first.
+		local found, weight, inside = 0, 0, nil
+		for _, stem in ipairs(options.stems) do
+			local value = title:find(stem, 1, true) and 8 or tags:find(stem, 1, true) and 6 or description:find(stem, 1, true) and 3
+			if not value and content:find(stem, 1, true) then value, inside = 1, inside or stem end
+			if value then found, weight = found + 1, weight + value end
+		end
+		if found > 0 and found * 2 > #options.stems then return nil, found * 1000 + weight * 10 + score, inside end
 		return nil
+	end
+	-- The line of a note that answered the search, for a result whose title does not show why.
+	local function excerpt(content, needle)
+		local at = needle and util.lower(content):find(needle, 1, true); if not at then return nil end
+		local first, last = at, at
+		while first > 1 and content:sub(first - 1, first - 1) ~= "\n" and at - first < 60 do first = first - 1 end
+		while last < #content and content:sub(last + 1, last + 1) ~= "\n" and last - at < 120 do last = last + 1 end
+		while first > 1 and content:byte(first) >= 128 and content:byte(first) < 192 do first = first - 1 end
+		while last < #content and content:byte(last + 1) >= 128 and content:byte(last + 1) < 192 do last = last + 1 end
+		local line = util.trim(util.sanitise(content:sub(first, last)):gsub("^[#%-%*>%s]+", ""):gsub("%s+", " "))
+		return line ~= "" and line or nil
 	end
 	function M.list(options)
 		local opts, why = validOptions(options); if not opts then return nil, why end
 		if stopped(opts) then return nil, "Vault search stopped" end
-		local candidates, notes, bytes, incomplete, skipped = {}, 0, 0, false, 0
+		local candidates, close, notes, bytes, incomplete, skipped = {}, {}, 0, 0, false, 0
 		local function consider(document)
-			local score = match(document, opts)
-			if score ~= nil then candidates[#candidates + 1] = { document = document, score = score } end
+			local score, near, needle = match(document, opts)
+			if score ~= nil then candidates[#candidates + 1] = { document = document, score = score, needle = needle }
+			elseif near then close[#close + 1] = { document = document, score = near, needle = needle } end
 		end
+		local seen, generation = {}, mutationGeneration
 		if opts.origin ~= "notes" then for _, id in ipairs(starterOrder) do consider(starters[id].document) end end
 		if opts.origin ~= "starters" then
 			local paths, limited = inventory(opts)
@@ -217,24 +265,75 @@ return function(env)
 						document.id, document.readOnly = entry.id, false
 						-- Discovery does not retain originals or authorize list-only edits.
 						document.revision = baseline and baseline.source == source and baseline.path == entry.path and baseline.revision or nil
-						notes = notes + 1; consider(document)
+						notes = notes + 1; seen[#seen + 1] = metadata(document); consider(document)
 					else skipped, incomplete = skipped + 1, true end
 				else skipped, incomplete = skipped + 1, true end
 				if index % 8 == 0 then task.wait() end
 			end
 		end
 		if stopped(opts) then return nil, "Vault search stopped" end
+		if opts.origin ~= "starters" and generation == mutationGeneration then
+			table.sort(seen, function(a, b)
+				if a.updatedAt ~= b.updatedAt then return (a.updatedAt or 0) > (b.updatedAt or 0) end
+				return a.id < b.id
+			end)
+			known, knownAt = seen, clock.ms()
+		end
+		local approximate = #candidates == 0 and #close > 0
+		if approximate then candidates = close end
 		table.sort(candidates, function(a, b)
+			if opts.sort == "recent" and a.document.updatedAt ~= b.document.updatedAt then
+				return (a.document.updatedAt or 0) > (b.document.updatedAt or 0)
+			end
 			if a.score ~= b.score then return a.score > b.score end
 			local first, second = util.lower(a.document.title), util.lower(b.document.title)
 			return first == second and a.document.id < b.document.id or first < second
 		end)
 		if opts.offset > #candidates + 1 then return nil, "offset is past the end of this vault listing" end
 		local items = {}
-		for index = opts.offset, math.min(#candidates, opts.offset + opts.limit - 1) do items[#items + 1] = metadata(candidates[index].document) end
+		for index = opts.offset, math.min(#candidates, opts.offset + opts.limit - 1) do
+			local entry = candidates[index]
+			items[#items + 1] = metadata(entry.document)
+			items[#items].excerpt = excerpt(entry.document.content, entry.needle)
+		end
 		local nextOffset = opts.offset + #items <= #candidates and opts.offset + #items or nil
-		return { items = items, total = #candidates, offset = opts.offset, nextOffset = nextOffset, incomplete = incomplete,
+		return { items = items, total = #candidates, approximate = approximate, offset = opts.offset, nextOffset = nextOffset, incomplete = incomplete,
 			noteCount = notes, starterCount = #starterOrder, scannedBytes = bytes, skipped = skipped, filesystem = fsx.enabled == true }
+	end
+	-- Notes as the last complete scan saw them, newest first. Reading this never touches the
+	-- disk or yields, so the composer and the prompt can ask for it at any time.
+	function M.known() return util.deepCopy(known or {}), known ~= nil end
+	function M.knownCount() return #(known or {}) end
+	function M.refreshKnown(maxAge, options)
+		if known and clock.since(knownAt) < (maxAge or 0) then return true end
+		if not alive or busy or not fsx.enabled then return false end
+		return M.list({ origin = "notes", limit = 1, aborted = options and options.aborted }) ~= nil
+	end
+	-- Titles the agent can recognise before it thinks of searching. Titles are data, so
+	-- they are encoded; the total is bounded and omissions are counted.
+	function M.indexBlock(placeId, limit)
+		local rows, elsewhere = {}, 0
+		for _, item in ipairs(known or {}) do
+			if item.status ~= "outdated" then
+				if item.scope == "global" or item.scope == "game" and item.placeId == placeId then rows[#rows + 1] = item
+				else elsewhere = elsewhere + 1 end
+			end
+		end
+		if #rows == 0 and elsewhere == 0 then return nil end
+		-- This game's notes lead; the list itself is already newest first.
+		local ordered = {}
+		for _, item in ipairs(rows) do if item.scope == "game" then ordered[#ordered + 1] = item end end
+		for _, item in ipairs(rows) do if item.scope ~= "game" then ordered[#ordered + 1] = item end end
+		local lines, bytes = {}, 0
+		for _, item in ipairs(ordered) do
+			local line = "- " .. item.id .. " " .. util.encode(util.ellipsis(item.title, 90))
+				.. " [" .. item.kind .. ", " .. (item.scope == "game" and "this game" or "global") .. ", " .. item.status .. "]"
+			if #lines >= 20 or bytes + #line + 1 > (limit or 1600) then break end
+			lines[#lines + 1] = line; bytes = bytes + #line + 1
+		end
+		if #ordered > #lines then lines[#lines + 1] = (#ordered - #lines) .. " more; search with vault_list." end
+		if elsewhere > 0 then lines[#lines + 1] = elsewhere .. " for other games or projects; search with vault_list." end
+		return table.concat(lines, "\n")
 	end
 	function M.stats()
 		local listed, why = M.list({ limit = 1 })
@@ -253,6 +352,12 @@ return function(env)
 		busy = false
 		if not ok then return nil, "The vault operation stopped unexpectedly; read the current note before continuing", faultDetail and faultDetail() or nil end
 		return value, why, detail
+	end
+	-- A finished change updates the remembered titles without another scan.
+	local function replaceKnown(id, item)
+		if not known then return end
+		for index, old in ipairs(known) do if old.id == id then table.remove(known, index); break end end
+		if item then table.insert(known, 1, item) end
 	end
 	function M.save(document, expectedRevision, options)
 		local clean, why = codec.normalize(document); if not clean then return nil, why end
@@ -308,7 +413,7 @@ return function(env)
 			uncertain[id] = nil
 			return util.deepCopy(clean)
 		end, function() return recovery end)
-		if saved then M.changed:fire(metadata(saved)) end
+		if saved then replaceKnown(saved.id, metadata(saved)); M.changed:fire(metadata(saved)) end
 		return saved, err, detail
 	end
 	function M.delete(id, expectedRevision, options)
@@ -336,11 +441,11 @@ return function(env)
 			uncertain[id] = nil
 			return true
 		end, function() return recovery end)
-		if deleted then M.changed:fire({ id = id, deleted = true }) end
+		if deleted then replaceKnown(id); M.changed:fire({ id = id, deleted = true }) end
 		return deleted == true, why, detail
 	end
 	env.require("runtime/dispose").add(function()
-		alive = false; observed, uncertain = {}, {}; observedCount, observedBytes = 0, 0; M.changed:clear()
+		alive = false; known = nil; observed, uncertain = {}, {}; observedCount, observedBytes = 0, 0; M.changed:clear()
 	end, "Master Vault lifetime")
 	return M
 end

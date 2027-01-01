@@ -327,7 +327,9 @@ case("starter browsing and manual export work without game or host storage capab
 	f.h.click(first); f.h.settle(0.3)
 	local opened = f.env.require("ui/overlay").open
 	local modal = assert(opened[#opened])
-	f.h.click(assert(f.h.byName("VaultCopyMarkdown", modal.card))); f.h.settle(0.2)
+	check("a note opens to read before it is edited", modal.card.Name == "VaultReader" and f.h.byName("VaultReaderBody", modal.card) ~= nil)
+	f.h.click(assert(f.h.byName("VaultReaderMore", modal.card))); f.h.settle(0.2)
+	f.h.click(assert(f.h.byName("Option_markdown", f.env.require("ui/overlay").layer))); f.h.settle(0.2)
 	local exported = field(f, "VaultExportText")
 	check("clipboard absence offers portable selectable Markdown", exported.TextEditable == false
 		and f.env.require("runtime/master_vault").parse(exported.Text) ~= nil)

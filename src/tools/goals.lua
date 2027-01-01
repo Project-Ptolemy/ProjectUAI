@@ -43,7 +43,7 @@ return function(env)
 		},
 		{
 			name = "micro_goals_update", risk = "write",
-			description = "Manage a user-scoped objective with at most 24 focused tasks and one active task. Start with objective and optional tasks. Existing records require their observed expected_id and expected_revision. Add/edit define text, criterion and dependencies; status activates, blocks with blocker, or completes an active task with evidence. Dependencies must be done first. Reopening a completed task or changing its definition invalidates dependent completion. Pause/resume controls this planning board and does not stop running tools. Reorder includes every ID once; remove refuses referenced tasks; complete requires all tasks done; clear explicitly removes the board. This tool never executes or schedules work.",
+			description = "Manage a user-scoped objective with at most 24 focused tasks and one active task. Start with objective and optional tasks. Existing records require their observed expected_id and expected_revision. Add takes one task or several in tasks; edit changes text, criterion and dependencies; status activates, blocks with blocker, or completes an active task with evidence. Dependencies must be done first. Reopening a completed task or changing its definition invalidates dependent completion. Pause/resume controls this planning board and does not stop running tools. Reorder includes every ID once; remove refuses referenced tasks; complete requires all tasks done; clear explicitly removes the board. While the user's turn works through the board, an unfinished reply is followed by a reminder of the next ready task; pausing or blocking stops that. This tool never executes or schedules work.",
 			examples = { { title = "Break a user objective into focused tasks", arguments = { action = "start", objective = "Build a reusable settings module",
 				tasks = { { id = "inspect", text = "Read existing settings and requirements", criterion = "Record exact settings fields and required defaults" },
 					{ id = "build", text = "Implement and review the settings module", criterion = "Reviewed source implements the recorded fields", depends_on = { "inspect" } } } } } },
@@ -68,7 +68,7 @@ return function(env)
 				if value == false then return { text = "Micro-goals cleared. Running tools and script workflows keep their own lifetime.", data = { cleared = true, persisted = detail and detail.persisted } } end
 				return { text = (detail and detail.taskId and ("Updated task " .. detail.taskId .. ".\n") or "") .. goals.describe(value),
 					data = { id = value.id, revision = value.revision, status = value.status, counts = goals.counts(value),
-						taskId = detail and detail.taskId, persisted = detail and detail.persisted } }
+						taskId = detail and detail.taskId, taskIds = detail and detail.taskIds, persisted = detail and detail.persisted } }
 			end,
 		},
 	}

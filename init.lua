@@ -627,6 +627,16 @@ local function start()
 	app.finishStartup()
 	slot.client = handle
 	if globalTable then pcall(rawset, globalTable, "UAI", handle) end
+	-- After everything else is up, so a mod the user chose to start with the client meets
+	-- the same finished client that Apply does.
+	if not env.context.safeMode then
+		env.require("runtime/clock").spawn(function()
+			local called, started, why = pcall(function() return env.require("runtime/ui_mod_autostart").start() end)
+			if not handle.alive then return end
+			if not called then log.warn("mods", "automatic start stopped", started)
+			elseif not started and why then env.require("ui/overlay").toast(why, "warn", 7) end
+		end)
+	end
 	return handle
 end
 

@@ -75,6 +75,10 @@ return function(env)
 		usageChanged = accounting.changed,
 	}
 
+	local function playerCount()
+		local ok, players = pcall(function() return env.players:GetPlayers() end)
+		return ok and type(players) == "table" and #players or 0
+	end
 	-- Presentation reads recorded counters through the session boundary.
 	function M.keyUsage(record, index) return accounting.keyUsage(record, index) end
 	function M.conversationUsage(session) return accounting.conversationUsage(session) end
@@ -789,7 +793,13 @@ return function(env)
 			local tokens = (recorded.tokensIn or 0) + (recorded.tokensOut or 0)
 			return { tokens = recorded.estimated and (util.formatNumber(tokens) .. " (estimated)") or tokens, requests = recorded.requests or 0,
 				context = string.format("%.0f%% of compaction budget (estimated)", util.clamp(session.ctx.pressure(record) / budget, 0, 1) * 100),
-				goals = session.goals and (tostring(completed) .. "/" .. tostring(#tasks) .. " done") or "No objective", tools = #available }
+				goals = session.goals and (tostring(completed) .. "/" .. tostring(#tasks) .. " done") or "No objective", tools = #available,
+				goals_fraction = #tasks > 0 and completed / #tasks or 0,
+				context_fraction = util.clamp(session.ctx.pressure(record) / budget, 0, 1),
+				model = record and record.model or "No provider",
+				permissions = env.require("agent/permissions").MODE_LABELS[env.require("agent/permissions").mode()] or "Unknown",
+				game = env.require("runtime/place").label(), players = playerCount(),
+				notes = env.require("runtime/master_vault").knownCount() }
 		end
 		function session.applyUiMod(id, revision)
 			if session.removed or not alive then return { ok = false, text = "Conversation is unavailable" } end
@@ -813,6 +823,28 @@ return function(env)
 			detail = detail or {}
 			detail.persisted = session.persist() == true
 			return value ~= false and goals.snapshot(value) or false, nil, detail
+		end
+
+		-- Asks the agent to work on the board, or on one task of it. The board itself never
+		-- starts anything; this is the ordinary message a person would have typed.
+		function session.workOnGoals(taskId)
+			local standing = goals.progress(session.goals)
+			if not standing then return false, "Start an objective first" end
+			if session.busy then return false, "UAI is already working in this conversation" end
+			if standing.status == "complete" then return false, "This objective is complete" end
+			if standing.status == "paused" then return false, "Resume the objective first" end
+			local task
+			for _, item in ipairs(session.goals.tasks) do if item.id == taskId then task = item end end
+			if taskId and not task then return false, "This task is no longer on the board" end
+			if task and standing.waiting[task.id] then return false, "Finish the tasks this one needs first" end
+			if task and standing.current and standing.current.id ~= task.id then return false, "Another task is in progress. Finish it or return it to pending first" end
+			local text = task and ("Work on this micro-goal: " .. task.text .. "\n\nIt is complete when: " .. task.criterion)
+				or standing.total == 0 and "Break the objective on the micro-goals board into small tasks with a clear result each, then start on the first one."
+				or "Continue with the micro-goals. Work through the ready tasks one by one and record what you observed for each."
+			session.goalTurn = true
+			local sent, why = session.send(text)
+			if not sent then session.goalTurn = nil end
+			return sent, why
 		end
 
 		-- A title the agent chose for the thread, from what it turned out to be

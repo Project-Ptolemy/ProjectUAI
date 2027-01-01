@@ -13,16 +13,23 @@ saving, previewing and sharing a package do not execute its source.
 
 ## Create, inspect and apply
 
-Open **UI Mods** in the native client and choose **New visual**, **New script**
-or **Import JSON** to open a draft. Edit its complete portable JSON, including
-the name, description and script source. Use **Preview** to inspect a draft
-when needed. Visual previews show the declared appearance and panel contents.
+Open **UI mods** in the native client. **Ready-made** mods can be added as they
+are; adding one saves your own editable copy and then asks to apply it. **Ask UAI
+to make one** starts a message in Chat. **New look or page**, **New script** and
+**Import** open a draft.
+
+A visual draft opens as a form: name, theme, accent, spacing, text size, width,
+typeface and up to four pages built from live values, bars, prompts and page
+buttons. **Edit as JSON** shows the complete portable definition of the same draft;
+both edit one text, so nothing is lost by switching. Script and import drafts show
+their JSON directly. Use **Preview** to inspect a draft when needed. Visual previews show the declared appearance and panel contents.
 Script previews show the source and compiler diagnostics; compiler checks compile only, without
 calling the resulting chunk or returned factory.
 Workspace forms fit their measured content and available viewport height, with
 scrolling for long source, metadata and version history.
 
-**Save disabled** stages a disabled definition. Saving an **Import JSON** draft
+**Save** stages a disabled definition; **Save and apply** saves it and then applies
+that exact version through the same permission as **Apply**. Saving an **Import** draft
 creates a new disabled record; an existing portable ID must be changed or
 explicitly replaced using its current revision. Editing the active definition
 stages its new version disabled so that changed source does not start
@@ -41,7 +48,11 @@ restoration of either mod kind for that client run. Saved definitions and
 previously selected metadata remain available for inspection and export.
 
 One mod is active at a time. A previously selected script loads disabled in a
-fresh client and needs a new explicit Apply before any source starts. A known,
+fresh client and needs a new explicit Apply before any source starts, unless you
+turned on **Start this script when UAI opens** for it. That switch is off for every
+mod, appears on the script you last applied, and covers only the exact saved contents: editing,
+disabling or deleting the mod ends it. Agents have no tool for it. A start that does not finish
+is not tried again, and safe mode skips it. A known,
 validated visual selection can restore its exact saved version. **Disable mods**
 clears the active identity, invokes owned cleanup and returns visual appearance
 to ordinary saved preferences. Mod appearance never rewrites those preferences.
@@ -55,7 +66,7 @@ clarifications and missing user choices still use `ask_user`, including under
 
 ## Share a portable package
 
-Choose **Export JSON** for a saved mod, then **Import JSON** on another client.
+Choose **Export** for a saved mod, then **Import** on another client.
 Script exports contain the complete original source, including CRLF and Unicode,
 plus authored metadata/references. Visual exports contain their complete structured
 definition. Exporting itself writes no executor file and sends no HTTP request.
@@ -122,31 +133,42 @@ Visual packages use `appearance` and `panels`:
 
 Visual mod names, panel titles and action/metric labels are plain text without
 markup or decorative icon glyphs. Text widget bodies display literal text and
-can contain multiple lines. Stable panel IDs are unique; widget IDs are unique
+can contain multiple lines. Metrics and buttons that follow each other share a line.
+
+| Widget `type` | Fields | Shows |
+| --- | --- | --- |
+| `text` | `body` | Literal text. |
+| `heading` | `label` | A small heading for the widgets after it. |
+| `metric` | `label`, `selector` | One live value as a tile. |
+| `progress` | `label`, `selector` of `goals` or `context` | A live bar. |
+| `prompt` | `label`, `body` | A button that sends `body` to the current conversation when it is pressed. |
+| `action` | `label`, `action` | A button that opens a client page. |
+ Stable panel IDs are unique; widget IDs are unique
 across the whole mod.
 
 | Visual field | Supported values |
 | --- | --- |
 | `theme` | `default`, `pitch`, `newyear`, `lunar`, `valentine`, `patrick`, `easter`, `earthday`, `spring`, `pride`, `summer`, `peace`, `autumn`, `halloween`, `diwali`, `christmas`, `winter` |
-| `accent` | `claude`, `aurora`, `indigo`, `amber`, `rose` |
+| `accent` | `claude`, `aurora`, `indigo`, `amber`, `rose`, or your own colour as `#rrggbb`. A very dark colour is lightened so text stays readable. A `theme` other than `default` brings its own accent. |
 | `density` | `comfortable`, `compact` |
 | `fontScale` | A finite number from `0.85` to `1.4` |
 | `interfaceFont` | `montserrat`, `builder`, `arimo`, `roboto`, `nunito`, `titillium`, `ubuntu`, `source`, `gotham` |
 | `codeFont` | `code`, `roboto` |
 | `codeTheme` | `dark`, `light` |
 | `transcriptWidth` | `narrow`, `medium`, `wide` |
-| Metric `selector` | `tokens`, `context`, `goals`, `tools`, `requests`: safe aggregate readouts supplied by the renderer |
-| Action `action` | `chat`, `code`, `vault`, `agents`, `providers`, `tools`, `settings`, `logs`, `micro_goals`, `commands` |
+| Metric `selector` | `tokens`, `context`, `goals`, `tools`, `requests`, `model`, `permissions`, `game`, `players`, `notes`: readouts supplied by the renderer |
+| Action `action` | `chat`, `new_chat`, `code`, `cowork`, `vault`, `agents`, `providers`, `tools`, `infinite`, `settings`, `logs`, `micro_goals`, `ui_mods`, `commands`, `shortcuts` |
 
 Font availability follows the existing native fallback chain. Standard theme
 retains the existing automatic seasonal preference. Visual definitions do not
-accept raw sizes, colors, instance selectors, code callbacks or permission/tool
+accept raw sizes, other colors, instance selectors, code callbacks or permission/tool
 hooks. Native scripted mods can implement broader customization through source.
 
 Metric values belong to the active conversation. Tokens include delegated usage
 and show an estimated marker when applicable; context is estimated pressure
 against the current compaction budget. Goals show completed/total tasks, tools
 count available scoped actions, and requests count observed inference dispatches.
+Notes are the vault notes the client has listed so far.
 
 ## Script lifecycle and context
 
@@ -165,6 +187,10 @@ use their normal dot calls. Context ownership methods use colon calls:
 | `context:OnDestroy(callback)` | Register owned cleanup, equivalent to `Give`. |
 | `context:Connect(signal, callback)` | Register a scope-owned connection. |
 | `context:Delay(seconds, callback, ...)` | Schedule scope-owned delayed work. |
+| `context:Load(key, fallback)` | Read a value this mod saved earlier, or `fallback`. |
+| `context:Save(key, value)` | Keep text, numbers, booleans or plain tables for later runs in `UAI/ui_mods/data/<id>.json`: 64 keys and 64 KiB per mod. `nil` removes the key. Returns `true` or `nil, reason`. Do not keep secrets there. |
+| `context:Notify(text, tone)` | Show a short message; `tone` is `info`, `good` or `warn`. |
+| `context:SendPrompt(text)` | Send a message in the current conversation as if typed. Returns `true` or `false, reason`. |
 | `context:CreatePanel(options)` | Register an owned native panel in Mod workspace; retain its domain values across window rebuilds. |
 | `context:OnMount(callback)` | Call with the current/new root and app; release prior mount cleanup before remounting. Early release closes further mounts and releases current cleanup. |
 | `context:IsAlive()` | Check whether this mod/client lifetime remains active. |
@@ -195,7 +221,8 @@ change the selected page. Panels automatically release when their mod stops;
 `panel:Destroy()` releases one early and removes its owned scope resource.
 Do not recreate the panel in `OnMount`:
 the existing declaration and values survive appearance rebuilds. This state is
-local to the loaded mod and is not implicitly saved to disk.
+local to the loaded mod and is not implicitly saved to disk; use `context:Save`
+for what should still be there next time.
 
 | Native panel method | Options or behavior |
 | --- | --- |
@@ -331,7 +358,7 @@ Read sections are `spec` (portable JSON), `source` (script body), and `history`
 and follow `nextOffset` exactly. Existing save/delete and Apply arguments use
 `expected_revision`. Export includes the current definition rather than local
 history. **Restore as draft** copies a prior historical spec into an editable
-draft; **Save disabled** creates a new version using the current revision.
+draft; **Save** creates a new version using the current revision.
 The same workflow is available through a revision-guarded `ui_mod_save`.
 
 `runtime/ui_mod_document` exposes `validate`, `parse`, `format`, `validId`, `validLabel`, the preference
@@ -352,7 +379,8 @@ with `luajit tools/bundle.lua --native`, inspect generated output, then run
 `luajit test/ui_mods_runtime.lua` and `luajit test/ui_mods_tools.lua` with the
 applicable runner/UI tests. `luajit test/ui_mod_panels.lua` covers bounded native
 declarations, shared controls, detached state and cooperative callbacks.
-`luajit test/ui_mod_activation.lua` covers direct
+`luajit test/workspace_upgrades.lua` covers the ready-made mods, the form editor,
+automatic start and saved mod values. `luajit test/ui_mod_activation.lua` covers direct
 Apply, normal permissions, exact-source preflight and owned execution.
 `luajit test/ui_mod_bridge_apply.lua` covers native/Cowork question separation;
 `node bridge/tests/browser-mod-apply.js` covers normal tool/permission receipts,

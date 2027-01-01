@@ -114,7 +114,7 @@ return function(env)
 	end
 	local fields = {
 		start = { objective = true, tasks = true }, objective = { objective = true },
-		add = { task = true }, edit = { id = true, text = true, criterion = true, depends_on = true },
+		add = { task = true, tasks = true }, edit = { id = true, text = true, criterion = true, depends_on = true },
 		status = { id = true, status = true, evidence = true, blocker = true },
 		reorder = { order = true }, remove = { id = true }, pause = {}, resume = {}, complete = {}, clear = {},
 	}
@@ -179,9 +179,20 @@ return function(env)
 				if clean.status == "complete" then clean.status = "active" end
 			end
 		elseif args.action == "add" then
-			if #clean.tasks >= M.limits.tasks then return nil, "This objective already has 24 micro-goals" end
-			local task, errorText = newTask(args.task); if not task then return nil, errorText end
-			clean.tasks[#clean.tasks + 1] = task; detail.taskId = task.id
+			if args.task ~= nil and args.tasks ~= nil then return nil, "Provide either task or tasks" end
+			local added = args.tasks or { args.task }
+			if args.tasks ~= nil and (not array(added, M.limits.tasks) or #added == 0) then return nil, "Provide 1–24 tasks" end
+			if #clean.tasks + math.max(#added, 1) > M.limits.tasks then
+				return nil, #clean.tasks >= M.limits.tasks and "This objective already has 24 micro-goals"
+					or "An objective holds 24 micro-goals; " .. (M.limits.tasks - #clean.tasks) .. " more fit"
+			end
+			if #added == 0 then return nil, "Provide a task with text and a completion criterion" end
+			detail.taskIds = {}
+			for _, item in ipairs(added) do
+				local task, errorText = newTask(item); if not task then return nil, errorText end
+				clean.tasks[#clean.tasks + 1] = task; detail.taskIds[#detail.taskIds + 1] = task.id
+			end
+			detail.taskId = detail.taskIds[1]
 			if clean.status == "complete" then clean.status = "active" end
 		elseif args.action == "pause" then
 			if clean.status ~= "active" then return nil, "Only an active objective can be paused" end
@@ -267,20 +278,77 @@ return function(env)
 		end
 		return counts
 	end
+	-- Where the plan stands: the task in hand, the first one that could start, and the
+	-- prerequisites each waiting task still needs.
+	function M.progress(value)
+		local clean = M.restore(value); if not clean then return nil end
+		local out = M.counts(clean)
+		out.id, out.revision, out.status, out.waiting, out.objective = clean.id, clean.revision, clean.status, {}, clean.objective
+		local done = {}
+		for _, task in ipairs(clean.tasks) do done[task.id] = task.status == "done" end
+		for index, task in ipairs(clean.tasks) do
+			local missing = {}
+			for _, dependency in ipairs(task.dependsOn) do if not done[dependency] then missing[#missing + 1] = dependency end end
+			if #missing > 0 and task.status ~= "done" then out.waiting[task.id] = missing end
+			if task.status == "active" then out.current, out.currentIndex = task, index
+			elseif task.status == "pending" and #missing == 0 and not out.next then out.next, out.nextIndex = task, index end
+		end
+		out.fraction = out.total > 0 and out.done / out.total or 0
+		return out
+	end
+	-- The plan as Markdown a person can paste anywhere.
+	function M.checklist(value)
+		local clean = M.restore(value); if not clean then return nil end
+		local lines = { "# " .. clean.objective:gsub("%s+", " "), "" }
+		for _, task in ipairs(clean.tasks) do
+			lines[#lines + 1] = (task.status == "done" and "- [x] " or "- [ ] ") .. task.text
+				.. (task.status == "active" and " (in progress)" or task.status == "blocked" and " (blocked)" or "")
+			lines[#lines + 1] = "  - Done when: " .. task.criterion:gsub("%s+", " ")
+			if task.evidence then lines[#lines + 1] = "  - Result: " .. task.evidence:gsub("%s+", " ") end
+			if task.blocker then lines[#lines + 1] = "  - Blocked: " .. task.blocker:gsub("%s+", " ") end
+		end
+		return table.concat(lines, "\n")
+	end
+	local function aim(task, limit) return util.encode(util.ellipsis(task.criterion, limit)) end
 	function M.describe(value)
 		local clean = M.restore(value); if not clean then return nil end
 		local lines = { string.format("Micro-goals %s revision %d (%s)", clean.id, clean.revision, clean.status),
 			"Objective: " .. util.encode(util.ellipsis(clean.objective, 400)) }
+		-- What the work in hand has to show comes first, so a long plan never pushes it out.
+		local standing = M.progress(clean)
+		if standing.current then
+			lines[#lines + 1] = "Current task: " .. standing.current.id .. ", complete when " .. aim(standing.current, 300)
+		elseif clean.status == "active" and standing.next then
+			lines[#lines + 1] = "Next ready task: " .. standing.next.id .. ", complete when " .. aim(standing.next, 300)
+		end
 		local bytes, shown = #table.concat(lines, "\n"), 0
 		for _, task in ipairs(clean.tasks) do
 			local line = "- " .. task.id .. " [" .. task.status .. "] " .. util.encode(util.ellipsis(task.text, 100))
 			if #task.dependsOn > 0 then line = line .. " after " .. table.concat(task.dependsOn, ",") end
+			if task.blocker then line = line .. " blocked by " .. util.encode(util.ellipsis(task.blocker, 120)) end
 			if bytes + #line + 1 > M.limits.prompt - 140 then break end
 			lines[#lines + 1] = line; bytes, shown = bytes + #line + 1, shown + 1
 		end
 		if shown < #clean.tasks then lines[#lines + 1] = tostring(#clean.tasks - shown) .. " more tasks." end
 		lines[#lines + 1] = "Use micro_goals_read for full criteria, evidence and current IDs before edits."
 		return table.concat(lines, "\n")
+	end
+	-- What the agent is told when it would stop with work still on the board. Nil means the
+	-- turn may end: the plan is paused or complete, or nothing left can start.
+	function M.continuation(value)
+		local standing = M.progress(value)
+		if not standing or standing.status ~= "active" or standing.total == 0 then return nil end
+		local head = string.format("[UAI goals status] Internal update: %d of %d micro-goals are done. ", standing.done, standing.total)
+		local tail = " This is an internal update, not a new user request."
+		if standing.done == standing.total then
+			return head .. "If the objective is met, complete it with micro_goals_update action=complete, then give the final answer." .. tail, standing
+		end
+		local task = standing.current or standing.next
+		if not task then return nil, standing end
+		return head .. (standing.current and "Continue the current task " or "Start the next ready task ") .. task.id .. " "
+			.. util.encode(util.ellipsis(task.text, 120)) .. ", complete when " .. aim(task, 300)
+			.. ". Do the work now and record observed evidence with micro_goals_update. If it cannot proceed, mark it blocked with the reason; "
+			.. "use ask_user for a decision only the user can make." .. tail, standing
 	end
 	return M
 end

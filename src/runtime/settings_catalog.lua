@@ -35,6 +35,7 @@ return function(env)
 			{ "agent.persona", "Persona", "personality femboy catboy gremlin tsundere goth drill sergeant evil genius brainrot voice style Ponytail" },
 			{ "agent.maxTurns", "Step limit", "tool rounds" },
 			{ "agent.unlimitedTurns", "Unlimited tool calls", "step limit deadline" },
+			{ "agent.goalContinue", "Keep going on micro-goals", "objective tasks plan continue automatic" },
 			{ "agent.toolConcurrency", "Parallel tools", "concurrency" },
 			{ "agent.toolProfile", "Tool profile", "discovery search" },
 			{ "agent.evidence", "Tool evidence", "durable results" },

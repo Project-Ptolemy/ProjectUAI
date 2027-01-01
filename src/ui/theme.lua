@@ -75,7 +75,19 @@ return function(env)
 	}
 
 	M.ACCENTS = ACCENTS
-
+	-- A mod may bring its own colour as "#rrggbb". It is used for text and thin lines on a
+	-- dark page, so a colour too dark to read there is lightened first.
+	local function customAccent(value)
+		local r, g, b = tostring(value or ""):match("^#(%x%x)(%x%x)(%x%x)$")
+		if not r then return nil end
+		r, g, b = tonumber(r, 16), tonumber(g, 16), tonumber(b, 16)
+		local light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+		local lift = light < 0.42 and (0.42 - light) / (1 - light) or 0
+		local function mix(part, amount) return math.floor(part + (255 - part) * amount + 0.5) end
+		r, g, b = mix(r, lift), mix(g, lift), mix(b, lift)
+		return { base = rgb(r, g, b), hot = rgb(mix(r, 0.25), mix(g, 0.25), mix(b, 0.25)) }
+	end
+	M.customAccent = customAccent
 	-- Seasonal themes. Each one is the same interface in a different light:
 	-- `hue` and `tint` colour the dark surfaces and leave the text almost white, the
 	-- accent stays as strong as a standard one. `ui/season` draws the outline, signs,
@@ -145,7 +157,16 @@ return function(env)
 			contextSystem = rgb(236, 236, 236), contextMessages = rgb(168, 168, 168), contextSummary = rgb(112, 112, 112) },
 		code = { keyword = rgb(255, 255, 255), string = rgb(186, 186, 186), number = rgb(214, 214, 214), call = rgb(232, 232, 232),
 			text = rgb(204, 204, 204), comment = rgb(130, 130, 130), addSurface = rgb(34, 34, 34), addText = rgb(255, 255, 255) },
-	}
+	}	-- The accent and ground an appearance asks for, without applying it.
+	function M.swatch(look)
+		look = look or {}
+		local season = SEASONAL[look.theme]
+		local accent = season and season.accent or look.theme == "pitch" and PITCH.accent
+			or ACCENTS[look.accent] or customAccent(look.accent) or ACCENTS.claude
+		local ground = season and Color3.fromHSV(season.hue / 360, season.tint, 0.14) or look.theme == "pitch" and PITCH.neutral[1] or NEUTRAL[1]
+		return accent.base, ground
+	end
+
 	local STATUS = { success = rgb(94, 200, 124), warn = rgb(226, 170, 78), danger = rgb(240, 132, 124), info = rgb(120, 162, 226),
 		contextSystem = rgb(180, 157, 232), contextMessages = rgb(120, 162, 226), contextSummary = rgb(226, 170, 78) }
 
@@ -581,13 +602,14 @@ return function(env)
 			return config.get("ui." .. key, fallback)
 		end
 		local accentName = preference("accent", "claude")
-		local accent = ACCENTS[accentName] or ACCENTS.claude
+		local accent = ACCENTS[accentName] or customAccent(accentName) or ACCENTS.claude
 		M.themeName = seasonal.resolve(preference("theme", "default"), config.get("ui.seasonalThemes", true))
 		local holiday = SEASONAL[M.themeName]
 		local pitch = M.themeName == "pitch" and PITCH or nil
 		local palette = holiday or pitch
 		local neutral = palette and palette.neutral or NEUTRAL
-		if palette then accent = palette.accent end
+		-- A theme brings its own accent, unless the running mod names one and no theme.
+		if palette and not (overrides.accent and not overrides.theme) then accent = palette.accent end
 		local status = pitch and setmetatable(pitch.status, { __index = STATUS }) or STATUS
 		-- The mark is drawn in the brand's coral everywhere but on a black and white page.
 		local brand = env.require("ui/brand")

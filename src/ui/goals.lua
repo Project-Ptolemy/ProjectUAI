@@ -8,7 +8,9 @@ return function(env)
 	local theme = env.require("ui/theme")
 	local P = env.require("ui/primitives")
 	local C = env.require("ui/controls")
+	local icons = env.require("ui/icons")
 	local overlay = env.require("ui/overlay")
+	local strip = env.require("ui/chat/goals_strip")
 	local drafts = setmetatable({}, { __mode = "k" })
 	local opened, unloaded
 	local statusNames = { active = "In progress", paused = "Paused", complete = "Complete",
@@ -54,6 +56,19 @@ return function(env)
 		end
 		return table.concat(lines, "\n")
 	end
+	local DEFAULT_CRITERION = "It is finished and the result has been checked."
+	-- "task | how you know it is done" on each line, with list marks a paste may bring.
+	function M.parseLines(text)
+		local out = {}
+		for _, line in ipairs(util.lines(text)) do
+			local clean = util.trim(line:gsub("^%s*[%-%*]%s*", ""):gsub("^%s*•%s*", ""):gsub("^%s*%[[ xX]%]%s*", ""):gsub("^%s*%d+[%.%)]%s+", ""))
+			if clean ~= "" then
+				local name, criterion = clean:match("^(.-)%s*|%s*(.+)$")
+				out[#out + 1] = { text = util.trim(name or (clean:gsub("%s*|%s*$", ""))), criterion = criterion or DEFAULT_CRITERION }
+			end
+		end
+		return out
+	end
 	function M.open(session)
 		session = session or sessions.current()
 		if unloaded or not session or session.removed or not session.goalsSnapshot then return nil end
@@ -69,23 +84,21 @@ return function(env)
 			for _, unsubscribe in ipairs(unsubscribes) do unsubscribe() end
 			if session.removed or unloaded then drafts[session] = nil end
 		end
-		modal = overlay.modal({ title = "Micro-goals", width = theme.size.modalWide,
+		modal = overlay.modal({ title = "Micro-goals", width = theme.size.providerPicker,
 			scroll = true, fitContent = true, onClose = cleanup })
 		if not modal then return nil end
 		opened = modal; modal.card.Name = "MicroGoals"
 		local overview = P.column(modal.content, { name = "GoalsOverview", size = UDim2.new(1, 0, 0, 0), auto = "Y",
 			layoutOrder = 1, gap = theme.space.sm, padding = { bottom = theme.space.sm } })
 		local conversation = label(overview, "GoalsConversation", "", 1, "caption")
-		conversation.TextColor3 = theme.color.textSecondary
-		local title = label(overview, "GoalsObjective", "", 2, "heading")
-		local facts = P.row(overview, { name = "GoalsFacts", auto = "Y", wrap = true,
+		conversation.TextColor3 = theme.color.textTertiary
+		local title = label(overview, "GoalsObjective", "", 2, "title")
+		local facts = P.row(overview, { name = "GoalsFacts", auto = "Y", wrap = true, alignY = "Center",
 			size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, layoutOrder = 3 })
 		local statusText = statusLabel(facts, 1)
 		local progressText = P.text(facts, { name = "GoalsProgressText", role = "small", auto = "X",
 			color = theme.color.textSecondary, layoutOrder = 2 })
-		local progress = P.frame(overview, { name = "GoalsProgress", layoutOrder = 4, clip = true,
-			size = UDim2.new(1, 0, 0, theme.size.track), bg = theme.color.surfaceOverlay, radius = theme.radius.pill })
-		local fill = P.frame(progress, { name = "GoalsProgressFill", size = UDim2.fromScale(0, 1), bg = theme.color.accent, radius = theme.radius.pill })
+		local track = strip.track(overview, { name = "GoalsProgress", layoutOrder = 4 })
 		local summary = label(overview, "GoalsSummary", "", 5)
 		summary.TextColor3 = theme.color.textSecondary
 		local actions = P.row(overview, { name = "GoalsActions", auto = "Y", wrap = true,
@@ -94,6 +107,9 @@ return function(env)
 		notice.TextColor3, notice.Visible = theme.color.warn, false
 		local rows = P.column(modal.content, { name = "MicroGoalTasks", auto = "Y", gap = theme.space.sm,
 			size = UDim2.new(1, 0, 0, 0), layoutOrder = 3 })
+		-- One line is enough to note a step; its finish condition can be written later.
+		local quickRow = P.row(modal.content, { name = "GoalQuickAdd", auto = "Y", size = UDim2.new(1, 0, 0, 0),
+			gap = theme.space.xs, alignY = "Center", layoutOrder = 4 })
 		local refresh, openForm
 		local function report(why)
 			if not closed then notice.Text, notice.Visible = tostring(why), true end
@@ -116,6 +132,7 @@ return function(env)
 			local task = taskById(value, draft.taskId)
 			if draft.kind == "start" then return { objective = "" } end
 			if draft.kind == "objective" then return { objective = value and value.objective or "" } end
+			if draft.kind == "bulk" then return { lines = "" } end
 			if draft.kind == "task" then
 				return { text = task and task.text or "", criterion = task and task.criterion or "",
 					dependencies = task and table.concat(task.dependsOn, ", ") or "" }
@@ -150,6 +167,7 @@ return function(env)
 				schedule()
 			end
 			local formTitle = draft.kind == "start" and "Start objective" or draft.kind == "objective" and "Edit objective"
+				or draft.kind == "bulk" and "Add several tasks"
 				or draft.kind == "task" and (draft.taskId and "Edit micro-goal" or "Add micro-goal")
 				or draft.kind == "evidence" and "Record completion evidence" or "Record blocker"
 			local task = taskById(value, draft.taskId)
@@ -211,6 +229,9 @@ return function(env)
 				caption.Visible = next(choices) ~= nil
 				picker.Visible = caption.Visible
 				syncChoices = function() local picked = chosen(); for id, toggle in pairs(choices) do toggle.set(picked[id] == true, true) end end
+			elseif draft.kind == "bulk" then
+				field("lines", "One task on each line. Add a finish condition after a vertical bar.", true, theme.size.control * 5, 12000)
+				fields.lines.instance.PlaceholderText = "Find the shop remote | Its exact path is written down\nTest buying one item"
 			else
 				field("result", draft.kind == "evidence" and "Observed result" or "Observed blocker", true,
 					theme.size.promptTextarea, draft.kind == "evidence" and goals.limits.evidence or goals.limits.blocker)
@@ -261,6 +282,11 @@ return function(env)
 						local task = { text = fields.text.get(), criterion = fields.criterion.get(), depends_on = dependencies }
 						if draft.taskId then args = { action = "edit", id = draft.taskId, text = task.text, criterion = task.criterion, depends_on = dependencies }
 						else args = { action = "add", task = task } end
+					elseif draft.kind == "bulk" then
+						args = { action = "add", tasks = M.parseLines(fields.lines.get()) }
+						if #args.tasks == 0 then
+							feedback.Text, feedback.TextColor3, feedback.Visible = "Write at least one task.", theme.color.warn, true; return
+						end
 					else
 						args = { action = "status", id = draft.taskId, status = draft.kind == "evidence" and "done" or "blocked" }
 						args[draft.kind == "evidence" and "evidence" or "blocker"] = fields.result.get()
@@ -271,15 +297,43 @@ return function(env)
 				end })
 			schedule()
 		end
-		local objective = P.button(actions, { name = "EditGoalsObjective", text = "Start objective", variant = "primary", size = "sm", layoutOrder = 2,
+		-- Sends an ordinary message about the plan, or about one task, to this conversation.
+		local function work(taskId)
+			if closed or not current then return end
+			local sent, why = session.workOnGoals(taskId)
+			if not sent then report(why); return end
+			modal.close()
+			overlay.toast("UAI is on it. The plan updates as it works.", "info", 3)
+		end
+		local go = P.button(actions, { name = "WorkOnGoals", text = "Work on goals", variant = "primary", size = "sm", layoutOrder = 1,
+			onClick = function() work() end })
+		local objective = P.button(actions, { name = "EditGoalsObjective", text = "Start objective", variant = "primary", size = "sm", layoutOrder = 3,
 			onClick = function() openForm({ kind = (not current or current.status == "complete") and "start" or "objective" }) end })
-		local add = P.button(actions, { name = "AddMicroGoal", text = "Add task", variant = "primary", size = "sm", layoutOrder = 1,
+		local add = P.button(actions, { name = "AddMicroGoal", text = "Add task", variant = "secondary", size = "sm", layoutOrder = 2,
 			onClick = function() openForm({ kind = "task" }) end })
-		local pause = P.button(actions, { name = "PauseMicroGoals", text = "Pause", variant = "ghost", size = "sm", layoutOrder = 3,
+		local pause = P.button(actions, { name = "PauseMicroGoals", text = "Pause", variant = "ghost", size = "sm", layoutOrder = 4,
 			onClick = function() if current then apply({ action = current.status == "paused" and "resume" or "pause" }, current) end end })
-		local resumeForm = P.button(actions, { name = "ResumeGoalForm", text = "Resume form", variant = "ghost", size = "sm", layoutOrder = 4,
+		local several = P.button(actions, { name = "AddSeveralGoals", text = "Add several", variant = "ghost", size = "sm", layoutOrder = 5,
+			onClick = function() openForm({ kind = "bulk" }) end })
+		local copyPlan = P.button(actions, { name = "CopyMicroGoals", text = "Copy plan", variant = "ghost", size = "sm", layoutOrder = 6,
+			onClick = function()
+				if not current then return end
+				local ok, why = env.require("runtime/clipboard").write(goals.checklist(current))
+				overlay.toast(ok and "Plan copied" or tostring(why), ok and "good" or "warn", 2)
+			end })
+		local quick
+		local function quickAdd()
+			if closed or not current then return end
+			local tasks = M.parseLines(quick.get())
+			if #tasks == 0 then return end
+			if apply({ action = "add", tasks = tasks }, current) then quick.set("") end
+		end
+		quick = P.field(quickRow, { name = "GoalQuickField", placeholder = "Add a task and press Enter", size = UDim2.new(0, 0, 0, math.max(theme.size.control, env.require("ui/responsive").minTarget())),
+			flex = "Fill", layoutOrder = 1, onSubmit = quickAdd })
+		P.button(quickRow, { name = "GoalQuickSubmit", text = "Add", variant = "secondary", layoutOrder = 2, onClick = quickAdd })
+		local resumeForm = P.button(actions, { name = "ResumeGoalForm", text = "Resume form", variant = "secondary", size = "sm", layoutOrder = 7,
 			onClick = function() local draft = drafts[session]; if draft then openForm(draft, true) end end })
-		local discardForm = P.button(actions, { name = "DiscardGoalForm", text = "Discard form", variant = "ghost", size = "sm", layoutOrder = 5,
+		local discardForm = P.button(actions, { name = "DiscardGoalForm", text = "Discard form", variant = "ghost", size = "sm", layoutOrder = 8,
 			onClick = function() drafts[session] = nil; schedule() end })
 		local complete = P.button(modal.footer, { name = "CompleteMicroGoals", text = "Complete objective", variant = "primary", size = "sm", layoutOrder = 3,
 			onClick = function() if current then apply({ action = "complete" }, current) end end })
@@ -293,15 +347,25 @@ return function(env)
 		P.button(modal.footer, { name = "CloseMicroGoals", text = "Close", variant = "ghost", size = "sm", layoutOrder = 1, onClick = modal.close })
 		local function makeEntry(task)
 			local entry = {}
-			entry.card = P.card(rows, { name = "MicroGoal_" .. task.id, gap = theme.space.xs, padding = theme.space.md })
-			entry.heading = label(entry.card, "MicroGoalHeading", "", 1, "bodyStrong")
-			local taskFacts = P.row(entry.card, { auto = "Y", size = UDim2.new(1, 0, 0, 0), layoutOrder = 2 })
-			entry.statusText = statusLabel(taskFacts, 1)
-			entry.criterion = label(entry.card, "MicroGoalCriterion", "", 3)
-			entry.result = label(entry.card, "MicroGoalResult", "", 4, "caption")
+			-- A task reads as one line of a checklist: its mark, what it is, what shows it is done.
+			entry.card = P.row(rows, { name = "MicroGoal_" .. task.id, auto = "Y", size = UDim2.new(1, 0, 0, 0),
+				gap = theme.space.sm, alignY = "Top", bg = theme.color.surfaceRaised, radius = theme.radius.lg, padding = theme.space.md })
+			entry.stroke = P.stroke(entry.card, theme.color.borderSubtle)
+			entry.mark = P.frame(entry.card, { name = "MicroGoalMark", size = UDim2.fromOffset(theme.size.iconLarge, theme.text.bodyStrong.height), layoutOrder = 1 })
+			local body = P.column(entry.card, { name = "MicroGoalBody", auto = "Y", size = UDim2.new(0, 0, 0, 0), flex = "Fill",
+				gap = theme.space.xxs, layoutOrder = 2 })
+			local head = P.row(body, { auto = "Y", size = UDim2.new(1, 0, 0, 0), gap = theme.space.sm, alignY = "Top", layoutOrder = 1 })
+			entry.heading = P.text(head, { name = "MicroGoalHeading", text = "", role = "bodyStrong", wrap = true, auto = "Y",
+				size = UDim2.new(0, 0, 0, 0), flex = "Fill", layoutOrder = 1 })
+			entry.statusText = statusLabel(head, 2)
+			entry.criterion = label(body, "MicroGoalCriterion", "", 2)
+			entry.criterion.TextColor3 = theme.color.textSecondary
+			entry.result = label(body, "MicroGoalResult", "", 3, "caption")
 			entry.result.TextColor3 = theme.color.textSecondary
-			local buttons = P.row(entry.card, { name = "MicroGoalActions", auto = "Y", wrap = true,
-				size = UDim2.new(1, 0, 0, 0), gap = theme.space.xxs, layoutOrder = 5 })
+			local buttons = P.row(body, { name = "MicroGoalActions", auto = "Y", wrap = true,
+				size = UDim2.new(1, 0, 0, 0), gap = theme.space.xxs, layoutOrder = 4 })
+			entry.ask = P.button(buttons, { name = "WorkOnMicroGoal_" .. task.id, text = "Ask UAI to do this", variant = "secondary", size = "sm", layoutOrder = 1,
+				onClick = function() work(entry.task.id) end })
 			local function details()
 				if closed or not current then return end
 				if review and not review.closed then review.close() end
@@ -312,10 +376,10 @@ return function(env)
 					revision = current.revision, tasks = { entry.task } }), 1)
 				P.button(review.footer, { text = "Close", variant = "ghost", size = "sm", onClick = viewing.close })
 			end
-			entry.start = P.button(buttons, { name = "StartMicroGoal_" .. task.id, text = "Start", variant = "secondary", size = "sm", layoutOrder = 1,
+			entry.start = P.button(buttons, { name = "StartMicroGoal_" .. task.id, text = "Start", variant = "ghost", size = "sm", layoutOrder = 2,
 				onClick = function() apply({ action = "status", id = entry.task.id,
 					status = (entry.task.status == "done" or entry.task.status == "active") and "pending" or "active" }, current) end })
-			entry.done = P.button(buttons, { name = "FinishMicroGoal_" .. task.id, text = "Complete", variant = "secondary", size = "sm", layoutOrder = 2,
+			entry.done = P.button(buttons, { name = "FinishMicroGoal_" .. task.id, text = "Complete", variant = "secondary", size = "sm", layoutOrder = 3,
 				onClick = function() openForm({ kind = "evidence", taskId = entry.task.id }) end })
 			local function move(direction)
 				if not current then return end
@@ -332,7 +396,7 @@ return function(env)
 			end
 			-- What moves the task on is a button; everything else about it is one menu,
 			-- so a plan of ten tasks is not a wall of eighty controls.
-			P.button(buttons, { name = "MicroGoalMenu_" .. task.id, text = "More", variant = "ghost", size = "sm", trailing = "chevron", layoutOrder = 3,
+			P.button(buttons, { name = "MicroGoalMenu_" .. task.id, text = "More", variant = "ghost", size = "sm", trailing = "chevron", layoutOrder = 4,
 				onClick = function(button)
 					if closed or not current then return end
 					local options = { { label = "Edit", value = "edit", icon = "pencil" }, { label = "Details", value = "details", icon = "info" } }
@@ -359,32 +423,43 @@ return function(env)
 			if closed then return end
 			current = session.goalsSnapshot()
 			local counts = goals.counts(current)
+			local standing = goals.progress(current)
 			local paused = current ~= nil and current.status == "paused"
 			local finished = current ~= nil and current.status == "complete"
 			local canAdd = current ~= nil and counts.total < goals.limits.tasks
+			local busy = session.busy == true
 			conversation.Text = util.ellipsis(session.title, 160)
 			title.Text = current and current.objective or "No objective yet"
-			facts.Visible, progress.Visible, rows.Visible = current ~= nil, counts.total > 0, counts.total > 0
+			facts.Visible, track.root.Visible, rows.Visible = current ~= nil, counts.total > 0, counts.total > 0
 			if current then
 				setStatus(statusText, current.status)
 				progressText.Text = string.format("%d of %d tasks done", counts.done, counts.total)
-				P.animate(fill, "slide", { Size = UDim2.fromScale(counts.done / math.max(1, counts.total), 1),
-					BackgroundColor3 = finished and theme.color.success or theme.color.accent })
+				track.set(current.tasks)
 			end
-			summary.Text = not current and "Set an objective, then add tasks with a clear finish condition."
+			local stuck = standing and standing.status == "active" and counts.done < counts.total and not standing.current and not standing.next
+			summary.Text = not current and "An objective is what you want finished. Split it into small tasks and UAI works through them, keeping the result of each."
 				or paused and "The plan is paused. Running tools continue."
-				or counts.total == 0 and "Add the first task for this objective." or ""
+				or busy and "UAI is working in this conversation."
+				or counts.total == 0 and "Add the first task, or let UAI break the objective down."
+				or stuck and "Every task left is blocked or waiting for a blocked one." or ""
 			summary.Visible = summary.Text ~= ""
 			objective.setText(not current and "Start objective" or finished and "New objective" or "Edit objective")
-			objective.setVariant(canAdd and not finished and "secondary" or "primary")
+			objective.setVariant((not current or finished) and "primary" or "ghost")
 			-- Finishing the plan is the one loud action once every task is done.
 			local canComplete = current ~= nil and current.status == "active" and counts.total > 0 and counts.done == counts.total
-			add.setVariant((finished or canComplete) and "secondary" or "primary")
 			showAction(add, canAdd)
+			showAction(several, canAdd)
+			showAction(copyPlan, counts.total > 0)
+			showAction(go, current ~= nil and current.status == "active" and not canComplete and not stuck)
+			if go.instance.Visible then
+				go.setText(busy and "UAI is working" or counts.total == 0 and "Plan it with UAI" or counts.done > 0 and "Keep going" or "Work on goals")
+				go.setEnabled(not busy)
+			end
 			showAction(pause, current ~= nil and not finished)
 			pause.setText(paused and "Resume" or "Pause")
 			showAction(complete, canComplete)
 			showAction(clear, current ~= nil)
+			quickRow.Visible = canAdd and not finished
 			local draft = drafts[session]
 			showAction(resumeForm, draft ~= nil and draft.dirty)
 			showAction(discardForm, draft ~= nil and draft.dirty)
@@ -392,31 +467,45 @@ return function(env)
 			for index, task in ipairs(current and current.tasks or {}) do
 				local entry = entries[task.id] or makeEntry(task); entries[task.id], keep[task.id] = entry, true
 				entry.task, entry.index, entry.card.LayoutOrder = task, index, index
+				local waiting = standing.waiting[task.id]
+				local now = task.status == "active"
 				entry.heading.Text = task.text
+				entry.heading.TextColor3 = task.status == "done" and theme.color.textSecondary or theme.color.text
 				setStatus(entry.statusText, task.status)
-				entry.criterion.Text = "Complete when: " .. task.criterion
+				if task.status == "pending" then entry.statusText.Text = waiting and "Waiting" or "Ready" end
+				if entry.shown ~= task.status then
+					entry.shown = task.status
+					for _, child in ipairs(entry.mark:GetChildren()) do child:Destroy() end
+					strip.mark(entry.mark, task.status)
+					entry.stroke.Color = now and theme.color.accent or theme.color.borderSubtle
+					entry.card.BackgroundColor3 = now and theme.color.accentSurface or theme.color.surfaceRaised
+				end
+				entry.criterion.Text = "Done when: " .. task.criterion
+				entry.criterion.Visible = task.status ~= "done"
 				local details = {}
-				if #task.dependsOn > 0 then
+				if waiting then
 					local prerequisites = {}
-					for _, id in ipairs(task.dependsOn) do
+					for _, id in ipairs(waiting) do
 						local prerequisite = taskById(current, id)
 						prerequisites[#prerequisites + 1] = util.ellipsis(prerequisite and prerequisite.text or id, 60)
 					end
-					details[#details + 1] = "Prerequisites: " .. table.concat(prerequisites, ", ")
+					details[#details + 1] = "Waiting for: " .. table.concat(prerequisites, ", ")
 				end
-				if task.evidence then details[#details + 1] = "Evidence: " .. util.ellipsis(task.evidence, 400) end
-				if task.blocker then details[#details + 1] = "Blocker: " .. task.blocker end
+				if task.evidence then details[#details + 1] = util.ellipsis(task.evidence, 400) end
+				if task.blocker then details[#details + 1] = "Blocked by: " .. task.blocker end
 				entry.result.Text = table.concat(details, "\n")
+				entry.result.TextColor3 = task.blocker and theme.toneColor("warn") or theme.color.textSecondary
 				entry.result.Visible = #details > 0
 				local running = current.status == "active"
-				entry.start.setText(task.status == "done" and "Reopen" or task.status == "active" and "Return to pending" or task.status == "blocked" and "Resume task" or "Start")
-				entry.start.setVariant(task.status == "active" and "ghost" or "secondary")
-				showAction(entry.start, (running or finished and task.status == "done") and (counts.active == 0 or task.status == "active" or task.status == "done"))
-				showAction(entry.done, running and task.status == "active")
+				local free = counts.active == 0 or now
+				entry.start.setText(task.status == "done" and "Reopen" or now and "Return to pending" or task.status == "blocked" and "Resume task" or "Start")
+				showAction(entry.ask, running and not busy and free and not waiting and (now or task.status == "pending" and counts.active == 0))
+				showAction(entry.start, (running or finished and task.status == "done") and not waiting and (free or task.status == "done"))
+				showAction(entry.done, running and now)
 			end
 			for taskId, entry in pairs(entries) do if not keep[taskId] then entry.card:Destroy(); entries[taskId] = nil end end
 		end
-		unsubscribes[#unsubscribes + 1] = session.events:connect(function(event) if event.kind == "goals:changed" or event.kind == "cleared" then schedule() end end)
+		unsubscribes[#unsubscribes + 1] = session.events:connect(function(event) if event.kind == "goals:changed" or event.kind == "cleared" or event.kind == "turn:start" or event.kind == "turn:end" or event.kind == "status" and event.text == "Ready" then schedule() end end)
 		unsubscribes[#unsubscribes + 1] = sessions.listChanged:connect(function() if session.removed then modal.close() else schedule() end end)
 		refresh()
 		return modal

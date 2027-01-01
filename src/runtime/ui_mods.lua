@@ -135,7 +135,8 @@ return function(env)
 			author = record.spec.author, revision = record.revision, version = record.version, updatedAt = record.updatedAt,
 			active = activeId == record.spec.id, selected = selection and selection.id == record.spec.id or false,
 			historyCount = #record.history, sourceBytes = record.spec.source and #record.spec.source or 0,
-			panelCount = #(record.spec.panels or {}) }
+			panelCount = #(record.spec.panels or {}),
+			appearance = record.spec.appearance and util.copy(record.spec.appearance) or nil }
 	end
 	local function snapshot(record)
 		local out = metadata(record); out.spec, out.history = util.deepCopy(record.spec), {}

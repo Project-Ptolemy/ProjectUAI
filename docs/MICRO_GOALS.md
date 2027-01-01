@@ -5,6 +5,10 @@ Open **Micro-goals** from the app menu or Find a command. Start an objective, ad
 tasks with completion criteria, and keep one task active while working. Each task
 has a stable ID so dependencies survive reordering.
 
+While a plan is open, a strip above the conversation shows how many tasks are done,
+what is being worked on and one piece of a bar per task. Select it to open the board,
+or **Keep going** to hand the next ready task to UAI.
+
 An agent can break substantial work into micro-goals within the user's requested
 scope. Clear requests still proceed directly. Every genuine question or missing
 user decision uses `ask_user`, including under **Allow everything**. That permission
@@ -18,6 +22,18 @@ mode authorizes permitted tools; it does not answer questions for the user.
 4. Complete an active task with the evidence that satisfies its criterion.
 5. Complete the objective after every task is done.
 
+Type a task in the field under the list and press Enter to add it. **Add several**
+takes one task per line; text after a vertical bar is its completion criterion, as in
+`Find the remote | Its path is written down`. A line without one gets a general
+criterion you can edit later. Lists pasted with bullets, numbers or checkboxes work.
+**Copy plan** copies the board as a Markdown checklist.
+
+**Work on goals** and **Ask UAI to do this** send an ordinary message about the plan or
+about one task. With **Keep going on micro-goals** on (Settings, on by default), a turn
+that made progress and then stopped with ready tasks left is continued, up to 24 times in one
+turn. It does not continue after a question, a pause, a blocker on everything left, Stop,
+or a turn that changed nothing on the board.
+
 Task states are **pending**, **active**, **blocked** and **done**. Only one task can
 be active. Pending or blocked tasks can become active after all prerequisites are
 done; only an active task can first become done. Blocked tasks need a reason and
@@ -30,7 +46,7 @@ same for affected tasks. Saving an unchanged task preserves its results. Changin
 the objective resets all task completion. Task order is independent of dependency
 order, and a task cannot be removed while another task references it.
 
-**Pause** and **Resume** control the planning board. They do not start inference,
+**Pause** and **Resume** control the planning board. They do not start inference by themselves,
 stop a tool, cancel a native operation, or roll back effects. Use the client's
 normal Stop control for active work. Restoring a conversation never starts a job.
 
@@ -78,7 +94,7 @@ Only fields relevant to the selected action are accepted.
 | --- | --- |
 | `start` | `objective`; optional `tasks`. Replaces only a completed board, with that board's expected identity/revision. |
 | `objective` | `objective`; changes the objective and reopens its tasks. |
-| `add` | `task = {text, criterion, id?, depends_on?}`; returns the new task ID. |
+| `add` | `task = {text, criterion, id?, depends_on?}`, or `tasks` with up to 24 of them; returns the new task IDs. |
 | `edit` | `id` and one or more of `text`, `criterion`, `depends_on`. |
 | `status` | `id`, `status`; `evidence` for done, `blocker` for blocked. |
 | `reorder` | `order`: every task ID exactly once. |
@@ -100,8 +116,11 @@ The `agent/session` facade exposes `session.goalsSnapshot()` and
 board, or false for a successful clear, or `nil, reason` for rejection. A third
 result carries operation details including `taskId` and `persisted`.
 
-`runtime/micro_goals` supplies pure `restore`, `snapshot`, `change`, `counts` and
-`describe` functions. `change` has the same action arguments and returns the next
+`runtime/micro_goals` supplies pure `restore`, `snapshot`, `change`, `counts`,
+`progress`, `checklist`, `continuation` and `describe` functions. `progress` reports the
+current and next ready task and what each waiting task needs; `checklist` is the
+Markdown copy; `continuation` is the reminder used between tasks, or nil when there is nothing to
+continue. `session.workOnGoals(taskId?)` sends the message behind the work buttons. `change` has the same action arguments and returns the next
 record without changing its input; false means clear. It never persists or
 executes anything. `describe` produces a bounded, quoted prompt view; the agent
 reads the full criteria and evidence on demand.

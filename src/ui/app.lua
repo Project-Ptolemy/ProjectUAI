@@ -1098,6 +1098,7 @@ return function(env)
 			layoutOrder = 1,
 			session = sessions.current(),
 		})
+		panel.goals = env.require("ui/chat/goals_strip").new(column, { session = sessions.current(), onOpen = function() M.showGoals() end })
 		panel.loops = env.require("ui/chat/loops").new(column)
 		-- What the home page shows under the message box while that box is in the middle.
 		local dock = P.scroll(column, { name = "HomeDock", visible = false, gap = 0,
@@ -1184,7 +1185,9 @@ return function(env)
 		-- can grow the flex basis and leave a dead region beneath the composer.
 		function sizeTranscript(settle)
 			if not middle.Parent then return end
-			local planHeight = panel.todos.shell.Visible and panel.todos.shell.AbsoluteSize.Y or 0
+			local goalHeight = panel.goals.shell.Visible and panel.goals.shell.AbsoluteSize.Y or 0
+			panel.todos.shell.Position = UDim2.fromOffset(0, goalHeight)
+			local planHeight = goalHeight + (panel.todos.shell.Visible and panel.todos.shell.AbsoluteSize.Y or 0)
 			local loopHeight = panel.loops.shell.Visible and panel.loops.shell.Size.Y.Offset or 0
 			panel.loops.shell.Position = UDim2.fromOffset(0, planHeight)
 			planHeight = planHeight + loopHeight
@@ -1212,6 +1215,8 @@ return function(env)
 			middle.Size = UDim2.new(1, 0, 1, -(planHeight + composerHeight))
 		end
 		panel.composer.shell:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() sizeTranscript() end)
+		panel.goals.shell:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() sizeTranscript() end)
+		panel.goals.shell:GetPropertyChangedSignal("Visible"):Connect(function() sizeTranscript() end)
 		panel.todos.shell:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() sizeTranscript() end)
 		panel.todos.shell:GetPropertyChangedSignal("Visible"):Connect(function() sizeTranscript() end)
 		panel.loops.shell:GetPropertyChangedSignal("Visible"):Connect(function() sizeTranscript() end)
@@ -1225,6 +1230,7 @@ return function(env)
 		function panel.destroy()
 			if panel.view then panel.view.destroy() end
 			if panel.todos then panel.todos.destroy() end
+			if panel.goals then panel.goals.destroy() end
 		end
 
 		return panel
@@ -1956,6 +1962,7 @@ return function(env)
 		if M.chatPanel and M.chatPanel.view then M.chatPanel.view.attach(session) end
 		-- The plan the strip shows belongs to this conversation, so it moves with it.
 		if M.chatPanel and M.chatPanel.todos then M.chatPanel.todos.attach(session) end
+		if M.chatPanel and M.chatPanel.goals then M.chatPanel.goals.attach(session) end
 		if M.window and M.window.visible and M.panel == "chat" then M.readNotifications(session.id) end
 		-- Starts the client-wide prompt watch. It is not per-session any more: a
 		-- conversation left running in the background still has to be able to ask.
