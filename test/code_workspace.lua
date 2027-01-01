@@ -88,6 +88,30 @@ case("lexer keeps raw bytes and diff preserves exact endings", function()
 	check("diff records exact sources and changed rows", edit.before == "a\nb\n" and edit.after == "a\nc\n" and edit.added == 1 and edit.removed == 1)
 	local huge = diff.compare(string.rep("a\n", 500), string.rep("b\n", 500))
 	check("large comparison uses bounded replacement", huge.replacement == true and huge.after == string.rep("b\n", 500))
+	local function rebuilds(before, after)
+		local found, old, new = diff.compare(before, after), {}, {}
+		for _, row in ipairs(found.rows) do
+			if row.kind ~= "add" then old[#old + 1] = row.text; assert(row.oldLine == #old) end
+			if row.kind ~= "remove" then new[#new + 1] = row.text; assert(row.newLine == #new) end
+		end
+		return table.concat(old, "\n") == before and table.concat(new, "\n") == after, found
+	end
+	local rows = {}; for i = 1, 3000 do rows[i] = i % 3 == 0 and "end" or "local v" .. i end
+	local before = table.concat(rows, "\n")
+	rows[10] = "local first"; rows[2500] = "local last"; table.insert(rows, 1500, "local middle")
+	local exact, spread = rebuilds(before, table.concat(rows, "\n"))
+	check("distant edits of a long script stay separate", exact and not spread.replacement and spread.added == 3 and spread.removed == 2 and #spread.hunks == 3)
+	local seed = 7
+	local function random(n) seed = (seed * 16807) % 2147483647; return seed % n + 1 end
+	local all = true
+	for _ = 1, 60 do
+		local left, right = {}, {}
+		for i = 1, random(900) do left[i] = tostring(random(700)) end
+		for _, text in ipairs(left) do local roll = random(10); if roll > 2 then right[#right + 1] = text end; if roll == 10 then right[#right + 1] = tostring(random(700)) end end
+		if random(4) == 1 then right = { unpack(right, math.ceil(#right / 2), #right) } end
+		all = all and rebuilds(table.concat(left, "\n"), table.concat(right, "\n"))
+	end
+	check("every comparison rebuilds both versions exactly", all)
 	f.close()
 end)
 
@@ -198,6 +222,17 @@ case("Code tools share the live store and bounded scoped detail reads", function
 	check("tool refuses stale revision", not f.dispatch("code_write", { document_id = doc.id, code = "return 22", expected_revision = 0 }).ok)
 	local result = f.dispatch("code_run", { document_id = doc.id, expected_revision = doc.revision })
 	check("code_run uses managed runner", result.ok and has(result.text, "11") and result.data.runId)
+	local rows = {}; for i = 1, 900 do rows[i] = "local value" .. i .. " = " .. i end
+	local long = assert(store.create("Long", table.concat(rows, "\n"), {}))
+	local page = f.dispatch("code_read", { document_id = long.id, limit = 30000 })
+	check("one read can hold a long script", page.ok and page.data.eof and page.data.lastLine == 900 and has(page.text, "local value900 = 900"))
+	local near = f.dispatch("code_read", { document_id = long.id, start = 500, count = 2 })
+	check("a line range names its lines", has(near.text, ":\nlocal value500 = 500\nlocal value501 = 501\n") and near.data.firstLine == 500 and near.data.lastLine == 501 and near.data.revision == long.revision)
+	local faulty = assert(store.create("Faulty", "if workspace or true then print('ran') end", {}))
+	local noted = f.dispatch("code_run", { document_id = faulty.id, expected_revision = faulty.revision })
+	check("a run through Code lists likely faults too", noted.ok and has(noted.text, "ran") and has(noted.text, "- line 1: `or true`") and noted.data.reviewNotes == 1)
+	local kept = f.env.require("tools/code_runner").runs; kept = kept[#kept]
+	check("the kept receipt is the run alone", kept.id == noted.data.runId and has(kept.result.text, "ran") and not has(kept.result.text, "or true"))
 	local N = f.env.require("tools/native_helpers").forGroup("instance")
 	local summary = N.result({ value = string.rep("long value ", 1000), truth = false }, "Large result")
 	check("large result keeps a bounded reader reference", summary.data.readTool == "instance_result_read" and #f.h.json.encode(summary) < 6000)

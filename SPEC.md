@@ -1255,12 +1255,21 @@ neither `ok` nor whether anything compiles, builds or runs, and source that
 `runtime/luau_tree` cannot follow simply gets none. A rule in `runtime/script_review`
 must be certain from the source alone.
 
+A compile or runtime error is followed by the text of the source lines it names, and a
+runtime error by up to three lines that led there. `runtime/source_hints` writes these
+and the hints of a failed exact edit: the lines a repeated match is on, or the line that
+came close and how it differs. Hints add to a message and decide nothing.
+
 Both `check_luau` and `run_luau` accept either inline
 `code` or a saved `path`, using the same workspace/paste resolution as `file_read`.
+`check_luau` also takes the `document_id` of a Code document, unsaved edits included.
 This keeps saved source out of repeated model output. `file_edit` requires an exact
 unique match unless replace-all is explicit, permits empty replacement text, and refuses stale file
-contents. `file_read` and `script_source` use contiguous UTF-8 slices with 1-based
-byte offsets and continuation cursors; each slice fits the registry's result budget.
+contents. Plain line ends in an edit match a file with Windows ones, which are kept.
+`file_read`, `file_read_many`, `script_source`, `code_read` and `project_patch_read` use
+contiguous UTF-8 slices with 1-based byte offsets and continuation cursors, or a range of
+lines (`start`, `count`). Every slice names its lines, holds 6,000 bytes unless asked for
+more, and fits the registry's result budget together with the facts returned beside it.
 Successful standalone syntax checks retain at most 16 exact-source entries/2 MiB
 and invalidate on compiler replacement or unload. They retain no executable
 closures; managed execution wrappers compile fresh. Exact file edits verify
@@ -1489,6 +1498,7 @@ number is one token) and
 Columns are byte positions. Literal cycles are conservatively rejected; shadowed
 requires can produce false dependency reports. Bundled require resolves only
 declared project IDs, memoizes false, converts nil to true and detects active cycles.
+Test errors are reported in the lines of the project's files, not of the bundle.
 
 Outlines reuse exact source strings within 128 entries and 4 MiB of accounted
 source/outline storage; callers receive detached data. Project syntax outcomes
@@ -1517,7 +1527,10 @@ test blocks validation. A later validation failure reopens validation, and known
 source writes or editor source changes invalidate receipts and completed criteria.
 Receipts capture the workflow identity/revision at dispatch start, so a late check
 cannot validate work changed while it ran. The history retains at most 24 receipts.
-Blocked goals retain their observed blocker; rewind and resume are explicit.
+A write refused before it began, or one that left the same text, invalidates nothing; a
+timeout or unverified write does. Blocked goals retain their observed blocker; rewind and
+resume are explicit. `abandon` removes an unfinished goal with a stated reason and leaves
+files alone, from the tool or the Code goal view.
 Goals persist with the existing conversation policy and credential storage. The progress
 text of an active goal ends its status with what the current stage asks for.
 Runtime workflow state never dispatches tools or imports the agent layer.

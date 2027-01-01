@@ -44,26 +44,27 @@ return function(env)
 			content = { type = "string", maxLength = 256000 },
 			edits = { type = "array", minItems = 1, maxItems = 20, items = { type = "object", properties = {
 				old_text = { type = "string", minLength = 1, maxLength = 256000 }, new_text = { type = "string", maxLength = 256000 },
+				replace_all = { type = "boolean", description = "Default false requires a unique match." },
 			}, required = { "old_text", "new_text" } } },
 		}, required = { "path" } } } }, { "operations" }, function(args, ctx)
 			local plan, why = patch.stage(args.operations, ctx)
 			return plan and result(patch.describe(plan), "Staged proposal; inspect before applying") or N.fail(why)
 		end)
-	add("project_patch_read", "read", "Read a staged file's before/after source or a bounded line diff. Without path, list proposal metadata. Follow source continuation offsets or retained workspace_result_read fields. Reading never applies a proposal.",
-		{ patch_id = str, path = str, section = { type = "string", enum = { "before", "after", "diff" } }, offset = { type = "integer", minimum = 1 }, limit = { type = "integer", minimum = 100, maximum = 6000 } }, { "patch_id" }, function(args, ctx)
+	add("project_patch_read", "read", "Read a staged file's before/after source by line or byte offset, or its diff: the changed lines with a few around them. Without path, list proposal metadata. Follow continuation offsets. Reading never applies a proposal.",
+		{ patch_id = str, path = str, section = { type = "string", enum = { "before", "after", "diff" } }, offset = { type = "integer", minimum = 1 }, start = H.LINES.start, count = H.LINES.count, limit = { type = "integer", minimum = 100, maximum = 64000, description = "Bytes in this page, default 6000; also bounded by the tool result budget." } }, { "patch_id" }, function(args, ctx)
 			local plan, why = patch.get(args.patch_id, ctx); if not plan then return N.fail(why) end
 			if not args.path then return result(patch.describe(plan)) end
 			local path, pathErr = project.path(args.path); if not path then return N.fail(pathErr) end
 			for _, item in ipairs(plan.items) do
 				if item.path == path then
 					if args.section == "diff" then
-						local diff = env.require("runtime/code_diff").compare(item.before or "", item.after)
-						local rows = {}; local offset = args.offset or 1
-						for i = offset, math.min(#diff.rows, offset + 19) do rows[#rows + 1] = diff.rows[i] end
-						return result({ rows = rows, added = diff.added, removed = diff.removed, replacement = diff.replacement,
-							nextOffset = offset + #rows <= #diff.rows and offset + #rows or nil }, "Diff rows; offset counts rows")
+						if args.start or args.count then return N.fail("A diff names its own lines; page it with offset, or read section=after by line") end
+						local diff = env.require("runtime/code_diff")
+						local found = diff.compare(item.before or "", item.after)
+						return H.sourcePage("files/" .. path .. " (diff)", diff.changes(found), args,
+							{ added = found.added, removed = found.removed, changes = #found.hunks, replacement = found.replacement })
 					end
-					return H.readSlice("files/" .. path .. " (" .. (args.section or "after") .. ")", args.section == "before" and (item.before or "") or item.after, args, 3500)
+					return H.sourcePage("files/" .. path .. " (" .. (args.section or "after") .. ")", args.section == "before" and (item.before or "") or item.after, args, {})
 				end
 			end
 			return N.fail("Path is not in this proposal")
@@ -122,7 +123,7 @@ return function(env)
 			local summary = analysis.cancelled and "Project analysis cancelled; results are incomplete" or string.format("%d error(s), %d warning(s); compiler %s; %d compiled, %d reused; typeChecked=false", analysis.errors, analysis.warnings, analysis.compilerAvailable and "available" or "unavailable", analysis.compiledModules, analysis.reusedModules)
 			return result(analysis, summary .. (analysis.ok and advice(value, ctx) or ""))
 		end)
-	local testTool = add("script_test", "danger", "Run declared project tests; choose modules and a case-name filter to verify only relevant behavior. Test modules return named functions receiving t and fixtures (t.equal, t.truthy, t.raises). Fresh module cache/fixtures per case; native game state is shared. Managed deadlines apply; not a sandbox. Review source before running. No matching cases is an explicit failure.",
+	local testTool = add("script_test", "danger", "Run declared project tests; choose modules and a case-name filter to verify only relevant behavior. Test modules return named functions receiving t and fixtures (t.equal, t.same for tables, t.near for numbers, t.truthy, t.raises). Fresh module cache/fixtures per case; native game state is shared. Managed deadlines apply; not a sandbox. Review source before running. Failures name the project file and line. No matching cases is an explicit failure.",
 		{ manifest = str, modules = { type = "array", minItems = 1, maxItems = 16, items = str, description = "Subset of test IDs declared by this manifest; default all declared tests." }, filter = { type = "string", maxLength = 120, description = "Case-sensitive literal substring of test case names; default all cases." }, fixtures = { type = "object" }, timeout = { type = "number", minimum = 1, maximum = 60 } }, { "manifest" }, function(args, ctx, prepared)
 			if not prepared then return N.fail("Missing project snapshot") end
 			local current, why = project.current(prepared); if not current then return N.fail(why) end
@@ -141,8 +142,11 @@ return function(env)
 			local fixtures, fixtureErr = testing.fixtures(args.fixtures); if not fixtures then return N.fail(fixtureErr) end
 			local code, locations = project.bundle(prepared, prepared.entry, testing.program(testIds, args.filter)); if not code then return N.fail(locations) end
 			local report
-			local run = execution.run({ code = code, timeout = args.timeout, parameters = { n = 1, fixtures } }, ctx, function(value) report = value end)
+			-- The run sees one generated bundle; its errors are about the files in it.
+			local function explain(_, text) return testing.locate(text, locations, prepared) end
+			local run = execution.run({ code = code, timeout = args.timeout, parameters = { n = 1, fixtures }, explain = explain }, ctx, function(value) report = value end)
 			if type(report) ~= "table" then return run end
+			for _, case in ipairs(report.cases or {}) do if case.error then case.error = testing.locate(case.error, locations, prepared) end end
 			local unchanged = project.current(prepared)
 			report.ok, report.sourcesCurrent, report.locations = run.ok and report.failed == 0 and report.complete ~= false and unchanged, unchanged, locations
 			report.execution, report.coverage = run.data, "Managed client tests; native game state is shared; host input/rendering not validated"

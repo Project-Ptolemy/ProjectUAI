@@ -269,6 +269,14 @@ return function()
 			node.func = func
 			return keep(tree.calls, node)
 		end
+		-- Types given to a call by hand, as in `make<<number>>(1)`.
+		local function instantiation()
+			if kinds[at] ~= "<" or kinds[at + 1] ~= "<" then return false end
+			at = at + 2
+			typeList(">")
+			take(">")
+			return true
+		end
 		local function prefix()
 			local node
 			if accept("(") then
@@ -290,8 +298,9 @@ return function()
 				elseif kind == ":" then
 					at = at + 1
 					grown = { k = "method", line = line, object = node, name = take("name") }
+					instantiation()
 					arguments(grown)
-				elseif kind == "(" or kind == "string" or kind == "{" then
+				elseif kind == "(" or kind == "string" or kind == "{" or instantiation() then
 					grown = { k = "call", line = line, object = node }
 					arguments(grown)
 				else return node end
@@ -481,6 +490,15 @@ return function()
 			return node
 		end
 		readers["break"] = function(line) return keep(tree.jumps, { k = "break", line = line, func = func, at = at }) end
+		-- A type function runs while types are checked, so nothing in it belongs to the script.
+		local function typeFunction(line)
+			local kept = {}
+			for key, list in pairs(tree) do if key ~= "scope" then kept[key] = list; tree[key] = {} end end
+			take("name")
+			functionBody(line)
+			for key, list in pairs(kept) do tree[key] = list end
+			return { k = "type", line = line }
+		end
 		local count = 0
 		function statement()
 			count = count + 1
@@ -498,6 +516,11 @@ return function()
 					return keep(tree.jumps, { k = "continue", line = line, func = func, at = at })
 				end
 				if word == "export" and following == "name" and texts[at + 1] == "type" then at = at + 1; word, following = "type", kinds[at + 1] end
+				if word == "const" and (following == "name" or following == "function") then
+					at = at + 1
+					return readers["local"](line)
+				end
+				if word == "type" and following == "function" then at = at + 2; return typeFunction(line) end
 				if word == "type" and following == "name" then
 					at = at + 2
 					if accept("<") then typeList(">") end

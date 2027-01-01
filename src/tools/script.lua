@@ -64,12 +64,13 @@ return function(env)
 				note = "Use the exact saved path. A successful compile does not execute or verify the requested behavior." } },
 			risk = "read",
 			needs = { "exec" },
-			description = "Check Luau syntax without executing code or changing the game. Provide inline 'code' or a saved file 'path', not both. Prefer path for scripts you wrote or edited so their source need not be sent again. Returns compile errors for correction before run_luau, and for source that compiles a short list of likely faults by line. That list is advice: the source still runs as it is.",
+			description = "Check Luau syntax without executing code or changing the game. Provide one of inline 'code', a saved file 'path', or a Code workspace 'document_id'. Prefer path or document_id for scripts you wrote or edited so their source need not be sent again. Returns compile errors with the line they name for correction before run_luau, and for source that compiles a short list of likely faults by line. That list is advice: the source still runs as it is.",
 			parameters = {
 				type = "object",
 				properties = {
-					code = { type = "string", minLength = 1, maxLength = 256000, description = "Inline Luau source to compile without running it. Provide this or path." },
+					code = { type = "string", minLength = 1, maxLength = 256000, description = "Inline Luau source to compile without running it. Provide this, path or document_id." },
 					path = { type = "string", minLength = 1, description = "Use the same files/... or pastes/... path returned by file tools, unchanged. Provide this or code." },
+					document_id = { type = "string", minLength = 1, description = "Check the latest revision of this Code document, as code_tabs lists it." },
 				},
 				required = {},
 			},
@@ -117,7 +118,7 @@ return function(env)
 				type = "object",
 				properties = {
 					path = { type = "string", description = "Dotted path to the script instance." },
-					limit = { type = "integer", description = "Maximum bytes in this slice. Default 3000; also bounded by the tool result budget.", minimum = 200, maximum = 64000 },
+					limit = { type = "integer", description = "Maximum bytes in this slice. Default 6000; also bounded by the tool result budget.", minimum = 200, maximum = 64000 },
 					offset = { type = "integer", minimum = 1, description = "1-based byte offset. Use the continuation offset from the previous result to read the next slice." },
 				},
 				required = { "path" },
@@ -128,7 +129,7 @@ return function(env)
 				local sources = env.require("runtime/script_sources")
 				local item, why = sources.inspect(env.require("runtime/instance_refs").id(instance), ctx)
 				if not item then return H.fail(why) end
-				return H.readSlice(item.name, item.source, args, 3000)
+				return H.readSlice(item.name, item.source, args, 6000)
 			end,
 		},
 	}

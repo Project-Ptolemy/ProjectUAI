@@ -1,6 +1,8 @@
 -- Test harness emitted into the same managed execution chunk as project modules.
 return function(env)
 	local util = env.require("runtime/util")
+	local hints = env.require("runtime/source_hints")
+	local execution = env.require("tools/execution")
 	local M = {}
 	function M.program(ids, filter)
 		local quoted = {}
@@ -34,6 +36,36 @@ end
 local __assertions = {}
 function __assertions.equal(actual, expected, message)
 	if actual ~= expected then error(message or ("Expected " .. tostring(expected) .. ", got " .. tostring(actual)), 2) end
+end
+local function __show(value)
+	if type(value) == "string" then return string.format("%q", #value > 120 and string.sub(value, 1, 117) .. "..." or value) end
+	return tostring(value)
+end
+-- The first place where two values differ, or nil when they hold the same.
+local function __difference(actual, expected, path, depth)
+	if rawequal(actual, expected) or (actual ~= actual and expected ~= expected) then return nil end
+	if type(actual) ~= "table" or type(expected) ~= "table" then
+		if actual == expected then return nil end
+		return path .. ": expected " .. __show(expected) .. ", got " .. __show(actual)
+	end
+	if depth > 16 then return path .. ": nested more than 16 levels deep" end
+	for key, value in pairs(expected) do
+		local why = __difference(actual[key], value, path .. "." .. tostring(key), depth + 1)
+		if why then return why end
+	end
+	for key, value in pairs(actual) do
+		if expected[key] == nil then return path .. "." .. tostring(key) .. ": unexpected " .. __show(value) end
+	end
+	return nil
+end
+function __assertions.same(actual, expected, message)
+	local why = __difference(actual, expected, "value", 1)
+	if why then error(message and message .. " (" .. why .. ")" or why, 2) end
+end
+function __assertions.near(actual, expected, tolerance, message)
+	if type(actual) ~= "number" or not (math.abs(actual - expected) <= (tolerance or 0.001)) then
+		error(message or ("Expected " .. tostring(expected) .. " within " .. tostring(tolerance or 0.001) .. ", got " .. tostring(actual)), 2)
+	end
 end
 function __assertions.truthy(value, message) if not value then error(message or "Expected a truthy value", 2) end end
 function __assertions.raises(callback, contains)
@@ -86,6 +118,30 @@ end
 if __report.total == 0 then __report.complete, __report.reason = false, "No test cases matched the requested filter" end
 return __report
 ]]
+	end
+	-- An error of a bundle in terms of the project: its own files and lines, without the
+	-- harness around them, and what the first of those lines says.
+	function M.locate(text, locations, project)
+		local first
+		local function place(number)
+			number = tonumber(number)
+			for _, item in ipairs(locations) do
+				if number >= item.firstLine and number <= item.lastLine then
+					first = first or { id = item.id, line = number - item.firstLine + 1 }
+					return "files/" .. item.path .. ":" .. number - item.firstLine + 1
+				end
+			end
+			return nil -- A line of the harness stays as it is.
+		end
+		local chunk = util.escapePattern(execution.CHUNK)
+		text = tostring(text):gsub('%[string "' .. chunk .. '"%]:(%d+)', place):gsub(chunk .. ":(%d+)", place)
+		if not first then return text end
+		local rows = {}
+		for line in (text .. "\n"):gmatch("(.-)\n") do
+			if #rows == 0 or not line:find(execution.CHUNK, 1, true) and not line:find("^%s*%[C%]") then rows[#rows + 1] = line end
+		end
+		rows[1] = rows[1] .. hints.quote(project.modules[first.id].source, { first.line })
+		return table.concat(rows, "\n")
 	end
 	function M.fixtures(value)
 		if value == nil then return {} end

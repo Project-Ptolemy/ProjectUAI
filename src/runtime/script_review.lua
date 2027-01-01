@@ -28,15 +28,15 @@ return function(env)
 	for name in pairs(LASTING) do EVENTS[name] = true end
 	local ABSTRACT = set("Instance BasePart PVInstance GuiObject GuiButton GuiLabel GuiBase GuiBase2d LayerCollector Light ValueBase Constraint JointInstance LuaSourceContainer BaseScript PostEffect BackpackItem BodyMover UIConstraint UILayout UIComponent UIBase DataModelMesh FaceInstance HandleAdornment PartAdornment Clothing CharacterAppearance TriangleMeshPart FormFactorPart")
 	local ENUMS = set("KeyCode UserInputType UserInputState")
-	local CONTROLS = set("Toggle Checkbox Slider Input NumberInput Dropdown Segmented Keybind ColorPicker ItemList")
-	local PARTS = set("Button Label Paragraph Divider Badge Progress TextView ActionGroup Callout KeyValue Section Tab")
+	local CONTROLS = set("Toggle Checkbox Slider Input NumberInput Dropdown Segmented Keybind ColorPicker ItemList RangeSlider PlayerDropdown VectorInput SortList CodeInput")
+	local PARTS = set("Button Label Paragraph Divider Badge Progress TextView ActionGroup Callout KeyValue Table Chart Log Stats Tree ProfileManager Section Tab")
 	for name in pairs(CONTROLS) do PARTS[name] = true end
-	local ANSWERS = set("Callback OnCommit OnSubmit OnChanged")
-	local SHOWS = set("SetValue Set SetText SetDescription SetContent SetDetail Append Notify SetItems")
+	local ANSWERS = set("Callback OnCommit OnSubmit OnChanged Toggles")
+	local SHOWS = set("SetValue Set SetText SetDescription SetContent SetDetail Append Notify SetItems SetStat SetRows SetCell Push Write SetTitle SetBadge")
 	-- Which argument of these is a function that starts on its own.
 	local STARTS = { ["task.spawn"] = 1, ["task.defer"] = 1, ["task.delay"] = 2, spawn = 1, delay = 2, ["coroutine.wrap"] = 1, ["coroutine.create"] = 1 }
 	-- Methods that keep a function for later instead of calling it now.
-	local LATER = set(":Connect :Once :Give :OnDestroy :Delay :Debounce :BindToRenderStep")
+	local LATER = set(":Connect :Once :Give :OnDestroy :Delay :Debounce :BindToRenderStep :OnChanged :OnVisibilityChanged :OnTabChanged")
 	local WAITS = set("task.wait wait coroutine.yield :Wait :WaitForChild :InvokeServer :HttpGet :HttpGetAsync :GetAsync :PostAsync :RequestAsync :RequestStreamAroundAsync :PreloadAsync :ComputeAsync :MoveToFinished")
 	local QUICK = set("print warn type typeof tostring tonumber pairs ipairs next select rawget rawset rawequal rawlen unpack assert error tick time setmetatable getmetatable :GetChildren :GetDescendants :FindFirstChild :FindFirstChildOfClass :FindFirstChildWhichIsA :IsA :GetAttribute :SetAttribute :GetFullName :GetPlayers :IsDescendantOf :FireServer :PivotTo :GetPivot :ChangeState :TakeDamage :Destroy :Clone")
 	local CLOCKS = set("os.clock os.time tick time :GetServerTimeNow DateTime.now")
@@ -865,6 +865,22 @@ return function(env)
 				if first.k == "string" then read[first.text] = true else all = true end
 			end
 			all = all or call.k == "method" and (call.name == "GetValues" or call.name == "InspectValues")
+		end
+		-- A control that decides whether another one applies is read by the window itself.
+		local function rule(node, depth)
+			node = plain(node)
+			if node.k == "name" and node.binding and node.binding.value then node = plain(node.binding.value) end
+			if depth > 4 then return end
+			if node.k == "string" then read[node.text] = true
+			elseif node.k ~= "table" then all = true
+			else
+				for _, item in ipairs(node.items) do
+					if item.key == "Id" or not item.key then rule(item.value, depth + 1) end
+				end
+			end
+		end
+		for _, node in ipairs(tree.tables) do
+			for _, item in ipairs(node.items) do if item.key == "DependsOn" then rule(item.value, 1) end end
 		end
 		for _, call in ipairs(tree.calls) do
 			local options = call.k == "method" and CONTROLS[call.name] and not all and plain(call.args[1])

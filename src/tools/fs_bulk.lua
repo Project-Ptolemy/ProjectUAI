@@ -249,12 +249,13 @@ return function(env)
 		},
 		{
 			name = "file_read_many", risk = "read", needs = { "fs" },
-			description = "Read up to 12 workspace files or saved pastes in one call, sharing the result budget. Each slice includes continuation offsets. Individual failures preserve other results.",
+			description = "Read up to 12 workspace files or saved pastes in one call, sharing the result budget. Choose each slice by line (start, count) or byte offset; each names its lines and continuation offset. Individual failures preserve other results.",
 			parameters = { type = "object", properties = {
 				reads = { type = "array", minItems = 1, maxItems = 12, items = {
 					type = "object", properties = {
 						path = { type = "string", minLength = 1, maxLength = 220, description = "Use the returned files/... or pastes/... path unchanged; legacy workspace-relative paths also work." },
 						offset = { type = "integer", minimum = 1 },
+						start = H.LINES.start, count = H.LINES.count,
 						limit = { type = "integer", minimum = 64, maximum = 16000, description = "Bytes per file, default 6000; shares the result budget fairly. Request smaller slices when only a section is needed." },
 					}, required = { "path" },
 				} },
@@ -264,7 +265,7 @@ return function(env)
 		},
 		{
 			name = "file_edit_many", risk = "write", needs = { "fs" },
-			description = "Apply up to 20 exact edits to one workspace file in one write. Edits are evaluated in order. All must validate before writing; refuses stale contents. Empty new_text deletes. File/output limit 2 MB.",
+			description = "Apply up to 20 exact edits to one workspace file in one write. Edits are evaluated in order. All must validate before writing; refuses stale contents and says which lines a failed match came close to. Empty new_text deletes. File/output limit 2 MB.",
 			parameters = { type = "object", properties = {
 				path = { type = "string", minLength = 1, description = "Use the returned files/... path unchanged; legacy workspace-relative paths also work." },
 				edits = { type = "array", minItems = 1, maxItems = 20, items = {

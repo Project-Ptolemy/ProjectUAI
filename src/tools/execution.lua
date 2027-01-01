@@ -6,7 +6,8 @@ return function(env)
 	local clock = env.require("runtime/clock")
 	local W = env.require("tools/workspace")
 	local H = env.require("tools/helpers")
-	local M = { DEFAULT_TIMEOUT = 10, MAX_TIMEOUT = 60 }
+	local hints = env.require("runtime/source_hints")
+	local M = { CHUNK = "UAI run_luau", DEFAULT_TIMEOUT = 10, MAX_TIMEOUT = 60 }
 	local active = {}
 	local checkedSources, checkedOrder, checkedBytes, checkedCompiler = {}, {}, 0, nil
 	local OUTPUT_BYTES, OUTPUT_LINES = 16000, 120
@@ -166,10 +167,25 @@ return function(env)
 
 	local function compile(code)
 		if not caps.fn.loadstring then return nil, caps.reason("exec") end
-		local ok, fn, err = pcall(caps.fn.loadstring, code, "UAI run_luau")
+		local ok, fn, err = pcall(caps.fn.loadstring, code, M.CHUNK)
 		if not ok then return nil, tostring(fn) end
 		if type(fn) ~= "function" then return nil, err or "The host compiler returned no function." end
 		return fn, err
+	end
+
+	-- An error names a line by number, and whoever wrote the source rarely has it by heart:
+	-- show what that line says and, for a runtime error, which lines led there.
+	local function compileError(code, err)
+		err = tostring(err)
+		return { ok = false, text = "Compile error: " .. err .. hints.quote(code, hints.named(err, M.CHUNK, true)), data = { status = "compile_error" } }
+	end
+	local function runtimeError(code, text, trace)
+		local at, callers, seen = hints.named(text, M.CHUNK), {}, {}
+		for _, number in ipairs(at) do seen[number] = true end
+		for _, number in ipairs(hints.named(trace or "", M.CHUNK)) do
+			if not seen[number] then seen[number] = true; callers[#callers + 1] = number end
+		end
+		return text .. hints.quote(code, at) .. hints.quote(code, callers, 3, "through ")
 	end
 
 	function M.check(code)
@@ -183,7 +199,7 @@ return function(env)
 		end
 		local compiler = caps.fn.loadstring
 		local fn, err = compile(code)
-		if not fn then return { ok = false, text = "Compile error: " .. tostring(err), data = { status = "compile_error" } } end
+		if not fn then return compileError(code, err) end
 		local lost, line = M.lostOriginal(code)
 		if lost then
 			return { ok = false, data = { status = "source_error" }, text = string.format("Not run. The hook on line %d calls `%s`, "
@@ -264,7 +280,7 @@ return function(env)
 
 	-- Likely faults in source that compiled, written below the result as advice. This never
 	-- decides what compiles or runs, and a run repeats no advice this source already had.
-	local function advise(result, code, ctx, once)
+	function M.advise(result, code, ctx, once)
 		local entry = checkedSources[code]
 		if not entry or (once and entry.advised) then return result end
 		local notes, count = env.require("runtime/script_review").text(code, ctx)
@@ -274,17 +290,26 @@ return function(env)
 		return result
 	end
 
+	-- A check also takes a Code document as it is now, including edits not saved to a file.
 	function M.checkSource(args, ctx)
+		if type(args) == "table" and args.document_id ~= nil then
+			if args.code ~= nil or args.path ~= nil then return { ok = false, text = "Pass one of code, path or document_id.", data = { status = "source_error" } } end
+			local doc, why = env.require("runtime/code_store").resolve(args.document_id)
+			if not doc then return { ok = false, text = tostring(why), data = { status = "source_error" } } end
+			local result = M.advise(M.check(doc.source), doc.source, ctx)
+			result.data.documentId, result.data.revision = doc.id, doc.revision
+			return result
+		end
 		local code, err = sourceFor(args)
 		if not code then return { ok = false, text = err, data = { status = "source_error" } } end
-		return advise(M.check(code), code, ctx)
+		return M.advise(M.check(code), code, ctx)
 	end
 
 	-- A run asked for by the agent. The client's own runs use M.run and get no advice.
 	function M.runSource(args, ctx)
 		local code, err = sourceFor(args)
 		if not code then return { ok = false, text = err, data = { status = "source_error" } } end
-		return advise(M.run({ code = code, timeout = args.timeout, parameters = args.parameters }, ctx), code, ctx, true)
+		return M.advise(M.run({ code = code, timeout = args.timeout, parameters = args.parameters }, ctx), code, ctx, true)
 	end
 
 	function M.run(args, ctx, onReturn)
@@ -299,7 +324,7 @@ return function(env)
 		-- Parameters provide capture and managed scheduling even on hosts where
 		-- setfenv is absent. No extra leading newline: error line numbers stay useful.
 		local factory, err = compile("return function(print, warn, task, wait, " .. guard .. ", ...) " .. patched .. "\nend")
-		if not factory then return { ok = false, text = "Compile error: " .. tostring(err), data = { status = "compile_error" } } end
+		if not factory then return compileError(code, err) end
 		local built, fn = pcall(factory)
 		if not built or type(fn) ~= "function" then return { ok = false, text = "Execution wrapper error: " .. tostring(fn), data = { status = "runtime_error" } } end
 
@@ -312,10 +337,25 @@ return function(env)
 		local cancelled = setmetatable({}, { __mode = "k" })
 		local owned = setmetatable({}, { __mode = "k" })
 		local logs, bytes, truncated, omittedCalls = {}, 0, false, 0
-		local function recordFailure(why)
+		local function recordFailure(why, trace)
 			local text, cropped = display(why)
-			failure = failure or text
 			truncated = truncated or cropped
+			if failure then return end
+			local explain = args.explain or runtimeError
+			local explained, longer = pcall(explain, code, text, trace)
+			failure = explained and longer or text
+		end
+		-- Runs inside the failing call, the only place that still knows who called it.
+		local function caught(work)
+			local trace
+			local result = pack(xpcall(work, function(why)
+				if why ~= STOP and debug and debug.traceback then
+					local ok, text = pcall(debug.traceback, "", 2)
+					trace = ok and type(text) == "string" and text or nil
+				end
+				return why
+			end))
+			return result, trace
 		end
 		local execution = {}
 		-- Never close a coroutine that Roblox or the executor may still resume.
@@ -402,16 +442,17 @@ return function(env)
 				local current = coroutine.running()
 				owned[current] = "running"
 				if stopped or cancelled[current] then children[current] = nil; return end
-				local ok, why = pcall(function()
+				local result, trace = caught(function()
 					check()
 					if kind == "delay" then wait(delay) end
 					callback(unpackValues(values, 1, values.n))
 				end)
+				local ok, why = result[1], result[2]
 				children[current] = nil
 				owned[current] = nil
 				if not ok and why ~= STOP then
 					if released then error(why, 0) end
-					recordFailure(why)
+					recordFailure(why, trace)
 				end
 			end
 			-- A sliced delay can exit promptly on Stop without closing its thread or
@@ -433,13 +474,13 @@ return function(env)
 		root = task.spawn(function()
 			root = coroutine.running()
 			owned[root] = "running"
-			local result = pack(pcall(function()
+			local result, trace = caught(function()
 				check()
 				return fn(function(...) capture("", ...) end, function(...) capture("[warn]", ...) end,
 					managed, wait, checkpoint, unpackValues(args.parameters or {}, 1, args.parameters and (args.parameters.n or #args.parameters) or 0))
-			end))
+			end)
 			if result[1] then returns = result
-			elseif result[2] ~= STOP then recordFailure(result[2]) end
+			elseif result[2] ~= STOP then recordFailure(result[2], trace) end
 			owned[root] = nil
 			done = true
 		end)

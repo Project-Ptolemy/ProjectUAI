@@ -68,7 +68,7 @@ return function(env)
 			name = "file_read",
 			risk = "read",
 			needs = { "fs" },
-			description = "Read a contiguous slice of a workspace file or saved paste. Use file_read_many for several known files or slices. The result includes a continuation offset when more remains.",
+			description = "Read a contiguous slice of a workspace file or saved paste. Use file_read_many for several known files or slices. Read by line (start, count) around a line an error named, or by byte offset. The result names its lines and a continuation offset when more remains.",
 			parameters = {
 				type = "object",
 				properties = {
@@ -79,6 +79,7 @@ return function(env)
 					-- unreadable in one call even when the budget had room for it.
 					limit = { type = "integer", description = "Maximum bytes in this slice. Default 6000; also bounded by the tool result budget.", minimum = 200, maximum = 64000 },
 					offset = { type = "integer", minimum = 1, description = "1-based byte offset. Use the continuation offset from the previous result to read the rest." },
+					start = H.LINES.start, count = H.LINES.count,
 				},
 				required = { "path" },
 			},
@@ -98,7 +99,7 @@ return function(env)
 			name = "file_edit",
 			risk = "write",
 			needs = { "fs" },
-			description = "Replace exact text in a workspace file without rewriting the whole file. Read it first. Refuses missing or ambiguous matches unless replace_all is true, and refuses an edit if the file changed while it was being prepared. Files and edited output are limited to 2 MB.",
+			description = "Replace exact text in a workspace file without rewriting the whole file. Read it first. Refuses a missing match, and an ambiguous one unless replace_all is true, and says which lines came close. Refuses an edit if the file changed while it was being prepared. Files and edited output are limited to 2 MB.",
 			parameters = {
 				type = "object",
 				properties = {
@@ -128,9 +129,9 @@ return function(env)
 				required = { "path", "content" },
 			},
 			run = function(args)
-				if type(args.content) ~= "string" or #args.content > W.MAX_BYTES then return H.fail("content must be a string of at most 2 MiB; use targeted edits for existing files") end
+				if type(args.content) ~= "string" or #args.content > W.MAX_BYTES then return H.unchanged("content must be a string of at most 2 MiB; use targeted edits for existing files") end
 				local path, err, canonical = fsx.workspacePath(args.path)
-				if not path then return H.fail(err) end
+				if not path then return H.unchanged(err) end
 				local ok, result = fsx.write(path, args.content, SCOPE)
 				if not ok then return H.fail(result) end
 				return { text = string.format("Wrote %d bytes to %s", #args.content, canonical), data = { path = canonical, bytes = #args.content } }
@@ -150,9 +151,9 @@ return function(env)
 				required = { "path", "content" },
 			},
 			run = function(args)
-				if type(args.content) ~= "string" or #args.content > W.MAX_BYTES then return H.fail("content must be a string of at most 2 MiB") end
+				if type(args.content) ~= "string" or #args.content > W.MAX_BYTES then return H.unchanged("content must be a string of at most 2 MiB") end
 				local path, err, canonical = fsx.workspacePath(args.path)
-				if not path then return H.fail(err) end
+				if not path then return H.unchanged(err) end
 				local ok, result = fsx.append(path, args.content, SCOPE)
 				if not ok then return H.fail(result) end
 				return { text = string.format("Appended %d bytes to %s", #args.content, canonical), data = { path = canonical, bytes = #args.content } }

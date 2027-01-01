@@ -153,6 +153,10 @@ local cases = {
 		"local last = 0\nwindow:Give(RunService.Heartbeat:Connect(function()\n\tif os.clock() - last < 1 then return end\n\tlast = os.clock(); say(\"a\"); say(\"b\")\nend))", lasting = true },
 	{ "a control nothing reads", 'section:Slider({ Id = "range", Text = "Range", Min = 1, Max = 9, Default = 5 })', "Nothing reads the Slider `range`", 1,
 		'local range = section:Slider({ Id = "range", Text = "Range", Min = 1, Max = 9, Default = 5 })\nsection:Button({ Id = "go", Text = "Go", Callback = function() say(tostring(range:Get())) end })', lasting = true },
+	{ "a range nothing reads", 'section:RangeSlider({ Id = "levels", Text = "Levels", Min = 1, Max = 90 })', "Nothing reads the RangeSlider `levels`", 1,
+		'section:RangeSlider({ Id = "levels", Text = "Levels", Min = 1, Max = 90, Callback = function(range) say(tostring(range[1])) end })', lasting = true },
+	{ "a player list used as the chosen player", 'local who = section:PlayerDropdown({ Id = "who", Text = "Player" })\nsection:Button({ Id = "go", Text = "Go", Callback = function() if who == "" then say("Nobody") end end })', "`who` is the control itself", 2,
+		'local who = section:PlayerDropdown({ Id = "who", Text = "Player" })\nsection:Button({ Id = "go", Text = "Go", Callback = function() if who:Get() == "" then say("Nobody") end end })', lasting = true },
 	{ "an endless wait for a wrong name", 'local boss = workspace:WaitForChild("Boss")\nsay(boss.Name)', "WaitForChild without a timeout", 1, 'local boss = workspace:WaitForChild("Boss", 10)\nif boss then say(boss.Name) end', lasting = true },
 	{ "the old waiting functions", "window:Give(RunService.Heartbeat:Connect(function() say(\"a\") end))\nspawn(function() say(\"b\") end)", "Use task.wait, task.spawn and task.delay", 2, "window:Give(RunService.Heartbeat:Connect(function() say(\"a\") end))\ntask.spawn(function() say(\"b\") end)", lasting = true },
 	{ "a message nobody reads", "window:Give(RunService.Heartbeat:Connect(function() say(\"a\"); warn(\"broken\") end))", "print and warn reach nobody", 1, "window:Give(RunService.Heartbeat:Connect(function() say(\"broken\") end))", lasting = true },
@@ -192,6 +196,11 @@ window:Give(RunService.Heartbeat:Connect(function() spot = spot + 1 end))
 return spot
 ]]
 check("catches a window that shows nothing", lines(notes(silent)):find("Nothing in the window says", 1, true))
+for call, shown in pairs({ ["Stats({ Id = 'out', Items = { { Id = 'spot', Text = 'Spot', Value = 0 } } })"] = "out:SetStat('spot', spot)", ["Log({ Id = 'out' })"] = "out:Write(tostring(spot))",
+	["Chart({ Id = 'out' })"] = "out:Push(spot)", ["Table({ Id = 'out', Columns = { { Id = 'spot', Title = 'Spot' } } })"] = "out:SetRows({ { Id = '1', spot = spot } })" }) do
+	local spoken = silent:gsub("local spot = 0", function() return "local out = window:Tab('Main'):Section('Main'):" .. call .. "\nlocal spot = 0" end):gsub("spot = spot %+ 1", "%0; " .. shown:gsub("%%", "%%%%"))
+	check("knows that " .. shown .. " tells the user", #notes(spoken) == 0, lines(notes(spoken)))
+end
 
 -- Ordinary spellings that only look unusual.
 local fine = {
@@ -231,6 +240,13 @@ local fine = {
 	["not with a comparison to a boolean"] = "return function(a) return not a == true end",
 	["the question whether two controls are the same"] = HEAD .. 'local farm = section:Toggle({ Id = "farm", Text = "Farm", Callback = function(on) say(tostring(on)) end })\nsection:Button({ Id = "same", Text = "Same", Callback = function() if window:Get("farm") == farm then say("same") end end })',
 	["a value read by its Id"] = HEAD .. 'section:Toggle({ Id = "farm", Text = "Farm", Default = false })\nwindow:Give(RunService.Heartbeat:Connect(function() say(window:Get("farm"):Get() and "On" or "Off") end))',
+	["switches that only decide what else applies"] = HEAD .. "section:Toggle({ Id = 'more', Text = 'More' })\nsection:Dropdown({ Id = 'mode', Text = 'Mode', Options = { 'A', 'B' } })\nlocal both = { 'more', { Id = 'mode', Value = 'B' } }\nsection:Slider({ Id = 'speed', Text = 'Speed', Min = 1, Max = 9, DependsOn = both, Callback = function(value) say(tostring(value)) end })",
+	["a key that flips a switch"] = HEAD .. "section:Toggle({ Id = 'farm', Text = 'Farm', Callback = function(on) say(tostring(on)) end })\nsection:Keybind({ Id = 'farm-key', Text = 'Farm key', Toggles = 'farm' })",
+	["a list that names itself"] = HEAD .. "section:Toggle({ Id = 'more', Text = 'More', Callback = function(on) say(tostring(on)) end })\nlocal rules\nrules = { 'more', rules }\nsection:Label({ Id = 'note', Text = 'Note', DependsOn = rules })",
+	["constants"] = "const limit = 5\nconst a, b: number = 1, 2\nconst function add(x) return x + limit end\nlocal const = 3\nconst = add(const)\nprint(const, a, b)",
+	["functions over types"] = "type function wrap(inner) return types.optional(inner) end\nexport type function keep(inner) return inner end\ntype Maybe = wrap<number>\nlocal value: Maybe = 1\nprint(value)",
+	["types given to a call"] = "local function first<T>(list: { T }): T return list[1] end\nlocal box = { get = function(self, value) return value end }\nprint(first<<number>>({ 1 }), first<<{ number }>>({ { 1 } }), box:get<<string>>('a'), 1 < 2)",
+	["a subscriber added to a control"] = HEAD .. "local farm = section:Toggle({ Id = 'farm', Text = 'Farm' })\nfarm:OnChanged(function(on) say(tostring(on)) end)\nwindow:OnTabChanged(function() say('Tab') end)",
 	["cleanup that ignores failures"] = HEAD .. 'local link = Players.PlayerAdded:Connect(function(other) say(other.Name) end)\nwindow:OnDestroy(function() pcall(function() link:Disconnect() end) end)',
 }
 for label, source in pairs(fine) do

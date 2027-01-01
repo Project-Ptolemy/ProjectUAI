@@ -6,7 +6,7 @@ return function(env)
 	local sources = env.require("runtime/script_sources")
 	local H = env.require("tools/helpers")
 	local N = env.require("tools/native_helpers")
-	local codeText = env.require("runtime/code_text")
+	local util = env.require("runtime/util")
 	local tools = {}
 	local str, num = { type = "string" }, { type = "integer", minimum = 0 }
 	local sourceSchema = { type = "string", maxLength = 256000 }
@@ -23,32 +23,24 @@ return function(env)
 		for i = at, math.min(#docs, at + 11) do items[#items + 1] = metadata(docs[i], "document") end
 		return N.result({ items = items, activeId = store.activeId(), openIds = store.openIds(), nextOffset = at + #items <= #docs and at + #items or nil }, #items .. " documents")
 	end)
-	N.add(tools, "code_read", "read", "Read the latest live source or a retained version/proposal. Returns the revision for edits and Run; source pages are at most 3,500 bytes.",
-		{ tab = str, document_id = str, source_id = str, version_id = str, proposal_id = str, start = { type = "integer", minimum = 1, description = "First line to read; use instead of offset." }, count = { type = "integer", minimum = 1, description = "Lines to read from start." }, offset = num, limit = num }, {}, function(args)
+	N.add(tools, "code_read", "read", "Read the latest live source or a retained version/proposal. Returns the revision for edits and Run. Pages hold 6,000 bytes unless limit asks for more; start and count select lines.",
+		{ tab = str, document_id = str, source_id = str, version_id = str, proposal_id = str, start = H.LINES.start, count = H.LINES.count, offset = num, limit = { type = "integer", minimum = 0, maximum = 64000, description = "Bytes in this page, also bounded by the tool result budget." } }, {}, function(args)
 		if args.source_id and (ref(args) or args.version_id or args.proposal_id or args.start or args.count) then return N.fail("Use source_id with byte offset/limit, or select a document/version/proposal") end
 		if args.version_id and args.proposal_id then return N.fail("Choose version_id or proposal_id, not both") end
 		if args.start and args.offset then return N.fail("Choose a line start or byte offset, not both") end
 		if args.count and not args.start then return N.fail("A line count requires start") end
 		if args.source_id then
-			local page, why = sources.read(args.source_id, args.offset, math.min(args.limit or 3500, 3500)); if not page then return N.fail(why) end
-			local text = page.text; page.text = nil; return N.result(page, text)
+			local item, why = sources.get(args.source_id); if not item then return N.fail(why) end
+			local info = sources.describe(item); info.sourceId = item.id
+			return H.sourcePage(item.name, item.source, args, info)
 		end
 		local doc, why = store.resolve(ref(args)); if not doc then return N.fail(why) end
 		local source = doc.source
 		if args.version_id then local found; for _, version in ipairs(doc.versions) do if version.id == args.version_id then found = version.source end end; if not found then return N.fail("Version expired") end; source = found end
 		if args.proposal_id then local found; for _, proposal in ipairs(store.proposals(doc.id)) do if proposal.id == args.proposal_id then found = proposal.source end end; if not found then return N.fail("Proposal expired") end; source = found end
-		local offset = args.offset or 1
-		local limit = math.min(args.limit or 3500, 3500)
-		if args.start then
-			local first, after = codeText.lineRange(source, args.start, args.count)
-			if not first then return N.fail(after) end
-			offset = first
-			if args.count then limit = math.min(limit, after - first) end
-		end
-		local result = H.readSlice(doc.name, source, { offset = offset, limit = limit }, 3500)
-		result.data = result.data or {}; result.data.documentId, result.data.revision = doc.id, doc.revision
-		if not args.version_id and not args.proposal_id then result.data.source = sources.document(doc) end
-		return result
+		local info = { documentId = doc.id, revision = doc.revision }
+		if not args.version_id and not args.proposal_id then info.source = sources.document(doc) end
+		return H.sourcePage(doc.name, source, args, info)
 	end)
 	N.add(tools, "code_write", "write", "Create or conditionally replace shared source. Existing nonempty source requires expected_revision. Saves a recoverable checkpoint and never changes the user's selection.",
 		{ code = sourceSchema, tab = str, document_id = str, name = str, new = { type = "boolean" }, expected_revision = num }, { "code" }, function(args, ctx, prepared)
@@ -74,7 +66,9 @@ return function(env)
 	local run = N.add(tools, "code_run", "danger", "Run an identified stored source revision through the shared engine. Rejects source changed during approval; no source retransmission needed.",
 		{ tab = str, document_id = str, expected_revision = num, timeout = { type = "number", minimum = 1, maximum = 60 } }, { "expected_revision" }, function(args, ctx, prepared)
 		local snapshot, why = runner.snapshot(prepared and prepared.documentId or ref(args), args.expected_revision, "tool"); if not snapshot then return N.fail(why) end
-		return runner.run(snapshot, ctx, args.timeout)
+		local result = runner.run(snapshot, ctx, args.timeout)
+		-- The run keeps its own receipt; advice goes only to whoever asked through this tool.
+		return execution.advise({ ok = result.ok, text = result.text, data = util.copy(result.data) }, snapshot.source, ctx, true)
 	end, bind)
 	run.needs, run.timeout = { "exec" }, function(args) return execution.timeout(args) + 5 end
 	N.add(tools, "code_propose", "write", "Store a reviewable candidate tied to a base revision. Reports proposed; does not overwrite, select, or run live source.",
@@ -111,7 +105,7 @@ return function(env)
 	N.add(tools, "code_action_read", "read", "Inspect a saved action's typed inputs and source snapshot before editing or running. Source is paged and the saved revision is explicit.",
 		{ action_id = str, section = { type = "string", enum = { "definition", "source" } }, offset = num, limit = num }, { "action_id" }, function(args)
 		local item, why = store.action(args.action_id); if not item then return N.fail(why) end
-		if args.section == "source" then local result = H.readSlice(item.name, item.source, { offset = args.offset, limit = math.min(args.limit or 2500, 2500) }, 2500); result.data = result.data or {}; result.data.actionId, result.data.revision = item.id, item.revision; return result end
+		if args.section == "source" then return H.sourcePage(item.name, item.source, args, { actionId = item.id, revision = item.revision }) end
 		return N.result({ actionId = item.id, revision = item.revision, name = item.name, description = item.description, inputs = item.inputs, documentId = item.documentId, sourceRevision = item.sourceRevision, bytes = #item.source }, "Saved action definition; use section=source to inspect code")
 	end)
 	local actionRun = N.add(tools, "code_action_run", "danger", "Run a saved action revision with validated data inputs. Input strings are never compiled or interpolated.",

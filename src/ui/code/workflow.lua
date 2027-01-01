@@ -25,14 +25,23 @@ return function(env)
 				return true
 			end, { submit = "Create goal", key = "script-goal:" .. session.id })
 		end
-		local startButton = P.button(modal.footer, { name = "NewScriptGoal", text = "New goal", size = "sm", onClick = start })
+		local function unfinished() return session.workflow ~= nil and session.workflow.status ~= "complete" end
+		local function abandon()
+			overlay.confirm({ title = "Abandon this goal?", description = "Its stages, checks and notes are removed. Files and source stay as they are.", confirmText = "Abandon", danger = true,
+				onConfirm = function()
+					local value, why = workflow.abandon(session, "Abandoned by the user")
+					if not value then common.message(nil, why) end
+				end })
+		end
+		-- One goal at a time: an unfinished one has to go before another can start.
+		local startButton = P.button(modal.footer, { name = "NewScriptGoal", text = "New goal", size = "sm", onClick = function() if unfinished() then abandon() else start() end end })
 		P.button(modal.footer, { text = "Copy progress", size = "sm", variant = "ghost", onClick = function() common.copy(workflow.describe(session.workflow)) end })
 		P.button(modal.footer, { text = "Close", size = "sm", variant = "ghost", onClick = modal.close })
 		render = function()
 			if modal.closed then return end
 			for _, child in ipairs(body:GetChildren()) do if child:IsA("GuiObject") then child:Destroy() end end
 			local value = workflow.restore(session.workflow)
-			startButton.setEnabled(not value or value.status == "complete")
+			startButton.setText(unfinished() and "Abandon goal" or "New goal")
 			if not value then P.text(body, { text = "Create a goal here or ask the agent to build a script. The agent can retain its stages, checks and acceptance criteria in this view.", auto = "Y", wrap = true }); return end
 			P.text(body, { name = "ScriptGoalTitle", text = value.goal, role = "heading", auto = "Y", wrap = true, layoutOrder = 1 })
 			P.text(body, { text = "Status: " .. value.status .. (value.blocker and (" · " .. value.blocker) or ""), role = "caption", color = theme.color.textSecondary, auto = "Y", wrap = true, layoutOrder = 2 })

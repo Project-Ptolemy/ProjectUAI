@@ -59,7 +59,7 @@ return function(env)
 	end
 	function M.start(session, goal, criteria)
 		if not session then return nil, "A conversation is required" end
-		if session.workflow and session.workflow.status ~= "complete" then return nil, "A script goal is already active; read it or revise the current work first" end
+		if session.workflow and session.workflow.status ~= "complete" then return nil, "A script goal is already active; continue it, or abandon it with a reason before starting another" end
 		if not text(goal, 2000) or type(criteria) ~= "table" or not util.isArray(criteria) or #criteria < 1 or #criteria > 16 then return nil, "Provide a goal and 1–16 acceptance criteria" end
 		local value = { version = 1, id = util.uid("script-goal"), goal = goal, stage = 1, status = "active", criteria = {}, notes = {}, receipts = {}, revision = 0 }
 		for _, item in ipairs(criteria) do if not text(item, 400) then return nil, "Acceptance criteria must contain 1–400 UTF-8 bytes" end; value.criteria[#value.criteria + 1] = { text = item, done = false } end
@@ -105,6 +105,15 @@ return function(env)
 		else return nil, "Unknown workflow action" end
 		return save(session, value)
 	end
+	-- A goal the user gave up or replaced. Nothing it built changes.
+	function M.abandon(session, note)
+		local value, why = M.restore(session and session.workflow); if not value then return nil, why or "No script goal is active" end
+		if not text(note, 800) then return nil, "Say why this goal is abandoned, such as what the user asked for instead" end
+		if type(session.setWorkflow) == "function" then
+			local ok, err = session.setWorkflow(nil); if not ok then return nil, err end
+		else session.workflow = nil end
+		return value
+	end
 	local writes = { file_write = true, file_edit = true, file_edit_many = true, file_append = true, file_delete = true,
 		code_write = true, code_edit = true, code_transform = true, project_patch_apply = true, project_patch_restore = true }
 	function M.capture(session)
@@ -121,13 +130,15 @@ return function(env)
 	function M.observe(session, tool, result, started)
 		if not session or not session.workflow or tool == "script_workflow" then return end
 		local value = M.restore(session.workflow); if not value then return end
+		local evidence = type(result.data) == "table" and result.data or {}
+		-- A write refused before it began, or one that left the same text, changed no source.
+		if writes[tool] and (evidence.changed == false or evidence.status == "rejected" and tool:sub(1, 5) == "code_") then return end
 		if writes[tool] and (result.ok or result.error == "timeout" or result.error == "error" or result.error == "tool reported a failure") then
 			return M.invalidate(session)
 		elseif tool == "check_luau" or tool == "script_analyze" or tool == "script_test" then
 			if started and started.id ~= value.id then return end
-			local data = type(result.data) == "table" and result.data or {}
-			local ok = result.ok == true and data.ok ~= false and data.cancelled ~= true and (not data.errors or data.errors == 0)
-			if tool == "script_analyze" and not data.compilerAvailable then ok = false end
+			local ok = result.ok == true and evidence.ok ~= false and evidence.cancelled ~= true and (not evidence.errors or evidence.errors == 0)
+			if tool == "script_analyze" and not evidence.compilerAvailable then ok = false end
 			local revision = started and started.revision or value.revision
 			value.receipts[#value.receipts + 1] = { tool = tool, ok = ok, kind = tool == "script_test" and "test" or "syntax", at = clock.ms(), revision = revision }
 			if not ok and revision == value.revision and value.stage >= 5 then

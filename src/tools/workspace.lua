@@ -4,6 +4,7 @@ return function(env)
 	local fsx = env.require("runtime/fsx")
 	local clock = env.require("runtime/clock")
 	local H = env.require("tools/helpers")
+	local hints = env.require("runtime/source_hints")
 	local M = { scope = { scope = "files" }, MAX_BYTES = 2 * 1024 * 1024 }
 
 	function M.stopped(ctx)
@@ -12,7 +13,7 @@ return function(env)
 
 	local function aborted(message)
 		local result = H.fail(message)
-		result.data = { status = "aborted" }
+		result.data = { status = "aborted", changed = false }
 		return result
 	end
 
@@ -96,28 +97,29 @@ return function(env)
 	end
 
 	function M.edit(path, edits, ctx)
-		if type(edits) ~= "table" or #edits < 1 or #edits > 20 then return H.fail("provide 1-20 edits") end
+		if type(edits) ~= "table" or #edits < 1 or #edits > 20 then return H.unchanged("provide 1-20 edits") end
 		local clean, pathErr, canonical = fsx.workspacePath(path)
-		if not clean then return H.fail(pathErr) end
+		if not clean then return H.unchanged(pathErr) end
 		path = clean
 		if M.stopped(ctx) then return aborted("edit stopped before reading") end
 		local original, err = fsx.read(path, M.scope)
-		if original == nil then return H.fail(err) end
-		if #original > M.MAX_BYTES then return H.fail("file edits support files up to 2 MB") end
+		if original == nil then return H.unchanged(err) end
+		if #original > M.MAX_BYTES then return H.unchanged("file edits support files up to 2 MB") end
 		local content, counts, total = original, {}, 0
 		local lastYield = clock.ms()
 		for index, edit in ipairs(edits) do
 			local prefix = "edit " .. index .. ": "
-			if type(edit.old_text) ~= "string" or edit.old_text == "" then return H.fail(prefix .. "old_text must not be empty") end
-			if type(edit.new_text) ~= "string" then return H.fail(prefix .. "new_text must be a string") end
+			if type(edit.old_text) ~= "string" or edit.old_text == "" then return H.unchanged(prefix .. "old_text must not be empty") end
+			if type(edit.new_text) ~= "string" then return H.unchanged(prefix .. "new_text must be a string") end
+			local old, new = hints.fit(content, edit.old_text, edit.new_text)
 			local count, at, uniqueFirst, uniqueLast = 0, 1
 			while true do
-				local first, last = content:find(edit.old_text, at, true)
+				local first, last = content:find(old, at, true)
 				if not first then break end
 				count, at = count + 1, last + 1
 				if edit.replace_all ~= true then
-					if content:find(edit.old_text, first + 1, true) then
-						return H.fail(prefix .. "old_text matches more than once; include more surrounding text or set replace_all=true")
+					if content:find(old, first + 1, true) then
+						return H.unchanged(prefix .. "old_text matches more than once (" .. hints.places(content, old) .. "); include more surrounding text or set replace_all=true")
 					end
 					uniqueFirst, uniqueLast = first, last
 					break
@@ -130,22 +132,22 @@ return function(env)
 					if M.stopped(ctx) then return aborted("edit stopped before writing") end
 				end
 			end
-			if count == 0 then return H.fail(prefix .. "old_text was not found; read the current file before editing") end
-			if #content + count * (#edit.new_text - #edit.old_text) > M.MAX_BYTES then
-				return H.fail(prefix .. "edited output would exceed 2 MB")
+			if count == 0 then return H.unchanged(prefix .. "old_text was not found; read the current file before editing." .. hints.missing(content, old)) end
+			if #content + count * (#new - #old) > M.MAX_BYTES then
+				return H.unchanged(prefix .. "edited output would exceed 2 MB")
 			end
 			if uniqueFirst then
 				-- The exact match is already known. Slicing avoids a second pattern
 				-- scan and makes long literal edits independent of Lua pattern cost.
-				content = content:sub(1, uniqueFirst - 1) .. edit.new_text .. content:sub(uniqueLast + 1)
+				content = content:sub(1, uniqueFirst - 1) .. new .. content:sub(uniqueLast + 1)
 			else
-				content = content:gsub(util.escapePattern(edit.old_text), function() return edit.new_text end)
+				content = content:gsub(util.escapePattern(old), function() return new end)
 			end
 			counts[#counts + 1], total = count, total + count
 		end
 		if M.stopped(ctx) then return aborted("edit stopped before writing") end
 		local current, readErr = fsx.read(path, M.scope)
-		if current == nil then return H.fail(readErr) end
+		if current == nil then return H.unchanged(readErr) end
 		if current ~= original then return H.fail("file changed while preparing the edit; read it again") end
 		if M.stopped(ctx) then return aborted("edit stopped before writing") end
 		if content ~= original then

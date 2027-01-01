@@ -67,7 +67,7 @@ be adapted explicitly. Project entry is not executed by mapping, analysis or bui
 | `project_scaffold` | `directory`: stage the four starter files; existing destinations are rejected. |
 | `project_map` | `manifest`: read saved source hashes, function/local outlines, literal imports, and test IDs. Large results use `workspace_result_read`. |
 | `project_patch` | `operations`: stage 1–20 creates, replacements or exact edits. Each names `path` and either `content` or `edits`. New files require `create=true`; existing files require `expected_hash`. |
-| `project_patch_read` | `patch_id`; optional `path`, `section` (`before`, `after`, `diff`), `offset`, `limit`. Without path, read metadata. Source offsets are one-based bytes; diff offsets count rows. |
+| `project_patch_read` | `patch_id`; optional `path`, `section` (`before`, `after`, `diff`), `start`, `count`, `offset`, `limit`. Without path, read metadata. Source reads by line or one-based byte; `diff` shows changed lines with three around each, paged by byte offset. |
 | `project_patch_apply` | `patch_id`: recheck every file before writing, then verify each write. Refuses an unsaved Code draft bound to a target. |
 | `project_patch_restore` | `patch_id`: conditionally restore original files and remove files the checkpoint created. High-impact permission because restoration can delete files. |
 | `project_patch_discard` | `patch_id`: release the proposal/checkpoint; files stay untouched. |
@@ -75,8 +75,10 @@ be adapted explicitly. Project entry is not executed by mapping, analysis or bui
 | `script_test` | `manifest`; optional `modules` (declared test IDs), `filter` (case-sensitive literal substring of case names), JSON `fixtures` and `timeout` (1–60 seconds, default 10). Execute only the selected tests through the managed engine. |
 | `project_build` | `manifest`, `output` ending in `.lua`; existing output also needs `expected_hash`. Check and export a deterministic bundle, source line locations, hash and recovery checkpoint. |
 
-Exact edits have `old_text` and `new_text`. Matches must be unique, and each edit
-sees the preceding edit's proposed result. Empty replacement text deletes a
+Exact edits have `old_text` and `new_text`. Matches must be unique unless the edit sets
+`replace_all`, and each edit sees the preceding edit's proposed result. A failed match
+names the edit and the lines involved. Plain line ends in an edit match a file that uses
+Windows ones, which are kept. Empty replacement text deletes a
 matched range. Whole-file deletion and rename remain separate existing file
 operations. Hashes identify content for conflict detection; they are not security
 digests. Once a proposal is staged, apply checks the complete original bytes.
@@ -116,8 +118,10 @@ return {
 
 Pass `fixtures = { "expectedName": "My script" }` to `script_test` for this
 example. Tests use dot calls: `t.equal(actual, expected, message?)`,
+`t.same(actual, expected, message?)`, `t.near(actual, expected, tolerance?, message?)`,
 `t.truthy(value, message?)`, and `t.raises(callback, literalErrorSubstring?)`.
-Equality uses Lua equality; it is not deep table comparison.
+`equal` uses Lua equality. `same` compares tables by their contents, up to 16 levels
+deep, and names the first field that differs. `near` allows 0.001 by default.
 
 Test modules are loaded for discovery and freshly loaded again for each sorted
 case, with a fresh project module cache and copied fixtures. Keep discovery and
@@ -127,8 +131,8 @@ cooperative cancellation, deadline and task ownership as `run_luau`; it is **not
 a security sandbox**. Native calls and dynamically loaded code retain that
 engine's limitations. Failed/timed-out runs must not be blindly retried.
 
-Results report passed/failed cases, errors and available stack traces. Bundle
-line locations map generated lines back to original files. A source change during
+Results report passed/failed cases, errors and available stack traces, in the lines of
+the project's own files. Bundle line locations map other generated lines back to them. A source change during
 execution invalidates the claim that the current saved project passed. Mock
 fixtures do not establish native Roblox input, rendering or server behavior.
 

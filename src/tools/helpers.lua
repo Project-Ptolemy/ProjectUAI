@@ -68,6 +68,11 @@ return function(env)
 		return math.floor(util.clamp(number, 1, ceiling or 200))
 	end
 
+	-- Schema of a line range, for every reader that takes one beside a byte offset.
+	H.LINES = {
+		start = { type = "integer", minimum = 1, description = "First line to read, such as one named by an error or a review. Use instead of offset." },
+		count = { type = "integer", minimum = 1, description = "Lines to read from start; without it, as many as fit." },
+	}
 	-- A contiguous, resumable slice. Leave room for its cursor inside the registry's
 	-- result budget so a second truncation cannot silently remove the middle.
 	function H.resultBudget()
@@ -104,7 +109,18 @@ return function(env)
 		args = args or {}
 		local cap = math.min(H.resultBudget(), budget or math.huge)
 		if cap < 256 then return H.fail("increase the tool result budget to at least 256 bytes before reading files") end
-		local requested = tonumber(args.offset) or 1
+		local codeText = env.require("runtime/code_text")
+		local requested, wanted = tonumber(args.offset) or 1, args.limit
+		if args.start ~= nil then
+			if args.offset ~= nil then return H.fail("choose start (a line) or offset (a byte position), not both") end
+			local first, after = codeText.lineRange(content, args.start, args.count)
+			if not first then
+				local _, lines = content:gsub("\n", "")
+				return H.fail("start and count must be whole line numbers within this source, which has " .. lines + 1 .. " lines")
+			end
+			requested = first
+			if args.count then wanted = math.min(tonumber(wanted) or math.huge, math.max(1, after - first)) end
+		elseif args.count ~= nil then return H.fail("count needs start, the first line to read") end
 		if requested ~= requested or math.abs(requested) == math.huge then return H.fail("offset must be a finite byte position") end
 		local offset = math.max(1, math.floor(requested))
 		if offset > #content + 1 then return H.fail("offset is past the end; this source has " .. #content .. " bytes") end
@@ -114,7 +130,7 @@ return function(env)
 			offset = offset - 1
 		end
 		local label = util.ellipsis(name, 100)
-		local limit = H.limit(args.limit, defaultLimit or 6000, cap - 220)
+		local limit = H.limit(wanted, defaultLimit or 6000, cap - 220)
 		local last = math.min(#content, offset + math.floor(limit) - 1)
 		while last >= offset and last < #content do
 			local byte = content:byte(last + 1)
@@ -126,12 +142,26 @@ return function(env)
 			while last < #content and content:byte(last + 1) >= 128 and content:byte(last + 1) < 192 do last = last + 1 end
 		end
 		local nextOffset = last < #content and last + 1 or nil
-		local header = string.format("%s (bytes %d-%d of %d%s):\n", label, offset, last, #content,
+		local _, before = content:sub(1, offset - 1):gsub("\n", "")
+		local _, inside = content:sub(offset, last - 1):gsub("\n", "")
+		local firstLine, lastLine = before + 1, before + inside + 1
+		local header = string.format("%s (lines %d-%d, bytes %d-%d of %d%s):\n", label, firstLine, lastLine, offset, last, #content,
 			nextOffset and ("; continue with offset=" .. nextOffset) or "; end of file")
 		if #content == 0 then header = label .. " (empty, 0 bytes):\n" end
 		return { text = header .. content:sub(offset, last), data = {
-			offset = offset, nextOffset = nextOffset, totalBytes = #content, eof = nextOffset == nil,
+			offset = offset, nextOffset = nextOffset, firstLine = firstLine, lastLine = lastLine, totalBytes = #content, eof = nextOffset == nil,
 		} }
+	end
+
+	-- A slice together with facts about its source. Room for them comes out of the page, so
+	-- a full page still reaches the model directly rather than as a pointer to read next.
+	function H.sourcePage(name, content, args, info)
+		local ok, encoded = pcall(util.encode, info)
+		local room = H.resultBudget() - (ok and #encoded or 0) - 40
+		local result = H.readSlice(name, content, { offset = args.offset, start = args.start, count = args.count, limit = args.limit }, 6000, math.max(256, room))
+		if result.ok == false then return result end
+		for key, value in pairs(info) do result.data[key] = value end
+		return result
 	end
 
 	-- A tool that could not do what was asked returns this rather than a bare
@@ -139,6 +169,14 @@ return function(env)
 	-- colour it. The model sees the same sentence either way.
 	function H.fail(message)
 		return { ok = false, text = "Failed: " .. tostring(message) }
+	end
+
+	-- The same for a write that was refused before anything was written. What was checked
+	-- earlier still holds, so a script goal keeps its receipts.
+	function H.unchanged(message)
+		local result = H.fail(message)
+		result.data = { changed = false }
+		return result
 	end
 
 	-- A tool that changed something says what it changed and where, because the

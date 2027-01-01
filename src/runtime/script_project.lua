@@ -4,6 +4,7 @@ return function(env)
 	local util = env.require("runtime/util")
 	local source = env.require("runtime/project_source")
 	local caps = env.require("runtime/caps")
+	local hints = env.require("runtime/source_hints")
 	local M = { MAX_BYTES = 1024 * 1024, MAX_MODULES = 64 }
 	local scope = { scope = "files" }
 	local compiled, compiler, compileBytes, compileCount, sequence = {}, nil, 0, 0, 0
@@ -106,7 +107,9 @@ return function(env)
 		local reused, checked, cancelled = 0, 0, false
 		local function report(item, severity, code, message, line, column)
 			if severity == "error" then errors = errors + 1 else warnings = warnings + 1 end
-			if #diagnostics < 512 then diagnostics[#diagnostics + 1] = { path = item.path, severity = severity, code = code, message = util.ellipsis(message, 1200), line = line, column = column }
+			if #diagnostics < 512 then
+				local text = line and hints.line(item.source, line)
+				diagnostics[#diagnostics + 1] = { path = item.path, severity = severity, code = code, message = util.ellipsis(message, 1200), line = line, column = column, text = text and util.ellipsis(util.trim(text), hints.WIDTH) }
 			else omitted = omitted + 1 end
 		end
 		for index, id in ipairs(project.ids) do
@@ -114,7 +117,7 @@ return function(env)
 			local item = project.modules[id]
 			local message, cached = syntax(item)
 			if cached then reused = reused + 1 elseif caps.fn.loadstring then checked = checked + 1 end
-			if message then report(item, "error", "syntax", message, tonumber(message:match(":(%d+):"))) end
+			if message then report(item, "error", "syntax", message, tonumber(message:match(":(%d+):") or message:match("^(%d+):"))) end
 			for _, dependency in ipairs(item.outline.imports) do
 				if dependency.dynamic then report(item, "warning", "dynamic_require", "Cannot statically resolve this require; only declared project IDs resolve at runtime", dependency.line, dependency.column)
 				elseif not project.modules[dependency.id] then report(item, "error", "missing_module", "Undeclared project module: " .. dependency.id, dependency.line, dependency.column) end

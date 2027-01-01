@@ -54,8 +54,54 @@ suite.case("multi-file exact patches preserve bytes and support conditional rest
 	local id = staged.data.patchId
 	local diff = f.call("project_patch_read", { patch_id = id, path = "a.lua", section = "diff" })
 	check("diff describes source changes", diff.ok and diff.data.added == 1 and diff.data.removed == 1)
+	check("diff shows the lines", diff.text:find("- 1 | return 1\n+ 1 | return 3", 1, true))
 	check("apply changes all three", f.call("project_patch_apply", { patch_id = id }).ok and f.read("a.lua") == "return 3\n" and f.read("b.lua") == "return 4\n" and f.read("empty.lua") == "")
 	check("restore recovers originals and removes created file", f.call("project_patch_restore", { patch_id = id }).ok and f.read("a.lua") == "return 1\n" and f.read("b.lua") == "return 2\n" and f.read("empty.lua") == nil)
+	f.healthy(); f.close()
+end)
+
+suite.case("a diff holds the change, wherever it is", function()
+	local f, rows = fixture(), {}
+	for index = 1, 900 do rows[index] = "local v" .. index .. " = " .. index end
+	local source = table.concat(rows, "\n"); f.write("long.lua", source)
+	local staged = f.call("project_patch", { operations = { { path = "long.lua", expected_hash = f.hash(source), edits = {
+		{ old_text = "local v5 = 5\n", new_text = "" }, { old_text = "local v800 = 800", new_text = "local v800 = 0" } } } } })
+	local diff = f.call("project_patch_read", { patch_id = staged.data.patchId, path = "long.lua", section = "diff" })
+	check("one page holds both changes", diff.ok and diff.data.eof and diff.data.changes == 2 and #diff.text < 700)
+	check("with their lines and context", diff.text:find("- 5 | local v5 = 5", 1, true) and diff.text:find("- 800 | local v800 = 800\n+ 799 | local v800 = 0", 1, true)
+		and diff.text:find("  2 | local v2 = 2", 1, true) and not diff.text:find("v400", 1, true))
+	local lines = f.call("project_patch_read", { patch_id = staged.data.patchId, path = "long.lua", section = "after", start = 799, count = 1 })
+	check("the result reads by line", lines.ok and lines.text:find("\nlocal v800 = 0\n", 1, true) and lines.data.lastLine == 799)
+	f.close()
+end)
+
+suite.case("edits of a proposal can replace all and explain a miss", function()
+	local f = fixture(); local source = "speed = 1\nprint(speed)\n"; f.write("a.lua", source)
+	local function stage(edit) return f.call("project_patch", { operations = { { path = "a.lua", expected_hash = f.hash(source), edits = { edit } } } }) end
+	local many = stage({ old_text = "speed", new_text = "pace%1" })
+	check("a repeated match names its edit and lines", not many.ok and many.text:find("a.lua: edit 1: old_text matches more than once (lines 1 and 2)", 1, true))
+	local all = stage({ old_text = "speed", new_text = "pace%1", replace_all = true })
+	check("replace_all changes each one literally", all.ok and f.call("project_patch_apply", { patch_id = all.data.patchId }).ok and f.read("a.lua") == "pace%1 = 1\nprint(pace%1)\n")
+	f.write("a.lua", source)
+	check("a miss says how the line differs", stage({ old_text = "  speed = 1\n  print(pace)", new_text = "" }).text:find("line 2 is `print(speed)` where old_text has `print(pace)`", 1, true))
+	f.close()
+end)
+
+suite.case("failed tests name the project's own lines", function()
+	local f = fixture(); f.start()
+	local manifest = f.h.json.decode(f.read("Example/uai.project.json"))
+	local id = manifest.tests[1]; local path = "Example/" .. manifest.modules[id]
+	f.write(path, 'local settings = require("settings")\nreturn {\n\tcrashes = function(t)\n\t\tlocal missing = settings.nothing\n\t\treturn missing.field\n\tend,\n\tdiffers = function(t)\n\t\tt.same({ a = { b = 1 } }, { a = { b = 2 } })\n\tend,\n'
+		.. '\textra = function(t) t.same({ 1, 2 }, { 1 }) end,\n\tpasses = function(t)\n\t\tt.same({ 1, { x = "y" } }, { 1, { x = "y" } })\n\t\tt.near(0.1 + 0.2, 0.3)\n\t\tt.near(5, 6, 1)\n\tend,\n\tfar = function(t) t.near(5, 6) end,\n}')
+	local tested = f.call("script_test", { manifest = "Example/uai.project.json", modules = { id } })
+	local errors = {}
+	for _, case in ipairs(tested.data.cases) do errors[case.name] = case.error or "" end
+	check("equal contents and close numbers pass", tested.data.passed == 1 and errors.passes == "" and tested.data.failed == 4)
+	check("an error names the file, its line and its text", errors.crashes:find("files/" .. path .. ":5:", 1, true) and errors.crashes:find("\n  5 | return missing.field", 1, true))
+	check("a difference names the field", errors.differs:find("files/" .. path .. ":8: value.a.b: expected 2, got 1", 1, true))
+	check("an extra entry is a difference", errors.extra:find("value.2: unexpected 2", 1, true))
+	check("numbers too far apart fail", errors.far:find("Expected 6 within 0.001, got 5", 1, true))
+	check("no generated lines remain", not (errors.crashes .. errors.differs):find("UAI run_luau", 1, true))
 	f.healthy(); f.close()
 end)
 
@@ -164,7 +210,7 @@ suite.case("analysis reports syntax, missing imports and cycles without executin
 	check("cycle diagnosed", not cycle.ok and cycle.data.errors > 0)
 	f.write("broken.lua", "local =")
 	local broken = f.call("script_analyze", { path = "broken.lua" })
-	check("compiler reports source syntax", not broken.ok and broken.data.diagnostics[1].code == "syntax" and broken.data.hash)
+	check("compiler reports source syntax", not broken.ok and broken.data.diagnostics[1].code == "syntax" and broken.data.hash and broken.data.diagnostics[1].text == "local =")
 	f.close()
 end)
 

@@ -251,7 +251,9 @@ concrete `goal`, and 1-16 acceptance `criteria`. The saved conversation goal mov
 through define, inspect, plan, build, validate and review. Read it when resuming;
 advance each stage with an evidence note. Record criterion outcomes with their
 index, `done` and evidence. Block on a real missing capability; rewind when the
-plan changes. The Code goal view shows the same saved state.
+plan changes. When the user drops the goal or asks for a different script, `abandon`
+it with the reason; one goal is active at a time. The Code goal view shows the same
+saved state.
 
 Validation requires a successful dispatched `check_luau` or compiler-backed
 `script_analyze` after the latest tracked source edit. A failed `script_test`
@@ -378,8 +380,12 @@ saved file literally contains backslash followed by `n` outside a string.
 Read two known slices with `file_read_many`:
 
 ```json
-{"reads":[{"path":"files/Example_12345/main.lua","offset":1,"limit":1800},{"path":"files/Example_12345/settings.lua","offset":1,"limit":900}]}
+{"reads":[{"path":"files/Example_12345/main.lua","start":40,"count":60},{"path":"files/Example_12345/settings.lua","offset":1,"limit":900}]}
 ```
+
+Errors, reviews and searches name lines, so `start` and `count` read the lines around
+one. `offset` and `limit` count bytes and continue a page. Use one pair per slice. Each
+slice states which lines it holds.
 
 The field is `reads`, an array of objects with `path`; it is not `files` or a
 string array. There are up to 12 reads. Each slice has its own continuation;
@@ -407,11 +413,13 @@ Apply related exact changes in one file using `file_edit_many`:
 Read before editing. Include enough unchanged surrounding text to identify a
 unique match; whitespace matters. Each edit sees the previous edit's proposed
 result. All edits validate before one write. Empty `new_text` deletes. Use
-`replace_all:true` only when every occurrence should change. A stale/ambiguous
-edit needs a fresh relevant read, not a forced whole-file overwrite.
+`replace_all:true` only when every occurrence should change. A failed match says where
+the text occurs more than once, or which line came close and how it differs; correct
+`old_text` from that. A stale edit needs a fresh relevant read, not a forced whole-file
+overwrite. An edit that failed before writing leaves earlier checks valid.
 
-Offsets are one-based UTF-8 bytes. A file slice, search cursor, diff-row offset
-and Code line range are not interchangeable. Trust the returned continuation
+Offsets are one-based UTF-8 bytes. A byte offset, a search cursor and a line number are
+not interchangeable. Trust the returned continuation
 rather than calculating one from the displayed character count. A compacted
 excerpt is evidence, not necessarily complete source suitable for replacement.
 ]=],
@@ -2024,7 +2032,8 @@ For a new project, `project_scaffold` with `directory` and optional `kind`
 a `patchId` plus manifest path. It does not write files yet. The interface starter separates the UI LIB view,
 domain model, settings and lifecycle tests. Native Code offers the same reviewed
 Create project flow. Inspect with
-`project_patch_read` using `patch_id`, then `project_patch_apply`. For an existing
+`project_patch_read` using `patch_id`, then `project_patch_apply`. Its `section:"diff"`
+shows only the changed lines with a few around them. For an existing
 project, `project_map` with `manifest` returns source hashes, outlines, imports and
 test IDs. Read the source needed to understand a change; an outline is not a body.
 
@@ -2058,9 +2067,12 @@ return {
 }
 ```
 
-Assertions use dots: `t.equal(actual, expected, message?)`, `t.truthy(value,
-message?)`, `t.raises(callback, literalSubstring?)`. Equality is ordinary Lua
-equality, not deep comparison. Each case gets fresh module caches and copied
+Assertions use dots: `t.equal(actual, expected, message?)`, `t.same(actual, expected,
+message?)`, `t.near(actual, expected, tolerance?, message?)`, `t.truthy(value,
+message?)`, `t.raises(callback, literalSubstring?)`. `equal` is ordinary Lua equality;
+`same` compares tables by what they hold and names the first field that differs. `near`
+allows 0.001 unless told otherwise. A failure names the project file and line, not the
+generated bundle. Each case gets fresh module caches and copied
 fixtures, while native client state is shared. Test setup must not assume an
 isolated process. Invalid exports are reported per module; reaching 100 cases
 marks the run incomplete. Read both failures and completeness before saying all
@@ -2079,6 +2091,7 @@ saved filesystem file can lag behind their unsaved edits. Start with `code_tabs`
 to identify `documentId`, current `revision`, active/open IDs and read-only state.
 Use `code_read` with `document_id`. Read selected line ranges using `start` and
 `count`, or bytes using `offset` and `limit`; they are different coordinate systems.
+Compile the live draft, unsaved edits included, with `check_luau` and `document_id`.
 
 To replace a line range, `code_edit` needs `document_id`, inclusive `start` and
 `finish`, replacement `code` and `expected_revision`. To replace most source,
@@ -2165,19 +2178,21 @@ offered schema remains authoritative.
 | --- | --- | --- |
 | `scripting_docs` | Optional `section`, `offset`, `limit` | Offline reference; `index` lists available sections |
 | `file_list` | Optional `path`, `offset`, `limit` | Returns reusable canonical paths |
-| `file_read` | `path`; optional `offset`, `limit` | UTF-8 byte pages |
-| `file_read_many` | `reads:[{path,offset?,limit?}]`; optional `start_index` | Per-slice pagination plus request-list pagination |
+| `file_read` | `path`; optional `start`, `count` or `offset`, `limit` | By line, or UTF-8 byte pages |
+| `file_read_many` | `reads:[{path,start?,count?,offset?,limit?}]`; optional `start_index` | Per-slice pagination plus request-list pagination |
 | `file_search` | `query`; optional `path`, `glob`, `cursor`, `limit` | Literal search, not regex |
 | `file_write` / `file_append` | `path`, `content` | Create/replace versus append; sequential on one file |
 | `file_edit` | `path`, `old_text`, `new_text`; optional `replace_all` | Exact observed source, unique by default |
 | `file_edit_many` | `path`, `edits:[{old_text,new_text,replace_all?}]` | Ordered edits, one validated write |
-| `check_luau` | Exactly one of `path` or `code` | Compiles without running, then lists likely faults by line as advice |
+| `check_luau` | Exactly one of `path`, `code` or `document_id` | Compiles without running, shows the line an error names, then lists likely faults as advice |
 | `run_luau` | Exactly one of `path` or `code`; optional `timeout` | Managed execution; 10 seconds by default |
 | `script_list` | Optional `root`, `kind`, `cursor`, `limit` | Narrow instance/source discovery |
-| `script_source` | One of `instance_id`, `path`, `source_id`; optional `offset`, `limit`, `refresh`, `decompile` | Inspect once, page the same snapshot |
+| `script_source` | One of `instance_id`, `path`, `source_id`; optional `start`, `count`, `offset`, `limit`, `refresh`, `decompile` | Inspect once, page the same snapshot |
 | `script_analyze` | Exactly one of `path` or `manifest` | Compiler and lexical/dependency checks, then likely faults as advice |
 | `script_test` | `manifest`; optional `modules`, `filter`, `fixtures`, `timeout` | Declared test IDs and a case-sensitive name substring; zero matches fails |
 | `project_map` | `manifest` | Saved sources and observed hashes |
+| `project_patch_read` | `patch_id`; optional `path`, `section`, `offset`, `limit` | `section:"diff"` holds only the changes |
+| `script_workflow` | `action`; `goal` and `criteria` to start, `note` as evidence | One goal at a time; `abandon` ends one the user gave up |
 | `project_build` | `manifest`, `output`; `expected_hash` for replacement | Compile/export; does not run entry |
 | `code_read` | `document_id`; optional `start`, `count`, `offset`, `limit` | Reads current editor source and revision |
 | `code_edit` | `document_id`, `start`, `finish`, `code`, `expected_revision` | Inclusive line edit against a live revision |

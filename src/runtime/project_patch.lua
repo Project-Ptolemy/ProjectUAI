@@ -5,6 +5,7 @@ return function(env)
 	local clock = env.require("runtime/clock")
 	local source = env.require("runtime/project_source")
 	local project = env.require("runtime/script_project")
+	local hints = env.require("runtime/source_hints")
 	local M = {}
 	local scope, plans, order, locks = { scope = "files" }, {}, {}, {}
 	local serial, bytes = 0, 0
@@ -31,13 +32,19 @@ return function(env)
 	end
 	local function edit(text, edits)
 		if type(edits) ~= "table" or not util.isArray(edits) or #edits < 1 or #edits > 20 then return nil, "Use 1-20 exact edits per file" end
-		for _, item in ipairs(edits) do
-			if type(item) ~= "table" or type(item.old_text) ~= "string" or item.old_text == "" or type(item.new_text) ~= "string" then return nil, "Each edit needs nonempty old_text and string new_text" end
-			local first, last = text:find(item.old_text, 1, true)
-			if not first then return nil, "Edit text was not found" end
-			if text:find(item.old_text, first + 1, true) then return nil, "Edit text is ambiguous; include more context" end
-			text = text:sub(1, first - 1) .. item.new_text .. text:sub(last + 1)
-			if not source.valid(text) then return nil, "Edited file exceeds UTF-8/text/size limits" end
+		for index, item in ipairs(edits) do
+			local prefix = "edit " .. index .. ": "
+			if type(item) ~= "table" or type(item.old_text) ~= "string" or item.old_text == "" or type(item.new_text) ~= "string" then return nil, prefix .. "provide nonempty old_text and string new_text" end
+			local old, new = hints.fit(text, item.old_text, item.new_text)
+			local first, last = text:find(old, 1, true)
+			if not first then return nil, prefix .. "old_text was not found." .. hints.missing(text, old) end
+			if item.replace_all == true then
+				local _, count = text:gsub(util.escapePattern(old), "%0")
+				if #text + count * (#new - #old) > source.MAX_FILE then return nil, prefix .. "the edited file exceeds UTF-8/text/size limits" end
+				text = text:gsub(util.escapePattern(old), function() return new end)
+			elseif text:find(old, first + 1, true) then return nil, prefix .. "old_text matches more than once (" .. hints.places(text, old) .. "); include more context or set replace_all=true"
+			else text = text:sub(1, first - 1) .. new .. text:sub(last + 1) end
+			if not source.valid(text) then return nil, prefix .. "the edited file exceeds UTF-8/text/size limits" end
 		end
 		return text
 	end
