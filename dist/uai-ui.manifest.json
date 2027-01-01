@@ -1,8 +1,8 @@
 {
   "format": "project-uai-ui",
-  "version": "1.10.1",
-  "sha256": "cefbf7a102b079d20d84c42ad3a93e74ffee96bfc9f01849bfe84dfa4dae5327",
-  "bytes": 356525,
+  "version": "1.11.0",
+  "sha256": "7f2f8983aeba9175d9d672b2c6cf1ff7c725b932c1cacb101c4b55df4faf6f25",
+  "bytes": 383874,
   "loaderSha256": "9b442518b403da2e3ab09d4f9c841fbb8c8700b1b84bd1d5aaca4456671a1f99",
   "modules": [
     {
@@ -36,6 +36,11 @@
       "sha256": "3882540e1a3c4b606b5f5083cfd55af8dfc084d14773f2f66ffc52e89afef17c"
     },
     {
+      "id": "codeinput",
+      "bytes": 13356,
+      "sha256": "40d4515aa80c4d6449e811408742ce3ac041fb92064d5cb27757057eea2eafa2"
+    },
+    {
       "id": "color",
       "bytes": 15037,
       "sha256": "d0562ae282783d1f7875952825c7ca969cfd365280c53e70ef34c7ba55bc061b"
@@ -47,8 +52,8 @@
     },
     {
       "id": "containers",
-      "bytes": 18351,
-      "sha256": "28a2c91eac5b1a40154ba462f8056630d833bb3b72c8753f55418e4445398bf0"
+      "bytes": 18393,
+      "sha256": "23ddc32c49984813cf493a9a607a7b8769104cf96c2c3070476423826abb5e16"
     },
     {
       "id": "contrast",
@@ -57,13 +62,13 @@
     },
     {
       "id": "controls",
-      "bytes": 38224,
-      "sha256": "62c779867c889c92c8e33881ba0e3b5453f8541ab79cc0e027d0c22421ca4661"
+      "bytes": 38304,
+      "sha256": "4bfb167aa151c46ca95424f55e8fbae123ffe4c23f24ac126046411eba3461c0"
     },
     {
       "id": "core",
-      "bytes": 25822,
-      "sha256": "a96411430fdb3a01b8d8a797a76b04372106d06a261b3301f72a92115885c678"
+      "bytes": 25879,
+      "sha256": "9b4d1298da6ae7ecbf6b7840dc94d7d05eb00b100f1609a7e1498a20a7a387d9"
     },
     {
       "id": "density",
@@ -166,6 +171,11 @@
       "sha256": "04918321bd9af62b26603dff869fb3b333e36d0de27a863147c1941dff45839c"
     },
     {
+      "id": "sortlist",
+      "bytes": 8881,
+      "sha256": "07923108dd1379757884876944bbe78886842e3c56c8cc6dcdb2087e6dff34a3"
+    },
+    {
       "id": "stats",
       "bytes": 5187,
       "sha256": "e7e482415dffe1af1b0d2ae8e3e75c3a4fe2c434fcb79d62e1548af3befa9c53"
@@ -209,6 +219,11 @@
       "id": "values",
       "bytes": 6058,
       "sha256": "1e0c9da24ec7325014fb04a7748280564cbddc58129b8294a6015f79b63725a4"
+    },
+    {
+      "id": "vectorinput",
+      "bytes": 4745,
+      "sha256": "2f948341a63a2d1ad93dceee2aabe5e4ca86da2eb73a6ed12a17d15873691e68"
     },
     {
       "id": "window",

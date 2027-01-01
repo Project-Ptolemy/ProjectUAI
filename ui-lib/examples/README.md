@@ -14,6 +14,7 @@ published `main` bundle; pin a reviewed commit for reproducible deployments.
 | [activity.lua](activity.lua) | Coalesce heartbeat updates and clean up subscriptions |
 | [workspace.lua](workspace.lua) | A searchable checklist with numeric review counts, selectable output, grouped actions and structured status |
 | [dashboard.lua](dashboard.lua) | Two columns, tab groups, a live chart, a sortable table, a log, dependent settings, a finder and automatic saving |
+| [editor.lua](editor.lua) | A code editor that runs its script, output in a log, a drag-to-sort list and vector fields |
 
 Rerunning an example replaces only its own window. Closing a window releases its
 callbacks, subscriptions, and scheduled updates. The library supplies appearance,

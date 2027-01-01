@@ -53,6 +53,9 @@ and notifications that update in place with progress.
 
 1.10.0 adds `Stats` tiles, `window:KeybindList()` and one action in a section heading.
 
+1.11.0 adds `SortList`, `VectorInput` and the `CodeInput` editor. The
+[editor example](examples/editor.lua) is a small script pad built from them.
+
 Use the library independently for a script UI, or pass it into a view factory
 alongside a live UAI client. `Parent` chooses the owned ScreenGui's parent; it
 does not dock a window into a Frame. Keep model state outside controls, use

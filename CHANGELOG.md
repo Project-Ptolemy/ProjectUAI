@@ -1,5 +1,13 @@
 # Changelog
 
+## UI LIB 1.11.0 - January 1, 2027
+
+- `CodeInput` is a code editor with line numbers, colors and a syntax check that marks the
+  line with the mistake.
+- `SortList` is a list that drags into order, by mouse, touch or keys.
+- `VectorInput` edits a Vector3 or Vector2 with one field per axis.
+- New example: a script pad that runs what you write.
+
 ## UI LIB 1.10.1 - January 1, 2027
 
 - Fixed: arrows, check marks and chart lines no longer show past the edge of a scrolled page.

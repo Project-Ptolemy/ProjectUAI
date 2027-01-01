@@ -13,7 +13,7 @@ The library uses text for the window title, navigation, and every action, and
 draws its own window-control glyphs (minimize, close, resize); scripts must not
 add icons or decorative marks. No uploaded assets are required.
 
-This is the canonical API and application guide for **UI LIB 1.10.1**. For UAI
+This is the canonical API and application guide for **UI LIB 1.11.0**. For UAI
 sessions, custom agent tools, providers, hooks, and the full host lifecycle, use
 [Embedding Project UAI](EMBEDDING.md). A complete
 [assistant workbench](../examples/embedding/README.md) connects both bundles.
@@ -226,6 +226,9 @@ programmatically. `Get/Set/Reset/OnChanged` are useful on value controls; use
 | `Stats` | 1–8 tiles for headline numbers: `Items = { { Id, Text, Value, Detail?, Kind? } }`. `SetStat(id, value, detail?, kind?)` changes one; `Kind` colors its detail line (`Info / Success / Warning / Danger`). Tiles wrap together on narrow pages. `Get()` returns the items. Never persisted. |
 | `Chart` | One live series. `Style = "Line" / "Bars"`, `Values`, `Capacity = 60` (2–120 newest samples kept), fixed `Min`/`Max` or a fitted range, `Suffix`, `Format(number)`, `Lines = 2` (height, 1–8), `EmptyText`. `Push(number)`, `Set(array)`, `Clear()`, `Get()`. The newest value shows beside the label; pointing at or touching the plot reads another sample. Never persisted. |
 | `Log` | Timestamped lines that follow the newest one until the reader scrolls up. `MaxLines = 200` (up to 500), `Lines = 5` (height, 2–12), `Time = true`, `EmptyText`. `Write(text, kind?)` with `Info / Success / Warning / Danger`; an immediate repeat becomes a count (×2). `SetFilter(kind?)`, `Clear()`, `Get()`, `GetText()`, `Copy()` → `true` or `false, message`, `ScrollToEnd()`. Never persisted. |
+| `SortList` | Up to 20 `Items` in an order that matters: Ids, or `{ Id, Text }` records. The value is the array of Ids. Rows drag with a mouse, or by their grip on touch; with a row focused, Left/Right moves it one place and Home/End to either end. `Callback(order)` and `OnCommit(order)` run on drop. `Set` may name only the first few; the rest follow in their own order. `Move(id, position, silent?)`, `SetItems(items, silent?)`, `GetItems()`. A saved order survives items being added or removed. |
+| `VectorInput` | One number field per axis. `Default` is a `Vector3` or `Vector2` and decides which; `Min`, `Max` and `Step` apply to every axis. Numbers separated by commas or spaces and pasted into one field fill them all. Text that is not a number returns to the last value. `Callback(vector)`, `OnCommit(vector)`, `OnSubmit(vector)` (Enter), `Focus()`. |
+| `CodeInput` | A code editor with line numbers and colors. See [Code editor](#code-editor). |
 
 Dropdown/Segmented options are primitive strings, finite numbers, or booleans,
 or records such as `{ Label = "Balanced", Value = "balanced", Disabled = false }`.
@@ -290,6 +293,32 @@ Actions = {
 
 Up to 8 actions. `Visible` is checked each time the menu opens. Opening a menu does
 not select the row, and an action whose row has left in the meantime does not run.
+
+### Code editor
+
+`CodeInput` edits Luau with line numbers, colors and scrolling in both directions.
+
+```lua
+local code = section:CodeInput({
+    Id = "code", Text = "Script", Lines = 10,
+    Default = 'print("Hello")',
+    Callback = function(source) model:SetSource(source) end,
+})
+code:MarkLine(1, "This line failed")
+```
+
+- It has the options and methods of a multiline `Input`: `Live`, `Required`, `Validate`,
+  `GetDraft`, `Commit` and so on. `Lines` is 3–24 and `MaxLength` defaults to 65536.
+  Call `Commit()` before running the text, so an edit that still has focus counts.
+- On commit the text is compiled, never run, where the host has `loadstring`. A mistake
+  marks its line and shows the message below, but the value is still accepted.
+  `Check = false` turns this off; `Language = "Text"` turns off colors too.
+- `MarkLine(line, message?)` marks a line for an error found later, such as while
+  running; `MarkLine(nil)` or the next edit clears it. `GetMarkedLine()` → line, message.
+- `GoToLine(line)`, `GetLineCount()`, and `Copy()` → `true` or `false, message`.
+
+The [editor example](../ui-lib/examples/editor.lua) runs the text and sends its output to
+a `Log`.
 
 ### Validated forms
 
@@ -1379,6 +1408,7 @@ API; new reusable controls and lifecycle capabilities belong in `ui-lib/src`.
 | `overlays.lua` | Dialogs, notifications, and overlay ownership |
 | `hud.lua`, `keylist.lua` | Status readout and keybind list above the game |
 | `stats.lua` | Headline number tiles |
+| `sortlist.lua`, `vectorinput.lua`, `codeinput.lua` | The controls of those names |
 
 `ui-lib/loader.lua` creates the independent factory environment. Each source
 module returns `function(env) ... end` and uses that environment's memoized

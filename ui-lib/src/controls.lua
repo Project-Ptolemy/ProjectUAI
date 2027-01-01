@@ -713,7 +713,8 @@ return function(env)
 		elseif kind == "ColorPicker" then factory = env.require("color")[kind] end
 		local extensions = { NumberInput = "numberinput", TextView = "textview", ItemList = "itemlist",
 			ActionGroup = "actiongroup", Callout = "callout", KeyValue = "keyvalue",
-			RangeSlider = "rangeslider", Table = "table", Chart = "chart", Log = "log", PlayerDropdown = "players", Stats = "stats" }
+			RangeSlider = "rangeslider", Table = "table", Chart = "chart", Log = "log", PlayerDropdown = "players", Stats = "stats",
+			SortList = "sortlist", VectorInput = "vectorinput", CodeInput = "codeinput" }
 		if extensions[kind] then factory = env.require(extensions[kind])[kind] end
 		assert(factory, "Unknown control " .. tostring(kind))
 		local depends, window = env.require("dependencies"), section._window

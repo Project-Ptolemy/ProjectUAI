@@ -187,6 +187,15 @@ for _, viewport in ipairs({ { 1280, 800, false }, { 390, 844, true }, { 844, 390
 	window:SetAppearance({ Density = "Compact", Typography = "Mono", TextScale = 1.5 })
 	window:Reveal("actions"); snapshot("workspace-large-text", nil, "Control_actions")
 	window:Destroy()
+	window = assert(h.sandbox.loadstring(read("ui-lib/examples/editor.lua"), "editor"))()
+	local code, output = window:Get("code"), window:Get("output")
+	snapshot("editor-write")
+	output:Write("Mara carries 4"); output:Write("Theo carries 2"); output:Write("Together: 6"); output:Write("Finished", "Success")
+	code:MarkLine(6, "attempt to index nil with 'FindFirstChild'"); snapshot("editor-marked")
+	window:SetTheme("Light"); snapshot("editor-write-light"); window:SetTheme("Dark")
+	window:SelectTab("aim"); snapshot("editor-aim")
+	window:SetTextScale(1.5); snapshot("editor-aim-large-text"); window:SelectTab("write"); snapshot("editor-large-text"); window:SetTextScale(1)
+	window:Destroy()
 	window = assert(h.sandbox.loadstring(read("ui-lib/examples/dashboard.lua"), "dashboard"))()
 	local rate, log, roster, rows = window:Get("rate"), window:Get("log"), window:Get("roster"), {}
 	for index = 1, 40 do rate:Push(math.floor(58 + 9 * math.sin(index / 3) - (index == 29 and 31 or 0))) end

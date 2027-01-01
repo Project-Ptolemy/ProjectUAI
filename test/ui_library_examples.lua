@@ -4,7 +4,7 @@ local envMock = require("env")
 local function read(path)
 	local file = assert(io.open(path, "rb")); local value = file:read("*a"); file:close(); return value
 end
-for _, name in ipairs({ "starter", "showcase", "forms", "profiles", "debounce", "activity", "workspace", "dashboard" }) do
+for _, name in ipairs({ "starter", "showcase", "forms", "profiles", "debounce", "activity", "workspace", "dashboard", "editor" }) do
 	local h = envMock.new()
 	h.sandbox.game.HttpGet = function(_, url)
 		assert(url == "https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua", "unexpected example download")
@@ -35,6 +35,13 @@ for _, name in ipairs({ "starter", "showcase", "forms", "profiles", "debounce", 
 		window:Get("actions"):Press("complete"); h.settle(0.1)
 		assert(window:Get("details"):Get()[2].Value == "1")
 		assert(window:Get("preview"):Get():find("interior", 1, true))
+	elseif name == "editor" then
+		local code, output = window:Get("code"), window:Get("output")
+		window:Get("actions"):Press("run"); h.settle(0.1)
+		assert(output:GetText():find("Together: 0", 1, true), output:GetText())
+		code:Set("local x\nprint(x.y)")
+		window:Get("actions"):Press("run"); h.settle(0.1)
+		assert(code:GetMarkedLine() == 2)
 	elseif name == "dashboard" then
 		h.services.RunService.Heartbeat:Fire(2); h.settle(0.3)
 		assert(#window:Get("rate"):Get() == 1 and window:Get("log"):GetText():find("Frame rate is", 1, true))
