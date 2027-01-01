@@ -91,6 +91,18 @@ local bars = section:Chart({ Text = "Bars", Style = "Bars", Values = { 2, -2, 4 
 local up, down = h.byName("Mark_1", bars.Frame), h.byName("Mark_2", bars.Frame)
 check("bars measure from zero", math.abs(up.Size.Y.Offset - down.Size.Y.Offset) < 1e-6 and math.abs(up.Position.Y.Offset + up.Size.Y.Offset - down.Position.Y.Offset) < 1e-6)
 
+-- Rotated frames are not clipped by Roblox -------------------------------------
+check("sloping lines draw on a surface that clips", h.byName("Mark_1", chart.Frame).Parent.ClassName == "CanvasGroup")
+local choice = section:Dropdown({ Text = "Choice", Options = { "a" } })
+local arrow = h.byName("chevron", choice.Frame)
+local page = window:GetActiveTab().Frame
+local function moveTo(y) arrow.__props.AbsolutePosition = h.dt.Vector2.new(0, page.AbsolutePosition.Y + y); arrow:GetPropertyChangedSignal("AbsolutePosition"):Fire() end
+moveTo(-6)
+check("an icon crossing the page edge hides its strokes", not arrow:GetChildren()[1].Visible)
+moveTo(20)
+check("and shows them again inside", arrow:GetChildren()[1].Visible)
+arrow.__props.AbsolutePosition = nil
+
 -- Log ------------------------------------------------------------------------
 local log = section:Log({ Id = "log", Text = "Log", MaxLines = 4, Lines = 2 })
 log:Write("start"); log:Write("same"); log:Write("same"); log:Write("bad", "Danger")

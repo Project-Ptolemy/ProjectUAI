@@ -391,6 +391,7 @@ return function(env)
 	}
 	function M.icon(owner, parent, name, color, size)
 		size = size or 18
+		local lines = {}
 		local frame = M.node(owner, "Frame", parent, { Name = name, BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size) })
 		for _, points in ipairs(ICONS[name] or ICONS.grid) do
 			local dx, dy = points[3] - points[1], points[4] - points[2]
@@ -402,6 +403,23 @@ return function(env)
 				Rotation = math.deg(math.atan2(dy, dx)),
 			}, { BackgroundColor3 = color or "Secondary" })
 			M.corner(line, 1)
+			lines[#lines + 1] = line
+		end
+		-- Roblox does not clip rotated frames. An icon in a scrolling page would show
+		-- past its edge, so its strokes leave as soon as it is not wholly inside.
+		local view = parent
+		while view and not view:IsA("ScrollingFrame") do view = view.Parent end
+		if view then
+			local inside = true
+			local function cull()
+				local top, edge = frame.AbsolutePosition.Y, view.AbsolutePosition.Y
+				local now = top >= edge - 1 and top + frame.AbsoluteSize.Y <= edge + view.AbsoluteSize.Y + 1
+				if now == inside then return end
+				inside = now
+				for _, line in ipairs(lines) do line.Visible = now end
+			end
+			owner._scope:Connect(frame:GetPropertyChangedSignal("AbsolutePosition"), cull)
+			owner._scope:Connect(view:GetPropertyChangedSignal("AbsoluteSize"), cull)
 		end
 		return frame
 	end

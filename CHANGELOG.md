@@ -1,5 +1,9 @@
 # Changelog
 
+## UI LIB 1.10.1 - January 1, 2027
+
+- Fixed: arrows, check marks and chart lines no longer show past the edge of a scrolled page.
+
 ## UI LIB 1.10.0 - January 1, 2027
 
 - `Stats` shows up to eight headline numbers as tiles.

@@ -30,9 +30,12 @@ return function(env)
 		local floor = C.node(self, "Frame", self._slot, { Name = "Baseline" }, { BackgroundColor3 = "Subtle" })
 		local low = C.text(self, self._slot, "", "Small", "Muted", { Name = "Low", TextWrapped = false })
 		local high = C.text(self, self._slot, "", "Small", "Muted", { Name = "High", TextWrapped = false, TextXAlignment = Enum.TextXAlignment.Right })
-		local cursor = C.node(self, "Frame", plot, { Name = "Cursor", Visible = false }, { BackgroundColor3 = "Border" })
+		-- Roblox does not clip rotated frames, so a sloping line would show past the
+		-- edge of a scrolled page. A canvas group draws them on its own surface.
+		local surface = style == "Line" and C.node(self, "CanvasGroup", plot, { Name = "Lines", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }) or plot
+		local cursor = C.node(self, "Frame", surface, { Name = "Cursor", Visible = false }, { BackgroundColor3 = "Border" })
 		-- The surface ring keeps the newest point apart from the line under it.
-		local dot = C.node(self, "Frame", plot, { Name = "Point", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(8, 8), ZIndex = 3, Visible = false },
+		local dot = C.node(self, "Frame", surface, { Name = "Point", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(8, 8), ZIndex = 3, Visible = false },
 			{ BackgroundColor3 = "Accent" })
 		C.corner(dot, 4)
 		C.stroke(self, dot, "Canvas").Thickness = 2
@@ -47,7 +50,7 @@ return function(env)
 		assert(options.Format == nil or type(options.Format) == "function", "Chart Format must be a function")
 		local function mark(index)
 			if not marks[index] then
-				marks[index] = C.node(self, "Frame", plot, { Name = "Mark_" .. index, AnchorPoint = style == "Line" and Vector2.new(0.5, 0.5) or Vector2.new(0, 0), ZIndex = 2 },
+				marks[index] = C.node(self, "Frame", surface, { Name = "Mark_" .. index, AnchorPoint = style == "Line" and Vector2.new(0.5, 0.5) or Vector2.new(0, 0), ZIndex = 2 },
 					{ BackgroundColor3 = function(theme) return self.Disabled and theme.Muted or theme.Accent end })
 				if style == "Line" then C.corner(marks[index], 1) end
 			end

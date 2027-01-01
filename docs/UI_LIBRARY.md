@@ -13,7 +13,7 @@ The library uses text for the window title, navigation, and every action, and
 draws its own window-control glyphs (minimize, close, resize); scripts must not
 add icons or decorative marks. No uploaded assets are required.
 
-This is the canonical API and application guide for **UI LIB 1.10.0**. For UAI
+This is the canonical API and application guide for **UI LIB 1.10.1**. For UAI
 sessions, custom agent tools, providers, hooks, and the full host lifecycle, use
 [Embedding Project UAI](EMBEDDING.md). A complete
 [assistant workbench](../examples/embedding/README.md) connects both bundles.

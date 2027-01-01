@@ -1,8 +1,8 @@
 {
   "format": "project-uai-ui",
-  "version": "1.10.0",
-  "sha256": "e1a4d80147c313d58dced054a49ecfaa44e34c4ce0a06ecf9a86342a125dfb53",
-  "bytes": 355384,
+  "version": "1.10.1",
+  "sha256": "cefbf7a102b079d20d84c42ad3a93e74ffee96bfc9f01849bfe84dfa4dae5327",
+  "bytes": 356525,
   "loaderSha256": "9b442518b403da2e3ab09d4f9c841fbb8c8700b1b84bd1d5aaca4456671a1f99",
   "modules": [
     {
@@ -27,8 +27,8 @@
     },
     {
       "id": "chart",
-      "bytes": 8857,
-      "sha256": "171034c92476dd5cf434d8e64ba776effd893ea3979598fde6a10168b8b549f5"
+      "bytes": 9180,
+      "sha256": "8eaf4af2eb38bd82b24d3af51e647d58687176d2b9dc90a2755dc7fee2b612ca"
     },
     {
       "id": "choice",
@@ -62,8 +62,8 @@
     },
     {
       "id": "core",
-      "bytes": 25004,
-      "sha256": "377a91e895fe633a680e7d43f3c3d3dd2e5c6ac46f44c6bb1f84a5b0267f5f10"
+      "bytes": 25822,
+      "sha256": "a96411430fdb3a01b8d8a797a76b04372106d06a261b3301f72a92115885c678"
     },
     {
       "id": "density",

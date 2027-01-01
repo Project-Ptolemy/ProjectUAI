@@ -31,7 +31,7 @@ end
 local function key(name) return input(E.UserInputType.Keyboard, 0, 0, E.KeyCode[name]) end
 check("windows carry no branding, profile or built-in settings", h.byName("Attribution", window.ScreenGui) == nil and h.byName("Brand", window.ScreenGui) == nil
 	and h.byName("Profile", window.ScreenGui) == nil and h.byName("Theme", window.ScreenGui) == nil and #window.Tabs == 1)
-check("public metadata points to this repository", UI.Version == "1.10.0" and UI.URL:find("Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua", 1, true) ~= nil)
+check("public metadata points to this repository", UI.Version == "1.10.1" and UI.URL:find("Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua", 1, true) ~= nil)
 check("window chrome leaves the window controls unfilled",
 	h.byName("minus", window._minimize) ~= nil and h.byName("close", window._close) ~= nil
 		and window._minimize.BackgroundTransparency == 1 and window._close.BackgroundTransparency == 1)
