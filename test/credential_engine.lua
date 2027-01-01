@@ -50,6 +50,8 @@ local function fixture(fault, at)
 			if fault == "short" then return B.create(31) end
 			if fault == "wrong" then return B.create(32) end
 		end
+		-- A persistent fault returns complete digests that are wrong from this call on.
+		if fault == "broken" and f.calls >= at then return B.create(32) end
 		return B.fromstring(sha.digest(B.tostring(input)))
 	end
 	f.env.services.EncodingService = service
@@ -74,7 +76,7 @@ case("both key halves and progress match the portable implementation", function(
 	local result = f.crypto.derive(password, salt, 131, function(done, total)
 		assert(total == 262)
 		reports[#reports + 1] = done
-	end, true)
+	end, "open")
 	check("the engine participates after its public probe", f.calls == 2 + 4 * 130)
 	check("both 32-byte halves agree", result == expected and #result == 64)
 	check("the same work is reported once", table.concat(reports, ",") == "0,128,256,262")
@@ -85,13 +87,13 @@ end)
 case("only a working engine gets keyed buffers", function()
 	local f = fixture("wrong", 2)
 	local expected = assert(f.crypto.derive(password, salt, 5))
-	check("a bad probe switches to portable hashing", f.crypto.derive(password, salt, 5, nil, true) == expected and f.calls == 2)
+	check("a bad probe switches to portable hashing", f.crypto.derive(password, salt, 5, nil, "open") == expected and f.calls == 2)
 	local service = f.env.services.EncodingService
 	f.env.services.EncodingService = { IsA = service.IsA, ComputeBufferHash = service.ComputeBufferHash }
-	check("a table with matching methods cannot receive keyed input", f.crypto.derive(password, salt, 5, nil, true) == expected
+	check("a table with matching methods cannot receive keyed input", f.crypto.derive(password, salt, 5, nil, "open") == expected
 		and f.calls == 2)
 	f.env.services.EncodingService = nil
-	check("missing service is supported", f.crypto.derive(password, salt, 5, nil, true) == expected)
+	check("missing service is supported", f.crypto.derive(password, salt, 5, nil, "open") == expected)
 	f.healthy(); f.close()
 end)
 
@@ -99,7 +101,7 @@ case("a full-length incorrect digest after the probe cannot open saved data", fu
 	local f = fixture("wrong", 4)
 	local key = assert(f.crypto.derive(password, salt, 5))
 	local sealed = assert(f.crypto.seal(key, "synthetic payload"))
-	local derived = assert(f.crypto.derive(password, salt, 5, nil, true))
+	local derived = assert(f.crypto.derive(password, salt, 5, nil, "open"))
 	local opened, why = f.crypto.open(derived, sealed)
 	check("authentication refuses a corrupted derivation", f.calls == 18 and derived ~= key
 		and opened == nil and why == f.crypto.error and f.cleared())
@@ -111,23 +113,75 @@ case("interrupted engine calls finish in Luau without losing an iteration", func
 		for _, at in ipairs({ 3, 4, 19, 30 }) do
 			local f = fixture(fault, at)
 			local expected = assert(f.crypto.derive(password, salt, 8))
-			local result = f.crypto.derive(password, salt, 8, nil, true)
+			local result = f.crypto.derive(password, salt, 8, nil, "open")
 			check("exact continuation on " .. fault .. " at " .. at, result == expected and f.calls == at and f.cleared())
 			f.healthy(); f.close()
 		end
 	end
 end)
 
-case("the vault routes reads only and cancellation returns no key", function()
+case("creation matches the portable key and reports the same progress", function()
+	local f = fixture()
+	local expected = assert(f.crypto.derive(password, salt, 131))
+	local reports = {}
+	local result = f.crypto.derive(password, salt, 131, function(done) reports[#reports + 1] = done end, "create")
+	check("the engine derives every later round", result == expected and f.calls == 2 + 4 * 130)
+	check("cross-checks are not counted as progress", table.concat(reports, ",") == "0,128,256,262")
+	check("creation clears its buffers", f.cleared())
+	f.healthy(); f.close()
+end)
+
+case("a faulty engine cannot decide a new vault's key", function()
+	-- Call 2 is the probe's last. Round n of the first half makes calls 2n - 1 and 2n.
+	for _, row in ipairs({
+		{ "broken", 3, 4, "the first round" }, { "broken", 21, 128, "the next 64th round" },
+		{ "broken", 261, 262, "the last round of a half" }, { "broken", 300, 388, "a check in the second half" },
+		{ "wrong", 128, 128, "a checked round" }, { "short", 19, 19, "a short digest" }, { "throw", 30, 30, "an exception" },
+	}) do
+		local f = fixture(row[1], row[2])
+		local expected = assert(f.crypto.derive(password, salt, 131))
+		local result = f.crypto.derive(password, salt, 131, nil, "create")
+		check("the portable key replaces it at " .. row[4], result == expected and f.calls == row[3] and f.cleared())
+		f.healthy(); f.close()
+	end
+	local f = fixture("broken", 258)
+	local last, restarted = -1, false
+	local result = f.crypto.derive(password, salt, 131, function(done)
+		if done < last then restarted = true end
+		last = done
+		return not restarted
+	end, "create")
+	check("the repeated derivation can still be cancelled", restarted and result == nil and f.cleared())
+	f.healthy(); f.close()
+end)
+
+case("a vault made with the engine opens with and without it", function()
+	local f = fixture()
+	local vault = f.env.require("runtime/credential_vault")
+	vault.iterations = 200
+	local phrase = "synthetic fixture words"
+	local template, key = vault.create(phrase)
+	check("creation uses the engine", template and #key == 64 and f.calls == 2 + 4 * 199)
+	local sealed = assert(vault.seal(template, key, { marker = "synthetic payload" }))
+	check("the envelope records the unchanged parameters", sealed.iterations == 200 and sealed.kdf == "pbkdf2-hmac-sha256" and sealed.version == 1)
+	check("the engine opens it", vault.open(sealed, assert(vault.derive(phrase, sealed))).marker == "synthetic payload")
+	f.env.services.EncodingService = nil
+	local used = f.calls
+	check("bundled code opens it", vault.open(sealed, assert(vault.derive(phrase, sealed))).marker == "synthetic payload" and f.calls == used)
+	f.healthy(); f.close()
+end)
+
+case("setup and unlock keep their work factor and cancellation returns no key", function()
 	local f = fixture()
 	local vault = f.env.require("runtime/credential_vault")
 	local value = { version = 1, cipher = "aes-256-siv", kdf = "pbkdf2-hmac-sha256", iterations = 600000,
 		salt = "uai-vault-v1:00000000-0000-4000-8000-000000000001", data = string.rep("0", 32) }
-	local options = { progress = function(done) return done == 0 end }
-	local created, key = vault.create("synthetic fixture words", options)
-	check("setup stays portable", not created and not key and f.calls == 0)
 	local count
-	options.progress = function(done, total) count = total; return done == 0 end
+	local options = { progress = function(done, total) count = total; return done == 0 end }
+	local created, key, reason = vault.create("synthetic fixture words", options)
+	check("new vaults keep the full iteration count", count == 200000 and f.calls == 2 + 2 * 127)
+	check("cancelled setup returns no envelope or key", created == nil and key == nil and reason == "Cancelled" and f.cleared())
+	f.calls, f.inputs = 0, {}
 	local partial, why = vault.derive("synthetic fixture words", value, options)
 	check("the stored iteration count is respected", count == 1200000 and f.calls == 2 + 2 * 127)
 	check("cancellation clears scratch space without activating a key", partial == nil and why == "Cancelled"

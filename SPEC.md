@@ -681,14 +681,18 @@ random nonce. The authenticated header binds format version, cipher, KDF,
 iterations and salt. The payload binds protected provider fields to unique provider
 IDs and includes identity headers. Envelopes and plaintext size are bounded. The
 implementation uses the LuaJIT-compatible Luau modules bundled with the client,
-without external apps or executor cryptography. When opening an existing vault
-or encrypted import, the client can use Roblox's local EncodingService for the
-SHA-256 operations within PBKDF2-HMAC-SHA256. A public binary HMAC self-test
-must match the bundled implementation before the service receives keyed input.
-Missing support, an exception or an invalid digest length leaves the current
-iteration to the bundled implementation. Both paths use the recorded work factor
-and require AES-SIV authentication. Vault creation and password changes use
-the bundled implementation throughout.
+without external apps or executor cryptography. When creating a vault, changing
+its password, or opening an existing vault or encrypted import, the client can use
+Roblox's local EncodingService for the SHA-256 operations within
+PBKDF2-HMAC-SHA256. A public binary HMAC self-test must match the bundled
+implementation before the service receives keyed input.
+When opening, missing support, an exception or an invalid digest length leaves the
+current iteration to the bundled implementation. Both paths use the recorded work
+factor and require AES-SIV authentication. A new key has no authentication tag to
+check it against. Vault creation and password changes therefore repeat the first,
+last and every 64th service iteration of each key half in the bundled
+implementation. Any mismatch, exception or invalid digest length discards the
+derivation and repeats it entirely in the bundled implementation.
 
 `config.enableVault(password, options)` preserves legacy live keys and enables
 encryption only after staging and reading back the encrypted projection and

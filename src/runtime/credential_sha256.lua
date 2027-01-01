@@ -15,6 +15,8 @@ return function(env)
 	local rshift, rotate = bit32.rshift, bit32.rrotate
 	local byte, char, concat = string.byte, string.char, table.concat
 	local MOD = 4294967296
+	-- How often a new vault's derivation repeats an engine round in Luau.
+	local CHECK_EVERY = 64
 	local INITIAL = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
 		0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 }
 	local K = {
@@ -180,7 +182,11 @@ return function(env)
 		clear()
 		return { step = step, setPads = setPads, clear = clear }
 	end
-	function M.derive64(password, salt, iterations, onProgress, opening)
+	-- `engineUse` allows the local service: "open" when an authentication tag will
+	-- check the key afterwards, "create" when nothing will. Creation therefore
+	-- repeats the first, last and every 64th engine round of each half in Luau. Any
+	-- fault discards the whole result and derives it again without the service.
+	function M.derive64(password, salt, iterations, onProgress, engineUse)
 		if type(password) ~= "string" or #password > 1024 or type(salt) ~= "string" or #salt > 1024
 			or type(iterations) ~= "number" or iterations < 1 or iterations > M.maxIterations or iterations % 1 ~= 0
 			or (onProgress ~= nil and type(onProgress) ~= "function") then return nil, M.error end
@@ -196,7 +202,8 @@ return function(env)
 		local function release()
 			if engine then pcall(engine.clear); engine = nil end
 		end
-		if opening and iterations > 1 and type(buffer) == "table" then
+		local creating = engineUse == "create"
+		if (creating or engineUse == "open") and iterations > 1 and type(buffer) == "table" then
 			local ok, candidate = pcall(engineHmac)
 			if ok and candidate then
 				engine = candidate
@@ -204,7 +211,15 @@ return function(env)
 			end
 		end
 		left, right = nil, nil
-		local output, intermediate, words = {}, {}, {}
+		local output, intermediate, words, inner, expected = {}, {}, {}, {}, {}
+		local function bundledStep(current, result)
+			for index = 1, 8 do words[index], inner[index], result[index] = current[index], inside[index], outside[index] end
+			digestBlock(words)
+			compress(inner, words)
+			for index = 1, 8 do words[index] = inner[index] end
+			digestBlock(words)
+			compress(result, words)
+		end
 		for counter = 1, 2 do
 			local u = authenticate(inside, outside, salt .. word(counter))
 			local aggregate = copy(u)
@@ -212,18 +227,21 @@ return function(env)
 			for iteration = 2, iterations do
 				if engine then
 					-- Commit only a complete HMAC. A failed call leaves u untouched,
-					-- so Luau can finish this exact iteration without restarting.
+					-- so an unlock finishes this exact iteration without restarting.
 					local ok, complete = pcall(engine.step, u, intermediate)
-					if ok and complete then u, intermediate = intermediate, u else release() end
+					local sound = ok and complete
+					if sound and creating and (iteration == 2 or iteration == iterations or iteration % CHECK_EVERY == 0) then
+						bundledStep(u, expected)
+						for index = 1, 8 do sound = sound and expected[index] == intermediate[index] end
+					end
+					if not sound then
+						release()
+						-- A new vault cannot trust the unchecked rounds before a fault.
+						if creating then return M.derive64(password, salt, iterations, onProgress) end
+					end
 				end
-				if not engine then
-					for index = 1, 8 do words[index], intermediate[index], u[index] = u[index], inside[index], outside[index] end
-					digestBlock(words)
-					compress(intermediate, words)
-					for index = 1, 8 do words[index] = intermediate[index] end
-					digestBlock(words)
-					compress(u, words)
-				end
+				if not engine then bundledStep(u, intermediate) end
+				u, intermediate = intermediate, u
 				for index = 1, 8 do aggregate[index] = bxor(aggregate[index], u[index]) end
 				completed = completed + 1
 				-- Keep cancellation responsive in native Luau; the vault separately

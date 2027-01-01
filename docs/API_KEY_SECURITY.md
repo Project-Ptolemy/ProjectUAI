@@ -120,20 +120,27 @@ reference. Lua strings and garbage collection do not guarantee secure erasure of
 all previous memory copies. Derivation yields and reports progress so cancellation
 remains available; actual unlock time depends on the host.
 
-### Faster local unlock
+### Faster local setup and unlock
 
 On supported Roblox clients, UAI checks the built-in EncodingService against
-a public test value and uses it for SHA-256 inside PBKDF2 when opening a vault
-or encrypted import. This happens automatically. The password, intermediate
-values and key stay on the device. No bridge, companion or third-party
+a public test value and uses it for SHA-256 inside PBKDF2 when creating a vault,
+changing its password, or opening a vault or encrypted import. This happens
+automatically. The password, intermediate values and key stay on the device. No bridge, companion or third-party
 cryptography service is involved. The iteration count and authentication
 requirements stay the same.
 
 When the service is missing, fails its self-test or stops returning complete
 digests, the bundled Luau code handles the remaining work. A wrong password or
-an authentication failure still leaves the vault locked. Setup and password
-changes always use the bundled code, so saved credentials remain portable
-across clients. Those operations may take longer than an unlock.
+an authentication failure still leaves the vault locked.
+
+Setup and password changes produce the same key with or without the service, so
+saved credentials remain portable across clients. Nothing can authenticate a key
+that has just been created, so UAI also repeats regular samples of the service's
+work in the bundled code. If one disagrees, or the service fails partway, UAI
+discards the result and derives the key again with the bundled code alone. The
+percentage then restarts, and setup takes as long as it did before.
+Sampling detects a service that is consistently wrong; it does not repeat every
+round.
 
 ## Legacy storage compatibility
 

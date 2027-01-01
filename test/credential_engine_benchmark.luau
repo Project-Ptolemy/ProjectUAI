@@ -34,8 +34,20 @@ end
 
 local vault = env.require("runtime/credential_vault")
 local password = "synthetic benchmark passphrase only"
-local template, key, why = vault.create(password)
-assert(template and #key == 64 and calls == 0, why)
+local function create(engine)
+	env.services.EncodingService = engine
+	local started = os.clock()
+	local template, key, why = vault.create(password)
+	local elapsed = os.clock() - started
+	assert(template and #key == 64, why)
+	return elapsed, template, key
+end
+local portableSetup, template, key = create(nil)
+assert(calls == 0)
+local acceleratedSetup, _, sameKey = create(service)
+-- The fixed GUID above gives both vaults the same salt, so the keys must match.
+assert(sameKey == key and calls == 2 + 4 * (template.iterations - 1))
+calls = 0
 local sealed = assert(vault.seal(template, key, { marker = "synthetic payload" }))
 
 local function unlock(engine)
@@ -55,6 +67,8 @@ assert(calls == expectedCalls, "the native SHA-256 adapter did not run to comple
 local wrong = assert(vault.derive("a different synthetic phrase", sealed))
 local rejected, reason = vault.open(sealed, wrong)
 assert(calls == expectedCalls * 2 and rejected == nil and reason == vault.passwordError)
-print(string.format("Lune synthetic vault, %d iterations, portable %.3fs, native SHA-256 adapter %.3fs (%.2fx)",
+print(string.format("Lune synthetic setup, %d iterations, portable %.3fs, native SHA-256 adapter %.3fs (%.2fx)",
+	sealed.iterations, portableSetup, acceleratedSetup, portableSetup / acceleratedSetup))
+print(string.format("Lune synthetic unlock, %d iterations, portable %.3fs, native SHA-256 adapter %.3fs (%.2fx)",
 	sealed.iterations, portable, accelerated, portable / accelerated))
 print("Both 64-byte keys match. Authenticated open succeeded and the incorrect password was rejected.")
