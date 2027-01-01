@@ -67,4 +67,4 @@ both point at `releases/latest`, which always has the newest published apps. Upd
 the release-notes link and visible versions together, and publish the matching
 release assets soon after; local browser checks establish URL and layout
 consistency without confirming remote downloads. UI LIB remains
-independently versioned at 1.7.1.
+independently versioned at 1.12.0.

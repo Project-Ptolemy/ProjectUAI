@@ -139,7 +139,7 @@ still opens the invitation. UI-free SDK clients never schedule the modal.
 
 ## Script UI library
 
-The independent [UI LIB](UI_LIBRARY.md) is at 1.7.1. Agents declare script controls
+The independent [UI LIB](UI_LIBRARY.md) is at 1.12.0. Agents declare script controls
 and callbacks and read its bundled reference with `ui_library_docs`. The library
 owns layout, input, configuration and cleanup. Windows have a slim title bar, text
 navigation and no branding, and roll up into the title bar when minimized.

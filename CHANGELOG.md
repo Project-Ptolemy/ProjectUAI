@@ -7,6 +7,7 @@
 - `window:Command` adds actions that the finder runs by name.
 - New example: an explorer for live instances.
 - Fixed: icons in a list that scrolls inside a page stay within the page's edge too.
+- The client now embeds the 1.12.0 guide, so agents can use everything since 1.8.0.
 
 ## UI LIB 1.11.0 - January 1, 2027
 
@@ -40,8 +41,7 @@ Less code for what most scripts need. Only the script UI library changed.
 
 ## UI LIB 1.8.0 - January 1, 2027
 
-Only the script UI library changed. The client still embeds the 1.7.1 guide until its
-next build.
+Only the script UI library changed.
 
 - New controls: `Table` with sortable columns, search and paging; `Chart` for a live line or
   bars; `Log` for timestamped events; `RangeSlider` with two thumbs.
