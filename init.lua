@@ -86,103 +86,109 @@ local function reuse()
 				local called, recovered, why = pcall(existing.recoverUi)
 				if not called or not recovered then notice(why or "UI mod recovery could not finish; stop outstanding mod work and retry.") end
 			end
-			if options.reuse ~= true and type(existing.toggle) == "function" then pcall(existing.toggle) end
+			if options.reuse ~= true and type(existing.show) == "function" then pcall(existing.show) end
 			return existing
 		end
 		existing.pendingBuild = BUILD
-		local inspected, busy = pcall(function()
-			if existing.config.vaultStatus and existing.config.vaultStatus().busy then return true end
-			local runner = existing.env.loadedModules and existing.env.loadedModules["tools/code_runner"]
-			if runner and runner.busy and runner.busy() then return true end
-			local knowledge = existing.env.loadedModules and existing.env.loadedModules["runtime/master_vault"]
-			if knowledge and knowledge.isBusy and knowledge.isBusy() then return true end
-			for _, id in ipairs({ "runtime/ui_mods", "runtime/ui_mod_runner", "agent/ui_mod_activation" }) do
-				local work = existing.env.loadedModules and existing.env.loadedModules[id]
-				if work and work.isBusy and work.isBusy() then return true end
-			end
-			for _, session in ipairs(existing.sessions.list()) do
-				if session.busy then return true end
-			end
-			local child = existing.env.loadedModules and existing.env.loadedModules["agent/subagent"]
-			return child ~= nil and #child.running() > 0
-		end)
-		if not inspected then
-			notice("Update ready. Could not check active work; reopen the client after your work finishes.")
-			return existing
+		local modules = existing.env.loadedModules or {}
+		local workspace = modules["runtime/code_store"]
+		local busy = "Let the current work finish or stop it, then run the loader again."
+		local changed = "Your work changed while saving. Run the loader again when you're ready."
+		local function needsSave(session)
+			return not session.headless and not session.ephemeral and (session.depth or 0) == 0
 		end
-		if busy then
-			notice("Update ready. Let the current work finish or stop it, then run the loader again.")
-			return existing
-		end
-		local checkedDrafts, pending = pcall(function()
-			local workspace = existing.env.loadedModules and existing.env.loadedModules["runtime/code_store"]
-			if workspace and workspace.preflightReplacement then
-				local preserved, why = workspace.preflightReplacement()
-				if not preserved then return "Update ready. " .. tostring(why) end
+		-- Host writes can yield. Check the live client on both sides of the saves,
+		-- without repeating a write or opening a panel just to inspect its drafts.
+		local function blocker(saved)
+			if existing.config.vaultStatus and existing.config.vaultStatus().busy then return busy end
+			local runner = modules["tools/code_runner"]
+			if runner and runner.busy and runner.busy() then return busy end
+			for _, id in ipairs({ "runtime/master_vault", "runtime/ui_mods", "runtime/ui_mod_runner", "agent/ui_mod_activation" }) do
+				local work = modules[id]
+				if work and work.isBusy and work.isBusy() then return busy end
 			end
-			local vaultEditor = existing.env.loadedModules and existing.env.loadedModules["ui/vault_editor"]
-			if vaultEditor and vaultEditor.listDrafts and #vaultEditor.listDrafts() > 0 then
-				return "Update ready. Save or discard your Master Vault drafts before running the loader again."
-			end
-			local goalsEditor = existing.env.loadedModules and existing.env.loadedModules["ui/goals"]
-			if goalsEditor and goalsEditor.hasDrafts and goalsEditor.hasDrafts() then
-				return "Update ready. Save or discard your Micro-goals form before running the loader again."
-			end
-			local modEditor = existing.env.loadedModules and existing.env.loadedModules["ui/mods"]
-			if modEditor and modEditor.hasDrafts and modEditor.hasDrafts() then
-				return "Update ready. Save or discard your UI mod drafts before running the loader again."
-			end
-			for _, session in ipairs(existing.sessions.list()) do
+			local child = modules["agent/subagent"]
+			if child and #child.running() > 0 then return busy end
+			for _, session in pairs(existing.sessions.threads or existing.sessions.list()) do
+				if session.busy or session.preparing or session.persistenceWriting then return busy end
 				local ctx = session.ctx or {}
 				if session.ephemeral and (#(session.log or {}) > 0 or #(ctx.messages or {}) > 0
-					or (type(ctx.summary) == "string" and ctx.summary ~= "") or session.named or (session.turns or 0) > 0) then
-					return "Update ready. Save or remove your isolated conversations before running the loader again."
+					or (type(ctx.summary) == "string" and ctx.summary ~= "") or session.named or (session.turns or 0) > 0
+					or session.draft or session.goals or session.workflow or (session.hasQueued and session.hasQueued())) then
+					return "Save or remove your isolated conversations before running the loader again."
 				end
+				if saved and needsSave(session) and (not saved[session] or session.persistenceDirty) then return changed end
+			end
+			if saved and (existing.config.dirty or (workspace and workspace.isDirty and workspace.isDirty())) then return changed end
+			local notes = modules["runtime/obsidian_drafts"]
+			if notes and notes.list and #notes.list() > 0 then
+				return "Save, review or discard your Obsidian drafts before running the loader again."
+			end
+			local vaultEditor = modules["ui/vault_editor"]
+			if vaultEditor and vaultEditor.listDrafts and #vaultEditor.listDrafts() > 0 then
+				return "Save or discard your Master Vault drafts before running the loader again."
+			end
+			local goalsEditor = modules["ui/goals"]
+			if goalsEditor and goalsEditor.hasDrafts and goalsEditor.hasDrafts() then
+				return "Save or discard your Micro-goals form before running the loader again."
+			end
+			local modEditor = modules["ui/mods"]
+			if modEditor and modEditor.hasDrafts and modEditor.hasDrafts() then
+				return "Save or discard your UI mod drafts before running the loader again."
 			end
 			local composer = existing.app and existing.app.chatPanel and existing.app.chatPanel.composer
-			local chatLoops = existing.env.loadedModules and existing.env.loadedModules["runtime/chatloops"]
+			local chatLoops = modules["runtime/chatloops"]
 			if chatLoops and #chatLoops.running() > 0 then
-				return "Update ready. Stop your chat loops before running the loader again."
+				return "Stop your chat loops before running the loader again."
 			end
-			local composerModule = existing.env.loadedModules and existing.env.loadedModules["ui/chat/composer"]
-			local quick = existing.env.loadedModules and existing.env.loadedModules["ui/quickchat"]
+			local composerModule = modules["ui/chat/composer"]
+			local quick = modules["ui/quickchat"]
 			local function hasText(field)
 				return field and type(field.get) == "function" and tostring(field.get()):find("%S") ~= nil
 			end
 			if (composer and (hasText(composer.field) or #(composer.attachments or {}) > 0))
 				or (composerModule and composerModule.hasDrafts and composerModule.hasDrafts()) then
-				return "Update ready. Send or clear your draft and attachments before running the loader again."
+				return "Send or clear your draft and attachments before running the loader again."
 			end
 			if quick and hasText(quick.field) then
-				return "Update ready. Send or clear your Quick Chat draft before running the loader again."
+				return "Send or clear your Quick Chat draft before running the loader again."
 			end
-		end)
-		if not checkedDrafts or pending then
-			notice(pending or "Update ready. Could not check unsaved drafts, so this client is staying open.")
-			return existing
 		end
-		local saved, complete = pcall(function()
+		local function canReplace(saved)
+			local checked, reason = pcall(blocker, saved)
+			if checked and not reason then return true end
+			notice("Update ready. " .. (checked and reason or "Could not check active work and drafts. This client is staying open."))
+			return false
+		end
+		if not canReplace() then return existing end
+		local checkpoints = {}
+		local saved, complete, problem = pcall(function()
+			if workspace and workspace.preflightReplacement then
+				local preserved, why = workspace.preflightReplacement()
+				if not preserved then return false, why end
+			end
 			local fsx = existing.env.require("runtime/fsx")
 			if not fsx.enabled then return false end
 			if not existing.config.saveNow() then return false end
 			for _, session in ipairs(existing.sessions.list()) do
-				if not session.headless and not session.ephemeral and (session.depth or 0) == 0 then
+				if needsSave(session) then
 					if not existing.sessions.persist(session) then return false end
+					checkpoints[session] = true
 				end
 			end
 			replacementConfig = existing.env.require("runtime/util").deepCopy(existing.config.data)
-			local vault = existing.env.loadedModules and existing.env.loadedModules["runtime/credential_vault"]
+			local vault = modules["runtime/credential_vault"]
 			if vault then replacementVault = vault.handoff(replacementConfig.credentialVault) end
 			return true
 		end)
 		if not saved or not complete then
-			notice("Update ready. Settings and conversations could not be saved, so this client is staying open.")
+			notice("Update ready. " .. (problem or "Settings and conversations could not be saved, so this client is staying open."))
 			return existing
 		end
+		if slot.client ~= existing or existing.unloading or not canReplace(checkpoints) then return existing end
 		if hostContext == nil and existing.env and type(existing.env.context) == "table" then
 			hostContext = existing.env.context
 		end
-		if existing.unloading then return existing end
 		local unloaded, result = pcall(function() return existing.destroy() end)
 		local checked, detached = pcall(function()
 			return not existing.app or not existing.app.screen or existing.app.screen.Parent == nil

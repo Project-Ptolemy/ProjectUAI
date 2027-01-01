@@ -44,6 +44,20 @@ check("invalid and future policies are not restored unrestricted", sessions.get(
 check("unloaded saved identities cannot be overwritten by open", sessions.open("future-policy") == nil and sessions.newThread({ id = "invalid-policy" }) == nil)
 check("skipped policy files retain their exact contents", h.files["UAI/sessions/invalid-policy.json"] == invalidBytes and h.files["UAI/sessions/future-policy.json"] == futureBytes)
 check("legacy saves remain readable with legacy defaults", sessions.get("legacy-policy") and sessions.get("legacy-policy").toolFilter == nil)
+do
+	local util = restored.env.require("runtime/util")
+	local originalUid = util.uid
+	local ids = { "host-policy", "invalid-policy", "new-after-reload" }
+	util.uid = function(prefix)
+		if prefix == "s" then return assert(table.remove(ids, 1)) end
+		return originalUid(prefix)
+	end
+	local fresh = assert(sessions.newThread({ activate = false }))
+	util.uid = originalUid
+	check("automatic IDs skip live and archived histories after a rapid reload", fresh.id == "new-after-reload"
+		and sessions.get("host-policy") == current and h.files["UAI/sessions/invalid-policy.json"] == invalidBytes)
+	check("explicit duplicates still fail", sessions.newThread({ id = current.id }) == nil)
+end
 
 -- Fill the in-memory window at one timestamp. A lexically late stable ID must
 -- not evict itself while opening in the background.
@@ -53,6 +67,30 @@ for index = 1, 70 do
 end
 local last = assert(sessions.open("zz-host-background"))
 check("thread trimming protects the just-created background session", sessions.get(last.id) == last and #sessions.list() <= sessions.limits.threads)
+local function changeDuringTrim(id, change)
+	local persist, first = sessions.persist
+	sessions.persist = function(item)
+		local saved = persist(item)
+		if saved and not first then first = item; change(item) end
+		return saved
+	end
+	assert(sessions.open(id))
+	sessions.persist = persist
+	check("a different idle conversation makes room", first and sessions.get(first.id) == first
+		and not first.removed and #sessions.list() == sessions.limits.threads)
+	return first
+end
+local edited = changeDuringTrim("late-draft", function(item) assert(item.setDraft({ text = "Typed during save" })) end)
+check("the newer edit stays pending", edited.persistenceDirty and edited.draft.text == "Typed during save")
+local selected = changeDuringTrim("late-switch", function(item) assert(sessions.switch(item.id)) end)
+check("the selected conversation stays active", sessions.current() == selected)
+local sending = changeDuringTrim("late-send", function(item) item.busy = true end)
+check("a newly started turn survives trimming", sending.busy and not sending.abortFlag)
+sending.busy = false
+local oversized = changeDuringTrim("large-draft", function(item)
+	assert(not item.setDraft({ text = string.rep("x", 1048577) }))
+end)
+check("a draft too large to save protects the conversation", oversized.draftError ~= nil)
 restored.unload(); h.settle(0.5)
 check("policy scenarios leave no asynchronous errors", #h.errors() == 0)
 print("Embedding sessions: " .. passed .. " checks passed")

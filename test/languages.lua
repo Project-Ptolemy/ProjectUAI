@@ -7,12 +7,8 @@ local suite = F.suite("Languages")
 local check, case = suite.check, suite.case
 
 local function read(path) local f = assert(io.open(path, "rb")); local s = f:read("*a"); f:close(); return s end
-local function list(command)
-	local out, pipe = {}, io.popen(command)
-	for line in pipe:lines() do out[#out + 1] = line end
-	pipe:close(); return out
-end
-local files = list("ls src/ui/languages/*.lua")
+local list = require("source_files")
+local files = list("src/ui/languages")
 local function holders(text)
 	local out = {}
 	for mark in text:gsub("%%%%", ""):gmatch("%%[%d%.]*%a") do out[#out + 1] = mark end
@@ -21,7 +17,9 @@ end
 
 case("every language file is complete and safe to format", function()
 	local source = {}
-	for _, path in ipairs(list("find src -name '*.lua' -not -path '*/languages/*'")) do source[#source + 1] = read(path) end
+	for _, path in ipairs(list("src")) do
+		if not path:find("/languages/", 1, true) then source[#source + 1] = read(path) end
+	end
 	source = table.concat(source, "\n")
 	local all, count = {}, 0
 	local loaded = {}

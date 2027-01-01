@@ -2,6 +2,7 @@
 package.path = "test/?.lua;test/mock/?.lua;" .. package.path
 local envMock, luau = require("env"), require("luau")
 local M = {}
+local modulePaths
 function M.new(options)
 	local h = envMock.new(options)
 	local loaded, loading = {}, {}
@@ -17,9 +18,13 @@ function M.new(options)
 		loaded[id] = chunk()(env); loading[id] = nil; return loaded[id]
 	end
 	function env.modulesIn(prefix)
-		local ids, pipe = {}, io.popen('ls "src/' .. prefix .. '"')
-		for line in pipe:lines() do ids[#ids + 1] = prefix .. line:gsub("%.lua$", "") end
-		pipe:close(); return ids
+		modulePaths = modulePaths or require("source_files")("src")
+		local ids = {}
+		for _, path in ipairs(modulePaths) do
+			local id = path:sub(5, -5)
+			if id:sub(1, #prefix) == prefix then ids[#ids + 1] = id end
+		end
+		return ids
 	end
 	local f = { h = h, env = env, loaded = loaded }
 	function f.run(fn, seconds)

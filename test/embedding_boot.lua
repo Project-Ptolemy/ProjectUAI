@@ -5,6 +5,9 @@ local envMock, luau, json = require("env"), require("luau"), require("json")
 local authenticate = require("password_fixture")
 local file = assert(io.open("dist/uai.lua", "rb"))
 local source = file:read("*a"); file:close()
+-- Check and transform once. Compile each simulated build in its own sandbox.
+local checked, problems, converted = luau.load(source, "embedding-boot", { entry = true })
+assert(checked, problems and problems[1] and problems[1].msg)
 local passed, failed = 0, 0
 local function check(label, value)
 	assert(value, label)
@@ -25,7 +28,7 @@ local function fixture(context)
 	return h
 end
 local function loader(sandbox, build, failure)
-	local body = source
+	local body = converted
 	if build then body = body:gsub('local __UAI_BUILD = "[^"]+"', 'local __UAI_BUILD = "' .. build .. '"', 1) end
 	if failure then
 		local changed
@@ -33,8 +36,7 @@ local function loader(sandbox, build, failure)
 			'env.require("runtime/dispose").add(env.context.onDispose, "boot failure fixture"); error("simulated SDK startup failure", 0)', 1)
 		assert(changed == 1, "startup failure fixture must target the current SDK attachment")
 	end
-	local chunk, problems = luau.load(body, "embedding-boot", { entry = true })
-	assert(chunk, problems and problems[1] and problems[1].msg)
+	local chunk = assert(loadstring(body, "@embedding-boot"))
 	return setfenv(chunk, sandbox)
 end
 local function boot(h, context, build, failure)
@@ -100,6 +102,55 @@ case("replacement owns the launch slot throughout save and startup", function()
 	check("only the designated replacement completes", replacement and replacement.alive and h.sandbox.UAI == replacement
 		and h.screensCreated == 4 and liveScreens(h) == 1)
 	clean(h, replacement)
+end)
+
+case("ordinary reruns keep an open window visible and respect silent reuse", function()
+	local h = fixture()
+	local client = assert(boot(h))
+	assert(client.config.continueWithoutEncryption())
+	h.settle(0.6)
+	check("the window starts open", client.app.window.visible)
+	check("a rerun keeps the same window open", boot(h) == client and client.app.window.visible)
+	assert(client.hide())
+	check("silent reuse preserves a hidden window", boot(h, { reuse = true }) == client and not client.app.window.visible)
+	check("an ordinary rerun reopens it", boot(h) == client and client.app.window.visible and liveScreens(h) == 1)
+	clean(h, client)
+end)
+
+case("replacement rechecks work that arrives during a yielding save", function()
+	local h = fixture()
+	local client = assert(boot(h))
+	assert(client.config.continueWithoutEncryption())
+	h.settle(0.6)
+	local session = client.sessions.current()
+	local persist = client.sessions.persist
+	local waiting, result
+	client.sessions.persist = function(item)
+		local saved = persist(item)
+		if item == session then waiting = true; h.sched.wait(0.2) end
+		return saved
+	end
+	local function duringSave(change)
+		waiting, result = false, nil
+		h.sched.spawn(function() result = loader(h.sandbox, "late-work")() end)
+		check("the save yielded before teardown", waiting and result == nil and client.alive)
+		change()
+		h.settle(0.4)
+		check("the original owner stays live", result == client and client.alive and not client.reloadBlocked and liveScreens(h) == 1)
+	end
+	duringSave(function() session.preparing = true end)
+	check("preparing input is left alone", session.preparing and not session.abortFlag)
+	session.preparing = nil
+	duringSave(function() assert(session.setDraft({ text = "Late edit" })) end)
+	check("a late edit survives the save", session.draft.text == "Late edit")
+	assert(session.setDraft(nil))
+	duringSave(function() client.app.chatPanel.composer.field.set("Still typing") end)
+	check("the late composer draft stays in place", client.app.chatPanel.composer.field.get() == "Still typing")
+	client.app.chatPanel.composer.field.clear()
+	client.sessions.persist = persist
+	local updated = assert(boot(h, nil, "late-work"))
+	check("a clean retry succeeds", updated ~= client and not client.alive and updated.alive)
+	clean(h, updated)
 end)
 
 case("explicit unload failure keeps the client reserved", function()
@@ -222,7 +273,14 @@ case("default boot and same-build execution require password entry", function()
 	check("authentication opens the default window", client.app.window.visible)
 	check("reuse rechallenges without replacing the client", boot(h, { reuse = true }) == client and not client.app.window.visible and not client.config.vaultStatus().ready)
 	authenticate(h, client)
+	check("reuse restores a visible window", client.app.window.visible)
+	assert(client.hide())
+	check("silent reuse also rechallenges a minimized client", boot(h, { reuse = true }) == client and not client.config.vaultStatus().ready)
+	authenticate(h, client)
+	check("silent reuse keeps the launcher without opening the window", not client.app.window.visible and client.app.launcher.Visible)
 	check("unqualified rerun also rechallenges", boot(h) == client and not client.app.window.visible and not client.config.vaultStatus().ready)
+	authenticate(h, client)
+	check("a normal rerun opens the minimized client after unlock", client.app.window.visible)
 	clean(h, client)
 end)
 

@@ -411,9 +411,14 @@ return function(env)
 			options = options or {}
 			for key in pairs(options) do if key ~= "messageId" then return false, "unknown send option: " .. tostring(key) end end
 			if options.messageId ~= nil and type(options.messageId) ~= "string" then return false, "invalid message id" end
-			local id = options.messageId or util.uid("message")
-			local receipt = queue.receipt(id)
-			if receipt then return true, receipt end
+			local id = options.messageId
+			if id then
+				local receipt = queue.receipt(id)
+				if receipt then return true, receipt end
+			else
+				id = queue.newId()
+				if not id then return false, "Could not assign a new message ID" end
+			end
 			if session.busy and (not session.acceptingMessages or session.abortFlag) then return false, "Wait for the current operation to finish stopping" end
 			if not session.busy and running >= 8 then return false, "Eight native session workers are already active; wait for a turn to finish" end
 			text = tostring(text or "")
@@ -873,16 +878,31 @@ return function(env)
 		return M.newThread()
 	end
 
+	local function idProblem(id)
+		local stored = fsx.enabled and fsx.exists(THREAD_DIR .. "/" .. id .. ".json")
+		-- Check live ownership after the filesystem call, which may yield.
+		if M.threads[id] then return "session id already exists" end
+		if historyBusy[id] then return "session history is still being saved or removed; try again shortly" end
+		if stored then return "session id already exists on disk but is not loaded; choose a different id" end
+	end
+
 	function M.newThread(opts)
 		if opts ~= nil and type(opts) ~= "table" then return nil, "session options must be a table" end
 		if opts and opts.id ~= nil and M.threads[opts.id] then return nil, "session id already exists" end
 		local session, why = M.create(opts)
 		if not session then return nil, why end
-		if M.threads[session.id] then return nil, "session id already exists" end
-		if historyBusy[session.id] then return nil, "session history is still being saved or removed; try again shortly" end
-		if fsx.enabled and fsx.exists(THREAD_DIR .. "/" .. session.id .. ".json") then
-			return nil, "session id already exists on disk but is not loaded; choose a different id"
+		-- A fast reload can reset the counter in the same second. Only generated
+		-- identities may move past a reserved name. Host IDs stay exact.
+		local problem = idProblem(session.id)
+		if problem and not (opts and opts.id) then
+			for _ = 1, THREAD_LIMIT do
+				session.id = util.uid("s")
+				problem = idProblem(session.id)
+				if not problem or not alive then break end
+			end
 		end
+		if not alive then return nil, "client is unloaded" end
+		if problem then return nil, problem end
 		M.threads[session.id] = session
 		if not opts or opts.activate ~= false then M.activeId = session.id end
 		M.trimThreads(session)
@@ -1115,13 +1135,22 @@ return function(env)
 		return true
 	end
 
+	local function canTrim(session, protected)
+		return alive and session ~= protected and session.id ~= M.activeId and M.threads[session.id] == session
+			and not session.removed and not session.busy and not session.preparing
+			and not session.persistenceWriting and not session.draftError
+	end
+
 	function M.trimThreads(protected)
+		if not fsx.enabled then return end
 		local ordered = M.list()
 		local excess = #ordered - THREAD_LIMIT
 		for index = #ordered, 1, -1 do
 			if excess <= 0 then break end
 			local victim = ordered[index]
-			if victim ~= protected and not victim.busy and not victim.preparing and victim.id ~= M.activeId and fsx.enabled and M.persist(victim) then
+			-- A successful write can cover an older revision if the host yielded.
+			-- Never evict a conversation that was edited, opened or started work meanwhile.
+			if canTrim(victim, protected) and M.persist(victim) and not victim.persistenceDirty and canTrim(victim, protected) then
 				victim.removed = true; victim.cancelDraftSave(); victim.cancelWorkflowSave()
 				victim.abort(); victim.events:clear(); M.threads[victim.id] = nil
 				excess = excess - 1

@@ -1,6 +1,7 @@
 -- Unsent note edits stay in bounded memory until saved or explicitly discarded.
 return function(env)
 	local limit = env.require("runtime/obsidian").MAX_BYTES
+	local documents = env.require("runtime/obsidian_document")
 	local M = { limit = 8 }
 	local entries = {}
 	local function key(vault, path) return tostring(vault) .. "\0" .. tostring(path) end
@@ -10,14 +11,20 @@ return function(env)
 		if entries[id] then return entries[id] end
 		local count = 0; for _ in pairs(entries) do count = count + 1 end
 		if count >= M.limit then return nil, "Eight note drafts are already open. Save or discard one before editing another note." end
-		local entry = { document = document, text = env.require("runtime/obsidian_document").editorText(document.content), dirty = false }
+		local baseline = documents.editorText(document.content)
+		local entry = { document = document, text = baseline, dirty = false, original = document.content, baseline = baseline }
 		entries[id] = entry
 		return entry
 	end
 	function M.update(entry, text)
 		if type(text) ~= "string" or #text > limit then return nil, "Notes can contain at most 1 MiB. Extra input was not added." end
+		-- Normalize the original once per file change, not on every keystroke.
+		if entry.original ~= entry.document.content then
+			entry.original = entry.document.content
+			entry.baseline = documents.editorText(entry.original)
+		end
 		entry.text = text
-		entry.dirty = text ~= env.require("runtime/obsidian_document").editorText(entry.document.content)
+		entry.dirty = text ~= entry.baseline
 		return true
 	end
 	function M.remove(vault, path) entries[key(vault, path)] = nil end

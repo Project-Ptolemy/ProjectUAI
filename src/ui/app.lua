@@ -43,7 +43,7 @@ return function(env)
 
 	local M = { panel = config.get("ui.panel", "chat"), built = false, history = { entries = {}, index = 0 },
 		suppressInitialShow = env.context and env.context.ui == false }
-	local credentialGate, accessSyncing
+	local credentialGate, accessSyncing, restoreHidden
 	local function credentialAccessRequired()
 		local vault = config.vaultStatus()
 		return vault.required == true and vault.ready ~= true
@@ -64,6 +64,9 @@ return function(env)
 	local function syncAccess()
 		if accessRequired() then
 			local entering = not M.credentialsGated
+			-- A warm password challenge temporarily hides both surfaces. Restore
+			-- a minimized client to its launcher unless an explicit show follows.
+			if M.credentialsGated == false then restoreHidden = M.window and not M.window.visible end
 			M.credentialsGated = true
 			if M.window then M.window.hide(); M.window.root.Visible = false end
 			if M.launcher then M.launcher.Visible = false end
@@ -89,7 +92,8 @@ return function(env)
 		credentialGate = nil
 		if wasGated then
 			if M.launcher then M.launcher.Visible = not M.suppressInitialShow end
-			if M.window and not M.suppressInitialShow then M.window.show() end
+			if M.window and not M.suppressInitialShow and not restoreHidden then M.window.show() end
+			restoreHidden = nil
 		end
 		return true
 	end
@@ -1352,6 +1356,7 @@ return function(env)
 	end
 	function M.show(id)
 		if M.disposed or dispose.draining then return end
+		restoreHidden = nil
 		M.suppressInitialShow = false
 		if not M.screen then M.mount() end
 		-- The window being replaced cannot be opened; the new one opens once it is built.
@@ -1388,6 +1393,7 @@ return function(env)
 	end
 
 	function M.hide()
+		if M.credentialsGated then restoreHidden = true end
 		if M.window then M.window.hide() end
 	end
 
@@ -1399,6 +1405,7 @@ return function(env)
 	-- lands on the chat panel. This is what a row in the sidebar does, and it is the
 	-- thing those rows used to fake by typing their own label into the composer.
 	function M.openSession(id)
+		restoreHidden = nil
 		M.suppressInitialShow = false
 		if not M.syncCredentialAccess() then return false end
 		if id and sessions.activeId ~= id then

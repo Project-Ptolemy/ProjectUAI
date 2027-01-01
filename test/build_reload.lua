@@ -54,11 +54,13 @@ local function authenticate(harness, handle)
 	harness.settle(1)
 	assert(result and result[1], result and result[2] or "reload fixture password operation did not complete")
 end
+-- Check and transform the bundle once before varying its build string.
+local checked, problems, converted = luau.load(source, "reload-test", { entry = true })
+assert(checked, problems and problems[1] and problems[1].msg)
 local function boot(harness, id, hostContext, leaveGated, settleSeconds)
-	local body = source
+	local body = converted
 	if id then body = body:gsub('local __UAI_BUILD = "[^"]+"', 'local __UAI_BUILD = "' .. id .. '"', 1) end
-	local chunk, errors = luau.load(body, "reload-test", { entry = true })
-	assert(chunk, errors and errors[1] and errors[1].msg)
+	local chunk = assert(loadstring(body, "@reload-test"))
 	setfenv(chunk, harness.sandbox)
 	local handle = assert(chunk(hostContext))
 	harness.settle(settleSeconds or 1)
@@ -78,11 +80,8 @@ local harness = envMock.new()
 local originalContext = { prompt = "Embedded instructions", hooks = { preTool = function() return true end } }
 local first = boot(harness, nil, originalContext)
 check("handle and runtime expose build identity", first.build == identity and first.env.info.build == identity)
-local toggles = 0
-local toggle = first.toggle
-first.toggle = function() toggles = toggles + 1; toggle() end
 local same = boot(harness)
-check("same build returns the existing handle and toggles once", same == first and toggles == 1 and first.alive)
+check("same build shows the existing window after unlock", same == first and first.alive and first.app.window.visible)
 check("same build leaves exactly one screen", screenCount(harness) == 1)
 
 first.config.set("agent.customInstructions", "Preserve settings on update", { transient = true })
@@ -103,7 +102,7 @@ check("conversation transcript survives reload", restored.log[1] and restored.lo
 check("reloaded handle becomes global owner", harness.sandbox.UAI == updated)
 check("reload preserves embedding context when no new context is provided", updated.env.context == originalContext)
 
-local running = updated.sessions.newThread()
+local running = assert(updated.sessions.newThread())
 running.busy = true
 running.abortFlag = false
 local currentBuild = updated.build
@@ -127,7 +126,8 @@ local composer = afterWork.app.chatPanel.composer
 composer.field.set("Unsent work")
 check("composer draft defers a changed build", boot(harness, identity .. "-draft") == afterWork and composer.field.get() == "Unsent work")
 check("draft deferral gives a specific explanation", harness.textOf():find("draft and attachments", 1, true) ~= nil)
-check("same build still toggles with a pending draft", boot(harness, afterWork.build) == afterWork and composer.field.get() == "Unsent work")
+check("same build shows the pending draft", boot(harness, afterWork.build) == afterWork and afterWork.app.window.visible
+	and composer.field.get() == "Unsent work")
 composer.field.clear()
 composer.attachments = { { label = "unsent.lua", text = "return 1" } }
 check("pending attachments defer a changed build", boot(harness, identity .. "-attachment") == afterWork and #composer.attachments == 1)
@@ -152,8 +152,39 @@ local chatLoops = afterWork.env.require("runtime/chatloops")
 assert(chatLoops.start("auto", { messages = { "Live loop" } }, afterWork.sessions.current().toolContext()))
 check("live chat loop defers a changed build", boot(harness, identity .. "-chat-loop") == afterWork and afterWork.alive)
 chatLoops.stop()
+do
+	local notes = afterWork.env.require("runtime/obsidian_drafts")
+	local doc = { vault = "notes", path = "Notes.md", content = "Saved" }
+	local entry = assert(notes.reserve(doc.vault, doc.path, doc))
+	assert(notes.update(entry, "Unsaved note"))
+	check("an unsaved Obsidian note survives a changed build", boot(harness, identity .. "-note") == afterWork
+		and notes.get(doc.vault, doc.path).text == "Unsaved note" and harness.textOf():find("Obsidian drafts", 1, true))
+	assert(notes.update(entry, doc.content))
+	entry.blocked = true
+	check("an unconfirmed note save also prevents replacement", boot(harness, identity .. "-note-review") == afterWork
+		and notes.get(doc.vault, doc.path).blocked)
+	entry.blocked = false
+end
 local isolated = afterWork.sessions.newThread()
 isolated.setEphemeral(true)
+do
+	local board = assert(isolated.updateGoals({ action = "start", objective = "Keep this objective" }))
+	check("isolated micro-goals survive without a transcript", boot(harness, identity .. "-private-goals") == afterWork
+		and isolated.goals.id == board.id)
+	assert(isolated.updateGoals({ action = "clear", expected_id = board.id, expected_revision = board.revision }) == false)
+	local workflow = assert(afterWork.env.require("runtime/script_workflow").start(isolated, "Private goal", { "Keep the draft" }))
+	check("an isolated script goal survives without a transcript", boot(harness, identity .. "-private-script") == afterWork
+		and isolated.workflow.id == workflow.id)
+	assert(isolated.setWorkflow(nil))
+end
+assert(isolated.setDraft({ text = "Private draft" }))
+check("an isolated draft without history defers replacement", boot(harness, identity .. "-private-draft") == afterWork
+	and isolated.draft.text == "Private draft")
+assert(isolated.setDraft(nil))
+assert(isolated.restoreQueue({ version = 1, items = { { id = "waiting", text = "Private follow-up", state = "queued" } } }))
+check("isolated follow-ups without history survive replacement attempts", boot(harness, identity .. "-private-queue") == afterWork
+	and isolated.queueSnapshot().items[1].text == "Private follow-up")
+assert(isolated.removeQueued("waiting"))
 isolated.ctx.pushUser("Private unsaved conversation")
 check("populated isolated conversation defers update", boot(harness, identity .. "-isolated") == afterWork and isolated.ephemeral and isolated.ctx.last("user").content == "Private unsaved conversation")
 check("isolated deferral gives a specific explanation", harness.textOf():find("isolated conversations", 1, true) ~= nil)

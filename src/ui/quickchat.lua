@@ -23,6 +23,7 @@ return function(env)
 
 	local M = { visible = false, mounted = false }
 	local visibilityGeneration = 0
+	local pending
 	local refreshHint, refreshSend
 
 	local DEFAULT_KEY = "Semicolon"
@@ -147,6 +148,8 @@ return function(env)
 				onFocus = function() P.animate(outline, "hover", { Color = theme.color.accent }) end,
 				onBlur = function() P.animate(outline, "hover", { Color = theme.color.border }) end,
 				onChange = function(value, field)
+					if M.root ~= root or M.field ~= field then return end
+					if pending and value ~= pending.text then pending.edited = true end
 					refreshSend(providers.admissionProblem()); fitField()
 					if mobile or field.instance.MultiLine == (value:find("\n", 1, true) ~= nil) then return end
 					clock.delay(0, function()
@@ -304,7 +307,7 @@ return function(env)
 
 	-- Send is only offered when there is something to send and somewhere to send it.
 	refreshSend = function(problem)
-		if M.sendButton then M.sendButton.setEnabled(problem == nil and util.trim(M.field.get()) ~= "") end
+		if M.sendButton then M.sendButton.setEnabled(not pending and problem == nil and util.trim(M.field.get()) ~= "") end
 	end
 
 	refreshHint = function()
@@ -358,6 +361,7 @@ return function(env)
 
 	function M.hide()
 		if not M.mounted or not M.visible then return end
+		if pending then pending.dismissed = true end
 		M.visible = false
 		visibilityGeneration = visibilityGeneration + 1
 		pcall(function() M.field.instance:ReleaseFocus() end)
@@ -384,7 +388,7 @@ return function(env)
 	function M.submit(text)
 		local vault = config.vaultStatus()
 		if vault.required == true and vault.ready ~= true then M.hide(); return end
-		if not M.mounted or not M.visible then return end
+		if not M.mounted or not M.visible or pending then return end
 		local message = util.trim(tostring(text or ""))
 		if message == "" then return end
 		if providers.admissionProblem() then
@@ -392,24 +396,28 @@ return function(env)
 			if M.layout then M.layout() end
 			return false
 		end
-		-- The same session the Chat panel is bound to, so the message and its reply
-		-- land in the transcript rather than in a parallel conversation.
-		local session = sessions.current()
-		local ok, reason
-		if session then ok, reason = session.send(message)
-		else reason = "Open the full window to create a conversation." end
-		if ok then
+		-- Preparing input and saving history can yield. Keep the send across
+		-- field rebuilds, but never dismiss a reopened card or erase later edits.
+		local sent = { text = M.field.get() }
+		pending = sent
+		refreshSend()
+		local called, accepted, reason = pcall(function()
+			local session = sessions.current()
+			if not session then return false, "Open the full window to create a conversation." end
+			return session.send(message)
+		end)
+		pending = nil
+		if not M.mounted or not M.root.Parent then return end
+		refreshSend(providers.admissionProblem())
+		if sent.edited or M.field.get() ~= sent.text then return end
+		if called and accepted then
 			M.field.clear()
-			M.hide()
-		else
-			-- Rejection is recoverable: keep the prompt in place for a retry instead of
-			-- closing and clearing it on the next open.
-			if M.hint then
-				M.hint.Text = tostring(reason)
-				M.hint.TextColor3 = theme.color.warn
-				M.hint.Visible = true
-			end
-			if M.visible and M.field then M.field.focus() end
+			if not sent.dismissed then M.hide() end
+		elseif M.visible and not sent.dismissed then
+			M.hint.Text = called and tostring(reason) or "Could not confirm the send. Check the conversation before trying again."
+			M.hint.TextColor3 = theme.color.warn
+			M.hint.Visible = true
+			M.field.focus()
 		end
 	end
 

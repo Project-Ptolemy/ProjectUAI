@@ -91,6 +91,57 @@ case("Quick Chat blocks keyboard and button sends and reacts to provider disable
 	f.close()
 end)
 
+case("Quick Chat accepts a pending prompt once and keeps later edits", function()
+	local f = fixture()
+	local quick, h = f.quick, f.h
+	f.add(); quick.show(); h.settle(0.3)
+	f.session.send = function()
+		f.attempts = f.attempts + 1
+		h.sched.wait(1)
+		return true
+	end
+	quick.field.set("First prompt")
+	h.sched.spawn(quick.submit, quick.field.get())
+	check("Send stays disabled during preparation", f.attempts == 1 and not quick.sendButton.instance.Active)
+	quick.field.instance.FocusLost:Fire(true)
+	quick.sendButton.instance.Activated:Fire()
+	quick.field.set("A new prompt")
+	check("neither Enter nor a click duplicates the send", f.attempts == 1 and not quick.sendButton.instance.Active)
+	h.settle(1.1)
+	check("acceptance keeps the new draft editable", quick.visible and quick.field.get() == "A new prompt" and quick.sendButton.instance.Active)
+	h.sched.spawn(quick.submit, quick.field.get())
+	quick.field.set("Different text"); quick.field.set("A new prompt")
+	h.settle(1.1)
+	check("editing back to the same text still counts as a new draft", f.attempts == 2 and quick.visible and quick.field.get() == "A new prompt")
+	f.close()
+end)
+
+case("Quick Chat settles sends against the current card after rebuilding or reopening", function()
+	local f = fixture()
+	local quick, h = f.quick, f.h
+	f.add(); quick.show(); h.settle(0.3)
+	f.session.send = function() h.sched.wait(1); return true end
+	quick.field.set("Across a rebuild")
+	local previous = quick.root
+	h.sched.spawn(quick.submit, quick.field.get())
+	f.app.env.require("ui/theme").changed:fire()
+	h.settle(0.5)
+	check("a rebuilt field retains the pending prompt", quick.root ~= previous and quick.visible
+		and quick.field.get() == "Across a rebuild" and not quick.sendButton.instance.Active)
+	h.settle(0.6)
+	check("an unchanged accepted prompt clears after rebuild", not quick.visible and quick.field.get() == "")
+	quick.show(); quick.field.set("Across a reopen")
+	h.sched.spawn(quick.submit, quick.field.get())
+	quick.hide(); quick.show(); h.settle(1.1)
+	check("acceptance clears the sent text and leaves a reopened card open", quick.visible and quick.field.get() == "")
+	quick.field.set("Unconfirmed prompt")
+	f.session.send = function() error("fixture send error") end
+	quick.submit(quick.field.get())
+	check("an exception releases Send and retains the prompt", quick.visible and quick.field.get() == "Unconfirmed prompt"
+		and quick.sendButton.instance.Active and has(quick.hint.Text, "Check the conversation"))
+	f.close()
+end)
+
 case("fallback configuration changes refresh admission on both surfaces", function()
 	local f = fixture()
 	local disabled = f.add(false)

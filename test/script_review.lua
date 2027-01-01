@@ -253,10 +253,10 @@ check("every prefix of a real script is safe to read", (function()
 end)())
 
 -- Its own published examples and every script of this project.
-local pipe = assert(io.popen("ls src/*/*.lua src/*/*/*.lua ui-lib/src/*.lua ui-lib/examples/*.lua examples/embedding/*.lua"))
+local paths = require("source_files")("src", "ui-lib/src", "ui-lib/examples", "examples/embedding")
 local globals = setmetatable({}, { __index = function() return true end })
 local read_, wrong = 0, {}
-for path in pipe:lines() do
+for _, path in ipairs(paths) do
 	local source = read(path)
 	if #source <= reader.MAX_BYTES then
 		assert(reader.read(source), path .. " must be readable")
@@ -267,7 +267,6 @@ for path in pipe:lines() do
 		end
 	end
 end
-pipe:close()
 check("reads this project's " .. read_ .. " sources and finds nothing to correct", read_ > 380 and #wrong == 0, table.concat(wrong, "\n"))
 
 -- As text for a tool result.

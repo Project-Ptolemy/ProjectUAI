@@ -283,7 +283,8 @@ return function(env)
 		dirty = false,
 	}
 
-	local flush, operation, writing, replacing, loading
+	local flush, cancelFlush, operation, writing, replacing, loading
+	local disposed = false
 	local generation, revision = 0, 0
 	-- Bootstrap activates this on every execution. A retained key cannot satisfy a
 	-- password challenge; only a verified local unprotected choice skips that gate.
@@ -369,13 +370,24 @@ return function(env)
 	-- A game that closes in the middle of a save leaves half a file. The second
 	-- copy is written later, never beside the first, and holds credentials only
 	-- in their encrypted form: remembered keys stay in one place.
-	local mirror = clock.debounce(function(projected)
+	local function writeBackup(projected)
 		local copy = projected
 		if projected.credentialVault == nil then
 			copy = credentials.sanitise(projected)
 			copy.security = util.deepCopy(projected.security)
 		end
 		if not fsx.writeJson(BACKUP, copy, { sensitive = true }) and fsx.exists(BACKUP) then fsx.delete(BACKUP) end
+	end
+	local backupWriter, mirror, cancelMirror = {}
+	mirror, cancelMirror = clock.debounce(function(projected)
+		if disposed or dispose.draining then return end
+		if writing or loading or operation then mirror(projected); return end
+		-- A native backup write can yield. Keep ownership until it returns so
+		-- unload cannot leave a writer behind in a replacement client.
+		writing = backupWriter
+		local ok = pcall(writeBackup, projected)
+		writing = nil
+		if not ok then log.warn("config", "Could not update the settings backup.") end
 	end, 3)
 	local function writeProjected(projected, verify, guard)
 		if writing then return false, "A configuration save is already in progress." end
@@ -384,7 +396,7 @@ return function(env)
 		local called, ok, why = pcall(commitProjected, projected, verify, guard)
 		if writing == token then writing = nil end
 		if not called then return false, "Could not complete credential storage. Keep this session open and retry." end
-		if ok then mirror(projected) end
+		if ok and not disposed then mirror(projected) end
 		return ok, why
 	end
 	-- Only for a file that is there and cannot be read: deleting config.json is
@@ -489,11 +501,14 @@ return function(env)
 		return ok, err
 	end
 
-	flush = clock.debounce(function()
+	flush, cancelFlush = clock.debounce(function()
+		if disposed or dispose.draining then return end
+		if writing == backupWriter then flush(); return end
 		M.saveNow()
 	end, 0.75)
 
 	function M.save()
+		if disposed then return end
 		revision = revision + 1
 		M.dirty = true
 		flush()
@@ -777,6 +792,11 @@ return function(env)
 	function M.resetVault() return removeVault(true) end
 
 	dispose.add(function()
+		-- Bootstrap owns the final synchronous save. No deferred writes from this
+		-- client may run after the next client takes over the same files.
+		disposed = true
+		cancelFlush()
+		cancelMirror()
 		generation = generation + 1
 		operation = nil
 		if M.data.credentialVault ~= nil then

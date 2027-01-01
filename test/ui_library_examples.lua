@@ -76,7 +76,7 @@ end
 -- The guide's advanced snippets have to run as they are printed.
 local h = envMock.new()
 local UI = assert(h.boot("dist/uai-ui.lua"))
-local guide = read("docs/UI_LIBRARY.md")
+local guide = read("docs/UI_LIBRARY.md"):gsub("\r\n", "\n")
 for index, marker in ipairs({ "section:Table({", 'Column = "Left"', 'window:AutoSave("default")', 'Id = "alerts"', "window:Ask({", "window:Prompt({", "PlayerDropdown({ Id", "ProfileManager({", "Progress = 0 })", "window:OnVisibilityChanged(function(visible)\n" }) do
 	local found
 	for block in guide:gmatch("```lua\n(.-)```") do if block:find(marker, 1, true) then found = block; break end end

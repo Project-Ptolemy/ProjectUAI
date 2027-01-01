@@ -16,6 +16,18 @@ local bit32Mock = require("bit32")
 
 local M = {}
 
+-- Reuse only the checked Lua source. Every boot still reads the artifact and
+-- compiles a fresh chunk so no environment or module state crosses sandboxes.
+local lastSource, lastLanguage, lastConverted
+local function loadBundle(source, path)
+	if source == lastSource and luau.askLanguage == lastLanguage then
+		return assert(loadstring(lastConverted, "@" .. path))
+	end
+	local fn, problems, converted = luau.load(source, path, { entry = true })
+	if fn then lastSource, lastLanguage, lastConverted = source, luau.askLanguage, converted end
+	return fn, problems
+end
+
 function M.new(opts)
 	opts = opts or {}
 	local sched = scheduler.new()
@@ -228,7 +240,7 @@ function M.new(opts)
 		local source = file:read("*a")
 		file:close()
 
-		local fn, problems = luau.load(source, path, { entry = true })
+		local fn, problems = loadBundle(source, path)
 		if not fn then
 			local lines = {}
 			for _, problem in ipairs(problems or {}) do

@@ -162,6 +162,24 @@ case("a new idle send resumes held messages in their original order", function()
 	f.done()
 end)
 
+case("fresh prompts cannot reuse restored message receipts", function()
+	local f = fixture()
+	assert(f.session.restoreQueue({ version = 1, items = { { id = "restored", text = "Waiting", state = "queued" } } }))
+	local util = f.env.require("runtime/util")
+	local originalUid, ids = util.uid, { "restored", "fresh" }
+	util.uid = function(prefix)
+		if prefix == "message" then return assert(table.remove(ids, 1)) end
+		return originalUid(prefix)
+	end
+	local accepted, receipt = f.session.send("New prompt")
+	util.uid = originalUid
+	check("a fresh prompt gets its own receipt", accepted and receipt.messageId == "fresh")
+	f.h.settle(1)
+	local texts = users(f.session.ctx.messages)
+	check("the restored and new messages both reach context", texts[1] == "Waiting" and texts[2] == "New prompt")
+	f.done()
+end)
+
 case("message IDs deduplicate admissions and removal releases bounded capacity", function()
 	local f, removed = fixture(), 0
 	f.respond = function(index) if index == 1 then f.h.sched.wait(0.3) end; return answer() end

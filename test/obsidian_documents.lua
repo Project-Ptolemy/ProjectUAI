@@ -17,6 +17,20 @@ case("UTF-8 pages bind to one revision and complete byte count", function()
 	check("CRLF line style preserved on save", docs.savedText({ content = "a\r\nb\r\n" }, "new\ntext\n") == "new\r\ntext\r\n")
 	f.close()
 end)
+case("edits reuse normalized text until the saved or reviewed note changes", function()
+	local f = F.new(); local docs = f.env.require("runtime/obsidian_document")
+	local normalize, calls = docs.editorText, 0
+	docs.editorText = function(text) calls = calls + 1; return normalize(text) end
+	local drafts = f.env.require("runtime/obsidian_drafts")
+	local entry = assert(drafts.reserve("notes", "Test.md", { content = "start\r\n" }))
+	for index = 1, 30 do assert(drafts.update(entry, "edit " .. index)) end
+	check("typing reuses the original text", calls == 1 and entry.dirty)
+	check("reverting clears the dirty flag", drafts.update(entry, "start\n") and not entry.dirty)
+	entry.document = { content = "new\r\n" }
+	check("keeping local text after review uses the new file", drafts.update(entry, "start\n") and entry.dirty)
+	check("the new baseline is normalized only once", drafts.update(entry, "new\n") and not entry.dirty and calls == 2)
+	f.close()
+end)
 case("draft capacity never evicts an unsaved note", function()
 	local f = F.new(); local drafts = f.env.require("runtime/obsidian_drafts")
 	for index = 1, drafts.limit do

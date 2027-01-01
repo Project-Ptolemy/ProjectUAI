@@ -37,6 +37,14 @@ return function(env)
 		function Q.receipt(id)
 			if receipts[id] then return util.copy(receipts[id]) end
 		end
+		-- Restored receipts can share the new client's counter and timestamp.
+		-- A fresh prompt must never be acknowledged as an earlier follow-up.
+		function Q.newId()
+			for _ = 1, #receiptOrder + 1 do
+				local id = util.uid("message")
+				if not receipts[id] then return id end
+			end
+		end
 		function Q.reserve(text, files, pictures, onDone, id, queued, rawBytes)
 			if type(id) ~= "string" or #id == 0 or #id > 120 or not id:match("^[%w_-]+$") then return nil, "invalid message id" end
 			for _, item in ipairs(items) do if item.id == id then return nil, "message is still being prepared" end end

@@ -15,8 +15,7 @@ for name in ([[
 	tonumber tostring type typeof unpack utf8 warn websocket workspace writefile]]):gmatch("%S+") do allowed[name] = true end
 
 local files, problems = 0, {}
-local listing = assert(io.popen("find src -name '*.lua' | sort"))
-for path in listing:lines() do
+for _, path in ipairs(require("source_files")("src")) do
 	local handle = assert(io.open(path, "rb")); local source = handle:read("*a"); handle:close()
 	local fn = assert(luau.load(source, path)); files = files + 1
 	local sink = { flush = function() end, close = function() end }
@@ -27,7 +26,6 @@ for path in listing:lines() do
 	end
 	bytecode.dump(fn, sink, true)
 end
-listing:close()
 local names = {}; for name in pairs(problems) do names[#names + 1] = name end; table.sort(names)
 for _, name in ipairs(names) do print("FAIL unknown global in " .. name) end
 if files < 300 then print("FAIL only " .. files .. " modules were found"); names[#names + 1] = "files" end

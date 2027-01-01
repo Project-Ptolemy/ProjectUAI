@@ -34,6 +34,23 @@ case("the envelope rejects malformed and unsupported work before derivation", fu
 	f.healthy(); f.close()
 end)
 
+case("repeated format checks still observe in-place envelope changes", function()
+	local f = F.new(); local vault = f.env.require("runtime/credential_vault")
+	local value = envelope()
+	local data = string.rep("ab", 32768)
+	value.data = data
+	check("unchanged ciphertext can be checked repeatedly", vault.validate(value) and vault.validate(value))
+	value.data = data:sub(1, -2) .. "z"
+	check("a same-length invalid replacement is rejected", not vault.validate(value))
+	value.data, value.extra = data, true
+	check("known ciphertext does not excuse extra fields", not vault.validate(value))
+	value.extra, value.version = nil, 2
+	check("the current header is always checked", not vault.validate(value))
+	value.version = 1
+	check("a corrected envelope passes again", vault.validate(value))
+	f.healthy(); f.close()
+end)
+
 case("password policy counts UTF8 characters and never trims valid passwords", function()
 	local f = F.new(); local vault = f.env.require("runtime/credential_vault")
 	check("setup accepts at least twelve characters", vault.passwordValid("twelve chars", true))

@@ -9,6 +9,8 @@ return function(env)
 		error = "The credential vault is damaged or uses an unsupported format.",
 		passwordError = "Incorrect master password, or the encrypted credential data was changed." }
 	local sessionKey, sessionHeader
+	local allowed = { version = true, cipher = true, kdf = true, iterations = true, salt = true, data = true }
+	local lastHex
 	local epoch = 0
 	local function header(value)
 		return table.concat({ "Project UAI credential vault", tostring(value.version), value.cipher,
@@ -18,11 +20,16 @@ return function(env)
 		if type(value) ~= "table" or value.version ~= 1 or value.cipher ~= "aes-256-siv"
 			or value.kdf ~= "pbkdf2-hmac-sha256" or type(value.iterations) ~= "number"
 			or value.iterations < M.iterations or value.iterations > M.maxIterations or value.iterations % 1 ~= 0
-			or type(value.salt) ~= "string" or #value.salt < 36 or #value.salt > 128 or value.salt:find("[^a-z0-9:%-]")
-			or type(value.data) ~= "string" or #value.data < 32 or #value.data > (M.maxBytes + 16) * 2
-			or #value.data % 2 ~= 0 or value.data:find("[^0-9a-f]") then return false, M.error end
-		local allowed = { version = true, cipher = true, kdf = true, iterations = true, salt = true, data = true }
+			or type(value.salt) ~= "string" or #value.salt < 36 or #value.salt > 128 or value.salt:find("[^a-z0-9:%-]") then return false, M.error end
 		for name in pairs(value) do if not allowed[name] then return false, M.error end end
+		-- Access checks poll the same envelope frequently. Only the hex scan is
+		-- reusable: strings are immutable, but the envelope table can change.
+		local data = value.data
+		if type(data) ~= "string" or #data < 32 or #data > (M.maxBytes + 16) * 2 or #data % 2 ~= 0 then return false, M.error end
+		if data ~= lastHex then
+			if data:find("[^0-9a-f]") then return false, M.error end
+			lastHex = data
+		end
 		return true
 	end
 	local function hex(value)
@@ -32,7 +39,7 @@ return function(env)
 		return (value:gsub("..", function(pair) return string.char(tonumber(pair, 16)) end))
 	end
 	function M.clear()
-		sessionKey, sessionHeader = nil, nil
+		sessionKey, sessionHeader, lastHex = nil, nil, nil
 		epoch = epoch + 1
 		retirement.forget()
 	end

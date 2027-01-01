@@ -36,6 +36,42 @@ case("downloaded media stays where the client keeps it", function()
 	f.close()
 end)
 
+case("unloading cancels pending settings writes and saves the latest edit once", function()
+	local h = envMock.new({ context = { ui = false } })
+	local client = assert(h.boot())
+	assert(client.config.continueWithoutEncryption())
+	client.config.set("logs.level", "error")
+	check("the final save runs even before the debounce", client.destroy() ~= false
+		and h.json.decode(h.files["UAI/config.json"]).logs.level == "error")
+	-- Simulate a replacement taking over both filenames immediately.
+	h.files["UAI/config.json"], h.files["UAI/config.backup.json"] = "next primary", "next backup"
+	h.sched.advance(5)
+	check("neither old timer can overwrite its successor", h.files["UAI/config.json"] == "next primary"
+		and h.files["UAI/config.backup.json"] == "next backup" and #h.errors() == 0)
+end)
+
+case("a delayed backup holds ownership until the native write returns", function()
+	local h = envMock.new({ context = { ui = false } })
+	local client = assert(h.boot())
+	local config, caps = client.config, client.env.require("runtime/caps")
+	assert(config.continueWithoutEncryption())
+	h.settle(5)
+	local original, entered = caps.fn.writefile, false
+	caps.fn.writefile = function(path, body)
+		if path == "UAI/config.backup.json" and not entered then entered = true; h.sched.wait(1) end
+		return original(path, body)
+	end
+	assert(config.saveNow())
+	h.sched.advance(3.1)
+	check("unload waits for the backup", entered and config.vaultStatus().busy and client.destroy() == false and client.alive)
+	config.set("logs.level", "error")
+	h.sched.advance(2)
+	caps.fn.writefile = original
+	check("a delayed preference flush still reaches the primary", not config.vaultStatus().busy
+		and h.json.decode(h.files["UAI/config.json"]).logs.level == "error")
+	check("the client can unload after the write", client.destroy() ~= false and not client.alive and #h.errors() == 0)
+end)
+
 case("the saved log level applies from the first start", function()
 	local h = envMock.new(); local handle = assert(h.boot()); h.settle(1)
 	local log, config = handle.env.require("runtime/log"), handle.env.require("runtime/config")
