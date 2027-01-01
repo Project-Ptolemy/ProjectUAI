@@ -280,11 +280,12 @@ return function(env)
 		if self._window.Alive then self._window:_Filter() end
 	end
 	for _, kind in ipairs({ "Button", "Toggle", "Checkbox", "Slider", "Input", "Dropdown", "Segmented", "Keybind", "ColorPicker", "Label", "Paragraph", "Divider", "Badge", "Progress",
-		"NumberInput", "TextView", "ItemList", "ActionGroup", "Callout", "KeyValue", "RangeSlider", "Table", "Chart", "Log" }) do
+		"NumberInput", "TextView", "ItemList", "ActionGroup", "Callout", "KeyValue", "RangeSlider", "Table", "Chart", "Log", "PlayerDropdown" }) do
 		Section[kind] = function(section, options)
 			return env.require("controls").create(section, kind, options)
 		end
 	end
+	function Section:ProfileManager(options) return env.require("profilemanager").ProfileManager(self, options) end
 	C.elevate(Tab); C.elevate(Section)
 	return M
 end

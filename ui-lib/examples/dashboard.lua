@@ -32,6 +32,12 @@ local list = roster:Table({
 		{ Id = "age", Text = "Account age", Width = 1.3, Format = function(days) return days .. " days" end },
 	},
 	Sort = { Column = "name" },
+	Actions = {
+		{ Text = "Note in the log", Callback = function(_, row) log:Write(row.name .. " was noted") end },
+		{ Text = "Copy user Id", Callback = function(id)
+			if setclipboard then setclipboard(id) else window:Notify({ Title = "User Id", Content = id, Duration = 0 }) end
+		end },
+	},
 })
 
 local rules = alerts:Section({ Title = "Frame rate" })

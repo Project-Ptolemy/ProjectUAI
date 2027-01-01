@@ -249,6 +249,27 @@ return function(env)
 		pcall(function() input:CaptureFocus() end)
 		return panel
 	end
+	-- A short list of actions beside the thing they act on.
+	function M.menu(window, options)
+		local target = window.Target
+		local panel = M.panel(window, { Title = options.Title, Anchor = options.Anchor, Control = options.Control, Popover = true,
+			SheetWidth = 300, BodyHeight = #options.Items * (target + 2) - 2, OnClose = options.OnClose })
+		local first
+		for index, item in ipairs(options.Items) do
+			local row = C.node(panel, "TextButton", panel.Body, { Name = "MenuItem_" .. index, Size = UDim2.new(1, 0, 0, target), LayoutOrder = index })
+			C.corner(row); C.selection(panel, row, function() return false end, nil, "Surface")
+			C.text(panel, row, item.Text, "Body", function(theme) return C.actionColor(item.Style, theme, true) end, {
+				Name = "MenuLabel", Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
+			panel._scope:Connect(row.Activated, function()
+				panel:Close()
+				if window.Alive then window._scope:Spawn(function() C.call(window, item.Callback) end) end
+			end)
+			C.reflow(panel, function() row.Size = UDim2.new(1, 0, 0, window.Target) end)
+			first = first or row
+		end
+		panel:Focus(first)
+		return panel
+	end
 	local function fitToasts(window)
 		local remaining = window._toastHost.Size.Y.Offset
 		for index = #window._toasts, 1, -1 do
@@ -268,11 +289,17 @@ return function(env)
 		toast._scope:Add(function() toast.Closed = true end)
 		toast.Frame = C.node(toast, "Frame", window._toastHost, { Name = "Notification", ClipsDescendants = true, Size = UDim2.new(1, 0, 0, 100), LayoutOrder = #window._toasts + 1 }, { BackgroundColor3 = "Surface" })
 		C.corner(toast.Frame, 8, toast); C.stroke(toast, toast.Frame, "Edge")
-		local kind = ({ Success = "Success", Warning = "Warning", Danger = "Danger", Info = "Accent" })[options.Kind] or "Accent"
-		local status = C.node(toast, "Frame", toast.Frame, { Size = UDim2.fromOffset(6, 6) }, { BackgroundColor3 = kind })
+		local tones = { Success = "Success", Warning = "Warning", Danger = "Danger", Info = "Accent" }
+		local kind, progress = tones[options.Kind] or "Accent", nil
+		local function tone(theme) return theme[kind] end
+		local status = C.node(toast, "Frame", toast.Frame, { Name = "Status", Size = UDim2.fromOffset(6, 6) }, { BackgroundColor3 = tone })
 		C.corner(status, 3)
 		local title = C.text(toast, toast.Frame, C.truncate(tostring(options.Title or "Project UAI"), 240), "Heading", "Text", { Position = UDim2.fromOffset(28, 8), TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd })
 		local body = C.text(toast, toast.Frame, C.truncate(tostring(options.Content or ""), 800), "Caption", "Secondary", { Name = "Message", TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.AtEnd })
+		local track = C.node(toast, "Frame", toast.Frame, { Name = "Progress", Visible = false, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 28, 1, -10), Size = UDim2.new(1, -42, 0, 3) }, { BackgroundColor3 = "Track" })
+		C.corner(track, 2)
+		local fill = C.node(toast, "Frame", track, { Name = "Fill", Size = UDim2.fromScale(0, 1) }, { BackgroundColor3 = tone })
+		C.corner(fill, 2)
 		local close = C.node(toast, "TextButton", toast.Frame, { Name = "Dismiss", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4) })
 		C.corner(close); C.selection(toast, close, function() return false end, nil, "Surface")
 		local cross = C.icon(toast, close, "close", "Muted", 10)
@@ -299,7 +326,7 @@ return function(env)
 		end
 		window._toasts[#window._toasts + 1] = toast
 		if window._PulseLauncher then window:_PulseLauncher() end
-		C.reflow(toast, function()
+		local function layout()
 			local width, available = window._toastHost.Size.X.Offset, window._toastHost.Size.Y.Offset
 			local line = math.ceil(18 * window.TextScale)
 			local top = 4 + math.max(4, math.floor((window.Target - line) / 2))
@@ -307,7 +334,8 @@ return function(env)
 			if not window.Touch then headerHeight = top + line + 2 end
 			local actionHeight = action and window.Target + 10 or 0
 			if headerHeight + actionHeight > available then actionHeight = 0 end
-			local bodyHeight = body.Text == "" and 0 or math.min(120, math.max(0, available - headerHeight - actionHeight - 10), C.measure(body.Text, 12 * window.TextScale, width - 42, body.Font))
+			local barHeight = progress and 9 or 0
+			local bodyHeight = body.Text == "" and 0 or math.min(120, math.max(0, available - headerHeight - actionHeight - barHeight - 10), C.measure(body.Text, 12 * window.TextScale, width - 42, body.Font))
 			status.Position = UDim2.fromOffset(13, top + math.floor((line - 6) / 2))
 			title.Position, title.Size = UDim2.fromOffset(28, top), UDim2.new(1, -window.Target - 36, 0, line)
 			body.Position, body.Size = UDim2.fromOffset(28, headerHeight), UDim2.new(1, -42, 0, bodyHeight)
@@ -315,14 +343,42 @@ return function(env)
 			close.Size = UDim2.fromOffset(window.Target, window.Target)
 			if action then
 				action.Visible = actionHeight > 0
-				action.Position, action.Size = UDim2.new(0, 28, 1, -window.Target - 10), UDim2.new(1, -38, 0, window.Target)
+				action.Position, action.Size = UDim2.new(0, 28, 1, -window.Target - 10 - barHeight), UDim2.new(1, -38, 0, window.Target)
 			end
-			toast.Frame.Size = UDim2.new(1, 0, 0, math.min(available, math.max(window.Target + 8, headerHeight + bodyHeight + actionHeight + 10)))
+			toast.Frame.Size = UDim2.new(1, 0, 0, math.min(available, math.max(window.Target + 8, headerHeight + bodyHeight + actionHeight + barHeight + 10)))
 			fitToasts(window)
-		end)
+		end
 		while #window._toasts > 3 do window._toasts[1]:Close() end
-		local duration = C.number(options.Duration, 5, 0, 60)
-		if duration > 0 then toast._scope:Delay(duration, function() toast:Close() end) end
+		local cancel
+		local function last(seconds)
+			if cancel then cancel(); cancel = nil end
+			if seconds > 0 then cancel = toast._scope:Delay(seconds, function() toast:Close() end) end
+		end
+		local function setProgress(value)
+			assert(value == false or C.finite(value), "Notification Progress must be a number from 0 to 1, or false")
+			progress = value ~= false and C.clamp(value, 0, 1) or nil
+			track.Visible, fill.Size = progress ~= nil, UDim2.fromScale(progress or 0, 1)
+		end
+		-- Changes the notice in place; false once it is closed.
+		function toast:Update(changes)
+			if self.Closed then return false end
+			assert(type(changes) == "table", "Update expects a table")
+			if changes.Progress ~= nil then setProgress(changes.Progress) end
+			if changes.Title ~= nil then title.Text = C.truncate(tostring(changes.Title), 240) end
+			if changes.Content ~= nil then body.Text = C.truncate(tostring(changes.Content), 800) end
+			if changes.Kind ~= nil then
+				kind = assert(tones[changes.Kind], "Notification Kind must be Info, Success, Warning, or Danger")
+				status.BackgroundColor3, fill.BackgroundColor3 = tone(window.Theme), tone(window.Theme)
+			end
+			if changes.Duration ~= nil then last(C.number(changes.Duration, 5, 0, 60)) end
+			layout()
+			return true
+		end
+		C.elevate(toast)
+		if options.Progress ~= nil then setProgress(options.Progress) end
+		C.reflow(toast, layout)
+		-- Work in progress stays until the script says it is over.
+		last(C.number(options.Duration, progress and 0 or 5, 0, 60))
 		motion.reveal(toast, toast.Frame)
 		return toast
 	end

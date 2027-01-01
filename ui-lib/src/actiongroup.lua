@@ -4,6 +4,7 @@ return function(env)
 	local M = {}
 	function M.ActionGroup(section, options)
 		assert(type(options.Actions) == "table" and #options.Actions >= 1 and #options.Actions <= 8, "ActionGroup expects 1-8 actions")
+		local controls = env.require("controls")
 		local items, order = {}, {}
 		for index, action in ipairs(options.Actions) do
 			assert(type(action) == "table" and type(action.Id) == "string" and #action.Id > 0 and #action.Id <= 80, "Actions need a bounded Id")
@@ -13,11 +14,11 @@ return function(env)
 			assert(action.Disabled == nil or type(action.Disabled) == "boolean", "Action Disabled must be boolean")
 			assert(action.Style == nil or action.Style == "Primary" or action.Style == "Danger", "Unknown action Style")
 			local item = { Id = action.Id, Text = action.Text, Callback = action.Callback, Style = action.Style, Enabled = action.Disabled ~= true }
+			item.confirm = controls.confirmation(action.Confirm, function() return item.Text end, action.Style)
 			items[action.Id], order[index] = item, item
 		end
 		assert(#order == #options.Actions, "Actions must be a dense array")
 		for key in pairs(options.Actions) do assert(type(key) == "number" and key >= 1 and key <= #order and key == math.floor(key), "Actions must be an array") end
-		local controls = env.require("controls")
 		local self = controls.base(section, "ActionGroup", options, "stack")
 		self.Persist = false
 		for _, item in ipairs(order) do
@@ -30,7 +31,11 @@ return function(env)
 			end
 			item.label = C.text(self, button, item.Text, item.Style == "Primary" and "Bar" or "Body", item.color,
 				{ Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true })
-			self._scope:Connect(button.Activated, function() self:Press(item.Id) end)
+			self._scope:Connect(button.Activated, function()
+				if item.confirm and self:_Interactive() and item.Enabled and not item.Loading then
+					item.confirm(self._window, function() if self.Alive then self:Press(item.Id) end end)
+				else self:Press(item.Id) end
+			end)
 		end
 		self._slotHeight = function(width)
 			local columns = math.max(1, math.min(#order, math.floor((width + 6) / (120 * self._window.TextScale + 6))))

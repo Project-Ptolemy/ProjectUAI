@@ -253,8 +253,21 @@ return function(env)
 		local function refresh() feedback(); motion.to(control, label, { TextColor3 = color(control._window.Theme) }) end
 		return button, label, refresh
 	end
+	-- `Confirm` on a button or action: true, the question's details as text, or a
+	-- record with Title, Content, ConfirmText and CancelText.
+	function M.confirmation(spec, title, style)
+		if spec == nil or spec == false then return nil end
+		assert(spec == true or type(spec) == "string" or type(spec) == "table", "Confirm must be true, text, or a table")
+		local ask = type(spec) == "table" and spec or { Content = spec ~= true and spec or nil }
+		return function(window, run)
+			window:Confirm({ Title = ask.Title or title() .. "?", Content = ask.Content, ConfirmText = ask.ConfirmText or "Continue",
+				CancelText = ask.CancelText, Danger = style == "Danger", Callback = run })
+		end
+	end
 	function M.Button(section, options)
-		local self = M.base(section, "Button", options, "inline", 112)
+		local self
+		local confirm = M.confirmation(options.Confirm, function() return self.Text end, options.Style)
+		self = M.base(section, "Button", options, "inline", 112)
 		self.Loading = false
 		self.ActionText, self.LoadingText = tostring(options.ActionText or "Run"), tostring(options.LoadingText or "Working…")
 		local button, label, refresh = M.action(self, options.ActionText or "Run", options.Style)
@@ -279,7 +292,10 @@ return function(env)
 			end)
 			return true
 		end
-		self._scope:Connect(button.Activated, function() self:Press() end)
+		self._scope:Connect(button.Activated, function()
+			if confirm and self:_Interactive() and not self.Loading then confirm(self._window, function() if self.Alive then self:Press() end end)
+			else self:Press() end
+		end)
 		return self
 	end
 	-- Centers a right-aligned value on the first line of its label.
@@ -697,7 +713,7 @@ return function(env)
 		elseif kind == "ColorPicker" then factory = env.require("color")[kind] end
 		local extensions = { NumberInput = "numberinput", TextView = "textview", ItemList = "itemlist",
 			ActionGroup = "actiongroup", Callout = "callout", KeyValue = "keyvalue",
-			RangeSlider = "rangeslider", Table = "table", Chart = "chart", Log = "log" }
+			RangeSlider = "rangeslider", Table = "table", Chart = "chart", Log = "log", PlayerDropdown = "players" }
 		if extensions[kind] then factory = env.require(extensions[kind])[kind] end
 		assert(factory, "Unknown control " .. tostring(kind))
 		local depends, window = env.require("dependencies"), section._window

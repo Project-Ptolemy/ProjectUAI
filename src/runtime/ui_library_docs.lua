@@ -1,7 +1,7 @@
 -- Generated from docs/UI_LIBRARY.md by tools/build_ui_lib.js; edit the Markdown.
 return function(env)
 	return {
-		version = "1.8.0",
+		version = "1.9.0",
 		url = "https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua",
 		repository = "https://github.com/Project-Ptolemy/ProjectUAI",
 		sections = {
@@ -182,13 +182,14 @@ programmatically. `Get/Set/Reset/OnChanged` are useful on value controls; use
 
 | Constructor | Options and behavior |
 | --- | --- |
-| `Button` | `ActionText = "Run"`, `Style = "Primary" / "Danger"` (otherwise secondary), `LoadingText`. `Callback()` runs in an owned task; repeated presses are ignored while it runs. `Press()` returns whether it started; `SetLoading(bool)` controls a loading indicator. `SetActionText(text, loadingText?)` updates action wording. |
+| `Button` | `ActionText = "Run"`, `Style = "Primary" / "Danger"` (otherwise secondary), `LoadingText`. `Callback()` runs in an owned task; repeated presses are ignored while it runs. `Press()` returns whether it started; `SetLoading(bool)` controls a loading indicator. `SetActionText(text, loadingText?)` updates action wording. `Confirm = true`, a string, or `{ Title, Content, ConfirmText, CancelText }` asks before running; `Press()` from a script does not ask. |
 | `Toggle` | Boolean `Default`; `Callback(enabled)`. Full-size touch target around a compact switch. |
 | `Checkbox` | Same boolean API, with explicit On/Off text. |
 | `Slider` | `Min = 0`, `Max = 100`, `Step = 1`, `Default`, `Suffix`. `Callback(number)` on changes, `OnCommit(number)` once at gesture end. Values are clamped and rounded relative to Min; Max is reachable even when the step does not divide the range. Arrow/D-pad left/right changes one step; Home/End reaches the endpoints. |
 | `RangeSlider` | Two thumbs on one track. `Min = 0`, `Max = 100`, `Step = 1`, `MinGap = 0`, `Default = { low, high }`, `Suffix`. `Callback(low, high)` and `OnCommit(low, high)` as for Slider. `Get()` returns low, high; `SetRange(low, high, silent?)` sets both and refuses a reversed pair or one closer than `MinGap`. `Set` and saved values use `{ Low = n, High = n }`. Return or gamepad A switches the thumb that the arrow keys move. |
 | `Input` | String `Default`, `Placeholder`, `MaxLength = 4096` UTF-8 bytes, `MultiLine`, `Lines = 3`, `Live = false`. Commits on focus loss; Live publishes valid edits while preserving the draft/caret until focus loss. `Numeric = true` uses finite numbers and optional `Min/Max`. Invalid drafts show an error while preserving the last valid value. `OnCommit(value)`, `OnSubmit(value)` (Enter), and `Focus()` are available. Optional `Required`, Lua `Pattern`, and `Validate(value)` rules are described below. |
 | `Dropdown` | `Options`, `Default`, `Multi = false`, `Searchable = true`, `Placeholder`. Option records accept `Image`, shown as a round profile image at the start of the row and in the closed field for the current selection. `SetOptions(array, silent?)` replaces choices and retains still-valid selections. `Open()` opens the picker. `GetOptions()` returns a copy; `Clear(silent?)` clears selection. Empty options show an empty state. |
+| `PlayerDropdown` | A Dropdown of the players in this server with their headshots, kept current as players come and go. The value is a `UserId`; `GetPlayer()` returns the Player or nil, and `GetPlayers()` an array for `Multi = true`. You are left out unless `IncludeSelf = true`. `Filter(player)` returns true for players to list; call `Refresh()` when its answer changes, such as after a team change. A chosen player who leaves is cleared with a callback. Transient unless `Persist = true`. |
 | `Segmented` | Single selection among 1–8 `Options`. Same selection, `GetOptions`, `Clear`, and `SetOptions` API as Dropdown; wraps into rows at narrow widths. |
 | `Keybind` | `Default = Enum.KeyCode.K` (or `"K"`), `Mode = "Press" / "Hold" / "Toggle"`, `ActiveWhenHidden = false`. `Callback(active, key)` handles activation; `OnChanged(key)` handles rebinding. Hold calls true on press and false on release/cancellation; Toggle alternates until canceled. Click to capture, Escape cancels, Backspace/Delete clears. `Set(nil)` unbinds. Window's toggle key is reserved. `Toggles = "toggle-id"` flips that Toggle or Checkbox on each press, callbacks included; a hidden or disabled one ignores the key. Declare the toggle first. |
 | `ColorPicker` | `Default = Color3.fromRGB(...)`, optional `Alpha = 1` or `ShowAlpha = true`. HSV square, hue bar, hex and RGB inputs, preview, Apply/Cancel. Color components must be within 0–1; alpha is clamped to that range. `Callback(color, alpha)` fires on Apply or a changed Set. `Get()` returns color, alpha; `GetAlpha()` and `SetAlpha(alpha, silent?)` are available. |
@@ -200,7 +201,7 @@ programmatically. `Get/Set/Reset/OnChanged` are useful on value controls; use
 | `NumberInput` | Numeric `Default`, optional `Min/Max`, `Step = 1`. Typed values and Less/More actions clamp and quantize; `StepBy(integer)` commits a bounded number of steps. Shares Input draft validation, `Commit`, `Focus`, and `OnCommit/OnSubmit`; live/multiline editing is disabled. |
 | `TextView` | Selectable, read-only `Default` or `Value`, `Code = false`, `Lines = 4` (2–12), `MaxLength = 65536` (up to 262144 bytes). `Append(text)`, `ScrollToEnd()`, and `Copy()`; copy returns `true` or `false, message`. Oversized text is rejected intact. Transient unless `Persist = true`. |
 | `ItemList` | Up to 500 `Items = { { Id, Text, Description?, Disabled? } }`; selection is an item Id or `""`. `PageSize = 6` (1–20), `Searchable = true`, `SetItems(items, silent?)`, `GetItems()`, `SetQuery(text)`, `SetPage(number)`, `GetPage()` → page, total pages, matching count. Replacement validates atomically and silently clears a missing selection unless `silent = false`. |
-| `ActionGroup` | `Actions = { { Id, Text, Callback, Style?, Disabled? } }` (1–8). Responsive named actions with independent busy states. `Press(id)`, `SetActionEnabled(id, boolean)`, `SetActionText(id, text)`. Actions run in owned tasks and never persist as values. |
+| `ActionGroup` | `Actions = { { Id, Text, Callback, Style?, Disabled?, Confirm? } }` (1–8). Responsive named actions with independent busy states. `Press(id)`, `SetActionEnabled(id, boolean)`, `SetActionText(id, text)`. Actions run in owned tasks and never persist as values. |
 | `Callout` | `Text`, `Content`, `Kind = "Info" / "Success" / "Warning" / "Danger"`, optional `ActionText` and `Callback`. `SetKind`, `SetContent`, and optional `Press()` update a semantic message/action. No persisted value. |
 | `KeyValue` | Up to 64 `Items = { { Key, Value } }` or `Default`; unique keys and text/finite-number/boolean values. Displays an ordered, wrapping readout. `SetValue(key, value, silent?)` updates one existing row. `Get()` returns copied records with string values. Transient unless `Persist = true`. |
 | `Table` | Up to 500 rows in up to 8 sortable columns, with paging. See [Tables](#tables). |
@@ -257,6 +258,19 @@ Methods: `SetRows(rows, silent?)`, `GetRows()`, `SetCell(rowId, columnId, value)
 `GetPage()` → page, total pages, matching count. `SetRows` validates the whole
 replacement first and quietly clears a selection whose row is gone. Use `SetCell`
 for a value that changes often. Transient unless `Persist = true`.
+
+Give rows their own actions with a menu button at the end of each row:
+
+```lua
+Actions = {
+	{ Text = "Spectate", Callback = function(rowId, row) spectate(row.name) end },
+	{ Text = "Remove", Style = "Danger", Visible = function(rowId, row) return row.team == "Red" end,
+		Callback = function(rowId) remove(rowId) end },
+},
+```
+
+Up to 8 actions. `Visible` is checked each time the menu opens. Opening a menu does
+not select the row, and an action whose row has left in the meantime does not run.
 
 ### Validated forms
 
@@ -679,6 +693,24 @@ default, so read the values and start your own work afterwards.
 `LoadConfig` and `ImportConfig` stay strict. Pass `{ SkipInvalid = true }` to get
 the same tolerance there; they then return the skipped Ids as a third value.
 
+### Let players manage profiles
+
+`section:ProfileManager(options?)` adds a profile picker with Load, Save as and
+Delete to a section you declare. It asks for a name, asks before replacing or
+deleting, and reports the result:
+
+```lua
+tab:Section({ Title = "Profiles" }):ProfileManager({
+	OnLoad = function(name) applySettings() end,
+})
+```
+
+Options: `Id = "profiles"` (its two controls are `profiles-selected` and
+`profiles-actions`), `Text`, `Description`, `Silent = false` to run value callbacks
+while loading, `DependsOn`, and `OnLoad(name)` after a profile was restored. A saved
+value that no longer exists is left as it is and the player is told. The handle has
+`Refresh()` and `Destroy()`. The profile that `AutoSave` keeps is not listed.
+
 ### Read and update a complete form
 
 `GetValues(options?)` returns an Id-to-value map of application controls. Nil
@@ -751,7 +783,7 @@ validated domain operation for settings that must be applied together.
 ### Moving from 1.7
 
 Nothing to change. Every 1.7 option, method, Id and saved profile still works, and
-the additions in 1.8 are opt-in. Two things look different without an edit: an
+the additions in 1.8 and 1.9 are opt-in. Two things look different without an edit: an
 `ItemList` in a wide page shows its search field beside its title, and a tab
 that is shown after all tabs were hidden now opens.
 
@@ -1056,7 +1088,22 @@ window:Notify({
 the newest ones that fit are visible. Older notices reappear as space becomes
 available or newer ones close. Long text is bounded and truncated.
 `Duration = 0` keeps one visible until dismissed; otherwise 0–60 seconds.
-The returned handle has `Close()`.
+The returned handle has `Close()` and `Update({ Title, Content, Kind, Progress, Duration })`,
+which changes the notice in place and returns false once it is closed.
+
+Report long work in one notice:
+
+```lua
+local notice = window:Notify({ Title = "Collecting", Progress = 0 })
+for index, item in ipairs(items) do
+	collect(item)
+	notice:Update({ Progress = index / #items, Content = index .. " of " .. #items })
+end
+notice:Update({ Title = "Collected everything", Kind = "Success", Progress = false, Duration = 4 })
+```
+
+`Progress` is a number from 0 to 1, and `false` removes the bar. A notice that starts
+with progress stays until you give it a `Duration` or close it.
 
 Dialogs:
 
@@ -1104,7 +1151,15 @@ Dialogs return a `Close()` handle and restore previous gamepad selection.
 Only one dialog or picker is open per window. Pickers clamp to the safe viewport,
 move above their anchor when needed, and use a centered sheet on compact layouts.
 
-Dynamic choices:
+To choose a player, use `PlayerDropdown`:
+
+```lua
+local target = actions:PlayerDropdown({ Id = "target", Text = "Target" })
+-- Later: local player = target:GetPlayer()
+```
+
+Other dynamic choices replace the options of a Dropdown. This is the same idea
+written out, for a list that needs its own records:
 
 ```lua
 local target = actions:Dropdown({
@@ -1286,6 +1341,8 @@ API; new reusable controls and lifecycle capabilities belong in `ui-lib/src`.
 | `dependencies.lua` | `DependsOn` rules between controls and sections |
 | `finder.lua` | Search across every tab |
 | `rangeslider.lua`, `table.lua`, `chart.lua`, `log.lua` | The controls of those names |
+| `players.lua` | Player choices that follow who is in the server |
+| `profilemanager.lua` | Load, save and delete rows for named profiles |
 | `pager.lua` | Previous/Next row shared by lists and tables |
 | `values.lua` | Atomic form snapshots, updates, resets and draft commits |
 | `validation.lua` | Required, pattern and custom input validation |
@@ -1375,6 +1432,7 @@ luajit test/ui_library_itemlist.lua
 luajit test/ui_library_actions.lua
 luajit test/ui_library_advanced.lua
 luajit test/ui_library_data.lua
+luajit test/ui_library_workflows.lua
 luajit test/ui_library_shell.lua
 luajit test/ui_library_compat.lua
 luajit test/ui_library_agent.lua

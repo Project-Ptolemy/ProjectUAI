@@ -48,6 +48,9 @@ badges, `DependsOn` rules, `AutoSave`, a finder across all tabs, and `Prompt` an
 dialogs. The [dashboard example](examples/dashboard.lua) shows them together. All of it
 is opt-in.
 
+1.9.0 adds `PlayerDropdown`, `ProfileManager`, row menus in `Table`, `Confirm` on buttons,
+and notifications that update in place with progress.
+
 Use the library independently for a script UI, or pass it into a view factory
 alongside a live UAI client. `Parent` chooses the owned ScreenGui's parent; it
 does not dock a window into a Frame. Keep model state outside controls, use

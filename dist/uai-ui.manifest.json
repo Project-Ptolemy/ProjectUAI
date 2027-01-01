@@ -1,14 +1,14 @@
 {
   "format": "project-uai-ui",
-  "version": "1.8.0",
-  "sha256": "8cf1efd98e2ba639ea7c19ecd43ff339d04c9ebcdeb6b5649fdb08f7ca7610e7",
-  "bytes": 324001,
+  "version": "1.9.0",
+  "sha256": "06565e49b5fc82f637fd020ef2702b1a63b9fbae7751daedebff3bc01ff4445c",
+  "bytes": 340249,
   "loaderSha256": "9b442518b403da2e3ab09d4f9c841fbb8c8700b1b84bd1d5aaca4456671a1f99",
   "modules": [
     {
       "id": "actiongroup",
-      "bytes": 4412,
-      "sha256": "5f5fa3c27434d772d80f6daefaf3da4eb001b73cc259727ff88e88606b9cd971"
+      "bytes": 4709,
+      "sha256": "8897fa31fd048a617b4d5384e659df330f407e4df8825181b9ae2fdc353059b9"
     },
     {
       "id": "appearance_codec",
@@ -17,8 +17,8 @@
     },
     {
       "id": "autosave",
-      "bytes": 2898,
-      "sha256": "f2a81f0924a6618afd76a174a5b59d009aa01560b753b6bb75ef0906a9dd3a06"
+      "bytes": 2911,
+      "sha256": "e3570a3a690d96c6d030335411ea56f7e4a205d164653156378dcdae72aeeabc"
     },
     {
       "id": "callout",
@@ -47,8 +47,8 @@
     },
     {
       "id": "containers",
-      "bytes": 15268,
-      "sha256": "ed5e8422425fc57df935f81d028a8f75565b674e8a4409a4236243ef0786d1c3"
+      "bytes": 15399,
+      "sha256": "79fe610514ef5fa2c99e634f1a4033006347bfe9a2dff5925022b47707a7c95e"
     },
     {
       "id": "contrast",
@@ -57,13 +57,13 @@
     },
     {
       "id": "controls",
-      "bytes": 37230,
-      "sha256": "ad6eba942c7768217ab9b87322c74ec768900689a859e3a3fe20c4ee2ab8c0f2"
+      "bytes": 38207,
+      "sha256": "9e851c0130033ad1f41bce6b3c80941f16c988e0d2dea9757681379571dbb968"
     },
     {
       "id": "core",
-      "bytes": 24924,
-      "sha256": "5c5fd1051ba0815f83ac5246493a089f73b10f7684b19c07905dd4f223fbfc60"
+      "bytes": 25004,
+      "sha256": "377a91e895fe633a680e7d43f3c3d3dd2e5c6ac46f44c6bb1f84a5b0267f5f10"
     },
     {
       "id": "density",
@@ -117,8 +117,8 @@
     },
     {
       "id": "overlays",
-      "bytes": 19539,
-      "sha256": "dcf301ba5bff0bd1b1e2fd2d3d2efb2fbbc3281b95a2b40979885197ed1cb904"
+      "bytes": 22702,
+      "sha256": "bfe733ac8bdc4cf8009532881461f7bd320abf40948ba56f50aa82047e4163f5"
     },
     {
       "id": "pager",
@@ -129,6 +129,16 @@
       "id": "palettes",
       "bytes": 3330,
       "sha256": "fc614221806b1a5cd5cdfc878952d45a56db30affac01159d05e27b9a2b55775"
+    },
+    {
+      "id": "players",
+      "bytes": 3763,
+      "sha256": "69764eef270816c6f08aa37bb78a660a5b8d9b90bda0a63c9945894580eb8b7f"
+    },
+    {
+      "id": "profilemanager",
+      "bytes": 4967,
+      "sha256": "619fcab0677125fb7f35d2273516702e251171445ba165de9a428738f3dede89"
     },
     {
       "id": "profiles",
@@ -157,8 +167,8 @@
     },
     {
       "id": "table",
-      "bytes": 15260,
-      "sha256": "669b4ac3eb308992963ba6d1bcb5b7b13b1800f2e045c3a0c2d75985eb542338"
+      "bytes": 17987,
+      "sha256": "a22d77aca46df9a8e0177383e0240b531018c18ed5085476503eed95b595d7f8"
     },
     {
       "id": "tasks",

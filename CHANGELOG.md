@@ -1,5 +1,16 @@
 # Changelog
 
+## UI LIB 1.9.0 - January 1, 2027
+
+Less code for what most scripts need. Only the script UI library changed.
+
+- `PlayerDropdown` lists the players in the server with headshots and keeps itself current.
+  A player joining does not close an open menu.
+- `section:ProfileManager()` adds Load, Save as and Delete for named profiles.
+- Table rows can have their own menu of actions.
+- Buttons and grouped actions can ask first with `Confirm`.
+- A notification can be updated in place and show progress.
+
 ## UI LIB 1.8.0 - January 1, 2027
 
 Only the script UI library changed. The client still embeds the 1.7.1 guide until its

@@ -31,7 +31,7 @@ Agent settings add selectable speaking personas; shared system instructions incl
 the UAI adaptation of Ponytail's smallest-complete-change workflow.
 Persistent Master Vault knowledge, micro-goals, full-access mods, delegation,
 explicit questions, Obsidian and automatic desktop discovery remain supported.
-The embedding SDK is **1.1.0** and standalone **UI LIB is 1.8.0**.
+The embedding SDK is **1.1.0** and standalone **UI LIB is 1.9.0**.
 The Android companion is **4.3.7 (version code 12)**. It can try another provider
 address after a failed connection without replaying a sent inference request.
 Its existing protocol and Kilo quota recovery remain compatible.

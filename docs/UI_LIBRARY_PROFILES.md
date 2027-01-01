@@ -4,6 +4,10 @@ Use the [profile manager example](../ui-lib/examples/profiles.lua) for explicit
 save, load and delete actions. File profiles store the controls and appearance of
 one library window. They do not change the UAI client's providers or permissions.
 
+For the usual Load, Save as and Delete rows, call
+[`section:ProfileManager()`](UI_LIBRARY.md#let-players-manage-profiles) instead. Use
+the methods below for a different workflow.
+
 | Action | Result |
 | --- | --- |
 | `SaveConfig(name)` | `true, path` or `false, error` |

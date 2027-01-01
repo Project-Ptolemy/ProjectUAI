@@ -54,6 +54,17 @@ return function(env)
 			end
 			return result
 		end
+		local actions = options.Actions
+		if actions ~= nil then
+			dense(actions, 8, "Table Actions")
+			for _, action in ipairs(actions) do
+				assert(type(action) == "table" and type(action.Text) == "string" and #action.Text > 0 and #action.Text <= 80, "Table Actions need Text of 1-80 characters")
+				assert(type(action.Callback) == "function", "Table Actions need a Callback")
+				assert(action.Style == nil or action.Style == "Danger", "Table action Style must be Danger")
+				assert(action.Visible == nil or type(action.Visible) == "function", "Table action Visible must be a function")
+			end
+			if #actions == 0 then actions = nil end
+		end
 		local rows = parseRows(options.Rows or {})
 		local self = controls.base(section, "Table", options, "stack")
 		local window = self._window
@@ -107,6 +118,30 @@ return function(env)
 				self:SetSort(entry.Id, sort == entry.Id and not descending)
 			end)
 		end
+		local function record(item)
+			local copy = {}
+			for id, value in pairs(item.values) do copy[id] = value end
+			copy.Id = item.Id
+			return copy
+		end
+		local function openActions(item, anchor)
+			if not item or not self:_Interactive() then return end
+			local entries, row = {}, record(item)
+			for _, entry in ipairs(actions) do
+				local action = entry
+				local ok, visible = true, true
+				if action.Visible then ok, visible = pcall(action.Visible, item.Id, row) end
+				if ok and visible then
+					entries[#entries + 1] = { Text = action.Text, Style = action.Style, Callback = function()
+						-- The row can leave while its menu is open.
+						local now = self.Alive and find(item.Id)
+						if now then action.Callback(item.Id, record(now)) end
+					end }
+				end
+			end
+			if #entries == 0 then entries[1] = { Text = "Nothing to do here" } end
+			env.require("overlays").menu(window, { Title = item.texts[columns[1].Id] ~= "" and item.texts[columns[1].Id] or self.Text, Anchor = anchor, Control = self, Items = entries })
+		end
 		local pool = {}
 		local function mountRow(index)
 			local slot = { cells = {} }
@@ -121,6 +156,17 @@ return function(env)
 			self._scope:Connect(slot.node.Activated, function()
 				if selectable and slot.item and self:_Interactive() then self:Set(slot.item.Id) end
 			end)
+			if actions then
+				slot.more = controls.input(self, "TextButton", slot.node, { Name = "RowActions", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0) })
+				C.corner(slot.more)
+				C.selection(self, slot.more, function() return false end, function() return not self.Disabled end, "Canvas")
+				-- It only has a fill under the pointer, so it sits on a selected row too.
+				self._scope:Connect(slot.more.MouseEnter, function() slot.more.BackgroundTransparency = self.Disabled and 1 or 0 end)
+				self._scope:Connect(slot.more.MouseLeave, function() slot.more.BackgroundTransparency = 1 end)
+				local dots = C.icon(self, slot.more, "more", function(theme) return self.Disabled and theme.Disabled or theme.Muted end, 16)
+				dots.AnchorPoint, dots.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+				self._scope:Connect(slot.more.Activated, function() openActions(slot.item, slot.more) end)
+			end
 			pool[index] = slot
 			return slot
 		end
@@ -145,9 +191,11 @@ return function(env)
 			-- Optional columns step aside, last one first, before the rest get too thin.
 			local visible, total = {}, 0
 			for _, item in ipairs(columns) do visible[item.Id] = true; total = total + item.Width end
+			-- The row's menu button has its own space at the end.
+			local room = actions and math.max(1, width - target) or width
 			local function thinnest()
 				local least = math.huge
-				for _, item in ipairs(columns) do if visible[item.Id] then least = math.min(least, item.Width / total * (width - 8)) end end
+				for _, item in ipairs(columns) do if visible[item.Id] then least = math.min(least, item.Width / total * (room - 8)) end end
 				return least
 			end
 			for index = #columns, 1, -1 do
@@ -158,7 +206,7 @@ return function(env)
 			local headHeight = window.Touch and target or math.ceil(24 * scale)
 			head.Position, head.Size = UDim2.fromOffset(0, top), UDim2.fromOffset(width, headHeight)
 			rule.Position, rule.Size = UDim2.fromOffset(0, top + headHeight), UDim2.fromOffset(width, 1)
-			local left, room = 0, width
+			local left = 0
 			for _, item in ipairs(columns) do
 				local span = math.floor(item.Width / total * room)
 				item.button.Visible = visible[item.Id]
@@ -183,6 +231,7 @@ return function(env)
 			top = top + headHeight + 3
 			for index, slot in ipairs(pool) do
 				slot.node.Position, slot.node.Size = UDim2.fromOffset(0, (index - 1) * (target + 1)), UDim2.fromOffset(width, target)
+				if slot.more then slot.more.Size = UDim2.fromOffset(target, target) end
 			end
 			-- Later pages keep the height of a full one, so Next stays under the pointer.
 			local count = pages > 1 and pageSize or shown()
@@ -253,10 +302,7 @@ return function(env)
 		function self:GetRows()
 			local result = {}
 			for index, item in ipairs(rows) do
-				local copy = {}
-				for id, value in pairs(item.values) do copy[id] = value end
-				copy.Id = item.Id
-				result[index] = copy
+				result[index] = record(item)
 			end
 			return result
 		end

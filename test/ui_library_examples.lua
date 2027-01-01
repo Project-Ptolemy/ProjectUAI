@@ -53,13 +53,13 @@ end
 local h = envMock.new()
 local UI = assert(h.boot("dist/uai-ui.lua"))
 local guide = read("docs/UI_LIBRARY.md")
-for index, marker in ipairs({ "section:Table({", 'Column = "Left"', 'window:AutoSave("default")', 'Id = "alerts"', "window:Ask({", "window:Prompt({", "window:OnVisibilityChanged(function(visible)\n" }) do
+for index, marker in ipairs({ "section:Table({", 'Column = "Left"', 'window:AutoSave("default")', 'Id = "alerts"', "window:Ask({", "window:Prompt({", "PlayerDropdown({ Id", "ProfileManager({", "Progress = 0 })", "window:OnVisibilityChanged(function(visible)\n" }) do
 	local found
 	for block in guide:gmatch("```lua\n(.-)```") do if block:find(marker, 1, true) then found = block; break end end
 	assert(found, "the guide no longer shows " .. marker)
 	local window = UI:CreateWindow({ Id = "guide-" .. index })
 	local tab = window:Tab("Guide")
-	local run = assert(h.sandbox.loadstring("local window, tab, section, refresh, removeList, selected = ...\n" .. found, "@guide-" .. index))
+	local run = assert(h.sandbox.loadstring("local window, tab, section, refresh, removeList, selected = ...\nlocal actions, items, collect, applySettings = section, { 1, 2 }, function() end, refresh\n" .. found, "@guide-" .. index))
 	h.sandbox.task.spawn(run, window, tab, tab:Section("Guide"), function() end, function() end)
 	h.settle(0.2); window:Destroy(); h.settle(0.2)
 	assert(#h.errors() == 0 and #h.instanceState.typeErrors == 0, "guide snippet failed: " .. marker)

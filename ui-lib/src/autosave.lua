@@ -36,7 +36,7 @@ return function(env)
 			end
 		end
 		local seconds = C.number(options.Delay, 1, 0, 60)
-		local entry, cancel, failed = {}, nil, nil
+		local entry, cancel, failed = { name = name }, nil, nil
 		local _, last = pcall(window.ExportConfig, window)
 		local function write()
 			cancel = nil

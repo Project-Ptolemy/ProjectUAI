@@ -206,7 +206,16 @@ for _, viewport in ipairs({ { 1280, 800, false }, { 390, 844, true }, { 844, 390
 	window:OpenFinder(); h.byName("FinderInput", window._overlay.Root).Text = "a"; snapshot("dashboard-finder"); window:_CloseOverlay()
 	window:Prompt({ Title = "Name this view", Content = "It is saved with your settings.", Placeholder = "Morning check", ConfirmText = "Save" })
 	snapshot("dashboard-prompt"); window:_CloseOverlay()
-	window:SetTextScale(1.5); window:SelectTab("people"); snapshot("dashboard-large-text")
+	window:SetTextScale(1.5); window:SelectTab("people"); snapshot("dashboard-large-text"); window:SetTextScale(1)
+	local more = h.byName("RowActions", h.byName("Row_2", roster.Frame))
+	more.AbsolutePosition = originOf(more, h.dt.Vector2)
+	more.Activated:Fire(); snapshot("dashboard-row-menu"); window:_CloseOverlay(); more.__props.AbsolutePosition = nil
+	local saved = window:Tab({ Id = "saved", Title = "Saved", Group = "Setup" })
+	saved:Section({ Title = "Target" }):PlayerDropdown({ Id = "target", Text = "Player", IncludeSelf = true })
+	saved:Section({ Title = "Profiles" }):ProfileManager()
+	window:SelectTab("saved")
+	window:Notify({ Title = "Collecting", Content = "12 of 30", Progress = 0.4 })
+	snapshot("dashboard-profiles")
 	window:Destroy(); h.settle(0.3)
 	assert(#h.errors() == 0 and #h.instanceState.typeErrors == 0, "Preview scenario reported a runtime/property error")
 end
