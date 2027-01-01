@@ -13,7 +13,7 @@ The library uses text for the window title, navigation, and every action, and
 draws its own window-control glyphs (minimize, close, resize); scripts must not
 add icons or decorative marks. No uploaded assets are required.
 
-This is the canonical API and application guide for **UI LIB 1.11.0**. For UAI
+This is the canonical API and application guide for **UI LIB 1.12.0**. For UAI
 sessions, custom agent tools, providers, hooks, and the full host lifecycle, use
 [Embedding Project UAI](EMBEDDING.md). A complete
 [assistant workbench](../examples/embedding/README.md) connects both bundles.
@@ -229,6 +229,7 @@ programmatically. `Get/Set/Reset/OnChanged` are useful on value controls; use
 | `SortList` | Up to 20 `Items` in an order that matters: Ids, or `{ Id, Text }` records. The value is the array of Ids. Rows drag with a mouse, or by their grip on touch; with a row focused, Left/Right moves it one place and Home/End to either end. `Callback(order)` and `OnCommit(order)` run on drop. `Set` may name only the first few; the rest follow in their own order. `Move(id, position, silent?)`, `SetItems(items, silent?)`, `GetItems()`. A saved order survives items being added or removed. |
 | `VectorInput` | One number field per axis. `Default` is a `Vector3` or `Vector2` and decides which; `Min`, `Max` and `Step` apply to every axis. Numbers separated by commas or spaces and pasted into one field fill them all. Text that is not a number returns to the last value. `Callback(vector)`, `OnCommit(vector)`, `OnSubmit(vector)` (Enter), `Focus()`. |
 | `CodeInput` | A code editor with line numbers and colors. See [Code editor](#code-editor). |
+| `Tree` | Nested items that open in place, loaded up front or on demand. See [Trees](#trees). |
 
 Dropdown/Segmented options are primitive strings, finite numbers, or booleans,
 or records such as `{ Label = "Balanced", Value = "balanced", Disabled = false }`.
@@ -293,6 +294,40 @@ Actions = {
 
 Up to 8 actions. `Visible` is checked each time the menu opens. Opening a menu does
 not select the row, and an action whose row has left in the meantime does not run.
+
+### Trees
+
+`Tree` shows up to 5000 nested items and draws only the rows in view.
+
+```lua
+local tree = section:Tree({
+    Id = "files", Text = "Files", Searchable = true, Lines = 8,
+    Items = {
+        { Id = "maps", Text = "Maps", Children = { { Id = "arena", Text = "Arena", Detail = "2 MB" } } },
+        { Id = "remote", Text = "Remote", Children = true },
+    },
+    Load = function(id) return model:ChildrenOf(id) end,
+    Callback = function(id) model:Open(id) end,
+})
+```
+
+- The value is the chosen item's Id, or `""`. It is transient unless `Persist = true`.
+  Pressing a row chooses it; the arrow, or a second press, opens it. With a row focused,
+  Right opens and Left closes.
+- `Children = true` asks `Load(id)` for an array the first time a branch opens. `Load` may
+  wait; the branch shows that it is loading, and a failure can be tried again by
+  closing and opening it. `Reload(id)` asks again.
+- `Expand(id)`, `Collapse(id)`, `ExpandAll()`, `CollapseAll()`, `GetExpanded()`, and
+  `RevealItem(id)`, which opens the way to an item and scrolls to it. `ExpandAll` does not load
+  branches. `Expanded = { ids }` opens branches at the start.
+- `SetItems(items, silent?)` and `SetChildren(id, items, silent?)` replace items as a whole or not
+  at all. Open branches stay open, and a choice that is gone is cleared silently unless
+  `silent = false`.
+- `GetItem(id)` → `{ Id, Text, Detail, Parent? }`, `GetPath(id)` → Ids from the top down,
+  `SetQuery(text)`. Search looks only through items that are loaded.
+
+Ids are unique across the whole tree. The [explorer example](../ui-lib/examples/explorer.lua)
+browses live instances.
 
 ### Code editor
 
@@ -361,7 +396,7 @@ See the [form recipe](UI_LIBRARY_FORMS.md) and [working example](../ui-lib/examp
 `Accent = Color3`, `Colors = { token = Color3 }`, optional `CornerRadius` (0–16),
 `TextScale = 1` (0.85–1.5), `ToggleKey = Enum.KeyCode.RightShift`
 (false disables it), `DisplayOrder = 80`, `Parent`, `OnDestroy`, and
-optional `ReducedMotion`. `Finder = true` adds a search button and Ctrl+F that look
+optional `ReducedMotion`. `History = true` keeps [undo steps](#undo-and-redo-settings). `Finder = true` adds a search button and Ctrl+F that look
 through every tab. `Search = true` adds a filter field for the open tab and
 `ThemeToggle = true` adds a Light/Dark button. `GameName` is accepted from older
 scripts and has no effect.
@@ -426,6 +461,11 @@ narrow windows show it above the page. Search filters the active tab's labels, d
 reveals matching collapsed sections, and displays a clear empty state.
 `window:OpenFinder()` opens the finder from your own button, with or without
 `Finder = true`. Choosing a result opens its tab and marks the row briefly.
+
+`window:Command({ Text, Callback, Description?, Group?, Confirm?, Disabled? })` adds an action
+that the finder runs by name. It returns a handle with `Run()`, `SetText(text)`,
+`SetDisabled(boolean)` and `Destroy()`. Give players a button too for anything they need
+often: a command is only found by those who search.
 
 Window methods: `Show()`, `Hide()`, `Minimize()`, `Toggle()`, `Destroy()`,
 `SelectTab(idOrTab)`, `GetActiveTab()`, `SetTitle(title, subtitle?)`,
@@ -753,6 +793,18 @@ default, so read the values and start your own work afterwards.
 
 `LoadConfig` and `ImportConfig` stay strict. Pass `{ SkipInvalid = true }` to get
 the same tolerance there; they then return the skipped Ids as a third value.
+
+### Undo and redo settings
+
+`History = true` in `CreateWindow` keeps the last 50 changes to saved controls. Players undo
+with Ctrl+Z and redo with Ctrl+Y or Ctrl+Shift+Z, which also shows the control that changed.
+`window:Undo()` and `window:Redo()` return `true, ids` or `false, message`, and
+`window:GetHistory()` returns how many steps each has.
+
+A drag is one step, and so is an action that changes several controls at once. Callbacks
+run as for any change, so the script follows along. Silent changes, loaded profiles and
+controls without an Id or with `Persist = false` are not steps. A value that no longer
+exists is passed over.
 
 ### Let players manage profiles
 
@@ -1394,7 +1446,7 @@ API; new reusable controls and lifecycle capabilities belong in `ui-lib/src`.
 | `profiles.lua` | Namespaced profile listing and deletion |
 | `autosave.lua` | One profile restored at start and kept current |
 | `dependencies.lua` | `DependsOn` rules between controls and sections |
-| `finder.lua` | Search across every tab |
+| `finder.lua` | Search across every tab, and commands |
 | `rangeslider.lua`, `table.lua`, `chart.lua`, `log.lua` | The controls of those names |
 | `players.lua` | Player choices that follow who is in the server |
 | `profilemanager.lua` | Load, save and delete rows for named profiles |
@@ -1408,7 +1460,8 @@ API; new reusable controls and lifecycle capabilities belong in `ui-lib/src`.
 | `overlays.lua` | Dialogs, notifications, and overlay ownership |
 | `hud.lua`, `keylist.lua` | Status readout and keybind list above the game |
 | `stats.lua` | Headline number tiles |
-| `sortlist.lua`, `vectorinput.lua`, `codeinput.lua` | The controls of those names |
+| `sortlist.lua`, `vectorinput.lua`, `codeinput.lua`, `tree.lua` | The controls of those names |
+| `history.lua` | Undo and redo steps for saved controls |
 
 `ui-lib/loader.lua` creates the independent factory environment. Each source
 module returns `function(env) ... end` and uses that environment's memoized

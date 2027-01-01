@@ -196,6 +196,27 @@ for _, viewport in ipairs({ { 1280, 800, false }, { 390, 844, true }, { 844, 390
 	window:SelectTab("aim"); snapshot("editor-aim")
 	window:SetTextScale(1.5); snapshot("editor-aim-large-text"); window:SelectTab("write"); snapshot("editor-large-text"); window:SetTextScale(1)
 	window:Destroy()
+	-- Mock services are plain records without children, so the example gets folders.
+	local getService = h.sandbox.game.GetService
+	h.sandbox.game.GetService = function(self, service)
+		if not debug.getinfo(2, "S").source:find("explorer") then return getService(self, service) end
+		local folder = h.sandbox.Instance.new("Folder"); folder.Name = service
+		return folder
+	end
+	window = assert(h.sandbox.loadstring(read("ui-lib/examples/explorer.lua"), "explorer"))()
+	h.sandbox.game.GetService = getService
+	local tree = window:Get("tree")
+	tree:SetItems({
+		{ Id = "w", Text = "Workspace", Detail = "Workspace", Children = {
+			{ Id = "b", Text = "Baseplate", Detail = "Part" },
+			{ Id = "m", Text = "Market", Detail = "Model", Children = { { Id = "s", Text = "Stall", Detail = "Model", Children = { { Id = "r", Text = "Roof", Detail = "MeshPart" }, { Id = "c", Text = "Counter with a long descriptive name", Detail = "UnionOperation" } } }, { Id = "l", Text = "Lamp", Detail = "Model", Children = true } } },
+			{ Id = "t", Text = "Terrain", Detail = "Terrain" } } },
+		{ Id = "p", Text = "Players", Detail = "Players", Children = true }, { Id = "g", Text = "Lighting", Detail = "Lighting", Children = true },
+	}):Expand("w"):Expand("m"):Expand("s"):Set("r", true)
+	snapshot("explorer"); window:SetTheme("Light"); snapshot("explorer-light"); window:SetTheme("Dark")
+	tree:SetQuery("roof"); snapshot("explorer-search"); tree:SetQuery("")
+	window:OpenFinder(); snapshot("explorer-finder"); window:_CloseOverlay()
+	window:Destroy()
 	window = assert(h.sandbox.loadstring(read("ui-lib/examples/dashboard.lua"), "dashboard"))()
 	local rate, log, roster, rows = window:Get("rate"), window:Get("log"), window:Get("roster"), {}
 	for index = 1, 40 do rate:Push(math.floor(58 + 9 * math.sin(index / 3) - (index == 29 and 31 or 0))) end

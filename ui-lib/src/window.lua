@@ -62,6 +62,13 @@ return function(env)
 		return control
 	end
 	function Window:OpenFinder() return env.require("finder").open(self) end
+	function Window:Command(options) return env.require("finder").command(self, options) end
+	function Window:Undo() return env.require("history").undo(self) end
+	function Window:Redo() return env.require("history").redo(self) end
+	function Window:GetHistory()
+		if not self._history then return 0, 0 end
+		return #self._history.past, #self._history.future
+	end
 	-- Callbacks for view state. Each returns a function that stops it.
 	local function listen(window, name, callback)
 		assert(window.Alive, "Window is destroyed")
@@ -89,6 +96,7 @@ return function(env)
 	-- control, the appearance changed.
 	function Window:_KeysChanged() if self._keyList then self._keyList:_Soon() end end
 	function Window:_ValueChanged(control)
+		if control and self._history then self._history.changed(control) end
 		if control and control.Id then env.require("dependencies").update(self, control.Id) end
 		self:_KeysChanged()
 		if self._autosave and (not control or (control.Id and control._normalize and control.Persist ~= false)) then self._autosave.schedule() end
@@ -709,6 +717,7 @@ return function(env)
 		assert(options.ThemeToggle == nil or type(options.ThemeToggle) == "boolean", "ThemeToggle must be a boolean")
 		assert(options.Signature == nil or type(options.Signature) == "boolean", "Signature must be a boolean")
 		assert(options.Finder == nil or type(options.Finder) == "boolean", "Finder must be a boolean")
+		assert(options.History == nil or type(options.History) == "boolean", "History must be a boolean")
 		assert(options.GameName == nil or type(options.GameName) == "string", "GameName must be a string")
 		local toggleKey = options.ToggleKey
 		if toggleKey == nil then toggleKey = Enum.KeyCode.RightShift end
@@ -797,6 +806,7 @@ return function(env)
 			self._scope:Connect(button.Activated, callback)
 			return button, showAlternate
 		end
+		if options.History == true then env.require("history").new(self) end
 		if options.Finder == true then
 			self._finderButton = headerButton("Finder", "search", function() self:OpenFinder() end)
 			self._finderButton.LayoutOrder = -1
@@ -982,10 +992,17 @@ return function(env)
 			if processed or uis:GetFocusedTextBox() then return end
 			if self.ToggleKey and input.KeyCode == self.ToggleKey then self:Toggle(); return end
 			if self._overlay then return end
-			if self._finderButton and self.Visible and input.KeyCode == Enum.KeyCode.F then
-				local held = false
-				pcall(function() held = uis:IsKeyDown(Enum.KeyCode.LeftControl) or uis:IsKeyDown(Enum.KeyCode.RightControl) end)
-				if held then self:OpenFinder(); return end
+			local key = input.KeyCode
+			if self.Visible and (self._finderButton and key == Enum.KeyCode.F or self._history and (key == Enum.KeyCode.Z or key == Enum.KeyCode.Y)) then
+				local function down(name)
+					local ok, held = pcall(function() return uis:IsKeyDown(Enum.KeyCode["Left" .. name]) or uis:IsKeyDown(Enum.KeyCode["Right" .. name]) end)
+					return ok and held
+				end
+				if down("Control") then
+					if key == Enum.KeyCode.F then self:OpenFinder()
+					else env.require("history").key(self, key == Enum.KeyCode.Y or down("Shift")) end
+					return
+				end
 			end
 			for binding in pairs(self._keys) do if binding.began then binding.began(input) end end
 		end)

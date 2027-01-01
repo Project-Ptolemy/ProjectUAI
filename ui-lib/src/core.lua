@@ -407,20 +407,27 @@ return function(env)
 			lines[#lines + 1] = line
 		end
 		-- Roblox does not clip rotated frames. An icon in a scrolling page would show
-		-- past its edge, so its strokes leave as soon as it is not wholly inside.
-		local view = parent
-		while view and not view:IsA("ScrollingFrame") do view = view.Parent end
-		if view then
+		-- past its edge, so its strokes leave as soon as it is not wholly inside. A
+		-- list that scrolls inside a page has two edges to mind.
+		local views, above = {}, parent
+		while above do
+			if above:IsA("ScrollingFrame") then views[#views + 1] = above end
+			above = above.Parent
+		end
+		if #views > 0 then
 			local inside = true
 			local function cull()
-				local top, edge = frame.AbsolutePosition.Y, view.AbsolutePosition.Y
-				local now = top >= edge - 1 and top + frame.AbsoluteSize.Y <= edge + view.AbsoluteSize.Y + 1
+				local top, now = frame.AbsolutePosition.Y, true
+				for _, view in ipairs(views) do
+					local edge = view.AbsolutePosition.Y
+					now = now and top >= edge - 1 and top + frame.AbsoluteSize.Y <= edge + view.AbsoluteSize.Y + 1
+				end
 				if now == inside then return end
 				inside = now
 				for _, line in ipairs(lines) do line.Visible = now end
 			end
 			owner._scope:Connect(frame:GetPropertyChangedSignal("AbsolutePosition"), cull)
-			owner._scope:Connect(view:GetPropertyChangedSignal("AbsoluteSize"), cull)
+			for _, view in ipairs(views) do owner._scope:Connect(view:GetPropertyChangedSignal("AbsoluteSize"), cull) end
 		end
 		return frame
 	end

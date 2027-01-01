@@ -1,5 +1,13 @@
 # Changelog
 
+## UI LIB 1.12.0 - January 1, 2027
+
+- `Tree` shows nested items, draws only the rows in view and can load a branch when it opens.
+- `History = true` lets players undo and redo settings with Ctrl+Z and Ctrl+Y.
+- `window:Command` adds actions that the finder runs by name.
+- New example: an explorer for live instances.
+- Fixed: icons in a list that scrolls inside a page stay within the page's edge too.
+
 ## UI LIB 1.11.0 - January 1, 2027
 
 - `CodeInput` is a code editor with line numbers, colors and a syntax check that marks the

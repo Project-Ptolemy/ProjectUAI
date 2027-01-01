@@ -4,11 +4,23 @@ local envMock = require("env")
 local function read(path)
 	local file = assert(io.open(path, "rb")); local value = file:read("*a"); file:close(); return value
 end
-for _, name in ipairs({ "starter", "showcase", "forms", "profiles", "debounce", "activity", "workspace", "dashboard", "editor" }) do
+for _, name in ipairs({ "starter", "showcase", "forms", "profiles", "debounce", "activity", "workspace", "dashboard", "editor", "explorer" }) do
 	local h = envMock.new()
 	h.sandbox.game.HttpGet = function(_, url)
 		assert(url == "https://raw.githubusercontent.com/Project-Ptolemy/ProjectUAI/main/dist/uai-ui.lua", "unexpected example download")
 		return read("dist/uai-ui.lua")
+	end
+	if name == "explorer" then
+		-- The mock's services are plain records, so a real tree of instances stands in.
+		local getService = h.sandbox.game.GetService
+		h.sandbox.game.GetService = function(self, service)
+			if debug.getinfo(2, "S").source:find("explorer", 1, true) then
+				local folder = h.sandbox.Instance.new("Folder"); folder.Name = service
+				local child = h.sandbox.Instance.new("Part"); child.Name = service .. "Child"; child.Parent = folder
+				return folder
+			end
+			return getService(self, service)
+		end
 	end
 	local source = read("ui-lib/examples/" .. name .. ".lua")
 	local window = assert(h.sandbox.loadstring(source, "@example-" .. name))()
@@ -35,6 +47,11 @@ for _, name in ipairs({ "starter", "showcase", "forms", "profiles", "debounce", 
 		window:Get("actions"):Press("complete"); h.settle(0.1)
 		assert(window:Get("details"):Get()[2].Value == "1")
 		assert(window:Get("preview"):Get():find("interior", 1, true))
+	elseif name == "explorer" then
+		local tree = window:Get("tree")
+		tree:Set("2"):Expand("2"); h.settle(0.1)
+		assert(tree:GetItem("5").Text == "PlayersChild" and tree:GetItem("5").Parent == "2")
+		assert(window:Get("details"):Get()[1].Value == "Players")
 	elseif name == "editor" then
 		local code, output = window:Get("code"), window:Get("output")
 		window:Get("actions"):Press("run"); h.settle(0.1)

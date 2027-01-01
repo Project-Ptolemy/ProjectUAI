@@ -56,6 +56,9 @@ and notifications that update in place with progress.
 1.11.0 adds `SortList`, `VectorInput` and the `CodeInput` editor. The
 [editor example](examples/editor.lua) is a small script pad built from them.
 
+1.12.0 adds `Tree`, undo and redo with `History = true`, and finder commands with
+`window:Command`. The [explorer example](examples/explorer.lua) uses all three.
+
 Use the library independently for a script UI, or pass it into a view factory
 alongside a live UAI client. `Parent` chooses the owned ScreenGui's parent; it
 does not dock a window into a Frame. Keep model state outside controls, use

@@ -6,6 +6,9 @@ return function(env)
 	local LIMIT = 30
 	local function collect(window)
 		local entries = {}
+		for _, command in ipairs(window._commands or {}) do
+			if not command.Disabled then entries[#entries + 1] = { text = command.Text, path = command.Group, command = command, extra = command.Description } end
+		end
 		for _, tab in ipairs(window:_NavTabs()) do
 			entries[#entries + 1] = { text = tab.Title, path = "Tab", tab = tab, extra = "" }
 			for _, section in ipairs(tab.Sections) do
@@ -33,6 +36,34 @@ return function(env)
 		if at then return 3 end
 		return entry.rest:find(query, 1, true) and 4 or nil
 	end
+	-- An action the finder can run by name, beside the controls it can show.
+	function M.command(window, options)
+		assert(window.Alive, "Window is destroyed")
+		assert(type(options) == "table" and type(options.Text) == "string" and #options.Text > 0 and #options.Text <= 256, "Command needs bounded Text")
+		assert(type(options.Callback) == "function", "Command needs a Callback")
+		window._commands = window._commands or {}
+		assert(#window._commands < 200, "A window holds at most 200 commands")
+		local command = { Text = options.Text, Description = tostring(options.Description or ""), Group = tostring(options.Group or "Command"), Disabled = options.Disabled == true, Alive = true }
+		local confirm = env.require("controls").confirmation(options.Confirm, function() return command.Text end, options.Style)
+		function command:Run()
+			if not self.Alive or self.Disabled or not window.Alive then return false end
+			local function run() if self.Alive and window.Alive then window._scope:Spawn(function() C.call(window, options.Callback) end) end end
+			if confirm then confirm(window, run) else run() end
+			return true
+		end
+		function command:SetDisabled(disabled) self.Disabled = disabled == true; return self end
+		function command:SetText(text)
+			assert(type(text) == "string" and #text > 0 and #text <= 256, "Command needs bounded Text")
+			self.Text = text
+			return self
+		end
+		function command:Destroy()
+			self.Alive = false
+			for index, other in ipairs(window._commands) do if other == self then table.remove(window._commands, index); break end end
+		end
+		window._commands[#window._commands + 1] = command
+		return C.elevate(command)
+	end
 	function M.open(window)
 		assert(window.Alive, "Window is destroyed")
 		if not window.Visible then window:Show() end
@@ -48,7 +79,8 @@ return function(env)
 			if not entry then return end
 			panel:Close()
 			if not window.Alive then return end
-			if entry.control then if entry.control.Alive then window:_RevealControl(entry.control, true) end
+			if entry.command then entry.command:Run()
+			elseif entry.control then if entry.control.Alive then window:_RevealControl(entry.control, true) end
 			elseif entry.tab.Alive then window:SelectTab(entry.tab) end
 		end
 		local function paint()

@@ -328,7 +328,7 @@ return function(env)
 	end
 	for _, kind in ipairs({ "Button", "Toggle", "Checkbox", "Slider", "Input", "Dropdown", "Segmented", "Keybind", "ColorPicker", "Label", "Paragraph", "Divider", "Badge", "Progress",
 		"NumberInput", "TextView", "ItemList", "ActionGroup", "Callout", "KeyValue", "RangeSlider", "Table", "Chart", "Log", "PlayerDropdown", "Stats",
-		"SortList", "VectorInput", "CodeInput" }) do
+		"SortList", "VectorInput", "CodeInput", "Tree" }) do
 		Section[kind] = function(section, options)
 			return env.require("controls").create(section, kind, options)
 		end

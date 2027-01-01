@@ -1,6 +1,6 @@
 # Choose a library appearance
 
-UI LIB 1.11.0 starts with Dark mode, a saved Neutral palette, no repeated tab titles, comfortable
+UI LIB 1.12.0 starts with Dark mode, a saved Neutral palette, no repeated tab titles, comfortable
 spacing, rounded corners and Sans typography. The script chooses the appearance;
 the library adds no settings page.
 

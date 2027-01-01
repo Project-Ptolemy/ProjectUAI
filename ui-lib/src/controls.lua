@@ -22,6 +22,7 @@ return function(env)
 	function Control:GetDefault() return C.copy(self._default) end
 	function Control:IsDefault() return C.equal(self._value, self._default) end
 	function Control:_Emit()
+		if self._window._history then self._window._history.emitted(self) end
 		C.call(self._window, self._callback, self:Get())
 		if not self.Alive then return end
 		local listeners = {}
@@ -714,7 +715,7 @@ return function(env)
 		local extensions = { NumberInput = "numberinput", TextView = "textview", ItemList = "itemlist",
 			ActionGroup = "actiongroup", Callout = "callout", KeyValue = "keyvalue",
 			RangeSlider = "rangeslider", Table = "table", Chart = "chart", Log = "log", PlayerDropdown = "players", Stats = "stats",
-			SortList = "sortlist", VectorInput = "vectorinput", CodeInput = "codeinput" }
+			SortList = "sortlist", VectorInput = "vectorinput", CodeInput = "codeinput", Tree = "tree" }
 		if extensions[kind] then factory = env.require(extensions[kind])[kind] end
 		assert(factory, "Unknown control " .. tostring(kind))
 		local depends, window = env.require("dependencies"), section._window
@@ -727,6 +728,7 @@ return function(env)
 			error(control, 2)
 		end
 		control._default = C.copy(control._value)
+		if window._history then window._history.add(control) end
 		control:_ApplyDisabled()
 		if rules then depends.attach(control, rules, mode) end
 		if control.Id then depends.update(window, control.Id) end
